@@ -1,0 +1,164 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { get, api, message, withVault } from '#lib/api.js';
+	import { here, link } from '#lib/here.js';
+	import { many, reach } from '#lib/format.js';
+	import { reachable, readRuns } from '#lib/fleet.svelte.js';
+	import { checks, commands, isAdmin } from '#lib/session.svelte.js';
+	import type { Host, RunRequest, Task } from '#lib/types.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import HostPicker from './HostPicker.svelte';
+	import Panel from './Panel.svelte';
+
+	// A task, or a command when there is none.
+	let {
+		open = $bindable(),
+		task,
+		hosts: first = [],
+		command: again = ''
+	}: { open: boolean; task?: Task; hosts?: string[]; command?: string } = $props();
+
+	let hosts = $state<Host[]>([]);
+	let targets = $state<string[]>([]);
+	let command = $state('');
+	let vars = $state<Record<string, string>>({});
+	let sudo = $state(false);
+	let trace = $state(false);
+	let password = $state('');
+	let error = $state('');
+	let busy = $state(false);
+
+	const reached = $derived(reach(hosts, targets).length);
+	const mine = $derived(reachable(hosts));
+	// An operator gives only the values that the task asks for.
+	const asked = $derived(
+		Object.entries(task?.vars ?? {}).filter(([k]) => isAdmin() || task?.needs?.includes(k))
+	);
+
+	$effect(() => {
+		if (!open) return;
+		targets = [...(first.length ? first : (task?.hosts ?? []))];
+		vars = {};
+		if (again) command = again;
+		sudo = task?.sudo ?? false;
+		password = error = '';
+		get<Host[]>(here('/hosts')).then(
+			(h) => {
+				hosts = h;
+				const can = reachable(h);
+				// What they cannot reach leaves the choice, and a group becomes its hosts.
+				if (reach(h, targets).some((x) => !can.includes(x)))
+					targets = reach(can, targets).map((x) => x.name);
+			},
+			(e) => (error = message(e))
+		);
+	});
+
+	async function run(check: boolean) {
+		error = '';
+		if (!task && !command.trim()) return (error = 'Write the command.');
+		if (!reached) return (error = 'Choose at least one host.');
+		const request: RunRequest = {
+			hosts: targets,
+			sudo,
+			trace,
+			sudo_password: sudo ? password : '',
+			...(task
+				? {
+						task: task.name,
+						check,
+						vars: Object.fromEntries(Object.entries(vars).filter(([, v]) => v !== ''))
+					}
+				: { command })
+		};
+		busy = true;
+		try {
+			const started = await withVault(() => api<{ id: number }>('POST', here('/runs'), request));
+			if (!started) return;
+			if (task && check) checks.set(started.id, request);
+			if (!task) commands.set(started.id, command);
+			open = false;
+			readRuns();
+			await goto(link(`/executions/${started.id}`));
+		} catch (e) {
+			error = message(e);
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<Panel
+	{error}
+	bind:open
+	title={task ? `Run ${task.name}` : 'Run a command'}
+	about={task ? 'See first what would change, or run it at once.' : undefined}
+	onsubmit={() => run(!!task)}
+>
+	{#if !task}
+		<div class="space-y-2">
+			<Label for="command">Command</Label>
+			<Textarea
+				id="command"
+				bind:value={command}
+				rows={3}
+				placeholder="df -h /"
+				class="font-mono"
+				autocapitalize="off"
+				autocomplete="off"
+				spellcheck={false}
+			/>
+		</div>
+	{/if}
+	<fieldset class="space-y-2">
+		<legend class="mb-2 text-sm font-medium">
+			Where <span class="font-normal text-muted-foreground">· {many(reached, 'host')}</span>
+		</legend>
+		<HostPicker {hosts} only={mine} bind:value={targets} />
+	</fieldset>
+	{#if asked.length}
+		<fieldset class="space-y-3">
+			<legend class="mb-2 text-sm font-medium">Variables, just for this time</legend>
+			{#each asked as [name, value] (name)}
+				<div class="space-y-1">
+					<Label for="var-{name}" class="font-mono font-normal">{name}</Label>
+					<Input
+						id="var-{name}"
+						bind:value={() => vars[name] ?? '', (v) => (vars[name] = v)}
+						placeholder={task?.needs?.includes(name) ? 'required' : value}
+						autocapitalize="off"
+						autocomplete="off"
+					/>
+				</div>
+			{/each}
+		</fieldset>
+	{/if}
+	<div class="space-y-3">
+		{#if isAdmin() || task?.sudo}
+			<Label class="min-h-11 font-normal md:min-h-0">
+				<Checkbox bind:checked={sudo} disabled={task?.sudo} /> Run as root (sudo)
+			</Label>
+		{/if}
+		{#if sudo}
+			<div class="space-y-1">
+				<Label for="sudo">Sudo password, if it asks for one that is not in the vault</Label>
+				<Input id="sudo" type="password" bind:value={password} autocomplete="off" />
+			</div>
+		{/if}
+		<Label class="min-h-11 font-normal md:min-h-0">
+			<Checkbox bind:checked={trace} /> Show each command that runs on the hosts
+		</Label>
+	</div>
+	{#snippet footer()}
+		{#if task}
+			<Button variant="outline" disabled={busy} onclick={() => run(false)}>Run now</Button>
+		{/if}
+		<Button type="submit" disabled={busy}>
+			{task ? 'See what would change' : `Run on ${many(reached, 'host')}`}
+		</Button>
+	{/snippet}
+</Panel>

@@ -1,0 +1,71 @@
+# AGENTS.md
+
+For everyone who changes the code of **capiops**, people and AI agents. Read this first, then [docs/internals.md](docs/internals.md), which says where each thing is. A change that alters a rule, a command or where something is corrects this file too.
+
+## What capiops is
+
+One program that looks after many Linux servers over SSH, with nothing installed on them. The same things can be done in the terminal, in YAML files, in the web interface and in the REST API.
+
+It is one of a family. Each works alone, and each completes the others:
+
+- **capiops** looks after many servers, from your own computer or from a server for everybody.
+- **capibox** runs the containers of one server.
+- **capiflow** runs workflows.
+
+The one inside never knows about the one outside. They talk only through their APIs, with a key that a person gives.
+
+## The stack is the one of the family
+
+`cobra` for the commands, `viper` for the settings, `chi` for the routes, `bun` with SQLite for the database, `log/slog` for the log, and SvelteKit with shadcn-svelte for the web interface. Do not take another one for the same job, and do not leave one out because the project is small.
+
+The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/main.go`, which only calls `internal`: the commands of `cobra` are in `internal/cli`, where no other project can import them. A request goes through three:
+
+| Layer | Does | Does not |
+|---|---|---|
+| `internal/api` | Reads the request, asks for the role, answers | Decide anything |
+| `internal/app` | The rules: who can run what, and the executions | Know about HTTP or SQL |
+| `internal/store` | Reads and writes the database, one file for each table | Have rules |
+
+## Rules
+
+- **Plain, short English** in code, comments, messages, docs and commits. Talk to the person you work with in their own language.
+- **Everything goes to the terminal, the YAML and the web interface together.** One of them is never behind.
+- **Everything of a person is in the usual places of Linux**: `~/.local/share/capiops` for the data and `~/.config/capiops` for the settings (`internal/app/home.go`), never loose in the home folder. A project is a directory where a person wants, and the commands are about the one where they are: never guess another. One master password opens all; on a server there is none, and the vault opens by itself with a key of that computer, that never leaves it. A user sees only the projects that they were given, and another one answers as if it did not exist.
+- **One way in: the REST API.** The terminal and the web interface use its routes. Each one has its entry in `internal/api/reference.go`, with the role that it needs, or the program does not start.
+- **Two ways of use, that never mix.** On the computer of a person there are no login, no users and no service: `init`, `run`, and `ui` for the web interface. On a server (`cops server install`) there are, and everything stays there. The commands are the same, and the docs of the first never ask for the second.
+- **The directory decides**: in the one of a project, the commands are about it. Outside, they are about the server where the person signed in. `--context` (a server, or `local`) and `--project` say it for one command, and `use` chooses the project of the server, as in capibox and capiflow. A command that works here works there too, or says why not (`o.here`, `o.there`), and no key or password of the server comes to this computer.
+- **An API like the others of the family**: `/api/v1`, with what is of a project in `/api/v1/projects/{project}`, `Authorization: Bearer`, lists as plain arrays, `/reference`, `/health`, and errors as `{"error": {"code", "message"}}`.
+- **Keys start with `cops_`**, are kept only as a hash and are shown once. A browser has a cookie that scripts cannot read.
+- **An AI agent can do what a person can.** The tools of `internal/api/mcp.go` go through the same API, and a new feature gets its tool too. On the computer of a person the agent has all the power of that person; on a server, the one of the role that the admin gave. What it runs is marked in the history. No tool gives the value of a secret or takes the master password. The same tools serve stdin (`cops mcp`) and a server.
+- **A change in the database is a new file** in `internal/store/migrations`, that keeps the data. Until the first release the old data does not need to be kept: change the schema from zero, with a new name for the file.
+- **Passwords never go in YAML**, in a log or in an answer. No route gives the value of a secret back.
+- **A step is written in one order**: `name`, the module, and then `if`, `for` and the others. The guides, the templates and what the editor and the web interface write follow it, and a test looks. Whoever writes another way is not refused.
+- **`${{ }}` is not a language.** It has the names of variables, the short list of functions in `internal/data/functions.go` and, only in the text of files, `for` and `if`. No calculations, no functions of the user, no parentheses. A new function has to be needed often and be hard to do in the shell.
+- **Every change has tests.** A fix has one that fails without it. What talks to servers is tried on real containers too.
+- **Every change is looked at for security**: who can call it, what somebody could put in it, and what it can read on this computer.
+- **Every screen that a change touches is used at 1280 px and at 390 px**, in the light and in the dark theme. Its components are the ones of shadcn-svelte, and nothing opens from the right side.
+- **The docs move with the code**: `README.md`, `docs/` and the help of the commands. The YAML of the guides is tested. `README.md` has three languages, English, Portuguese and Spanish: change the three together. It names no other product but the ones of the family, and its pictures (`docs/images`, dark theme, 1280 × 720) come from a project with made-up servers.
+- **The mascot is the one of the family**, and is never drawn again: [brand/README.md](brand/README.md).
+- **The repository is public**: no real name of a server, address, e-mail, home folder or password in code, tests, docs or commit messages. `main` only takes pull requests that pass the checks.
+- **On a host, root never trusts a path that another user can change**: go through `internal/helper/place.go`.
+- **The helper that stays in a host is only run after its SHA-256 is checked**, from a directory that nobody else can change (`bootstrap` in `internal/remote`). An open connection is never shared between projects.
+- **Conventional Commits**: `fix(api): keep the order of the hosts`.
+- **The merge that changes `VERSION` is the release.** GitHub builds it and publishes a pre-release. Its owner builds the same files, compares and signs them; the installer (`deploy/install.sh`) takes only what is signed.
+- **Nobody waits in front of a still terminal.** What takes a while shows it with `internal/steps` (Bubble Tea), and leaves a line of what ended. In a pipe or in a log there is only plain text.
+- **Look for a proven library before writing one**, with a permissive licence.
+- **One binary that needs nothing else**: `CGO_ENABLED=0`.
+- Only [Bun](https://bun.sh), never node, npm or npx. No command that deletes files in the Makefile.
+
+## Commands
+
+| To | Run |
+|---|---|
+| build everything | `make build` |
+| run the tests, quickly | `make test-quick` |
+| run the tests, looking for races too | `make test` |
+| run the tests that need root, in a container | `make test-root` |
+| run all the checks | `make check` |
+| build the files of a release | `make release VERSION=v1.2.3` |
+| sign a release, for the owner | `make sign-release VERSION=v1.2.3` |
+| look for private data in the commits | `sh scripts/check-private.sh all HEAD` |
+| format | `make fmt` |

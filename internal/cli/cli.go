@@ -1,0 +1,478 @@
+// Package cli is the terminal side of Capiops. It only reads options, calls
+// the API and shows what comes back.
+package cli
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+
+	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/remote"
+	"github.com/capikit/capiops/internal/store"
+	"github.com/spf13/cobra"
+)
+
+var version = "dev"
+
+// errFailed means the problem is already on the screen.
+var errFailed = errors.New("failed")
+
+func Main() int {
+	if code, asked := remote.Askpass(); asked {
+		return code
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := root().ExecuteContext(ctx)
+	if err == nil {
+		return 0
+	}
+	if !errors.Is(err, errFailed) {
+		fmt.Fprintln(os.Stderr, paint(os.Stderr, bad.Bold(true), "error:"), err)
+	}
+	return 1
+}
+
+type options struct {
+	project string // -p
+	context string // which capiops
+	on      []string
+	vars    []string
+	check   bool
+	sudo    bool
+	askSudo bool
+	verbose int
+	forks   int
+	sshConf string
+
+	quiet        bool   // completing with Tab: nobody can answer
+	said         bool   // where the change goes
+	asked        bool   // the arguments came from questions
+	sudoPassword string // asked once
+}
+
+func root() *cobra.Command {
+	o := &options{}
+	c := tree(o)
+	c.PersistentFlags().StringVarP(&o.project, "project", "p", "", "the `name` of the project (default: the one of this directory)")
+	c.PersistentFlags().StringVar(&o.context, "context", "", "the `name` of a login, or local, only for this command (see cops use)")
+	c.CompletionOptions.SetDefaultShellCompDirective(noFiles)
+	_ = c.RegisterFlagCompletionFunc("project", o.projectNames())
+	_ = c.RegisterFlagCompletionFunc("context", o.contextNames())
+	texts(c)
+	return c
+}
+
+// envHome is one directory for everything that is not of a project, instead of
+// the usual ones.
+const envHome = "CAPIOPS_HOME"
+
+// homeDirs says where the projects are, and the settings of all of them: what the
+// environment says, the home that this directory is in, or the ones that Linux
+// has for the data and the settings of a program.
+func homeDirs() (dir, conf string, err error) {
+	if dir := os.Getenv(envHome); dir != "" {
+		dir, err := filepath.Abs(dir)
+		return dir, dir, err
+	}
+	usual, usualConf, noUser := usualDirs()
+	here, err := os.Getwd()
+	if err != nil {
+		return "", "", err
+	}
+	for d := here; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if app.IsHome(d) && !same(d, usual) {
+			return d, d, nil
+		}
+	}
+	if noUser != nil {
+		return "", "", fmt.Errorf("%w: say where the projects are with %s", noUser, envHome)
+	}
+	return usual, usualConf, nil
+}
+
+// usualDirs are the ones that Linux has for the data and the settings.
+func usualDirs() (dir, conf string, err error) {
+	user, err := os.UserHomeDir()
+	of := func(variable, usual string) string {
+		if at := os.Getenv(variable); filepath.IsAbs(at) {
+			return filepath.Join(at, "capiops")
+		}
+		return filepath.Join(user, usual, "capiops")
+	}
+	return of("XDG_DATA_HOME", ".local/share"), of("XDG_CONFIG_HOME", ".config"), err
+}
+
+func same(a, b string) bool {
+	x, err := os.Stat(a)
+	y, other := os.Stat(b)
+	return err == nil && other == nil && os.SameFile(x, y)
+}
+
+const noProject = "There is no project yet. Create one with `cops init NAME`, or do everything in the browser with `cops ui`."
+
+var errNoHome = errors.New(strings.TrimSuffix("t"+noProject[1:], "."))
+
+// openHome only makes one for the commands that start something.
+func openHome(create bool) (*app.Home, error) {
+	dir, conf, err := homeDirs()
+	if err != nil {
+		return nil, err
+	}
+	if !create && !app.IsHome(dir) {
+		return nil, errNoHome
+	}
+	return app.OpenHome(dir, conf)
+}
+
+// choose says which project a command is about.
+func (o *options) choose(h *app.Home) (string, error) {
+	all, err := h.Projects()
+	if err != nil {
+		return "", err
+	}
+	if o.project != "" {
+		if !slices.Contains(all, o.project) {
+			return "", fmt.Errorf("there is no project %q. There is: %s", o.project, cmp.Or(strings.Join(all, ", "), "none"))
+		}
+		return o.project, nil
+	}
+	here, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	if name, err := h.Around(here); err != nil || name != "" {
+		return name, err
+	}
+	if dir, err := project.Find(here); err == nil {
+		// Another project would be a surprise: it can have other servers.
+		return "", fmt.Errorf("the project in %s is not in your list yet. To add it, run `cops init` in that directory", tilde(dir))
+	}
+	if len(all) == 0 {
+		return "", errNoHome
+	}
+	// Never a guess, not even with only one: it would be a surprise.
+	return "", fmt.Errorf("%w. Go into the directory of one, or say which with --project: %s", project.ErrNoProject, strings.Join(all, ", "))
+}
+
+// pick is choose, also for a server. There is no directory there, so the project
+// is the one that was said or chosen.
+func (o *options) pick(ctx context.Context, c *client) (string, error) {
+	if c.at == nil {
+		return o.choose(c.h)
+	}
+	if o.project != "" {
+		return o.project, nil
+	}
+	if c.at.Project != "" {
+		return c.at.Project, nil
+	}
+	all, err := c.projects(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(all) == 0 {
+		return "", fmt.Errorf("%w: %s has no project for you yet. To start one there: `cops init NAME`", errWhich, c.at.Name)
+	}
+	return "", fmt.Errorf("%w. Choose one of %s with `cops use PROJECT`, or say it with --project: %s", errWhich, c.at.Name, projectList(all))
+}
+
+var errWhich = errors.New("no project was chosen")
+
+// here is for what only works with the projects of this computer.
+func (o *options) here(open func(action) func(*cobra.Command, []string) error, do action) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		at, err := o.login()
+		if err != nil {
+			return err
+		}
+		if at != nil {
+			return fmt.Errorf("`%s` works only with the projects of this computer. Go into the directory of one, or add --context local. In %s, nothing of the server comes to this computer", cmd.CommandPath(), at.Name)
+		}
+		return open(do)(cmd, args)
+	}
+}
+
+// announce says once where a change goes.
+func (o *options) announce(at *login, project string) {
+	if o.said || o.quiet {
+		return
+	}
+	o.said = true
+	if project != "" {
+		project = ", project " + project
+	}
+	fmt.Fprintf(os.Stderr, "→ %s%s\n", at.Name, project)
+}
+
+// explain turns what only the network can answer into what to do.
+func (x *login) explain(err error) error {
+	if isCode(err, "unauthorized") {
+		return fmt.Errorf("%s does not accept this key anymore. Sign in again: cops login %s", x.Name, x.Server)
+	}
+	return err
+}
+
+// there is for what only a server has: more people, and more terminals.
+func (o *options) there(open func(action) func(*cobra.Command, []string) error, do action) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		at, err := o.login()
+		if err != nil {
+			return err
+		}
+		if at != nil {
+			return open(do)(cmd, args)
+		}
+		const only = "`%s` is only for a capiops installed on a server, because in your computer there is only you. "
+		if l, err := readLogins(); err == nil && l.Current != "" && inProject() {
+			return fmt.Errorf(only+"You are in the directory of a project of this computer: leave it, or add --context %s", cmd.CommandPath(), l.Current)
+		}
+		return fmt.Errorf(only+"To use one from here, sign in: cops login ADDRESS", cmd.CommandPath())
+	}
+}
+
+// computer is who talks to the hosts.
+func (c *client) computer() string {
+	if c.at != nil {
+		return c.at.Name
+	}
+	return "this computer"
+}
+
+type action func(ctx context.Context, c *client, args []string) error
+
+// with gives a command the API of the project, and asks for what is missing.
+func (o *options) with(do action) func(*cobra.Command, []string) error { return o.filled(do, o.inside) }
+
+// above is the same for what is of all projects.
+func (o *options) above(do action) func(*cobra.Command, []string) error {
+	return o.filled(do, o.outside)
+}
+
+func (o *options) filled(do action, open func(action) func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		return open(func(ctx context.Context, c *client, args []string) error {
+			args, err := o.fill(cmd, args)
+			if err != nil {
+				return err
+			}
+			if cmd.Name() != "password" { // changing it always needs the current one
+				c.recall(ctx)
+			}
+			return do(ctx, c, args)
+		})(cmd, args)
+	}
+}
+
+// outside gives the API of the home, inside this same program.
+func (o *options) outside(do action) func(*cobra.Command, []string) error {
+	return o.opening(false, do)
+}
+
+func (o *options) opening(create bool, do action) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		at, err := o.login()
+		if err != nil {
+			return err
+		}
+		if at != nil {
+			c := &client{home: at.dial(), at: at}
+			c.home.Writing = func(project string) { o.announce(at, project) }
+			return at.explain(do(cmd.Context(), c, args))
+		}
+		h, err := openHome(create)
+		if err != nil {
+			return err
+		}
+		return errors.Join(do(cmd.Context(), &client{home: api.Local(api.New(h)), h: h}, args), h.Close())
+	}
+}
+
+// inside also gives the one of the project.
+func (o *options) inside(do action) func(*cobra.Command, []string) error {
+	return o.maybe(false, do)
+}
+
+// anywhere also works without a project: then the client has only the home.
+func (o *options) anywhere(do action) func(*cobra.Command, []string) error {
+	return o.maybe(true, do)
+}
+
+func (o *options) maybe(without bool, do action) func(*cobra.Command, []string) error {
+	return o.outside(func(ctx context.Context, c *client, args []string) error {
+		name, err := o.pick(ctx, c)
+		if without && (errors.Is(err, errWhich) || errors.Is(err, project.ErrNoProject) || errors.Is(err, errNoHome)) {
+			return do(ctx, c, args)
+		}
+		if err != nil {
+			return err
+		}
+		if c.at != nil {
+			c.Client = c.home.In(name)
+			return do(ctx, c, args)
+		}
+		if c.app, err = c.h.Project(name); err != nil {
+			return err
+		}
+		c.Client, c.dir = c.home.In(name), c.app.Dir
+		return do(ctx, c, args)
+	})
+}
+
+func (o *options) runFlags(c *cobra.Command) {
+	c.Flags().BoolVar(&o.sudo, "sudo", false, "run as root")
+	c.Flags().BoolVar(&o.askSudo, "ask-sudo", false, "ask for the sudo password (and run as root)")
+	c.Flags().IntVar(&o.forks, "forks", 0, "how `many` hosts at the same time (default: the forks setting)")
+	c.Flags().StringVar(&o.sshConf, "ssh-config", "", "another `file` instead of ~/.ssh/config")
+	_ = c.MarkFlagFilename("ssh-config")
+}
+
+func runCmd(o *options) *cobra.Command {
+	c := &cobra.Command{
+		Use:     "run TASK",
+		Short:   "Run a task, by its name",
+		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080",
+		Args:    takes("TASK"),
+		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
+			vars := map[string]string{}
+			for _, kv := range o.vars {
+				k, v, ok := strings.Cut(kv, "=")
+				if !ok {
+					return fmt.Errorf("--var %q: write it as name=value", kv)
+				}
+				vars[k] = v
+			}
+			r := app.RunRequest{Task: args[0], Hosts: o.on, Vars: vars, Check: o.check}
+			if !o.asked || o.check {
+				_, err := o.execute(ctx, c, r)
+				return err
+			}
+			// Chosen from the list: like in the browser, first what would change.
+			r.Check = true
+			run, err := o.execute(ctx, c, r)
+			if err != nil {
+				return err
+			}
+			todo := 0
+			for _, h := range run.Summary.Hosts {
+				todo += h.Changed + h.Ran
+			}
+			if todo == 0 {
+				fmt.Println("There is nothing to do.")
+				return nil
+			}
+			ok, err := confirm("Apply it now?", "On "+count(len(run.Hosts), "host")+".", "Apply")
+			if err != nil || !ok {
+				return err
+			}
+			r.Check = false
+			_, err = o.execute(ctx, c, r)
+			return err
+		}),
+		ValidArgsFunction: o.taskNames(),
+	}
+	c.Flags().StringSliceVar(&o.on, "on", nil, "`hosts` or groups, instead of the task's own")
+	c.Flags().StringArrayVar(&o.vars, "var", nil, "a variable, as `name=value` (can be repeated)")
+	_ = c.RegisterFlagCompletionFunc("on", o.targets())
+	_ = c.RegisterFlagCompletionFunc("var", o.taskVars())
+	c.Flags().BoolVar(&o.check, "check", false, "only show what would change")
+	c.Flags().CountVarP(&o.verbose, "verbose", "v", verboseHelp)
+	o.runFlags(c)
+	return c
+}
+
+func someCommand(c *cobra.Command, args []string) error {
+	if len(args) < 2 && !interactive() {
+		return errors.New("say where and what, as in: cops exec all -- uptime")
+	}
+	return nil
+}
+
+func execCmd(o *options) *cobra.Command {
+	c := &cobra.Command{
+		Use:               "exec HOSTS -- COMMAND",
+		Short:             "Run a single command",
+		Example:           "  cops exec all -- uptime\n  cops exec web1,web2 -- 'df -h | tail -3'",
+		Args:              someCommand,
+		ValidArgsFunction: first(o.targets()),
+		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
+			_, err := o.execute(ctx, c, app.RunRequest{Command: strings.Join(args[1:], " "), Hosts: strings.Split(args[0], ",")})
+			return err
+		}),
+	}
+	c.Flags().CountVarP(&o.verbose, "verbose", "v", "-vv also shows what is done behind it: the connection and each command")
+	o.runFlags(c)
+	return c
+}
+
+const verboseHelp = "show the output of every step; -vv also shows what is done behind it: the connection and each command"
+
+func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*store.Run, error) {
+	if c.at != nil && o.sshConf != "" {
+		return nil, errors.New("--ssh-config is a file of this computer, and the connection starts in " + c.at.Name)
+	}
+	r.Sudo, r.Forks, r.SSHConfig = o.sudo || o.askSudo, o.forks, o.sshConf
+	if o.askSudo && o.sudoPassword == "" {
+		var err error
+		if o.sudoPassword, err = askPassword("Sudo password"); err != nil {
+			return nil, err
+		}
+	}
+	r.SudoPassword, r.Trace = o.sudoPassword, o.verbose > 1
+	var started api.Started
+	if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/runs", r, &started) }); err != nil {
+		return nil, err
+	}
+	return follow(ctx, c, started.ID, true, newScreen(os.Stdout, o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
+}
+
+// follow shows a run until it ends. Ctrl+C stops the run when it is mine, and
+// only stops watching when it is not.
+func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*store.Run, error) {
+	watch, leave := context.WithCancel(context.WithoutCancel(ctx))
+	defer leave()
+	stop := leave
+	if mine {
+		stop = func() { _ = c.Do(watch, http.MethodPost, fmt.Sprintf("/runs/%d/cancel", id), nil, nil) }
+	}
+	defer context.AfterFunc(ctx, stop)()
+	on, end := s.event, func() {}
+	if s.fancy {
+		var run store.Run
+		if err := c.Do(ctx, http.MethodGet, fmt.Sprintf("/runs/%d", id), nil, &run); err != nil {
+			return nil, err
+		}
+		s.begin(run.Hosts, run.Steps)
+		if run.State == store.Running && fancy(os.Stdin) {
+			on, end = s.startLive(newLive(run, mine, stop))
+		}
+	}
+	run, err := c.Follow(watch, fmt.Sprintf("/runs/%d/events", id), on)
+	end()
+	switch {
+	case watch.Err() != nil && !mine:
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case run.Summary == nil:
+		return nil, errors.New("the program that was running this stopped without notice")
+	}
+	if !s.command {
+		s.summary(run.Summary)
+	}
+	if run.Summary.Failed() > 0 {
+		return run, errFailed
+	}
+	return run, nil
+}

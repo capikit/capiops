@@ -1,0 +1,132 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/capikit/capiops/internal/core"
+	"github.com/uptrace/bun"
+)
+
+type State string
+
+const (
+	Running State = "running"
+	Ended   State = "ended"
+	// Lost is a run whose program died without saying how it ended.
+	Lost State = "lost"
+
+	// Beat is how often a run says that it is alive.
+	Beat = 2 * time.Second
+	dead = 8 * Beat
+)
+
+type runRow struct {
+	bun.BaseModel `bun:"table:runs,alias:runs"`
+	ID            int64         `bun:",pk,autoincrement"`
+	Task          string        `bun:",notnull"`
+	IsCheck       bool          `bun:",notnull"`
+	Started       int64         `bun:",notnull"`
+	Alive         int64         `bun:",notnull"`
+	Ended         *int64        `bun:","`
+	Cancel        bool          `bun:",notnull"`
+	Hosts         []string      `bun:",notnull,type:text"`
+	Summary       *core.Summary `bun:",type:text"`
+	Steps         int           `bun:",notnull"`
+	ByUser        string        `bun:",notnull"`
+	Agent         bool          `bun:",notnull"`
+	Command       string        `bun:",scanonly"`
+}
+
+type Run struct {
+	ID      int64         `json:"id"`
+	Task    string        `json:"task"`
+	Command string        `json:"command,omitempty"` // of exec: how it starts, as the first answer tells
+	By      string        `json:"by,omitempty"`      // the user, or nobody when it was the owner
+	Agent   bool          `json:"agent,omitempty"`   // an AI agent asked for it, for that one
+	Check   bool          `json:"check"`
+	State   State         `json:"state"`
+	Started time.Time     `json:"started"`
+	Hosts   []string      `json:"hosts"`
+	Steps   int           `json:"steps"`             // expected in each server
+	Summary *core.Summary `json:"summary,omitempty"` // when it ended
+}
+
+// Who is the one that asked for it, to read. Nothing for the owner.
+func (r Run) Who() string {
+	switch {
+	case r.Agent && r.By != "":
+		return r.By + ", with an AI agent"
+	case r.Agent:
+		return "an AI agent"
+	}
+	return r.By
+}
+
+func runOf(r runRow) Run {
+	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Check: r.IsCheck, State: Running,
+		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Summary: r.Summary}
+	switch {
+	case r.Ended != nil:
+		out.State = Ended
+	case time.Since(time.UnixMilli(r.Alive)) > dead:
+		out.State = Lost
+	}
+	return out
+}
+
+// StartRun also forgets the oldest runs, and leaves the last keep.
+func (s *Store) StartRun(ctx context.Context, by string, agent bool, task string, check bool, hosts []string, steps, keep int) (int64, error) {
+	at := now()
+	r := &runRow{ByUser: by, Agent: agent, Task: task, IsCheck: check, Started: at, Alive: at, Hosts: hosts, Steps: steps}
+	if _, err := s.db.NewInsert().Model(r).Exec(ctx); err != nil {
+		return 0, err
+	}
+	_, err := s.db.NewDelete().Model((*runRow)(nil)).Where("id <= ?", r.ID-int64(keep)).Where("ended IS NOT NULL").Exec(ctx)
+	return r.ID, err
+}
+
+// Alive renews a run and says whether somebody asked it to stop.
+func (s *Store) Alive(ctx context.Context, id int64) (cancel bool, err error) {
+	_, err = s.db.NewUpdate().Model((*runRow)(nil)).Set("alive = ?", now()).Where("id = ?", id).Returning("cancel").Exec(ctx, &cancel)
+	return cancel, err
+}
+
+func (s *Store) CancelRun(ctx context.Context, id int64) error {
+	return one(s.db.NewUpdate().Model((*runRow)(nil)).Set("cancel = 1").Where("id = ?", id).Exec(ctx))
+}
+
+func (s *Store) EndRun(ctx context.Context, id int64, sum *core.Summary) error {
+	at := now()
+	_, err := s.db.NewUpdate().Model(&runRow{ID: id, Ended: &at, Summary: sum}).Column("ended", "summary").WherePK().Exec(ctx)
+	return err
+}
+
+// selectRuns also gives what a command was, which only its events have.
+func (s *Store) selectRuns(into any) *bun.SelectQuery {
+	command := s.db.NewSelect().Model((*eventRow)(nil)).ColumnExpr("json_extract(data, '$.result.name')").
+		Where("run = runs.id").Where("json_extract(data, '$.result.name') <> ''").Order("id").Limit(1)
+	return s.db.NewSelect().Model(into).ColumnExpr("runs.*").
+		ColumnExpr("CASE task WHEN 'exec' THEN coalesce((?), '') ELSE '' END AS command", command)
+}
+
+func (s *Store) Runs(ctx context.Context, limit int) ([]Run, error) {
+	var rows []runRow
+	if err := s.selectRuns(&rows).OrderExpr("runs.id DESC").Limit(int64(limit)).Scan(ctx); err != nil {
+		return nil, err
+	}
+	out := make([]Run, len(rows))
+	for i, r := range rows {
+		out[i] = runOf(r)
+	}
+	return out, nil
+}
+
+func (s *Store) Run(ctx context.Context, id int64) (*Run, error) {
+	var r runRow
+	if err := s.selectRuns(&r).Where("runs.id = ?", id).Scan(ctx); err != nil {
+		return nil, notFound(err)
+	}
+	out := runOf(r)
+	return &out, nil
+}

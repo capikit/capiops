@@ -1,0 +1,488 @@
+package cli
+
+import (
+	"cmp"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"charm.land/lipgloss/v2"
+	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/core"
+	"github.com/capikit/capiops/internal/proto"
+	"github.com/charmbracelet/x/ansi"
+	"golang.org/x/term"
+)
+
+// screen writes what happens in an execution.
+type screen struct {
+	file    *os.File
+	out     io.Writer
+	fancy   bool
+	verbose bool
+	command bool // a single command: only its output matters
+	check   bool
+
+	// For a person, with some hosts and some steps, each host shows up whole,
+	// when it ends: mixed, nobody could follow one of them.
+	hosts   []string
+	steps   int
+	waiting map[string]*block
+	opened  bool // the name of the only host was already shown
+}
+
+// block is what a host has done so far.
+type block struct {
+	text strings.Builder
+	left int
+}
+
+// begin says what will come.
+func (s *screen) begin(hosts []string, steps int) {
+	s.hosts, s.steps, s.waiting = hosts, steps, map[string]*block{}
+}
+
+func newScreen(f *os.File, verbose, command, check bool) *screen {
+	s := &screen{file: f, out: f, fancy: fancy(f), verbose: verbose, command: command, check: check}
+	if s.fancy {
+		s.out = colors(f)
+	}
+	return s
+}
+
+var looks = map[proto.Status]struct {
+	mark, word string
+	style      lipgloss.Style
+}{
+	proto.OK:      {"✓", "ok", good},
+	proto.Changed: {"●", "changed", notice},
+	proto.Ran:     {"●", "ran", info},
+	proto.Skipped: {"-", "skipped", faint},
+	proto.Unknown: {"?", "would run", info},
+	proto.Failed:  {"✗", "failed", bad},
+}
+
+func (s *screen) paint(style lipgloss.Style, text string) string {
+	if !s.fancy {
+		return text
+	}
+	return style.Render(text)
+}
+
+func (s *screen) event(e app.Event) { _, _ = io.WriteString(s.out, s.lines(e)) }
+
+// show is for a person: what can be written now, after this event.
+func (s *screen) show(e app.Event) string {
+	switch {
+	case s.steps == 1 && len(s.hosts) > 1:
+		return s.row(e, true)
+	case len(s.hosts) == 1:
+		text := s.row(e, false)
+		if !s.opened {
+			s.opened = true
+			text = s.rule(e.Host, "") + text
+		}
+		return text
+	}
+	b := s.waiting[e.Host]
+	if b == nil {
+		b = &block{left: s.steps}
+		s.waiting[e.Host] = b
+	}
+	b.text.WriteString(s.row(e, false))
+	if b.left--; b.left > 0 && e.Error == "" && (e.Result.Status != proto.Failed || e.Result.More) {
+		return ""
+	}
+	return s.close(e.Host)
+}
+
+func (s *screen) close(host string) string {
+	b := s.waiting[host]
+	if b == nil || b.text.Len() == 0 {
+		return ""
+	}
+	text := s.rule(host, "") + b.text.String() + "\n"
+	b.text.Reset()
+	return text
+}
+
+// rest is what was still waiting: a host can do less than was expected.
+func (s *screen) rest() string {
+	text := ""
+	for _, h := range s.hosts {
+		text += s.close(h)
+	}
+	return text
+}
+
+// row is one step. named puts the host at the start.
+func (s *screen) row(e app.Event, named bool) string {
+	start, under := "  ", "    "
+	if named {
+		width := 0
+		for _, h := range s.hosts {
+			width = max(width, lipgloss.Width(h))
+		}
+		start = s.paint(strong, pad(e.Host, width)) + "  "
+		under = strings.Repeat(" ", width+4)
+	}
+	var b strings.Builder
+	b.WriteString(s.behind(e.Way, under))
+	if e.Error != "" {
+		return b.String() + start + s.paint(bad, "✗ "+e.Error) + "\n"
+	}
+	r := e.Result
+	look := looks[r.Status]
+	width := len("changed")
+	if s.check {
+		width = len("would change")
+		if r.Status == proto.Changed {
+			look.word = "would change"
+		}
+	}
+	name, about, calm := r.Name, r.Detail, lipgloss.NewStyle()
+	if r.Name == r.Module {
+		name = ""
+	}
+	switch r.Status {
+	case proto.Skipped:
+		calm = faint
+	case proto.Failed:
+		calm = bad
+	}
+	line := start + s.paint(look.style, look.mark+" "+pad(look.word, width)) + "  " + s.paint(faint, pad(r.Module, 9)) + "  "
+	room := 28
+	if about == "" {
+		line += s.paint(calm, name)
+	} else {
+		line += s.paint(calm, pad(name, room)) + "  " + s.paint(calm, about)
+	}
+	if r.Took >= 100*time.Millisecond {
+		line += s.paint(faint, "  "+short(r.Took))
+	}
+	b.WriteString(strings.TrimRight(line, " ") + "\n")
+	b.WriteString(s.behind(e.Trace, under))
+	if !(s.verbose || r.Status == proto.Failed || r.Status == proto.Unknown) {
+		return b.String()
+	}
+	bar := s.paint(faint, "│ ")
+	if e.NoOutput {
+		b.WriteString(under + bar + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n")
+	}
+	if r.Output != "" {
+		for line := range strings.SplitSeq(strings.TrimRight(r.Output, "\n"), "\n") {
+			b.WriteString(under + bar + tame(line) + "\n")
+		}
+	}
+	return b.String()
+}
+
+// behind is what was done to get there. What does not fit goes on below, inside.
+func (s *screen) behind(texts []string, under string) string {
+	var b strings.Builder
+	room := max(20, s.width()-lipgloss.Width(under)-2)
+	for _, text := range texts {
+		for line := range strings.SplitSeq(text, "\n") {
+			for i, part := range strings.Split(ansi.Wrap(tame(line), room, ""), "\n") {
+				mark := "· "
+				if i > 0 {
+					mark = "  "
+				}
+				b.WriteString(under + s.paint(faint, mark+part) + "\n")
+			}
+		}
+	}
+	return b.String()
+}
+
+func (s *screen) width() int {
+	if w, _, err := term.GetSize(int(s.file.Fd())); err == nil && w > 0 {
+		return w
+	}
+	return 80
+}
+
+// rule is a line across the screen with the name of a host.
+func (s *screen) rule(host, more string) string {
+	head := s.paint(faint, "── ") + s.paint(title, host) + " " + more
+	width := min(72, s.width())
+	return head + s.paint(faint, strings.Repeat("─", max(2, width-lipgloss.Width(head)))) + "\n"
+}
+
+// lines is what an event looks like: complete lines, or nothing.
+func (s *screen) lines(e app.Event) string {
+	if s.fancy && !s.command {
+		return s.show(e)
+	}
+	if s.command && s.fancy {
+		return s.said(e)
+	}
+	host := s.paint(strong, pad(e.Host, 14))
+	var b strings.Builder
+	for _, text := range append(e.Way, e.Trace...) {
+		for line := range strings.SplitSeq(text, "\n") {
+			b.WriteString(host + "   " + s.paint(faint, "· "+line) + "\n")
+		}
+	}
+	if e.Error != "" {
+		return b.String() + host + " " + s.paint(bad, "✗ "+e.Error) + "\n"
+	}
+	r := e.Result
+	l, width := looks[r.Status], len("changed")
+	if s.check {
+		width = len("would change")
+	}
+	if s.check && r.Status == proto.Changed {
+		l.word = "would change"
+	}
+	if !s.command || r.Status == proto.Failed {
+		line := host + " " + s.paint(l.style, l.mark+" "+pad(l.word, width)) + " " + pad(r.Module, 9)
+		if r.Name != r.Module {
+			line += " " + r.Name
+		}
+		if r.Detail != "" {
+			line += s.paint(faint, " ("+r.Detail+")")
+		}
+		if r.Took >= 100*time.Millisecond {
+			line += s.paint(faint, " "+short(r.Took))
+		}
+		b.WriteString(line + "\n")
+	}
+	if !(s.verbose || r.Status == proto.Failed || r.Status == proto.Unknown) {
+		return b.String()
+	}
+	bar := s.paint(faint, "│ ")
+	if e.NoOutput {
+		b.WriteString(host + "   " + bar + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n")
+	}
+	if r.Output == "" {
+		return b.String()
+	}
+	for line := range strings.SplitSeq(r.Output, "\n") {
+		if s.command {
+			b.WriteString(host + " " + line + "\n")
+		} else {
+			b.WriteString(host + "   " + bar + s.paint(faint, line) + "\n")
+		}
+	}
+	return b.String()
+}
+
+// said is a command in one host, for a person.
+func (s *screen) said(e app.Event) string {
+	host := s.paint(strong, pad(e.Host, 14)) + " "
+	behind := s.behind(append(e.Way, e.Trace...), "  ")
+	switch r := e.Result; {
+	case e.Error != "" && behind == "":
+		return host + s.paint(bad, "✗ "+e.Error) + "\n"
+	case e.Error != "":
+		return s.rule(e.Host, s.paint(bad, "✗ failed")+" ") + behind + "\n" + s.paint(bad, e.Error) + "\n\n"
+	case e.NoOutput && behind == "" && r.Status != proto.Failed:
+		return host + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n"
+	default:
+		return s.answer(e, behind)
+	}
+}
+
+// answer is what a command said in one host. A single line goes beside the name,
+// so that many hosts can be compared; more than that goes below it, as it came,
+// to be read and copied. What is behind it comes before, inside the same block.
+func (s *screen) answer(e app.Event, behind string) string {
+	host, r := e.Host, e.Result
+	var said []string
+	if text := strings.TrimRight(r.Output, "\n"); text != "" {
+		said = strings.Split(text, "\n")
+	}
+	for i := range said {
+		said[i] = tame(said[i])
+	}
+	failed := r.Status == proto.Failed
+	if e.NoOutput {
+		said = []string{s.paint(faint, "(there was output, but it is only kept when the vault is open)")}
+	}
+	switch {
+	case behind != "":
+		behind += "\n"
+		if !failed && len(said) == 0 {
+			said = []string{s.paint(faint, "(no output)")}
+		}
+	case !failed && len(said) == 0:
+		return s.paint(strong, pad(host, 14)) + " " + s.paint(faint, "(no output)") + "\n"
+	case !failed && len(said) == 1:
+		return s.paint(strong, pad(host, 14)) + " " + said[0] + "\n"
+	}
+	more := ""
+	if failed {
+		more = s.paint(bad, "✗ "+cmp.Or(r.Detail, "failed")) + " "
+	}
+	return s.rule(host, more) + behind + strings.Join(append(said, ""), "\n") + "\n"
+}
+
+// ending is the summary for a person: only the columns that have something.
+func (s *screen) ending(sum *core.Summary) {
+	_, _ = io.WriteString(s.out, s.rest())
+	changed, ran := "CHANGED", "RAN"
+	if sum.Check {
+		changed, ran = "WOULD CHANGE", "WOULD RUN"
+	}
+	columns := []struct {
+		name  string
+		style lipgloss.Style
+		of    func(core.HostSummary) int
+	}{
+		{"OK", good, func(h core.HostSummary) int { return h.OK }},
+		{changed, notice, func(h core.HostSummary) int { return h.Changed }},
+		{ran, info, func(h core.HostSummary) int { return h.Ran }},
+		{"SKIPPED", faint, func(h core.HostSummary) int { return h.Skipped }},
+	}
+	total := make([]int, len(columns))
+	head := []string{"HOST", "RESULT"}
+	for i, c := range columns {
+		for _, h := range sum.Hosts {
+			total[i] += c.of(h)
+		}
+		if total[i] > 0 {
+			head = append(head, c.name)
+		}
+	}
+	if len(sum.Hosts) == 1 {
+		s.only(sum, sum.Hosts[0])
+		return
+	}
+	rows := [][]string{append(head, "TIME")}
+	for _, h := range sum.Hosts {
+		row := []string{h.Host, s.paint(good, "✓ ok")}
+		switch {
+		case h.Failed:
+			row[1] = s.paint(bad, "✗ failed")
+		case h.NotRun:
+			row[1] = s.paint(faint, "· not run")
+		}
+		for i, c := range columns {
+			switch n := c.of(h); {
+			case total[i] == 0:
+			case n == 0:
+				row = append(row, s.paint(faint, "·"))
+			default:
+				row = append(row, s.paint(c.style, fmt.Sprint(n)))
+			}
+		}
+		rows = append(rows, append(row, s.paint(faint, tookIn(h))))
+	}
+	if s.steps == 1 { // a block already ends with an empty line
+		fmt.Fprintln(s.out)
+	}
+	showTable(s.file, rows)
+	end := s.paint(good, "✓ ") + count(len(sum.Hosts), "host") + " in " + short(sum.Took)
+	if n := sum.Failed(); n > 0 {
+		end = s.paint(bad, fmt.Sprintf("✗ %d of %s failed", n, count(len(sum.Hosts), "host"))) + notRun(sum) + ", in " + short(sum.Took)
+	}
+	switch {
+	case sum.Check && total[1]+total[2] == 0 && sum.Failed() == 0:
+		end += ". There is nothing to change"
+	case sum.Check:
+		end += ". Nothing was changed: this only looked"
+	case total[1]+total[2] == 0 && sum.Failed() == 0:
+		end += ". Everything was already right"
+	}
+	fmt.Fprintln(s.out, end)
+	for _, h := range sum.Hosts {
+		if h.Failed {
+			fmt.Fprintln(s.out, "  "+s.paint(strong, h.Host)+"  "+tame(firstOf(h.Error)))
+		}
+	}
+}
+
+// only is the ending of a single host, which needs no table.
+func (s *screen) only(sum *core.Summary, h core.HostSummary) {
+	parts := []string{s.paint(good, "✓ ok")}
+	if h.Failed {
+		parts[0] = s.paint(bad, "✗ failed")
+	}
+	would := ""
+	if sum.Check {
+		would = "would be "
+	}
+	for _, x := range []struct {
+		n     int
+		text  string
+		style lipgloss.Style
+	}{{h.Changed, would + "changed", notice}, {h.Ran, would + "run", info}, {h.OK, "already right", good}, {h.Skipped, "skipped", faint}} {
+		if x.n > 0 {
+			parts = append(parts, s.paint(x.style, fmt.Sprintf("%d %s", x.n, x.text)))
+		}
+	}
+	text := "\n" + strings.Join(append(parts, s.paint(faint, short(h.Took))), s.paint(faint, " · "))
+	if sum.Check {
+		text += "\nNothing was changed: this only looked"
+	}
+	fmt.Fprintln(s.out, text)
+}
+
+func firstOf(text string) string { line, _, _ := strings.Cut(text, "\n"); return line }
+
+func (s *screen) summary(sum *core.Summary) {
+	if s.fancy {
+		s.ending(sum)
+		return
+	}
+	changed, ran := "CHANGED", "RAN"
+	if sum.Check {
+		changed, ran = "WOULD CHANGE", "WOULD RUN"
+	}
+	rows := [][]string{{"HOST", "OK", changed, ran, "SKIPPED", "RESULT", "TIME"}}
+	for _, h := range sum.Hosts {
+		result := "ok"
+		switch {
+		case h.Failed:
+			result = "failed"
+		case h.NotRun:
+			result = "not run"
+		}
+		rows = append(rows, []string{h.Host, fmt.Sprint(h.OK), fmt.Sprint(h.Changed), fmt.Sprint(h.Ran), fmt.Sprint(h.Skipped), result, tookIn(h)})
+	}
+	fmt.Fprintln(s.out)
+	showTable(s.file, rows)
+	end := fmt.Sprintf("%s in %s", count(len(sum.Hosts), "host"), short(sum.Took))
+	if n := sum.Failed(); n > 0 {
+		end += ", " + s.paint(bad, fmt.Sprintf("%d failed", n)) + notRun(sum)
+	}
+	if sum.Check {
+		end += ". Nothing was changed"
+	}
+	fmt.Fprintln(s.out, "\n"+end)
+}
+
+func tookIn(h core.HostSummary) string {
+	if h.NotRun {
+		return "-"
+	}
+	return short(h.Took)
+}
+
+// notRun tells the hosts of the batches that did not start.
+func notRun(sum *core.Summary) string {
+	if n := sum.NotRun(); n > 0 {
+		return fmt.Sprintf(", %d not run because of that", n)
+	}
+	return ""
+}
+
+func count(n int, what string) string {
+	if n != 1 {
+		what += "s"
+	}
+	return fmt.Sprintf("%d %s", n, what)
+}
+
+func short(d time.Duration) string {
+	if d < time.Second {
+		return fmt.Sprintf("%dms", d.Milliseconds())
+	}
+	if d < time.Minute {
+		return fmt.Sprintf("%.1fs", d.Seconds())
+	}
+	return d.Round(time.Second).String()
+}

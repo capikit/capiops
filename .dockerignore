@@ -1,0 +1,21 @@
+# Only what the build needs. Nothing of a project may enter: it can have a vault.
+*
+!cmd
+!internal
+!templates
+!docs/docs.go
+!docs/*.md
+!go.mod
+!go.sum
+!Makefile
+!LICENSE
+!NOTICE
+!scripts
+internal/bundle/bin/*
+!internal/bundle/bin/.gitkeep
+internal/ui/dist/*
+!internal/ui/dist/.gitkeep
+**/node_modules
+**/.svelte-kit
+**/.capiops
+**/.env*

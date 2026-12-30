@@ -1,0 +1,421 @@
+// Package core is the one place that runs things on servers. The terminal uses
+// it, and the interface and the API will use the same calls.
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/proto"
+	"github.com/capikit/capiops/internal/remote"
+	"github.com/sourcegraph/jsonrpc2"
+)
+
+const DefaultForks = 50
+
+type Request struct {
+	Task   *project.Task
+	Hosts  []string // instead of the ones the task names
+	Vars   project.Vars
+	Check  bool
+	Trace  bool // tell what is done behind each step
+	Forks  int
+	Secret project.Secrets
+	Remote remote.Options
+
+	// A step that changed something, in a run that stopped before the steps that
+	// wait for it, leaves a debt for the next run. Both can be nil.
+	Debts   func(host string) ([]string, error)
+	OnDebt  func(host string, d proto.Debt)
+	OnFacts func(host string, facts map[string]string) // what was read from it; can be nil
+}
+
+// Event is one thing that happened on one server.
+type Event struct {
+	Host   string        `json:"host"`
+	Result *proto.Result `json:"result,omitempty"` // a step ended
+	Error  string        `json:"error,omitempty"`  // the server could not be used, or the connection broke
+	Trace  []string      `json:"trace,omitempty"`  // what was done behind this step
+	Way    []string      `json:"way,omitempty"`    // how the connection went, in the first event
+}
+
+type HostSummary struct {
+	Host    string        `json:"host"`
+	OK      int           `json:"ok"`
+	Changed int           `json:"changed"`
+	Ran     int           `json:"ran"`
+	Skipped int           `json:"skipped"`
+	Failed  bool          `json:"failed"`
+	NotRun  bool          `json:"not_run,omitempty"` // a host of an earlier batch failed
+	Error   string        `json:"error,omitempty"`
+	Took    time.Duration `json:"took_ns"`
+}
+
+type Summary struct {
+	Task    string        `json:"task"`
+	Check   bool          `json:"check"`
+	Started time.Time     `json:"started"`
+	Took    time.Duration `json:"took_ns"`
+	Hosts   []HostSummary `json:"hosts"`
+}
+
+// NotRun is how many hosts were left as they were, because another one failed.
+func (s *Summary) NotRun() int {
+	n := 0
+	for _, h := range s.Hosts {
+		if h.NotRun {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *Summary) Failed() int {
+	n := 0
+	for _, h := range s.Hosts {
+		if h.Failed {
+			n++
+		}
+	}
+	return n
+}
+
+// Job is a task ready to run: every mistake that can be found without the
+// servers was already looked for.
+type Job struct {
+	Task  string
+	Check bool
+	Hosts []string
+	Steps int // in each server, with the ones inside modules
+
+	forks   int
+	turns   []int // how many hosts in each batch
+	hosts   []*project.Host
+	plans   []*project.Built
+	access  []remote.Options
+	hide    *hidden
+	onDebt  func(host string, d proto.Debt)
+	onFacts func(host string, facts map[string]string)
+	dir     string
+	trace   bool
+
+	mu   sync.Mutex
+	once map[string]*shared
+}
+
+// shared is a step that is done here only once, for all the hosts.
+type shared struct {
+	done  chan struct{}
+	host  string
+	res   proto.Result
+	value *string
+}
+
+func Prepare(p *project.Project, r Request) (*Job, error) {
+	targets := r.Hosts
+	if len(targets) == 0 {
+		targets = r.Task.Hosts
+	}
+	if len(targets) == 0 {
+		return nil, errors.New("the task does not say on which hosts it runs: use `hosts:` or --on")
+	}
+	hosts, err := p.Select(targets)
+	if err != nil {
+		return nil, err
+	}
+	hide := &hidden{}
+	secret := hide.watch(r.Secret)
+	access := make([]remote.Options, len(hosts))
+	plans := make([]*project.Built, len(hosts))
+	for i, h := range hosts {
+		if plans[i], err = p.Build(r.Task, h, r.Vars, secret, r.Check); err != nil {
+			return nil, fmt.Errorf("%s, host %s: %w", r.Task.Name, h.Name, err)
+		}
+		if r.Debts != nil {
+			owed, err := r.Debts(h.Name)
+			if err != nil {
+				return nil, err
+			}
+			plans[i].Remember(owed)
+		}
+	}
+	forks := r.Forks
+	if forks < 1 {
+		forks = DefaultForks
+	}
+	r.Remote.Sudo = r.Remote.Sudo || r.Task.Sudo
+	hide.add(r.Remote.SudoPassword)
+	for i, h := range hosts {
+		if access[i], err = open(h, r.Remote, secret); err != nil {
+			return nil, fmt.Errorf("host %s: %w", h.Name, err)
+		}
+	}
+
+	turns := []int{len(hosts)}
+	if !r.Check { // looking breaks nothing, so it is at all of them
+		if turns, err = r.Task.Turns(len(hosts)); err != nil {
+			return nil, err
+		}
+	}
+	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, dir: p.Dir, trace: r.Trace, once: map[string]*shared{}}
+	for _, h := range hosts {
+		j.Hosts = append(j.Hosts, h.Name)
+	}
+	for _, b := range plans { // the lists of `for` can be different
+		j.Steps = max(j.Steps, count(b.Plan.Steps))
+	}
+	return j, nil
+}
+
+// brief cuts a long command, but not its end, which has the result. It comes
+// after the secrets are hidden: half of a secret would not be found.
+func brief(text string) string {
+	const start, end = 4000, 200
+	if len(text) <= start+end {
+		return text
+	}
+	return strings.ToValidUTF8(text[:start], "") + " … " + strings.ToValidUTF8(text[len(text)-end:], "")
+}
+
+// Traced says whether the events have what is done behind the steps.
+func (j *Job) Traced() bool { return j.trace }
+
+func count(steps []proto.Step) int {
+	n := 0
+	for _, s := range steps {
+		if s.Group != nil {
+			n += count(s.Group)
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
+// Run works on all the servers at the same time. on is never called by two
+// servers at once.
+func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
+	sum := &Summary{Task: j.Task, Check: j.Check, Started: time.Now(), Hosts: make([]HostSummary, len(j.hosts))}
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		slot = make(chan struct{}, j.forks)
+	)
+	hide := j.hide
+	one := func(i int, h *project.Host) {
+		wg.Go(func() {
+			slot <- struct{}{}
+			defer func() { <-slot }()
+			hs := &sum.Hosts[i]
+			hs.Host = h.Name
+			start := time.Now()
+			var behind []string // the connection, until there is a result to go with
+			access := j.access[i]
+			if j.trace {
+				j.plans[i].Plan.Trace = true
+				access.Trace = func(format string, args ...any) { behind = append(behind, hide.in(fmt.Sprintf(format, args...))) }
+			}
+			err := runHost(ctx, h, j.plans[i], access, func(res *proto.Result) {
+				told := res.Trace
+				for i := range told {
+					told[i] = brief(hide.in(told[i]))
+				}
+				way := behind
+				res.Trace, behind = nil, nil
+				res.Name, res.Detail, res.Output = hide.in(res.Name), hide.in(res.Detail), hide.in(res.Output)
+				hs.count(res)
+				mu.Lock()
+				defer mu.Unlock()
+				on(Event{Host: h.Name, Result: res, Trace: told, Way: way})
+			}, func(d proto.Debt) {
+				if j.onDebt != nil {
+					j.onDebt(h.Name, d)
+				}
+			}, func(facts map[string]string) {
+				if j.onFacts != nil {
+					j.onFacts(h.Name, facts)
+				}
+			}, func(ask proto.HereRequest) (proto.Result, *string) {
+				res, value := j.here(ctx, h.Name, j.plans[i], ask)
+				res.More = ask.After > 0 && (ask.Bad || res.Status == proto.Failed)
+				return res, value
+			})
+			hs.Took = time.Since(start)
+			if err != nil {
+				if ctx.Err() != nil {
+					err = errors.New("interrupted")
+				}
+				hs.Failed, hs.Error = true, hide.in(err.Error())
+				mu.Lock()
+				defer mu.Unlock()
+				on(Event{Host: h.Name, Error: hs.Error, Way: behind})
+			}
+		})
+	}
+	next := 0
+	for _, n := range j.turns {
+		stop := sum.Failed() > 0
+		for i := next; i < next+n; i++ {
+			if stop {
+				sum.Hosts[i] = HostSummary{Host: j.hosts[i].Name, NotRun: true}
+				continue
+			}
+			one(i, j.hosts[i])
+		}
+		wg.Wait()
+		next += n
+	}
+	sum.Took = time.Since(sum.Started)
+	return sum
+}
+
+// Access is how to get into one host, with its passwords open.
+func Access(h *project.Host, o remote.Options, secret project.Secrets) (remote.Options, error) {
+	return open(h, o, secret)
+}
+
+// open joins what the run asks with the passwords of the server.
+func open(h *project.Host, o remote.Options, secret project.Secrets) (remote.Options, error) {
+	get := func(ref project.SecretRef, into *string) error {
+		if ref == "" || *into != "" {
+			return nil
+		}
+		v, err := secret(string(ref))
+		*into = v
+		return err
+	}
+	if o.Sudo {
+		if err := get(h.SudoPassword, &o.SudoPassword); err != nil {
+			return o, err
+		}
+	}
+	return o, errors.Join(get(h.Access.Password, &o.Password), get(h.KeyPassword, &o.KeyPassword))
+}
+
+func (h *HostSummary) count(r *proto.Result) {
+	switch r.Status {
+	case proto.OK:
+		h.OK++
+	case proto.Changed:
+		h.Changed++
+	case proto.Ran, proto.Unknown:
+		h.Ran++
+	case proto.Skipped:
+		h.Skipped++
+	case proto.Failed:
+		if !h.Failed { // the first one is the reason
+			h.Failed, h.Error = true, r.Name+": "+r.Detail
+		}
+	}
+}
+
+func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Options, on func(*proto.Result), onDebt func(proto.Debt), onFacts func(map[string]string), here func(proto.HereRequest) (proto.Result, *string)) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c, err := remote.Open(ctx, h, o)
+	if err != nil {
+		return err
+	}
+	// Once it is over, nothing else may be reported.
+	var (
+		mu   sync.Mutex
+		over bool
+	)
+	answer := jsonrpc2.HandlerWithError(func(_ context.Context, _ *jsonrpc2.Conn, r *jsonrpc2.Request) (any, error) {
+		if r.Params == nil {
+			return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeInvalidRequest, Message: "no parameters"}
+		}
+		switch r.Method {
+		case proto.MethodResult:
+			var res proto.Result
+			if err := json.Unmarshal(*r.Params, &res); err != nil {
+				return nil, err
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !over {
+				on(&res)
+			}
+			return nil, nil
+		case proto.MethodDebt:
+			var d proto.Debt
+			if err := json.Unmarshal(*r.Params, &d); err != nil {
+				return nil, err
+			}
+			onDebt(d)
+			return nil, nil
+		case proto.MethodFacts:
+			var facts map[string]string
+			if err := json.Unmarshal(*r.Params, &facts); err != nil {
+				return nil, err
+			}
+			onFacts(facts)
+			return nil, nil
+		case proto.MethodHere:
+			var ask proto.HereRequest
+			if err := json.Unmarshal(*r.Params, &ask); err != nil {
+				return nil, err
+			}
+			res, value := here(ask)
+			mu.Lock()
+			defer mu.Unlock()
+			if !over {
+				on(&res)
+			}
+			// The host gets only what it needs to go on.
+			return proto.HereResult{Status: res.Status, Value: value}, nil
+		case proto.MethodBuild:
+			var want proto.BuildRequest
+			if err := json.Unmarshal(*r.Params, &want); err != nil {
+				return nil, err
+			}
+			st, err := b.Late(want.ID, want.Saved)
+			return st, err
+		case proto.MethodFile:
+			var want proto.FileRequest
+			if err := json.Unmarshal(*r.Params, &want); err != nil {
+				return nil, err
+			}
+			// Only what this plan uses: a server cannot ask for anything else.
+			file, ok := b.Files[want.SHA256]
+			if !ok {
+				return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeInvalidParams, Message: "that file is not part of this plan"}
+			}
+			piece, err := file.Piece(want.From)
+			if err != nil {
+				return nil, err
+			}
+			return piece, nil
+		}
+		return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeMethodNotFound, Message: "unknown " + r.Method}
+	})
+	rpc := jsonrpc2.NewConn(ctx, jsonrpc2.NewPlainObjectStream(stream{c, c.WriteCloser}), answer,
+		jsonrpc2.SetLogger(log.New(io.Discard, "", 0)))
+	err = rpc.Call(ctx, proto.MethodRun, b.Plan, &struct{}{})
+	mu.Lock()
+	over = true
+	mu.Unlock()
+	_ = rpc.Close()
+	if err == nil {
+		return c.Wait()
+	}
+	_ = c.Close()
+	if said := c.Stderr(); said != "" {
+		return fmt.Errorf("the connection dropped: %s", said)
+	}
+	return errors.New("the connection dropped")
+}
+
+type stream struct {
+	io.Reader
+	io.WriteCloser
+}

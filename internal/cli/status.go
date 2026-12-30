@@ -1,0 +1,228 @@
+package cli
+
+import (
+	"cmp"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/vault"
+	"github.com/spf13/cobra"
+)
+
+// versionCmd is the only way to ask, as in capibox and capiflow.
+func versionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use: "version", Short: "Show the version", Args: takes(),
+		Run: func(cmd *cobra.Command, _ []string) { fmt.Fprintln(cmd.OutOrStdout(), "capiops", version) },
+	}
+}
+
+func statusCmd(o *options) *cobra.Command {
+	return &cobra.Command{
+		Use: "status", Short: "Show where everything is, and what is open", Args: takes(),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			at, err := o.login()
+			if err != nil {
+				return err
+			}
+			if at != nil {
+				return o.above(func(ctx context.Context, c *client, _ []string) error {
+					return c.statusThere(ctx, o, os.Stdout)
+				})(cmd, args)
+			}
+			dir, conf, err := homeDirs()
+			if err != nil {
+				return err
+			}
+			if app.IsHome(dir) {
+				return o.above(func(ctx context.Context, c *client, _ []string) error {
+					return c.status(ctx, o, os.Stdout)
+				})(cmd, args)
+			}
+			// Looking does not make anything.
+			st, err := app.StatusOf(dir, conf)
+			if err != nil {
+				return err
+			}
+			out := os.Stdout
+			showPlaces(out, st, "nothing there yet")
+			fmt.Fprintln(out, "\n"+noProject)
+			return nil
+		},
+	}
+}
+
+func (c *client) status(ctx context.Context, o *options, out *os.File) error {
+	var (
+		st  app.Status
+		v   vault.Status
+		all []api.Project
+	)
+	for path, to := range map[string]any{"/status": &st, "/vault": &v, "/projects": &all} {
+		if err := c.home.Do(ctx, http.MethodGet, path, nil, to); err != nil {
+			return err
+		}
+	}
+	showPlaces(out, st, "")
+	line(out, "Vault", vaultState(v), "")
+	conf, err := config.Load(config.Home, c.h.Conf)
+	if err != nil {
+		return err
+	}
+	at, on := serving(ctx, conf.GetString(config.Listen))
+	if on {
+		line(out, "Interface", "open at "+at, "")
+	} else {
+		line(out, "Interface", "closed", "open it with `cops ui`")
+	}
+	if l, err := readLogins(); err == nil && l.find(l.Current) != nil {
+		line(out, "Server", l.Current, "for the commands outside of the directory of a project")
+	}
+	if len(all) == 0 {
+		fmt.Fprintln(out, "\n"+noProject)
+		return nil
+	}
+	// The question of which one is for the commands that need it.
+	now, err := (&options{project: o.project, quiet: true}).choose(c.h)
+	if err != nil && o.project != "" {
+		return err
+	}
+	return c.showProjects(out, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
+}
+
+func (c *client) showProjects(out *os.File, all []api.Project, now, note string) error {
+	var broken []string
+	marked := false
+	rows := [][]string{{"PROJECT", "HOSTS", "TASKS", "DIRECTORY"}}
+	for _, p := range all {
+		name, hosts, tasks, dir := p.Name, fmt.Sprint(p.Hosts), fmt.Sprint(p.Tasks), tilde(p.Dir)
+		if p.Name == now {
+			name, marked = name+" *", true
+		}
+		if p.Error != "" {
+			hosts, tasks = "?", "?"
+			broken = append(broken, p.Name+": "+p.Error)
+		}
+		rows = append(rows, []string{name, hosts, tasks, dir})
+	}
+	fmt.Fprintln(out)
+	showTable(out, rows)
+	for _, b := range broken {
+		fmt.Fprintln(out, "\n"+b)
+	}
+	if marked {
+		fmt.Fprintln(out, "\n"+note)
+	}
+	return nil
+}
+
+// statusThere has only what this person can see there.
+func (c *client) statusThere(ctx context.Context, o *options, out *os.File) error {
+	var (
+		h  api.Health
+		me app.Who
+		v  vault.Status
+	)
+	for path, to := range map[string]any{"/health": &h, "/auth/me": &me, "/vault": &v} {
+		if err := c.home.Do(ctx, http.MethodGet, path, nil, to); err != nil {
+			return err
+		}
+	}
+	all, err := c.projects(ctx)
+	if err != nil {
+		return err
+	}
+	line(out, "Server", c.at.Name, c.at.Server)
+	line(out, "Version", h.Version, "here, "+version)
+	line(out, "You are", whoIs(me), "")
+	line(out, "Vault", vaultState(v), "")
+	var st app.Status
+	if err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st); err == nil && st.SSHKey != "" {
+		line(out, "SSH key", st.SSHKey, "")
+	}
+	now := cmp.Or(o.project, c.at.Project)
+	return c.showProjects(out, all, now, "* is the one that the commands are about. For another one: cops use NAME")
+}
+
+func vaultState(v vault.Status) string {
+	switch {
+	case v.Open:
+		return "open"
+	case v.Exists:
+		return "closed"
+	}
+	return "not created yet"
+}
+
+func showPlaces(out *os.File, st app.Status, data string) {
+	settings := ""
+	if !st.Written {
+		settings = "no file yet: all are the defaults"
+	}
+	line(out, "Version", version, "")
+	line(out, "Program", tilde(st.Program), "")
+	line(out, "Data", tilde(st.Data), data)
+	line(out, "Settings", tilde(st.Settings), settings)
+}
+
+func line(out *os.File, name, value, note string) {
+	if note != "" {
+		note = " (" + note + ")"
+	}
+	fmt.Fprintf(out, "%-10s%s%s\n", name, value, note)
+}
+
+// tilde writes the home folder of the person as ~.
+func tilde(path string) string {
+	user, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	if rest, ok := strings.CutPrefix(path, filepath.Clean(user)+"/"); ok && user != "/" {
+		return "~/" + rest
+	}
+	return path
+}
+
+// serving says whether capiops answers where the settings say, and its
+// address.
+func serving(ctx context.Context, listen string) (string, bool) {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "", false
+	}
+	scheme, ip := "http", net.ParseIP(host)
+	switch {
+	case host == "" || host == "localhost" || ip.IsUnspecified():
+		host = "127.0.0.1"
+	case !ip.IsLoopback():
+		scheme = "https"
+	}
+	at := scheme + "://" + net.JoinHostPort(host, port)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, at+"/api/v1/health", nil)
+	if err != nil {
+		return at, false
+	}
+	// Its certificate is its own, and nothing secret is sent.
+	res, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}).Do(r) //nolint:gosec
+	if err != nil {
+		return at, false
+	}
+	defer res.Body.Close()
+	var h api.Health
+	return at, json.NewDecoder(io.LimitReader(res.Body, 1<<10)).Decode(&h) == nil && h.Name == "capiops"
+}

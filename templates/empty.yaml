@@ -1,0 +1,7 @@
+- name: empty
+  description: What this task does
+  hosts: all
+  sudo: false
+  steps:
+    - name: how long it is on
+      run: uptime

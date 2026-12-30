@@ -1,0 +1,62 @@
+- name: docker
+  description: Installs Docker and Docker Compose, from the repository of Docker
+  # hosts: web                 # where it runs. Without it, say it with --on
+  sudo: true
+  vars:
+    user: ""                   # who can use it without sudo. It is as strong as being root
+  steps:
+    # Debian and Ubuntu
+    - name: certificates
+      package:
+        name: ca-certificates
+        state: installed
+      if: command -v apt-get
+
+    - name: codename
+      run:
+        script: . /etc/os-release; echo "$VERSION_CODENAME"
+        read_only: true
+      if: command -v apt-get
+      save_as: codename
+
+    - name: key of the repository
+      http:
+        url: https://download.docker.com/linux/${{ host.os }}/gpg
+        download_to: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+      if: command -v apt-get
+
+    - name: repository
+      file:
+        path: /etc/apt/sources.list.d/docker.list
+        content: |
+          deb [arch=${{ host.arch }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${{ host.os }} ${{ saved.codename }} stable
+        state: present
+      if: command -v apt-get
+
+    - name: update the list of packages
+      run: apt-get update -q
+      if_changed: repository
+
+    # Rocky, AlmaLinux, CentOS and Red Hat
+    - name: repository for dnf
+      http:
+        url: https://download.docker.com/linux/centos/docker-ce.repo
+        download_to: /etc/yum.repos.d/docker-ce.repo
+        mode: "0644"
+      if: command -v dnf
+
+    - name: install Docker
+      package:
+        name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+        state: installed
+
+    - name: start Docker
+      service:
+        name: docker
+        state: running
+        at_boot: true
+
+    - name: who can use it
+      run: usermod -aG docker "${{ user }}"
+      if: test -n "${{ user }}" && ! id -nG "${{ user }}" | grep -qw docker

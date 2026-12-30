@@ -1,0 +1,37 @@
+# Run it with your public key:
+#   cops run user --var key="$(cat ~/.ssh/id_ed25519.pub)"
+- name: user
+  description: Creates a person that signs in with an SSH key
+  # hosts: web                 # where it runs. Without it, say it with --on
+  sudo: true
+  vars:
+    person: deploy
+    key:                       # the PUBLIC key, or the name of a file in files/
+    admin: "no"                # yes: can use sudo, without a password
+  steps:
+    - name: create the user
+      user:
+        name: ${{ person }}
+        state: present
+        ssh_keys: ${{ key }}
+
+    - name: install sudo
+      package:
+        name: sudo
+        state: installed
+      if: test "${{ admin }}" = yes
+
+    - name: let it use sudo
+      file:
+        path: /etc/sudoers.d/90-${{ person }}
+        content: |
+          ${{ person }} ALL=(ALL) NOPASSWD: ALL
+        mode: "0440"
+        state: present
+      if: test "${{ admin }}" = yes
+
+    - name: no sudo
+      file:
+        path: /etc/sudoers.d/90-${{ person }}
+        state: absent
+      if: test "${{ admin }}" != yes

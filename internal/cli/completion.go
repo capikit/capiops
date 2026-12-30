@@ -1,0 +1,244 @@
+package cli
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/store"
+	"github.com/spf13/cobra"
+)
+
+const (
+	noFiles = cobra.ShellCompDirectiveNoFileComp
+	noSpace = cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
+)
+
+func completionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use: "completion [bash|zsh|fish]", Short: "Turn on Tab: it completes commands, hosts, tasks and secrets",
+		Long: `Print the script that lets Tab complete the commands and the names of your project.
+
+In zsh, put this at the end of ~/.zshrc:
+
+  source <(cops completion zsh)
+
+In bash, put this at the end of ~/.bashrc (needs the package bash-completion):
+
+  source <(cops completion bash)
+
+In fish, run this once:
+
+  cops completion fish > ~/.config/fish/completions/cops.fish
+
+Then open a new terminal.`,
+		Args:      takes("[bash|zsh|fish]"),
+		ValidArgs: []string{"bash", "zsh", "fish"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return cmd.Help()
+			}
+			out, root := cmd.OutOrStdout(), cmd.Root()
+			switch args[0] {
+			case "bash":
+				return root.GenBashCompletionV2(out, true)
+			case "zsh":
+				return root.GenZshCompletion(out)
+			case "fish":
+				return root.GenFishCompletion(out, true)
+			}
+			return fmt.Errorf("unknown shell %q: use bash, zsh or fish", args[0])
+		},
+	}
+}
+
+func (o *options) hostNames() complete {
+	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		all, _ := c.hosts(ctx)
+		for _, h := range all {
+			out = append(out, item(h.Name, address(h)))
+		}
+		return out
+	}))
+}
+
+func (o *options) moduleNames() complete {
+	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		all, _ := c.modules(ctx)
+		for _, m := range all {
+			out = append(out, item(m.Name, m.Help))
+		}
+		return out
+	}))
+}
+
+type complete = func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective)
+
+// names asks the API of the project. Without a project, or with a broken file,
+// Tab just has nothing to offer.
+func (o *options) names(ask func(ctx context.Context, c *client, args []string, typed string) []string) complete {
+	return o.offer(o.inside, ask)
+}
+
+// common is the same for what is of all projects.
+func (o *options) common(ask func(ctx context.Context, c *client, args []string, typed string) []string) complete {
+	return o.offer(o.outside, ask)
+}
+
+func (o *options) offer(open func(action) func(*cobra.Command, []string) error, ask func(ctx context.Context, c *client, args []string, typed string) []string) complete {
+	return func(cmd *cobra.Command, args []string, typed string) (out []string, _ cobra.ShellCompDirective) {
+		defer func(q bool) { o.quiet = q }(o.quiet)
+		o.quiet = true
+		_ = open(func(ctx context.Context, c *client, args []string) error {
+			ctx, cancel := context.WithTimeout(ctx, 3*time.Second) // of the network
+			defer cancel()
+			out = ask(ctx, c, args, typed)
+			return nil
+		})(cmd, args)
+		return out, noFiles
+	}
+}
+
+// first is for commands that take a name only as their first argument.
+func first(f complete) complete {
+	return func(cmd *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, noFiles
+		}
+		return f(cmd, args, typed)
+	}
+}
+
+func item(name, about string) string {
+	about, _, _ = strings.Cut(about, "\n")
+	return cobra.CompletionWithDesc(name, about)
+}
+
+func (o *options) taskNames() complete {
+	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		var tasks []api.Task
+		_ = c.Do(ctx, http.MethodGet, "/tasks", nil, &tasks)
+		for _, t := range tasks {
+			if t.Name == "" {
+				continue
+			}
+			out = append(out, item(t.Name, cmp.Or(t.Description, strings.Join(t.Hosts, ", "))))
+		}
+		return out
+	}))
+}
+
+// targets completes a list with commas: "web1,we" offers "web1,web2".
+func (o *options) targets() complete {
+	list := o.names(func(ctx context.Context, c *client, _ []string, typed string) (out []string) {
+		var hosts []project.Host
+		_ = c.Do(ctx, http.MethodGet, "/hosts", nil, &hosts)
+		if len(hosts) == 0 {
+			return nil
+		}
+		before := typed[:strings.LastIndex(typed, ",")+1]
+		used := strings.Split(before, ",")
+		add := func(name, about string) {
+			if !slices.Contains(used, name) {
+				out = append(out, item(before+name, about))
+			}
+		}
+		if before == "" {
+			add("all", "every host")
+		}
+		groups := map[string]int{}
+		for _, h := range hosts {
+			for _, g := range h.Groups {
+				groups[g]++
+			}
+		}
+		for g, n := range groups {
+			add(g, fmt.Sprintf("group of %d", n))
+		}
+		for _, h := range hosts {
+			add(h.Name, h.Address)
+		}
+		return out
+	})
+	return func(cmd *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		out, _ := list(cmd, args, typed)
+		return out, noFiles
+	}
+}
+
+// taskVars offers the variables of the task that was already typed.
+func (o *options) taskVars() complete {
+	list := o.names(func(ctx context.Context, c *client, args []string, _ string) (out []string) {
+		var tasks []api.Task
+		_ = c.Do(ctx, http.MethodGet, "/tasks", nil, &tasks)
+		for _, t := range tasks {
+			if len(args) > 0 && t.Name == args[0] {
+				for name, value := range t.Vars {
+					about := "now: " + value
+					if slices.Contains(t.Needs, name) {
+						about = "required"
+					}
+					out = append(out, item(name+"=", about))
+				}
+			}
+		}
+		return out
+	})
+	return func(cmd *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		out, _ := list(cmd, args, typed)
+		return out, noSpace
+	}
+}
+
+func (o *options) secretNames() complete {
+	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		var secrets []store.Secret
+		_ = c.Do(ctx, http.MethodGet, "/secrets", nil, &secrets)
+		for _, s := range secrets {
+			out = append(out, s.Name)
+		}
+		return out
+	}))
+}
+
+func (o *options) runNumbers(running bool) complete {
+	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		var runs []store.Run
+		_ = c.Do(ctx, http.MethodGet, "/runs", nil, &runs)
+		for _, r := range runs {
+			if !running || r.Summary == nil && r.State != store.Lost {
+				out = append(out, item(fmt.Sprint(r.ID), r.Task+", "+r.Started.Local().Format("2006-01-02 15:04")))
+			}
+		}
+		return out
+	}))
+}
+
+var addresses = []string{item("0.0.0.0:7070", "also on the local network"), item("127.0.0.1:7070", "only on this computer")}
+
+// settingNames completes the name, and then the value.
+func (o *options) settingNames(values bool) complete {
+	return o.offer(o.anywhere, func(ctx context.Context, c *client, args []string, _ string) (out []string) {
+		all, _ := c.settings(ctx)
+		for _, s := range all {
+			switch {
+			case len(args) == 0:
+				out = append(out, item(s.Name, s.Help))
+			case !values || len(args) > 1 || s.Name != args[0]:
+			case s.Name == "listen":
+				out = addresses
+			case s.Values != nil:
+				out = s.Values
+			case s.Value != "":
+				out = append(out, item(s.Value, "current value"))
+			}
+		}
+		return out
+	})
+}

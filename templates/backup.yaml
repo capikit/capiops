@@ -1,0 +1,67 @@
+# The copies stay on the same host: they help with a mistake, not with a lost
+# disk. Take them to another place too.
+- name: backup
+  description: Keeps a compressed copy of some directories, every night
+  # hosts: web                 # where it runs. Without it, say it with --on
+  sudo: true
+  vars:
+    label: files               # starts the name of each copy
+    directories: /etc /home    # with a space between them
+    to: /var/backups/capiops
+    keep_days: 14
+    schedule: "0 3 * * *"      # every day at 3:00
+  steps:
+    - name: directory of the copies
+      directory:
+        path: ${{ to }}
+        state: present
+        mode: "0700"
+
+    - name: program that copies
+      file:
+        path: /usr/local/sbin/backup-${{ label }}
+        content: |
+          #!/bin/sh
+          # Made by capiops.
+          set -eu
+          umask 077
+          file="${{ to }}/${{ label }}-$(date +%Y-%m-%d-%H%M%S).tar.gz"
+          trap 'rm -f "$file.part"' EXIT
+          # 1 only means that some file changed while it was read.
+          tar --exclude="${{ to }}" -czf "$file.part" ${{ directories }} || [ $? -eq 1 ]
+          gzip -t "$file.part"
+          mv "$file.part" "$file"
+          find "${{ to }}" -name "${{ label }}-*.tar.gz" -mtime +${{ keep_days }} -delete
+          echo "$file"
+        mode: "0700"
+        state: present
+
+    - name: install cron
+      package:
+        name: cron
+        state: installed
+      if: command -v apt-get
+
+    - name: install cron, with dnf
+      package:
+        name: cronie
+        state: installed
+      if: command -v dnf
+
+    - name: start cron, with dnf
+      service:
+        name: crond
+        state: running
+        at_boot: true
+      if: command -v dnf
+
+    - name: every night
+      cron:
+        name: backup-${{ label }}
+        schedule: ${{ schedule }}
+        run: /usr/local/sbin/backup-${{ label }}
+        state: present
+
+    - name: first copy          # to know now that it works
+      run: /usr/local/sbin/backup-${{ label }}
+      if: test -z "$(find ${{ to }} -name '${{ label }}-*.tar.gz')"

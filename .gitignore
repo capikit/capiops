@@ -1,0 +1,7 @@
+/dist/
+/internal/bundle/bin/*
+!/internal/bundle/bin/.gitkeep
+.capiops/
+/internal/ui/dist/*
+!/internal/ui/dist/.gitkeep
+.env

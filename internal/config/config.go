@@ -1,0 +1,545 @@
+// Package config is config.yaml: read by Viper, together with the environment,
+// and changed one value at a time without touching the rest of the file.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/capikit/capiops/internal/files"
+	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
+)
+
+const File = "config.yaml"
+
+const (
+	// Agents is the most that an AI agent can do in a server.
+	Agents = "agents"
+	Forks  = "forks"
+	// KeepHelper leaves the helper in the hosts for the next execution.
+	KeepHelper = "keep_helper"
+	KeepRuns   = "keep_runs"
+	LintIgnore = "lint_ignore"
+	Listen     = "listen"
+	LogLevel   = "log_level"
+	SSHConfig  = "ssh_config"
+	SSHSeconds = "ssh_seconds"
+	TaskDirs   = "task_dirs"
+
+	VaultMinutes = "vault_minutes"
+)
+
+// The rules of `cops lint` about how a task is written. The other mistakes
+// have no name, because they would stop an execution.
+const (
+	RulePipe       = "pipe"
+	RuleScript     = "script"
+	RuleSecretFile = "secret-file"
+	RuleUnused     = "unused"
+	RuleWritable   = "writable"
+)
+
+var Rules = []string{RulePipe, RuleScript, RuleSecretFile, RuleUnused, RuleWritable}
+
+// Scope is which config.yaml: the one of a project, or the one of all of them.
+type Scope string
+
+const (
+	Project Scope = "project"
+	Home    Scope = "home"
+)
+
+type option struct {
+	scope      Scope
+	name, help string
+	value      any
+	check      func(string) error
+}
+
+// Off is for no agent at all.
+const Off = "off"
+
+var levels = []string{"admin", "operator", "viewer", Off}
+
+var options = []option{
+	{Home, Agents, "In a server, the most that an AI agent can do through /api/v1/mcp: admin, operator or viewer. It never does more than the person who let it in. With off, none comes in", "admin", agents},
+	{Project, Forks, "How many hosts at the same time", 50, positive},
+	{Project, KeepHelper, "The helper, a program of capiops, stays in a temporary directory of each host, so only the first execution sends it. With false, it is deleted at the end", true, boolean},
+	{Project, KeepRuns, "How many executions stay in the history", 200, positive},
+	{Project, LintIgnore, "What `cops lint` does not say in this project, separated by commas: " + strings.Join(Rules, ", "), []string{}, rule},
+	{Home, Listen, "Where the web interface opens: 127.0.0.1:7070 is only this computer, 0.0.0.0:7070 is also the network", "127.0.0.1:7070", address},
+	{Home, LogLevel, "How much the web interface tells in its terminal, or a server in its log: debug, info, warn or error. With debug, also each request", "info", level},
+	{Project, SSHConfig, "Another file instead of ~/.ssh/config", "", nil},
+	{Project, SSHSeconds, "How many seconds the connection to a host stays open for the next command, since its last use. 0 always closes it", 60, seconds},
+	{Project, TaskDirs, "More directories with tasks, besides `tasks/`, separated by commas: ~/shared/tasks, /srv/tasks", []string{}, nil},
+	{Home, VaultMinutes, "How many minutes the terminal remembers the open vault, since its last use. 0 always asks for the master password", 15, minutes},
+}
+
+// of are the options of a file.
+func of(s Scope) (out []option) {
+	for _, o := range options {
+		if o.scope == s {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// Setting is one option with the value that is worth now.
+type Setting struct {
+	Scope   Scope  `json:"scope"`
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Default string `json:"default"`
+	Help    string `json:"help"`
+	// Values are the only ones that it takes, when they are few.
+	Values []string `json:"values,omitempty"`
+	// Env is the variable that wins over the file, when there is one.
+	Env string `json:"env,omitempty"`
+}
+
+// Load joins, from the strongest: environment (CAPIOPS_FORKS), the file and
+// the defaults. The options of a command come before all of them.
+func Load(s Scope, dir string) (*viper.Viper, error) {
+	text, err := os.ReadFile(filepath.Join(dir, File))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := Check(s, text); err != nil {
+		return nil, err
+	}
+	v := viper.New()
+	v.SetEnvPrefix("CAPIOPS")
+	v.AutomaticEnv()
+	for _, o := range of(s) {
+		v.SetDefault(o.name, o.value)
+	}
+	v.SetConfigType("yaml")
+	if err := v.ReadConfig(bytes.NewReader(text)); err != nil {
+		return nil, fmt.Errorf("%s: %w", File, err)
+	}
+	for _, o := range of(s) {
+		if name := o.env(); name != "" && o.check != nil {
+			if err := o.check(v.GetString(o.name)); err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+		}
+	}
+	return v, nil
+}
+
+func (o option) env() string {
+	name := "CAPIOPS_" + strings.ToUpper(o.name)
+	if os.Getenv(name) == "" {
+		return ""
+	}
+	return name
+}
+
+// Options are the known ones, with their defaults as values.
+func Options(s Scope) []Setting {
+	out := make([]Setting, 0, len(options))
+	for _, o := range of(s) {
+		out = append(out, Setting{Scope: o.scope, Name: o.name, Value: shown(o.value), Default: shown(o.value), Help: o.help, Values: o.values()})
+	}
+	return out
+}
+
+func Settings(s Scope, dir string) ([]Setting, error) {
+	v, err := Load(s, dir)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Setting, 0, len(options))
+	for _, o := range of(s) {
+		out = append(out, Setting{Scope: o.scope, Name: o.name, Value: shown(v.Get(o.name)), Default: shown(o.value), Help: o.help, Values: o.values(), Env: o.env()})
+	}
+	return out, nil
+}
+
+// Template is a file with every option at its default, all of them as comments.
+func Template(s Scope) string {
+	var b strings.Builder
+	b.WriteString("## Settings of capiops. Remove the \"# \" of a line to change it, or use `cops config edit`\n## or the web interface. What is open uses the new value right away.\n")
+	for _, o := range of(s) {
+		fmt.Fprintf(&b, "\n## %s\n# %s: %s\n", o.help, o.name, scalar(o.value))
+	}
+	return b.String()
+}
+
+// Check refuses a file with something that is not known or not valid.
+func Check(s Scope, text []byte) error {
+	_, err := read(s, text)
+	return err
+}
+
+func read(s Scope, text []byte) (*yaml.Node, error) {
+	bad := func(line int, format string, args ...any) error {
+		return fmt.Errorf("%s: line %d: %w", File, line, fmt.Errorf(format, args...))
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(text, &doc); err != nil {
+		return nil, fmt.Errorf("%s: invalid YAML: %w", File, err)
+	}
+	if doc.Kind == 0 || doc.Content[0].Tag == "!!null" {
+		return nil, nil // empty, or only comments
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil, bad(root.Line, "each line is written as `name: value`")
+	}
+	seen := map[string]bool{}
+	for i := 0; i < len(root.Content); i += 2 {
+		k, v := root.Content[i], root.Content[i+1]
+		o, err := find(s, k.Value)
+		if err != nil {
+			return nil, bad(k.Line, "%w", err)
+		}
+		if seen[o.name] {
+			return nil, bad(k.Line, "%s appears twice", o.name)
+		}
+		seen[o.name] = true
+		if o.list() {
+			if !isList(v) {
+				return nil, bad(v.Line, "%s is a list, like [one, two]", o.name)
+			}
+			for _, x := range v.Content {
+				if o.check == nil {
+					break
+				}
+				if err := o.check(x.Value); err != nil {
+					return nil, bad(x.Line, "%s: %w", o.name, err)
+				}
+			}
+			continue
+		}
+		if v.Kind != yaml.ScalarNode {
+			return nil, bad(v.Line, "%s must be a simple value", o.name)
+		}
+		if o.check != nil {
+			if err := o.check(v.Value); err != nil {
+				return nil, bad(k.Line, "%s: %w", o.name, err)
+			}
+		}
+	}
+	return root, nil
+}
+
+// ScopeOf says which file has an option.
+func ScopeOf(name string) Scope {
+	for _, o := range options {
+		if o.name == name {
+			return o.scope
+		}
+	}
+	return Project
+}
+
+func find(s Scope, name string) (option, error) {
+	i := slices.IndexFunc(options, func(o option) bool { return o.name == name })
+	if i >= 0 && options[i].scope != s {
+		if s == Project {
+			return option{}, fmt.Errorf("%s is for all projects: it goes in another %s, that `cops status` tells, or use `cops config edit %s VALUE`", name, File, name)
+		}
+		return option{}, fmt.Errorf("%s is of each project: it goes in the %s of the project", name, File)
+	}
+	if i < 0 {
+		var names []string
+		for _, o := range of(s) {
+			names = append(names, o.name)
+		}
+		return option{}, fmt.Errorf("unknown option %q (known: %s)", name, strings.Join(names, ", "))
+	}
+	return options[i], nil
+}
+
+// ErrInvalid marks a value or a name that is wrong.
+var ErrInvalid = errors.New("invalid setting")
+
+type invalid struct{ error }
+
+func (invalid) Is(target error) bool { return target == ErrInvalid }
+
+// Set changes one value and keeps everything else as it is written, with the
+// comments. An empty value goes back to the default. The file is read inside
+// the lock, which is in another directory, so two changes at the same time are
+// both kept.
+func Set(s Scope, dir, lock, name, value string) error {
+	o, err := find(s, name)
+	if err != nil {
+		return invalid{err}
+	}
+	if value == "" {
+		value = shown(o.value)
+	}
+	if o.check != nil {
+		if err := o.check(value); err != nil {
+			return invalid{fmt.Errorf("%s: %w", name, err)}
+		}
+	}
+	unlock, err := files.Lock(lock)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	text, err := root.ReadFile(File)
+	if errors.Is(err, fs.ErrNotExist) {
+		text, err = []byte(Template(s)), nil
+	}
+	if err != nil {
+		return err
+	}
+	out, err := change(string(text), o, value)
+	if err != nil {
+		return invalid{err}
+	}
+	return files.Replace(root, File, []byte(out), 0o644)
+}
+
+func change(text string, o option, value string) (string, error) {
+	root, err := read(o.scope, []byte(text))
+	if err != nil {
+		return "", err
+	}
+	written := scalar(value)
+	if _, number := o.value.(int); number {
+		written = strings.TrimSpace(value)
+	}
+	if o.list() {
+		written = flow(split(value))
+		value = shown(split(value))
+	}
+	line := o.name + ": " + written
+	out := strings.TrimRight(text, "\n") + "\n" + line + "\n"
+	// In the place of the comment of the template, when it is still there.
+	if at := regexp.MustCompile(`(?m)^# ?` + o.name + `:.*$`).FindStringIndex(text); at != nil {
+		out = text[:at[0]] + line + text[at[1]:]
+	}
+	if root != nil {
+		if root.Style&yaml.FlowStyle != 0 {
+			return "", errors.New(File + " is written with { }: put one option per line to change it here")
+		}
+		for i := 0; i < len(root.Content); i += 2 {
+			k, v := root.Content[i], root.Content[i+1]
+			if k.Value != o.name {
+				continue
+			}
+			if v.LineComment != "" {
+				line += " " + v.LineComment
+			}
+			lines := strings.Split(text, "\n")
+			last := v.Line
+			for _, item := range v.Content {
+				if last = max(last, item.Line); item.HeadComment+item.LineComment+item.FootComment != "" {
+					return "", fmt.Errorf("%s has comments inside the list: use `cops config edit`, without a name, to keep them", o.name)
+				}
+			}
+			if v.Kind == yaml.SequenceNode && v.Style&yaml.FlowStyle != 0 && last != k.Line {
+				return "", fmt.Errorf("%s is written in more than one line: change it with `cops config edit`, without a name", o.name)
+			}
+			lines = slices.Replace(lines, k.Line-1, max(last, k.Line), line)
+			out = strings.Join(lines, "\n")
+		}
+	}
+	// Read again: a value written in some rare way is refused, never damaged.
+	again, err := read(o.scope, []byte(out))
+	if err != nil {
+		return "", err
+	}
+	for i := 0; again != nil && i < len(again.Content); i += 2 {
+		if again.Content[i].Value == o.name && valueOf(again.Content[i+1]) == strings.TrimSpace(value) {
+			return strings.TrimLeft(out, "\n"), nil
+		}
+	}
+	return "", fmt.Errorf("could not change %s in %s: edit the file", o.name, File)
+}
+
+func (o option) list() bool {
+	_, ok := o.value.([]string)
+	return ok
+}
+
+// isList accepts one alone too.
+func isList(n *yaml.Node) bool {
+	return n.Kind == yaml.ScalarNode || n.Kind == yaml.SequenceNode &&
+		!slices.ContainsFunc(n.Content, func(i *yaml.Node) bool { return i.Kind != yaml.ScalarNode || i.Value == "" })
+}
+
+func items(n *yaml.Node) []string {
+	if n.Kind == yaml.ScalarNode {
+		return split(n.Value)
+	}
+	out := []string{}
+	for _, i := range n.Content {
+		out = append(out, i.Value)
+	}
+	return out
+}
+
+func valueOf(n *yaml.Node) string {
+	if n.Kind == yaml.SequenceNode {
+		return shown(items(n))
+	}
+	return n.Value
+}
+
+// split reads a list as it is typed: with commas.
+func split(s string) []string {
+	out := []string{}
+	for _, one := range strings.Split(s, ",") {
+		if one = strings.TrimSpace(one); one != "" {
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+func flow(all []string) string {
+	n := yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, one := range all {
+		n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: one})
+	}
+	return scalar(&n)
+}
+
+// shown is a value as it is shown and typed.
+func shown(v any) string {
+	switch v := v.(type) {
+	case []string:
+		return strings.Join(v, ", ")
+	case []any:
+		all := make([]string, 0, len(v))
+		for _, one := range v {
+			all = append(all, fmt.Sprint(one))
+		}
+		return strings.Join(all, ", ")
+	case nil:
+		return ""
+	}
+	return fmt.Sprint(v)
+}
+
+// List is the value of an option that is a list.
+func List(v *viper.Viper, name string) []string {
+	if many, ok := v.Get(name).([]any); ok {
+		out := make([]string, 0, len(many))
+		for _, one := range many {
+			out = append(out, fmt.Sprint(one))
+		}
+		return out
+	}
+	return split(shown(v.Get(name)))
+}
+
+// ListIn is the same, in a text that may not be saved yet.
+func ListIn(written []byte, name string) []string {
+	root, err := read(Project, written)
+	for i := 0; err == nil && root != nil && i < len(root.Content); i += 2 {
+		if root.Content[i].Value == name {
+			return items(root.Content[i+1])
+		}
+	}
+	return nil
+}
+
+func scalar(v any) string {
+	b, err := yaml.Marshal(v)
+	if err != nil {
+		return `""`
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func positive(s string) error {
+	if n, err := strconv.Atoi(strings.TrimSpace(s)); err != nil || n < 1 {
+		return errors.New("must be a number greater than zero")
+	}
+	return nil
+}
+
+func seconds(s string) error {
+	if n, err := strconv.Atoi(strings.TrimSpace(s)); err != nil || n < 0 || n > 3600 {
+		return errors.New("must be a number of seconds, up to 3600 (an hour)")
+	}
+	return nil
+}
+
+// boolean takes only these two: the "yes" of YAML would be read as false.
+func boolean(s string) error {
+	if s != "true" && s != "false" {
+		return errors.New("must be true or false")
+	}
+	return nil
+}
+
+func minutes(s string) error {
+	if n, err := strconv.Atoi(strings.TrimSpace(s)); err != nil || n < 0 || n > 7*24*60 {
+		return errors.New("must be a number of minutes, up to 10080 (a week)")
+	}
+	return nil
+}
+
+// Levels are the ones of log_level.
+var Levels = []string{"debug", "info", "warn", "error"}
+
+func (o option) values() []string {
+	switch o.name {
+	case Agents:
+		return levels
+	case LogLevel:
+		return Levels
+	case KeepHelper:
+		return []string{"true", "false"}
+	}
+	return nil
+}
+
+// rule takes one, or some with commas.
+func rule(s string) error {
+	for _, name := range strings.Split(s, ",") {
+		if name = strings.TrimSpace(name); name != "" && !slices.Contains(Rules, name) {
+			return fmt.Errorf("%q is not a rule. There is: %s", name, strings.Join(Rules, ", "))
+		}
+	}
+	return nil
+}
+
+func agents(s string) error {
+	if !slices.Contains(levels, s) {
+		return errors.New("must be " + strings.Join(levels, ", "))
+	}
+	return nil
+}
+
+func level(s string) error {
+	if !slices.Contains(Levels, s) {
+		return errors.New("must be " + strings.Join(Levels, ", "))
+	}
+	return nil
+}
+
+func address(s string) error {
+	host, port, err := net.SplitHostPort(s)
+	if err == nil {
+		_, err = strconv.ParseUint(port, 10, 16)
+	}
+	if err != nil || host != "" && host != "localhost" && net.ParseIP(host) == nil {
+		return errors.New("write IP:port, like 127.0.0.1:7070 or 0.0.0.0:7070")
+	}
+	return nil
+}

@@ -1,0 +1,146 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/store"
+)
+
+// Role is how much somebody can do. There are only three because whoever runs
+// a free command, or writes a task, can already do anything on the hosts.
+type Role string
+
+const (
+	Viewer   Role = "viewer"
+	Operator Role = "operator"
+	Admin    Role = "admin"
+)
+
+var Roles = []Role{Viewer, Operator, Admin}
+
+// Includes says whether this role can do what another one can. One that does
+// not exist can do nothing.
+func (r Role) Includes(other Role) bool {
+	mine, asked := slices.Index(Roles, r), slices.Index(Roles, other)
+	return asked >= 0 && mine >= asked
+}
+
+// Who asks for something. The zero value can do nothing.
+type Who struct {
+	Name   string         `json:"name"` // of a user. The owner has no name
+	Owner  bool           `json:"owner"`
+	Access []store.Access `json:"access"`
+	// ReadOnly is of the key: it changes nothing, whatever the role is.
+	ReadOnly bool `json:"read_only"`
+	// Agent is of a key that opens only the MCP.
+	Agent bool `json:"-"`
+	// Most is the role that they do not go over, whatever theirs is.
+	Most Role `json:"-"`
+}
+
+// Owner is who has the directory of the projects and the SSH keys: the terminal,
+// and who has the link of the owner.
+var Owner = Who{Owner: true, Access: []store.Access{}}
+
+// In is what they can do in a project. What was said of it is worth more than
+// what was said of all.
+func (w Who) In(project string) Caller {
+	c := Caller{Name: w.Name, ReadOnly: w.ReadOnly}
+	if w.Owner {
+		c.Role = Admin
+		return c.upTo(w.Most)
+	}
+	for _, name := range []string{project, All} {
+		for _, a := range w.Access {
+			if a.Project == name && c.Role == "" {
+				c.Role, c.On = Role(a.Role), a.On
+			}
+		}
+	}
+	return c.upTo(w.Most)
+}
+
+// upTo leaves the caller with at most this role.
+func (c Caller) upTo(most Role) Caller {
+	if most == "" || most.Includes(c.Role) || c.Role == "" {
+		return c
+	}
+	if c.Role == Admin { // of whom nobody says where
+		c.On = []string{"all"}
+	}
+	c.Role = most
+	return c
+}
+
+// Everywhere is what they can do with what is of all projects.
+func (w Who) Everywhere() Caller { return w.In(All) }
+
+// Caller is who asks for something in a project.
+type Caller struct {
+	Name     string
+	Role     Role // empty is no access
+	On       []string
+	ReadOnly bool
+}
+
+// ErrDenied is for what the role does not reach.
+var ErrDenied = errors.New("not allowed")
+
+func denied(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrDenied, fmt.Sprintf(format, args...))
+}
+
+// may says whether the caller can run this. An operator runs what an admin
+// wrote, as it was written, and only where it was allowed.
+func (c Caller) may(p *project.Project, t *project.Task, r RunRequest) error {
+	if c.Role.Includes(Admin) {
+		return nil
+	}
+	if !c.Role.Includes(Operator) {
+		return denied("a %s cannot run anything", c.Role)
+	}
+	switch {
+	case r.Command != "":
+		return denied("an operator runs only the tasks of the project")
+	case r.SSHConfig != "":
+		return denied("only an admin chooses the ssh_config")
+	case (r.Sudo || r.SudoPassword != "") && !t.Sudo:
+		return denied("the task %q does not run as root", t.Name)
+	}
+	for name, value := range r.Vars {
+		if !slices.Contains(t.Needs(), name) {
+			return denied("an operator gives only the variables without a value, and %s has one, or is not of the task", name)
+		}
+		if strings.Contains(value, "${{") {
+			return denied("the value of %s cannot have ${{ }}", name)
+		}
+	}
+	targets := r.Hosts
+	if len(targets) == 0 {
+		targets = t.Hosts
+	}
+	if len(targets) == 0 {
+		return nil // Prepare says what is missing
+	}
+	asked, err := p.Select(targets)
+	if err != nil {
+		return Invalid(err)
+	}
+	if len(c.On) == 0 {
+		return denied("no host was given to %s", c.Name)
+	}
+	mine, err := p.Select(c.On)
+	if err != nil {
+		return denied("the hosts of %s have to be reviewed: %v", c.Name, err)
+	}
+	for _, h := range asked {
+		if !slices.ContainsFunc(mine, func(m *project.Host) bool { return m.Name == h.Name }) {
+			return denied("%s cannot run on %s", c.Name, h.Name)
+		}
+	}
+	return nil
+}

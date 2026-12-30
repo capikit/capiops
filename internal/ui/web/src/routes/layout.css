@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/* The same graphite and caramel as capivaraflow. To change the colours of the
+   whole interface, change only this block and the next one. */
+:root {
+	color-scheme: light;
+	--background: #ffffff;
+	--foreground: #17181c;
+	--card: #ffffff;
+	--popover: #ffffff;
+	--primary: #ef8336;
+	--primary-foreground: #1f1206;
+	--secondary: #f1f2f4;
+	--muted: #f4f5f7;
+	--muted-foreground: #5b606b;
+	--accent: #eef0f3;
+	--destructive: #c4342a;
+	--border: #e6e8ec;
+	--input: #d6d9df;
+	--ring: #e07524;
+	--changed: #b4530f;
+	--success: #2f8a4c;
+	--rail: #e9ebef;
+	--hole: #ffffff;
+	--done: #8b919d;
+	--todo: #e3e5e9;
+	--warning: #8f5c10;
+	--radius: 0.5rem;
+}
+.dark {
+	color-scheme: dark;
+	--background: #17181c;
+	--foreground: #eceef2;
+	--card: #1c1d22;
+	--popover: #202127;
+	--primary: #f08a3c;
+	--secondary: #24252c;
+	--muted: #202127;
+	--muted-foreground: #a0a4af;
+	--accent: #2a2c33;
+	--destructive: #f0645a;
+	--border: #2a2c33;
+	--input: #35373f;
+	--ring: #f08a3c;
+	--changed: #f08a3c;
+	--success: #5cbf7a;
+	--rail: #212329;
+	--hole: #101114;
+	--done: #757a87;
+	--todo: #2a2c33;
+	--warning: #e9a23b;
+}
+
+@theme inline {
+	--font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-changed: var(--changed);
+	--color-success: var(--success);
+	--color-done: var(--done);
+	--color-todo: var(--todo);
+	--color-warning: var(--warning);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 2px);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply min-h-dvh bg-background text-foreground antialiased;
+		overflow-x: clip;
+	}
+	/* Code is shown as it is written: != and not a drawing of it. */
+	pre,
+	code,
+	.font-mono,
+	.cm-editor {
+		font-variant-ligatures: none;
+	}
+	/* A finger needs 44px, and iOS zooms into fields with smaller text. */
+	@media (pointer: coarse) {
+		input,
+		textarea,
+		.cm-content {
+			font-size: 16px !important;
+		}
+		[data-slot='button'],
+		[data-slot='input'] {
+			min-height: 44px;
+			min-width: 44px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
+}
+
+/* The rail of a rack: the holes where each machine is screwed. */
+@utility rail {
+	background-color: var(--rail);
+	background-image: radial-gradient(circle, var(--hole) 2.5px, transparent 3px);
+	background-size: 100% 22px;
+	background-position: center 0;
+}

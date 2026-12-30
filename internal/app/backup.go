@@ -1,0 +1,291 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/capikit/capiops/internal/backup"
+	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/files"
+	"github.com/capikit/capiops/internal/store"
+	"github.com/capikit/capiops/internal/vault"
+)
+
+// Backup is a file with all projects, or with one. Close deletes it.
+type Backup struct {
+	*os.File
+	Name string // the one to save it with
+	Size int64
+	dir  string
+}
+
+func (b *Backup) Close() error { return errors.Join(b.File.Close(), os.RemoveAll(b.dir)) }
+
+// BackupName is what a backup is called when nobody says it.
+func BackupName(project string) string {
+	if project != "" {
+		project = "-" + project
+	}
+	return "capiops" + project + "-" + time.Now().Format("2006-01-02-1504") + backup.Ext
+}
+
+// Backup makes one, of a project or, without its name, of all of them. It reads
+// it until the end before giving it: one that does not open is only found out on
+// the day it is needed.
+func (h *Home) Backup(ctx context.Context, password, only string) (b *Backup, err error) {
+	if password, err = h.Vault.Password(ctx, password); err != nil {
+		return nil, err
+	}
+	names, err := h.Projects()
+	if err != nil {
+		return nil, err
+	}
+	if only != "" {
+		if !has(names, only) {
+			return nil, fmt.Errorf("the project %q: %w", only, store.ErrNotFound)
+		}
+		names = []string{only}
+	}
+	dir, err := os.MkdirTemp(filepath.Join(h.Dir, files.Private), backup.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	b = &Backup{Name: BackupName(only), dir: dir}
+	if b.File, err = os.OpenFile(filepath.Join(dir, "file"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600); err != nil {
+		return nil, errors.Join(err, os.RemoveAll(dir))
+	}
+	if err := h.fill(ctx, b, password, only, names); err != nil {
+		return nil, errors.Join(err, b.Close())
+	}
+	return b, nil
+}
+
+func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names []string) error {
+	in := backup.Content{Trees: map[string]string{}, Databases: map[string]string{}}
+	if only == "" {
+		// Any of the two can be a link, and what it leads to is what goes.
+		dir, err := filepath.EvalSymlinks(h.Dir)
+		if err != nil {
+			return err
+		}
+		in.Trees[""] = dir
+		conf, err := filepath.EvalSymlinks(filepath.Join(h.Conf, config.File))
+		if err == nil {
+			in.Trees[config.File] = conf
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	home := filepath.Join(b.dir, files.HomeDatabase)
+	in.Databases[path.Join(files.Private, files.HomeDatabase)] = home
+	for i, name := range names {
+		a, err := h.Project(name)
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(b.dir, fmt.Sprintf("%d.db", i))
+		if err := a.Store.Copy(ctx, to); err != nil {
+			return err
+		}
+		in.Trees[path.Join(projects, name)] = a.Dir
+		in.Databases[path.Join(projects, name, files.Private, files.Database)] = to
+	}
+	if only == "" {
+		if err := h.Store.Copy(ctx, home); err != nil {
+			return err
+		}
+		if err := h.closed(ctx, home, password); err != nil {
+			return err
+		}
+	} else if err := h.alone(ctx, home, in.Databases[path.Join(projects, only, files.Private, files.Database)], password); err != nil {
+		return err
+	}
+	err := backup.Write(ctx, b, in, password)
+	if err == nil {
+		b.Size, err = b.Seek(0, io.SeekCurrent)
+	}
+	if err == nil {
+		_, err = b.Seek(0, io.SeekStart)
+	}
+	if err == nil {
+		err = backup.Check(b, password)
+	}
+	if err == nil {
+		_, err = b.Seek(0, io.SeekStart)
+	}
+	return err
+}
+
+// closed makes the password of the backup open the vault in it. The key of a
+// server stays there.
+func (h *Home) closed(ctx context.Context, home, password string) (err error) {
+	to, err := store.OpenHome(home)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, to.Close()) }()
+	return h.Vault.CloseFor(ctx, to, password)
+}
+
+// alone makes a home for one project, that has nothing of the others: no user,
+// and another key for the vault.
+func (h *Home) alone(ctx context.Context, home, db, password string) (err error) {
+	to, err := store.OpenHome(home)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, to.Close()) }()
+	mine, err := h.Vault.With(ctx, password)
+	if errors.Is(err, vault.ErrNoVault) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	other, err := vault.CreateWith(ctx, to, password)
+	if err != nil {
+		return err
+	}
+	return move(ctx, db, mine, other)
+}
+
+// move gives a project, by its database, to another vault.
+func move(ctx context.Context, db string, from, to *vault.Vault) error {
+	s, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	return errors.Join(from.Of(s).MoveTo(ctx, to), s.Close())
+}
+
+// Restored says what came from a backup.
+type Restored struct {
+	Projects []string `json:"projects"`
+	// Whole is when the home was new, so the users, the keys and the master
+	// password came too.
+	Whole bool `json:"whole"`
+}
+
+// Restore brings the projects of a backup, or only one of them. It never writes
+// over a project: when one of them exists, nothing is changed.
+func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) (out Restored, err error) {
+	dir, err := os.MkdirTemp(filepath.Join(h.Dir, files.Private), backup.Prefix)
+	if err != nil {
+		return out, err
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	if err := backup.Extract(r, password, dir); err != nil {
+		return out, Invalid(err)
+	}
+	from, err := store.OpenHome(filepath.Join(dir, files.Private, files.HomeDatabase))
+	if err != nil {
+		return out, Invalid(err)
+	}
+	defer func() { err = errors.Join(err, from.Close()) }()
+	theirHome := &Home{Dir: dir}
+	all, err := theirHome.Projects()
+	if err != nil {
+		return out, err
+	}
+	// A link would be to something of the other computer.
+	all = slices.DeleteFunc(all, func(name string) bool {
+		info, err := os.Lstat(theirHome.at(name))
+		return err != nil || !info.IsDir()
+	})
+	if only != "" {
+		if !has(all, only) {
+			return out, Invalid(fmt.Errorf("the backup has no project %q. It has: %s", only, strings.Join(all, ", ")))
+		}
+		all = []string{only}
+	}
+	if out.Projects = all; only == "" {
+		if out.Whole, err = h.fresh(ctx); err != nil {
+			return out, err
+		}
+	}
+	taken := slices.DeleteFunc(slices.Clone(all), func(name string) bool {
+		_, err := os.Lstat(h.at(name))
+		return errors.Is(err, os.ErrNotExist)
+	})
+	if len(taken) > 0 {
+		return out, fmt.Errorf("%w: %s. A backup never replaces one: rename its directory first, or say which project to bring", ErrProjectTaken, strings.Join(taken, ", "))
+	}
+
+	theirs, err := vault.OpenWith(ctx, from, password)
+	switch {
+	case errors.Is(err, vault.ErrNoVault): // so the projects have no secrets
+	case err != nil:
+		return out, Invalid(fmt.Errorf("the vault of the backup: %w", err))
+	case !out.Whole:
+		for _, name := range all {
+			if err := move(ctx, filepath.Join(theirHome.at(name), files.Private, files.Database), theirs, h.Vault); err != nil {
+				return out, err
+			}
+		}
+	}
+	if err := h.place(theirHome, all); err != nil {
+		return out, err
+	}
+	if !out.Whole {
+		return out, nil
+	}
+	if err := h.Store.Adopt(ctx, from); err != nil {
+		return out, err
+	}
+	conf := filepath.Join(h.Conf, config.File)
+	if _, err := os.Stat(conf); errors.Is(err, os.ErrNotExist) {
+		// Written again, because the settings can be on another disk.
+		text, err := readIn(dir, config.File)
+		if err == nil {
+			err = write(conf, string(text))
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return out, err
+		}
+	}
+	for _, name := range []string{files.Private + "/ca.pem", files.Private + "/known_hosts"} {
+		if _, err := os.Stat(filepath.Join(h.Dir, name)); errors.Is(err, os.ErrNotExist) {
+			if err := os.Rename(filepath.Join(dir, name), filepath.Join(h.Dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return out, err
+			}
+		}
+	}
+	if !theirs.IsOpen() {
+		return out, nil
+	}
+	return out, h.Vault.Open(ctx, password)
+}
+
+// readIn does not follow a link to outside of dir.
+func readIn(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(name)
+}
+
+// place moves the projects to the home: all of them, or none.
+func (h *Home) place(from *Home, all []string) error {
+	if err := os.MkdirAll(filepath.Join(h.Dir, projects), 0o700); err != nil {
+		return err
+	}
+	for i, name := range all {
+		if err := os.Rename(from.at(name), h.at(name)); err != nil {
+			for _, back := range all[:i] {
+				err = errors.Join(err, os.Rename(h.at(back), from.at(back)))
+			}
+			return err
+		}
+	}
+	return nil
+}

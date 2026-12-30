@@ -1,0 +1,22 @@
+# A capiops server, kept by Docker. How to use it: docs/docker.md
+services:
+  capiops:
+    image: ghcr.io/capikit/capiops:latest
+    container_name: capiops
+    restart: unless-stopped
+    # The hosts are reached as from this computer.
+    network_mode: host
+    # Nothing here needs more than a normal program has.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      CAPIOPS_LISTEN: ${CAPIOPS_LISTEN:?put CAPIOPS_LISTEN=ADDRESS:7070 in the file .env, with an address of a private network}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${CAPIOPS_DIR:-capiops}:/data
+
+volumes:
+  capiops:
+    name: capiops

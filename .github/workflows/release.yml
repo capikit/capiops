@@ -1,0 +1,58 @@
+# Publishes a GitHub release when main receives a new version: the file VERSION
+# says which (1.2.3, or 1.2.3-rc.1 for a trial). The merge that raises VERSION is
+# the release. Without that file, or with a version that is already published,
+# nothing happens. The tests ran in the pull request.
+#
+# It stays a pre-release until its owner has built the same files and signed them
+# (make sign-release): deploy/install.sh takes only signed ones.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "VERSION has \"$v\", which is not a version such as 1.2.3" >&2
+            exit 1
+          fi
+          echo "TAG=v$v" >> "$GITHUB_ENV"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already published."; else echo "NEW=true" >> "$GITHUB_ENV"; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: env.NEW == 'true'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.NEW == 'true'
+        with:
+          bun-version: "1.5"
+      - name: Build
+        if: env.NEW == 'true'
+        run: |
+          make release VERSION="$TAG"
+          test "$(dist/release/capiops_linux_amd64 version)" = "capiops $TAG"
+      - name: Collect the licences of what is inside
+        if: env.NEW == 'true'
+        run: go run ./scripts/licenses > dist/release/THIRD_PARTY_NOTICES.txt
+      - name: Publish
+        if: env.NEW == 'true'
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG" --prerelease \
+            dist/release/capiops_* dist/release/SHA256SUMS dist/release/THIRD_PARTY_NOTICES.txt

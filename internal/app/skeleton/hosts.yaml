@@ -1,0 +1,29 @@
+## Your hosts. Remove the "# " at the start of the lines that you want to use.
+## Every option: docs/hosts.md, in the capiops repository.
+
+## You choose the name (web1).
+# hosts:
+#   web1:
+#     address: 192.0.2.10
+#     user: root
+#     port: 22
+#     key: ~/.ssh/id_ed25519
+#     groups: [web]
+#
+## A name on its own uses what is already in your ~/.ssh/config.
+#   vps:
+
+## What is the same for a whole group.
+# groups:
+#   web:
+#     vars:
+#       port: 80
+
+## What is the same for every host.
+# defaults:
+#   user: admin
+#   sudo_password: ${{ vault.sudo_password }}
+
+## Variables of every host, to use in the tasks as ${{ domain }}.
+# vars:
+#   domain: example.com

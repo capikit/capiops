@@ -1,0 +1,27 @@
+- name: updates
+  description: Updates the packages and says if a reboot is needed
+  # hosts: web                 # where it runs. Without it, say it with --on
+  sudo: true
+  steps:
+    - name: apt
+      run: |
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -q
+        apt-get upgrade -y -q -o Dpkg::Options::=--force-confold
+      if: command -v apt-get
+
+    - name: dnf
+      run: dnf upgrade -y
+      if: command -v dnf
+
+    - name: reboot
+      run:
+        script: |
+          if [ -e /var/run/reboot-required ]; then
+            echo "${{ host.name }} needs a reboot"
+          elif command -v needs-restarting >/dev/null && ! needs-restarting -r >/dev/null; then
+            echo "${{ host.name }} needs a reboot"
+          else
+            echo "no reboot is needed"
+          fi
+        read_only: true

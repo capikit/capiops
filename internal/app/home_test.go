@@ -1,0 +1,178 @@
+package app
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/capikit/capiops/internal/backup"
+	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/files"
+	"github.com/capikit/capiops/internal/project"
+)
+
+func newHome(t *testing.T) (h *Home, user string) {
+	t.Helper()
+	user = t.TempDir()
+	t.Setenv("HOME", user)
+	h, err := OpenHome(filepath.Join(user, ".local/share/capiops"), filepath.Join(user, ".config/capiops"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = h.Close() })
+	return h, user
+}
+
+func save(t *testing.T, path, text string) {
+	t.Helper()
+	if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(text), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A person chooses where a project is, and what was there stays.
+func TestCreateInAnotherPlace(t *testing.T) {
+	h, user := newHome(t)
+	mine := filepath.Join(user, "work", "mine")
+	save(t, filepath.Join(mine, "README.md"), "hello")
+	if err := h.Create("mine", "~/work/mine"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := h.Project("mine")
+	if err != nil || a.Dir != mine {
+		t.Fatal(a, err)
+	}
+	for _, f := range []string{"README.md", project.HostsFile, config.File, "tasks", files.Private + "/" + files.Database} {
+		if _, err := os.Stat(filepath.Join(mine, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	// One that came from somewhere else is not touched.
+	git := filepath.Join(user, "git")
+	save(t, filepath.Join(git, project.HostsFile), "hosts: {a: }")
+	if err := h.Create("git", git); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ := os.ReadDir(git); len(all) != 1 {
+		t.Errorf("something was written: %v", all)
+	}
+
+	open, link, strange := filepath.Join(user, "open"), filepath.Join(user, "link"), filepath.Join(user, "strange")
+	save(t, filepath.Join(strange, config.File), "theme: dark")
+	if err := errors.Join(os.Mkdir(open, 0o755), os.Chmod(open, 0o777), os.Symlink(user, link)); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{
+		"work":                           "whole path",
+		"/":                              "much more than a project",
+		user:                             "much more than a project",
+		"~/":                             "much more than a project",
+		filepath.Dir(user):               "much more than a project",
+		link:                             "much more than a project",
+		h.Dir:                            "",
+		h.Dir + "/projects/x":            "keeps its data",
+		link + "/.local/share/capiops/a": "keeps its data",
+		mine:                             `already the project "mine"`,
+		open:                             "chmod o-w",
+		strange:                          "not of a project",
+		git + "/" + project.HostsFile:    "not a directory",
+	} {
+		var invalid InvalidError
+		if err := h.Create("new", dir); !errors.As(err, &invalid) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", dir, err)
+		}
+	}
+	other := filepath.Join(user, "other")
+	if err := h.Create("mine", other); !errors.Is(err, ErrProjectTaken) {
+		t.Error(err)
+	}
+	if _, err := os.Stat(other); err == nil {
+		t.Error("a directory was left behind")
+	}
+	if all, err := h.Projects(); err != nil || strings.Join(all, " ") != "git mine" {
+		t.Error(all, err)
+	}
+}
+
+// One that was moved away is still in the list, and says it.
+func TestProjectThatIsGone(t *testing.T) {
+	h, user := newHome(t)
+	mine := filepath.Join(user, "mine")
+	if err := errors.Join(h.Create("mine", mine), os.Rename(mine, mine+"2")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.Project("mine")
+	if all, _ := h.Projects(); len(all) != 1 || err == nil || !strings.Contains(err.Error(), "delete the link "+h.at("mine")) {
+		t.Error(all, err)
+	}
+	// Another project does not take its name, and what it had.
+	save(t, filepath.Join(user, "new", project.HostsFile), "")
+	if err := h.Create("mine", filepath.Join(user, "new")); !errors.Is(err, ErrProjectTaken) {
+		t.Error(err)
+	}
+	// A backup without it would be a surprise on the day that it is needed.
+	if _, err := h.Backup(t.Context(), "a long password", ""); err == nil {
+		t.Error("a backup without a project")
+	}
+}
+
+// What is in another place, and the settings, go in the backup too. They come
+// back to the usual places.
+func TestBackupOfAnotherPlace(t *testing.T) {
+	backup.Cost = 10
+	ctx := t.Context()
+	const password = "a long password"
+	h, user := newHome(t)
+	mine := filepath.Join(user, "mine")
+	if err := errors.Join(h.Create("mine", mine), h.Create("usual", ""), h.Vault.Create(ctx, password), h.SetSetting(config.LogLevel, "warn")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(h.Dir, config.File)); err == nil {
+		t.Error("the settings are with the data")
+	}
+	save(t, filepath.Join(mine, "files", "x"), "of mine")
+	// Some people keep their settings in another place, with a link.
+	conf := filepath.Join(h.Conf, config.File)
+	if err := errors.Join(os.Rename(conf, filepath.Join(user, "dotfile")), os.Symlink(filepath.Join(user, "dotfile"), conf)); err != nil {
+		t.Fatal(err)
+	}
+	a, err := h.Project("mine")
+	if err == nil {
+		err = a.Vault.Set(ctx, "s", "secret")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, only := range []string{"", "mine"} {
+		b, err := h.Backup(ctx, password, only)
+		if err != nil {
+			t.Fatal(err)
+		}
+		to, _ := newHome(t)
+		out, err := to.Restore(ctx, b, password, "")
+		if err != nil || b.Close() != nil {
+			t.Fatal(err)
+		}
+		if want := map[string]int{"": 2, "mine": 1}[only]; len(out.Projects) != want {
+			t.Error(out)
+		}
+		if err := to.Vault.Open(ctx, password); err != nil {
+			t.Fatal(err)
+		}
+		a, err := to.Project("mine")
+		if err != nil || a.Dir != to.at("mine") {
+			t.Fatal(a, err)
+		}
+		if text, err := os.ReadFile(filepath.Join(a.Dir, "files", "x")); string(text) != "of mine" {
+			t.Error(err)
+		}
+		if v, err := a.Vault.Get(ctx, "s"); v != "secret" {
+			t.Error(v, err)
+		}
+		if s, err := to.Settings(); err != nil || only == "" && s[2].Value != "warn" {
+			t.Error(s, err)
+		}
+	}
+}

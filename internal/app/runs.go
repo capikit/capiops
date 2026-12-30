@@ -1,0 +1,281 @@
+package app
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/core"
+	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/proto"
+	"github.com/capikit/capiops/internal/store"
+	"go.yaml.in/yaml/v3"
+)
+
+// RunRequest asks for a task or for one command.
+type RunRequest struct {
+	Task         string            `json:"task,omitempty"`
+	Command      string            `json:"command,omitempty"`
+	Hosts        []string          `json:"hosts,omitempty"`
+	Vars         map[string]string `json:"vars,omitempty"`
+	Check        bool              `json:"check,omitempty"`
+	Trace        bool              `json:"trace,omitempty"` // tell what is done behind each step
+	Sudo         bool              `json:"sudo,omitempty"`
+	SudoPassword string            `json:"sudo_password,omitempty"`
+	Forks        int               `json:"forks,omitempty"`
+	SSHConfig    string            `json:"ssh_config,omitempty"`
+	Agent        bool              `json:"agent,omitempty"` // an AI agent asks, for the history to say so
+	By           Caller            `json:"-"`               // the API says it, and never the request
+}
+
+// Event is what happened, with its place in the run.
+type Event struct {
+	ID int64 `json:"id"`
+	core.Event
+	// NoOutput says that there was an output and it was not kept.
+	NoOutput bool `json:"no_output,omitempty"`
+}
+
+// Plan checks a request without connecting to anything.
+func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
+	p, err := a.Project()
+	if err != nil {
+		return nil, Invalid(err)
+	}
+	conf, err := config.Load(config.Project, a.Dir)
+	if err != nil {
+		return nil, Invalid(err)
+	}
+	var t *project.Task
+	switch {
+	case (r.Task == "") == (r.Command == ""):
+		return nil, Invalid(errors.New("give a task or a command"))
+	case r.Task != "":
+		if t, err = p.Task(r.Task); err != nil {
+			return nil, Invalid(err)
+		}
+	default:
+		t = &project.Task{Name: "exec", Steps: []project.Step{{
+			Module: "run", Line: 1, Args: yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: r.Command},
+		}}}
+	}
+	for k := range r.Vars {
+		if err := project.CheckName(k); err != nil {
+			return nil, Invalid(err)
+		}
+	}
+	if err := r.By.may(p, t, r); err != nil {
+		return nil, err
+	}
+	p.Confined = !r.By.Role.Includes(Admin)
+	with, err := a.sshOptions()
+	if err != nil {
+		return nil, err
+	}
+	with.SSHConfig = cmp.Or(r.SSHConfig, with.SSHConfig)
+	with.Sudo, with.SudoPassword = r.Sudo || r.SudoPassword != "", r.SudoPassword
+	keep := context.WithoutCancel(ctx) // a step can need a secret much later
+	job, err := core.Prepare(p, core.Request{
+		Debts: func(host string) ([]string, error) { return a.Store.Debts(ctx, t.Name, host) },
+		OnDebt: func(host string, d proto.Debt) {
+			complain(a.Store.SetDebt(keep, t.Name, host, d.Name, d.Owed))
+		},
+		OnFacts: func(host string, facts map[string]string) { complain(a.Store.SetFacts(keep, host, facts)) },
+		Task:    t, Hosts: r.Hosts, Vars: r.Vars, Check: r.Check, Trace: r.Trace,
+		Forks:  cmp.Or(r.Forks, conf.GetInt(config.Forks)),
+		Secret: a.secret(keep),
+		Remote: with,
+	})
+	if err != nil {
+		return nil, Invalid(err)
+	}
+	return job, nil
+}
+
+// Start begins a run and returns its number. It goes on after this returns.
+func (a *App) Start(ctx context.Context, r RunRequest) (int64, error) {
+	job, err := a.Plan(ctx, r)
+	if err != nil {
+		return 0, err
+	}
+	sealed, err := a.canSeal(ctx)
+	if err != nil {
+		return 0, err
+	}
+	conf, err := config.Load(config.Project, a.Dir)
+	if err != nil {
+		return 0, Invalid(err)
+	}
+	id, err := a.Store.StartRun(ctx, r.By.Name, r.Agent, job.Task, job.Check, job.Hosts, job.Steps, conf.GetInt(config.KeepRuns))
+	if err != nil {
+		return 0, err
+	}
+	a.home.going.Add(1)
+	a.runs.Go(func() {
+		defer a.home.going.Add(-1)
+		a.run(id, job, sealed)
+	})
+	return id, nil
+}
+
+func (a *App) run(id int64, job *core.Job, sealed bool) {
+	ctx, cancel := context.WithCancel(a.ctx)
+	defer cancel()
+	go func() {
+		beat := time.NewTicker(store.Beat / 8)
+		defer beat.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-beat.C:
+				if stop, err := a.Store.Alive(ctx, id); err == nil && stop {
+					cancel()
+				}
+			}
+		}
+	}()
+
+	// What is saved about a run does not stop with it.
+	keep := context.WithoutCancel(ctx)
+	var mine []int64
+	sum := job.Run(ctx, func(e core.Event) {
+		event, err := a.save(keep, id, e, sealed)
+		complain(err)
+		mine = append(mine, event)
+	})
+	for _, h := range sum.Hosts {
+		if !h.Failed && !h.NotRun && !job.Check {
+			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
+		}
+	}
+	complain(a.Store.EndRun(keep, id, sum))
+	if !sealed || job.Traced() {
+		// Long enough for who is watching to read the end.
+		time.AfterFunc(10*time.Minute, func() {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			for _, e := range mine {
+				delete(a.outputs, e)
+				delete(a.traces, e)
+			}
+		})
+	}
+}
+
+func complain(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warning: could not save the execution:", err)
+	}
+}
+
+func (a *App) save(ctx context.Context, run int64, e core.Event, sealed bool) (int64, error) {
+	var output string
+	out := Event{Event: e}
+	out.Trace, out.Way = nil, nil
+	if e.Result != nil {
+		res := *e.Result
+		output, res.Output = res.Output, ""
+		out.Result, out.NoOutput = &res, output != ""
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		return 0, err
+	}
+	var box []byte
+	if output != "" && sealed {
+		if box, err = a.Vault.Seal(ctx, []byte(output), fmt.Sprintf("output:%d", run)); err != nil {
+			return 0, err
+		}
+	}
+	if (output != "" && !sealed) || e.Trace != nil || e.Way != nil {
+		// Held while saving: a reader may see the event at once.
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	id, err := a.Store.AddEvent(ctx, run, data, box)
+	if err == nil && output != "" && !sealed {
+		a.outputs[id] = output
+	}
+	if err == nil && (e.Trace != nil || e.Way != nil) {
+		a.traces[id] = [2][]string{e.Way, e.Trace}
+	}
+	return id, err
+}
+
+// Events returns what happened after an event, up to a number of them.
+func (a *App) Events(ctx context.Context, run, after int64) ([]Event, error) {
+	rows, err := a.Store.Events(ctx, run, after)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Event, 0, len(rows))
+	for _, row := range rows {
+		var e Event
+		if err := json.Unmarshal(row.Data, &e); err != nil {
+			return nil, err
+		}
+		e.ID = row.ID
+		a.mu.Lock()
+		e.Way, e.Trace = a.traces[e.ID][0], a.traces[e.ID][1]
+		a.mu.Unlock()
+		if e.NoOutput {
+			if text, ok := a.output(ctx, run, row); ok {
+				e.Result.Output, e.NoOutput = text, false
+			}
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+func (a *App) output(ctx context.Context, run int64, row store.Event) (string, bool) {
+	if row.Sealed != nil {
+		b, err := a.Vault.Unseal(ctx, row.Sealed, fmt.Sprintf("output:%d", run))
+		return string(b), err == nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	text, ok := a.outputs[row.ID]
+	return text, ok
+}
+
+// Follow calls on for each event from after on, as they happen, until the run
+// ends. The run can belong to another program.
+func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error) (*store.Run, error) {
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		// The state first: events saved before the end are then all there.
+		run, err := a.Store.Run(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		events, err := a.Events(ctx, id, after)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range events {
+			if err := on(e); err != nil {
+				return nil, err
+			}
+			after = e.ID
+		}
+		if len(events) > 0 {
+			continue
+		}
+		if run.State != store.Running {
+			return run, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-tick.C:
+		}
+	}
+}

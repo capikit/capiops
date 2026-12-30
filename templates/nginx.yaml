@@ -1,0 +1,64 @@
+- name: nginx
+  description: Installs nginx and puts a site on it
+  # hosts: web                 # where it runs. Without it, say it with --on
+  sudo: true
+  vars:
+    domain: localhost          # several, with a space: example.com www.example.com
+    port: 80
+    root: /var/www/site        # the pages of the site
+  steps:
+    - name: install nginx
+      package:
+        name: nginx
+        state: installed
+
+    - name: directory
+      directory:
+        path: ${{ root }}
+        state: present
+
+    - name: first page         # only while the site has none
+      file:
+        path: ${{ root }}/index.html
+        content: |
+          <h1>${{ domain }}</h1>
+        state: present
+      if: test ! -e ${{ root }}/index.html
+
+    - name: permission for SELinux
+      run: restorecon -R ${{ root }}
+      if: command -v restorecon
+      if_changed: directory
+
+    - name: config
+      file:
+        path: /etc/nginx/conf.d/site.conf
+        content: |
+          server {
+              listen ${{ port }};
+              listen [::]:${{ port }};
+              server_name ${{ domain }};
+              root ${{ root }};
+
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+        state: present
+
+    - name: check the config   # with a mistake, it stops here and the site stays up
+      run:
+        script: nginx -t
+        read_only: true
+
+    - name: start nginx
+      service:
+        name: nginx
+        state: running
+        at_boot: true
+
+    - name: reload nginx
+      service:
+        name: nginx
+        state: reloaded
+      if_changed: config
