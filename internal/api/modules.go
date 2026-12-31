@@ -40,6 +40,33 @@ type ModuleUse struct {
 	Disabled bool `json:"disabled"`
 }
 
+// modulesOf are the ones of a project or, without one, what is the same in all.
+func modulesOf(p *project.Project, states map[string]app.ModuleState) []Module {
+	out := []Module{}
+	for _, f := range p.ModuleFields() {
+		dir, own := project.OwnModule(f.Name)
+		m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help, ModuleState: app.ModuleState{Source: app.BuiltIn}}
+		if own {
+			m.ModuleState = states[dir]
+			delete(states, dir)
+		}
+		for _, o := range f.Schema.Fields {
+			m.Options = append(m.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: strings.Contains(o.Help, "Required.")})
+		}
+		out = append(out, m)
+	}
+	for dir, x := range states { // the ones with no files here
+		out = append(out, Module{Name: project.OwnPrefix + dir, Help: x.About, ModuleState: x})
+	}
+	slices.SortStableFunc(out, func(a, b Module) int {
+		if a.BuiltIn != b.BuiltIn {
+			return map[bool]int{true: -1, false: 1}[a.BuiltIn]
+		}
+		return cmp.Compare(a.Name, b.Name)
+	})
+	return out
+}
+
 func (s *server) modules() {
 	on := s.on
 	on("GET "+inProject+"/modules", func(r *http.Request) (any, error) {
@@ -60,29 +87,18 @@ func (s *server) modules() {
 		if err != nil {
 			return nil, err
 		}
-		out := []Module{}
-		for _, f := range p.ModuleFields() {
-			dir, own := project.OwnModule(f.Name)
-			m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help, ModuleState: app.ModuleState{Source: app.BuiltIn}}
-			if own {
-				m.ModuleState = states[dir]
-				delete(states, dir)
+		return modulesOf(p, states), nil
+	})
+	on("GET /modules", func(r *http.Request) (any, error) {
+		var states map[string]app.ModuleState
+		if r.FormValue("available") == "true" {
+			l, err := s.home.Official(r.Context())
+			if err != nil {
+				return nil, err
 			}
-			for _, o := range f.Schema.Fields {
-				m.Options = append(m.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: strings.Contains(o.Help, "Required.")})
-			}
-			out = append(out, m)
+			states = s.home.ToInstall(l)
 		}
-		for dir, x := range states { // the ones with no files here
-			out = append(out, Module{Name: project.OwnPrefix + dir, Help: x.About, ModuleState: x})
-		}
-		slices.SortStableFunc(out, func(a, b Module) int {
-			if a.BuiltIn != b.BuiltIn {
-				return map[bool]int{true: -1, false: 1}[a.BuiltIn]
-			}
-			return cmp.Compare(a.Name, b.Name)
-		})
-		return out, nil
+		return modulesOf(nil, states), nil
 	})
 	bring := func(update bool) func(*http.Request) (any, error) {
 		return func(r *http.Request) (any, error) {

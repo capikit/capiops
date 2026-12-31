@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -159,6 +160,33 @@ func (h *Home) CreateProject(ctx context.Context, name, dir string) error {
 		c.Detail = "in another directory" // which one is only for who looks after this computer
 	}
 	return h.changed(ctx, c)
+}
+
+// DeleteProject takes a project out of the list, and gives the directory where
+// its files still are, if they are. One that capiops keeps itself stays: there is
+// no other copy of it.
+func (h *Home) DeleteProject(ctx context.Context, name string) (dir string, err error) {
+	all, err := h.Projects()
+	if err != nil {
+		return "", err
+	}
+	if !has(all, name) {
+		return "", fmt.Errorf("the project %q: %w", name, store.ErrNotFound)
+	}
+	if _, err := os.Readlink(h.at(name)); err != nil {
+		return "", Invalid(fmt.Errorf("the files, the history and the passwords of %q are only in the data of capiops, so this would delete them for good. If you want that, make a backup and then delete the directory projects/%s there: `cops status` shows where it is", name, name))
+	}
+	dir, _ = h.Where(name) // empty when it is gone
+	if err := os.Remove(h.at(name)); err != nil {
+		return "", err
+	}
+	h.mu.Lock()
+	if a := h.open[name]; a != nil {
+		h.old = append(h.old, a)
+		delete(h.open, name)
+	}
+	h.mu.Unlock()
+	return dir, h.changed(ctx, store.Change{Project: name, Action: "project delete", Target: name})
 }
 
 // CreateVault makes it, with its master password.

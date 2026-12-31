@@ -247,6 +247,14 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		}
 		return File{Text: text}, nil
 	})
+	on("GET /templates", func(*http.Request) (any, error) { return new(project.Project).Templates(), nil })
+	on("GET /templates/{name}", func(r *http.Request) (any, error) {
+		text, err := new(project.Project).FromTemplate(param(r, "name"), "")
+		if err != nil {
+			return nil, app.Invalid(err)
+		}
+		return File{Text: text}, nil
+	})
 	on("GET /projects/{project}/files/*", func(r *http.Request) (any, error) {
 		a := at(r)
 		name := param(r, "*")

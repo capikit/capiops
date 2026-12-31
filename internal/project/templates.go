@@ -61,7 +61,9 @@ func (p *Project) Templates() []Template {
 			out = append(out, t)
 		}
 	}
-	add(os.DirFS(filepath.Join(p.Dir, "templates")), true)
+	if p.Dir != "" {
+		add(os.DirFS(filepath.Join(p.Dir, "templates")), true)
+	}
 	add(templates.Files, false)
 	slices.SortFunc(out, func(a, b Template) int { return strings.Compare(a.Name, b.Name) })
 	return out

@@ -78,7 +78,7 @@ Los comandos son sobre el proyecto en cuya carpeta estás. Entra en ella, o di s
 Estás en un proyecto que capiops no conoce, como uno que vino de Git. Ejecuta `cops init`.
 
 **is not in ... anymore** (ya no está en ...)
-La carpeta de ese proyecto se movió o se borró. Si la moviste, ejecuta `cops init` en su nuevo lugar. Si la borraste, borra también el enlace que dice el mensaje.
+La carpeta de ese proyecto se movió o se borró. Si la moviste, ejecuta `cops init` en su nuevo lugar. Si la borraste, quítalo de la lista: `cops project delete shop`.
 
 **Un comando muestra otros servidores, y no los que esperaba**
 En la carpeta de un proyecto, los comandos son sobre él. Fuera, son sobre el [servidor](server/server.md) en el que entraste. `cops status` dice cuál es ahora.

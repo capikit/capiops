@@ -187,3 +187,32 @@ func use(t *testing.T, home, name string) error {
 	_, err = h.Project(name)
 	return errors.Join(err, h.Close())
 }
+
+// Who deleted the directory by hand has a way to take the name out too.
+func TestProjectDelete(t *testing.T) {
+	t.Setenv(envHome, t.TempDir())
+	t.Chdir(t.TempDir())
+	check := func(line, want string) {
+		t.Helper()
+		out, err := typed(t, "", strings.Fields(line)...)
+		if err != nil {
+			out += err.Error()
+		}
+		if !strings.Contains(out, want) {
+			t.Errorf("%s: %q is not in\n%s", line, want, out)
+		}
+	}
+	check("init shop", "ready")
+	check("init blog", "ready")
+	if err := os.RemoveAll("shop"); err != nil {
+		t.Fatal(err)
+	}
+	check("status", "cops project delete shop")
+	check("project delete shop", "shop is not in the list anymore")
+	check("project remove blog", "To bring it back")
+	check("project list -o json", "[]")
+	check("project delete shop", "not found")
+	if _, err := os.Stat("blog/hosts.yaml"); err != nil {
+		t.Error(err)
+	}
+}

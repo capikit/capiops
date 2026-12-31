@@ -78,7 +78,7 @@ The commands are about the project whose directory you are in. Go into it, or sa
 You are in a project that capiops does not know, like one that came from Git. Run `cops init`.
 
 **is not in ... anymore**
-The directory of that project was moved or deleted. If you moved it, run `cops init` in its new place. If you deleted it, delete also the link that the message says.
+The directory of that project was moved or deleted. If you moved it, run `cops init` in its new place. If you deleted it, take it out of the list: `cops project delete shop`.
 
 **A command shows other hosts than the ones that I expected**
 In the directory of a project, the commands are about it. Outside, they are about the [server](server/server.md) where you signed in. `cops status` says which one it is now.

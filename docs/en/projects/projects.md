@@ -48,7 +48,7 @@ shop/                             a project, where you want
 ```
 
 - **To move a project**, move its directory and run `cops init` in the new place. If the directory has another name now, add `--name` with the one that it had.
-- **To remove one**, delete its directory and its link in `projects/`.
+- **To remove one**, use `cops project delete shop`. It leaves the list, and no file is deleted: delete the directory yourself if you do not want it anymore, before or after. One that was made in the browser without choosing a directory has its files in `projects/`: delete `projects/shop` there.
 - **To keep one in Git**, use `git init` inside of it: `.capiops/` stays outside by itself.
 
 ## The master password

@@ -24,14 +24,19 @@ func moduleCmd(o *options) *cobra.Command {
 		&cobra.Command{
 			Use: "show NAME", Short: "Show the options of a module", Args: takes("NAME"),
 			ValidArgsFunction: first(o.moduleNames(false, func(api.Module) bool { return true })),
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-				all, _, err := c.Modules(ctx, false)
+			RunE: o.perhaps(func(ctx context.Context, c *client, args []string) error {
+				all, _, err := c.near().Modules(ctx, false)
 				if err != nil {
 					return err
 				}
 				m, err := api.FindModule(all, args[0])
 				if err != nil {
-					return err
+					// An official one that is not here is only in the list of GitHub.
+					more, _, _ := c.near().Modules(ctx, true)
+					var found error
+					if m, found = api.FindModule(more, project.OwnPrefix+strings.TrimPrefix(args[0], project.OwnPrefix)); found != nil || !m.Available {
+						return err
+					}
 				}
 				if o.data() {
 					return o.write(m)
@@ -47,6 +52,9 @@ func moduleCmd(o *options) *cobra.Command {
 						rows = append(rows, []string{x.Name, x.Help})
 					}
 					showTable(os.Stdout, o.pretty(), rows)
+				}
+				if m.Available {
+					fmt.Printf("\nTo use it, in the directory of a project: `cops module install %s`. Then this shows its options.\n", ownName(m))
 				}
 				return nil
 			}),
@@ -64,8 +72,8 @@ func moduleListCmd(o *options) *cobra.Command {
 	c := &cobra.Command{
 		Use: "list", Aliases: []string{"ls"}, Short: "List the modules: built in, official and your own", Args: takes(),
 		Long: "List the modules: the ones that are built in, the ones of this project and the official ones that you\ncan install. To see the last ones it asks GitHub; without internet, it shows the others and says so.",
-		RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
-			all, unseen, err := c.Modules(ctx, !installed)
+		RunE: o.perhaps(func(ctx context.Context, c *client, _ []string) error {
+			all, unseen, err := c.near().Modules(ctx, !installed)
 			if err != nil {
 				return err
 			}
@@ -87,6 +95,9 @@ func moduleListCmd(o *options) *cobra.Command {
 			}
 			if unseen != nil {
 				fmt.Fprintf(os.Stderr, "\nThe official modules that you can install are not here: %v\n", unseen)
+			}
+			if c.Client == nil && o.pretty() && !available {
+				fmt.Println("\nThis is not the directory of a project. In one, its own modules are here too.")
 			}
 			return err
 		}),
@@ -398,8 +409,8 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 // moduleNames offers the ones that make sense. The ones of the project go
 // without module. where a built-in one could not be meant.
 func (o *options) moduleNames(available bool, which func(api.Module) bool) complete {
-	return o.names(func(ctx context.Context, c *client, args []string, _ string) (out []string) {
-		all, _, _ := c.Modules(ctx, available)
+	return o.offer(o.anywhere, func(ctx context.Context, c *client, args []string, _ string) (out []string) {
+		all, _, _ := c.near().Modules(ctx, available)
 		clear := !slices.ContainsFunc(all, func(m api.Module) bool { return m.BuiltIn && which(m) })
 		for _, m := range all {
 			name := m.Name

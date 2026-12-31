@@ -48,7 +48,7 @@ shop/                             a project, where you want
 ```
 
 - **Para mover un proyecto**, mueve su carpeta y ejecuta `cops init` en el lugar nuevo. Si la carpeta ahora tiene otro nombre, añade `--name` con el que tenía.
-- **Para quitar uno**, borra su carpeta y su enlace en `projects/`.
+- **Para quitar uno**, usa `cops project delete shop`. Sale de la lista, y no se borra ningún archivo: borra tú la carpeta si ya no la quieres, antes o después. Uno que se creó en el navegador sin elegir carpeta tiene sus archivos en `projects/`: borra `projects/shop` allí.
 - **Para tener uno en Git**, usa `git init` dentro de él: `.capiops/` queda fuera por sí solo.
 
 ## La contraseña maestra

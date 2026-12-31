@@ -48,7 +48,7 @@ shop/                             a project, where you want
 ```
 
 - **Para mudar um projeto de lugar**, mova a pasta dele e rode `cops init` no lugar novo. Se a pasta agora tem outro nome, use `--name` com o que ela tinha.
-- **Para remover um**, apague a pasta dele e o link dele em `projects/`.
+- **Para tirar um**, use `cops project delete shop`. Ele sai da lista, e nenhum arquivo é apagado: apague você a pasta se não a quer mais, antes ou depois. Um que foi criado no navegador sem escolher a pasta tem os arquivos em `projects/`: apague `projects/shop` lá.
 - **Para guardar um no Git**, use `git init` dentro dele: `.capiops/` já fica de fora sozinha.
 
 ## A senha mestra

@@ -99,6 +99,21 @@ func (a *App) ModuleStates(p *project.Project, l *official.List) (map[string]Mod
 	return out, nil
 }
 
+// ToInstall are the official ones, for who is not in a project.
+func (h *Home) ToInstall(l official.List) map[string]ModuleState {
+	out := map[string]ModuleState{}
+	for _, m := range l.Modules {
+		if latest, some := m.Latest(); some {
+			s := ModuleState{Source: Official, Version: latest.Version.Version, Available: true, About: m.Description}
+			if err := latest.Fits(h.Version); err != nil {
+				s.Problem = err.Error()
+			}
+			out[m.Name] = s
+		}
+	}
+	return out
+}
+
 func sourceOf(one project.Installed) string {
 	switch {
 	case one.Official:
