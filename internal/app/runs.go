@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/capikit/capiops/internal/config"
@@ -24,6 +25,7 @@ type RunRequest struct {
 	Task         string            `json:"task,omitempty"`
 	Command      string            `json:"command,omitempty"`
 	Hosts        []string          `json:"hosts,omitempty"`
+	Failed       bool              `json:"failed,omitempty"` // only where the task failed the last time
 	Vars         map[string]string `json:"vars,omitempty"`
 	Check        bool              `json:"check,omitempty"`
 	Trace        bool              `json:"trace,omitempty"` // tell what is done behind each step
@@ -57,6 +59,48 @@ type Began struct {
 	at time.Time
 }
 
+// ErrNothing is for a task that did not fail the last time.
+var ErrNothing = errors.New("nothing to repeat")
+
+// lastFailed are the hosts where a task failed the last time, and the ones that
+// it did not reach because of that. It never gives an empty list without an
+// error: that would be all the hosts of the task.
+func (a *App) lastFailed(ctx context.Context, p *project.Project, r RunRequest) ([]string, error) {
+	switch {
+	case r.Task == "":
+		return nil, Invalid(errors.New("only a task can be repeated where it failed, and not a command"))
+	case len(r.Hosts) > 0:
+		return nil, Invalid(errors.New("give the hosts, or ask for the ones that failed, but not both"))
+	}
+	last, err := a.Store.LastRun(ctx, r.Task)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, Invalid(fmt.Errorf("the history has no execution of %s that has ended, so there is nothing to repeat", r.Task))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if last.Summary == nil {
+		return nil, Invalid(fmt.Errorf("execution %d, the last one of %s, stopped without notice, so nobody knows where it failed. Say where to run it with --on", last.ID, r.Task))
+	}
+	var hosts, gone []string
+	for _, h := range last.Summary.Hosts {
+		if !h.Failed && !h.NotRun {
+			continue
+		}
+		hosts = append(hosts, h.Host)
+		if p.Hosts[h.Host] == nil { // the name can be of a group now
+			gone = append(gone, h.Host)
+		}
+	}
+	if len(gone) > 0 {
+		return nil, Invalid(fmt.Errorf("execution %d of %s has to be repeated on %s, which is not a host of %s anymore. Say where to run it with --on", last.ID, r.Task, strings.Join(gone, ", "), project.HostsFile))
+	}
+	if len(hosts) == 0 {
+		return nil, fmt.Errorf("%w: execution %d, the last one of %s, ended well on all its hosts", ErrNothing, last.ID, r.Task)
+	}
+	return hosts, nil
+}
+
 // Plan checks a request without connecting to anything.
 func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
 	p, err := a.Project()
@@ -83,6 +127,11 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
 	for k := range r.Vars {
 		if err := project.CheckName(k); err != nil {
 			return nil, Invalid(err)
+		}
+	}
+	if r.Failed {
+		if r.Hosts, err = a.lastFailed(ctx, p, r); err != nil {
+			return nil, err
 		}
 	}
 	if err := r.By.may(p, t, r); err != nil {

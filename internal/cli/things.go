@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -286,13 +287,16 @@ func executionCmd(o *options) *cobra.Command {
 			return err
 		}),
 	}
+	list := &cobra.Command{
+		Use: "list [TASK]", Aliases: []string{"ls"}, Short: "List the last executions, of all tasks or of one", Args: takes("[TASK]"),
+		Example:           "  cops execution list\n  cops execution list site --failed",
+		ValidArgsFunction: o.taskNames(),
+		RunE:              o.with(o.listExecutions),
+	}
+	list.Flags().BoolVar(&o.failed, "failed", false, "only the ones that failed on some host, or stopped without notice")
 	show.Flags().CountVarP(&o.verbose, "verbose", "v", "show the output of every step")
 	return thing("execution", "What has run, or is running", []string{"history", "watch", "stop"},
-		&cobra.Command{
-			Use: "list", Aliases: []string{"ls"}, Short: "List the last executions", Args: takes(),
-			RunE: o.with(o.listExecutions),
-		},
-		show,
+		list, show,
 		&cobra.Command{
 			Use: "stop NUMBER", Short: "Stop an execution",
 			Args: func(cmd *cobra.Command, args []string) error {
@@ -359,9 +363,21 @@ func (c *client) execution(ctx context.Context, number string) (run store.Run, e
 	return run, err
 }
 
-func (o *options) listExecutions(ctx context.Context, c *client, _ []string) error {
+func (o *options) listExecutions(ctx context.Context, c *client, args []string) error {
+	query, empty := url.Values{}, "No executions"
+	if len(args) == 1 {
+		query.Set("task", args[0])
+		empty += " of " + args[0]
+	}
+	if o.failed {
+		query.Set("failed", "true")
+		empty += " that failed"
+	}
+	if len(query) == 0 {
+		empty += " yet. Run something with `cops exec all -- uptime`"
+	}
 	var runs []store.Run
-	if err := c.Do(ctx, http.MethodGet, "/runs", nil, &runs); err != nil {
+	if err := c.Do(ctx, http.MethodGet, "/runs?"+query.Encode(), nil, &runs); err != nil {
 		return err
 	}
 	rows := [][]string{{"NUMBER", "STARTED", "TASK", "HOSTS", "RESULT", "TIME"}}
@@ -391,7 +407,7 @@ func (o *options) listExecutions(ctx context.Context, c *client, _ []string) err
 		}
 		rows = append(rows, row)
 	}
-	return o.list(runs, rows, "No executions yet. Run something with `cops exec all -- uptime`")
+	return o.list(runs, rows, empty)
 }
 
 // result is how a run ended, in a few words.

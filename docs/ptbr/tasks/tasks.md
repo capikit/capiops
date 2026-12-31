@@ -612,6 +612,20 @@ cops execution list | grep failed
 
 Para escolher o formato, como JSON, veja [No terminal](../interfaces/terminal.md).
 
+### Só onde falhou
+
+```bash
+cops run site --failed
+cops execution list site --failed
+```
+
+O primeiro executa a tarefa de novo só nos servidores onde ela falhou na última vez, e nos que não rodaram por causa disso (`not run`). O segundo mostra as execuções de uma tarefa que falharam em algum servidor, ou que pararam sem avisar. Sem o nome, mostra as de todas as tarefas.
+
+- A última vez é a última execução que terminou, sem contar as de `--check`. Com `--failed --check` você vê antes o que mudaria neles.
+- Se não falhou em nenhum, nada roda: ele diz isso, e não termina com erro. Com `-o json`, a resposta é `null`.
+- Se um servidor não está mais no `hosts.yaml`, ou se a última execução parou sem avisar, nada roda e é um erro. Diga onde com `--on`.
+- As variáveis daquela vez não se repetem: passe de novo com `--var`.
+
 ### Ver mais
 
 | Escreva | Você também vê |

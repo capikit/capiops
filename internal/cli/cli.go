@@ -50,6 +50,7 @@ type options struct {
 	project string // -p
 	context string // which capiops
 	on      []string
+	failed  bool // only where it failed
 	vars    []string
 	check   bool
 	sudo    bool
@@ -370,16 +371,18 @@ func (o *options) runFlags(c *cobra.Command) {
 
 func runCmd(o *options) *cobra.Command {
 	c := &cobra.Command{
-		Use:     "run TASK",
-		Short:   "Run a task, by its name",
-		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080",
+		Use:   "run TASK",
+		Short: "Run a task, by its name",
+		Long: "Run a task, by its name.\n\nWith --failed, it runs again only on the hosts where it failed the last time, and on the ones that it\n" +
+			"did not reach because of that. If it failed nowhere, nothing runs. The variables of that time are not\nrepeated: give them again with --var.",
+		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080\n  cops run nginx --failed",
 		Args:    takes("TASK"),
-		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
+		RunE: o.with(o.orNothing(func(ctx context.Context, c *client, args []string) error {
 			vars, err := varsOf(o.vars)
 			if err != nil {
 				return err
 			}
-			r := app.RunRequest{Task: args[0], Hosts: o.on, Vars: vars, Check: o.check}
+			r := app.RunRequest{Task: args[0], Hosts: o.on, Failed: o.failed, Vars: vars, Check: o.check}
 			if !o.asked || o.check {
 				_, err := o.execute(ctx, c, r)
 				return err
@@ -405,10 +408,12 @@ func runCmd(o *options) *cobra.Command {
 			r.Check = false
 			_, err = o.execute(ctx, c, r)
 			return err
-		}),
+		})),
 		ValidArgsFunction: o.taskNames(),
 	}
 	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own. web+production is who is in both")
+	c.Flags().BoolVar(&o.failed, "failed", false, "only on the hosts where it failed the last time")
+	c.MarkFlagsMutuallyExclusive("on", "failed")
 	c.Flags().StringArrayVar(&o.vars, "var", nil, "a variable, as `name=value` (can be repeated)")
 	_ = c.RegisterFlagCompletionFunc("on", o.targets())
 	_ = c.RegisterFlagCompletionFunc("var", o.taskVars())
@@ -416,6 +421,24 @@ func runCmd(o *options) *cobra.Command {
 	c.Flags().CountVarP(&o.verbose, "verbose", "v", verboseHelp)
 	o.runFlags(c)
 	return c
+}
+
+// orNothing ends well when --failed has nothing to repeat. A program that asked
+// for the data gets null, because there is no execution.
+func (o *options) orNothing(do action) action {
+	return func(ctx context.Context, c *client, args []string) error {
+		err := do(ctx, c, args)
+		if !isCode(err, api.CodeNothing) {
+			return err
+		}
+		said := strings.ToUpper(err.Error()[:1]) + err.Error()[1:]
+		if o.data() {
+			fmt.Fprintln(os.Stderr, said)
+			return o.write(nil)
+		}
+		fmt.Println(said)
+		return nil
+	}
 }
 
 func someCommand(c *cobra.Command, args []string) error {
@@ -464,7 +487,33 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 	if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/runs", r, &started) }); err != nil {
 		return nil, err
 	}
-	return follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
+	run, err := follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
+	if run != nil && r.Command == "" && o.pretty() && fancy(os.Stdout) {
+		fmt.Print(o.again(run))
+	}
+	return run, err
+}
+
+// again is the command that repeats a run only where it failed, if that is not
+// everywhere.
+func (o *options) again(run *store.Run) string {
+	if n := run.Summary.Failed(); run.Check || n == 0 || n == len(run.Summary.Hosts) {
+		return ""
+	}
+	line := "Run it again only there: cops run " + shown(run.Task) + " --failed"
+	var same []string
+	for _, x := range []struct {
+		flag string
+		used bool
+	}{{"--var", len(o.vars) > 0}, {"--sudo", o.sudo}, {"--ask-sudo", o.askSudo}, {"--ssh-config", o.sshConf != ""}, {"--project", o.project != ""}, {"--context", o.context != ""}} {
+		if x.used {
+			same = append(same, x.flag)
+		}
+	}
+	if len(same) > 0 {
+		line += ", with the same " + strings.Join(same, ", ")
+	}
+	return line + "\n"
 }
 
 // follow shows a run until it ends. Ctrl+C stops the run when it is mine, and

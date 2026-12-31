@@ -199,19 +199,20 @@ const running = " It waits for the end up to a time: if it still runs then, foll
 // run has the tools that reach the servers, and the history.
 func (t tools) run() {
 	type task struct {
-		Task  string            `json:"task" jsonschema:"its name, as in list_tasks"`
-		Hosts []string          `json:"hosts,omitempty" jsonschema:"servers or groups, instead of the ones of the task"`
-		Vars  map[string]string `json:"vars,omitempty" jsonschema:"variables, only for this time"`
-		Sudo  bool              `json:"sudo,omitempty" jsonschema:"run as root"`
-		Wait  *int              `json:"wait,omitempty" jsonschema:"seconds to wait for the end, up to 50. 45 if not said"`
+		Task   string            `json:"task" jsonschema:"its name, as in list_tasks"`
+		Hosts  []string          `json:"hosts,omitempty" jsonschema:"servers or groups, instead of the ones of the task"`
+		Failed bool              `json:"failed,omitempty" jsonschema:"instead of hosts: only where the task failed the last time, and where it did not run because of that. The variables of that time are not repeated"`
+		Vars   map[string]string `json:"vars,omitempty" jsonschema:"variables, only for this time"`
+		Sudo   bool              `json:"sudo,omitempty" jsonschema:"run as root"`
+		Wait   *int              `json:"wait,omitempty" jsonschema:"seconds to wait for the end, up to 50. 45 if not said"`
 	}
 	tool(t, "preview_task", "Connects to the servers and says what a task would change, without changing it: cops run TASK --check."+running, changes,
 		func(ctx context.Context, d Desk, in task) (any, error) {
-			return start(ctx, d.In, app.RunRequest{Task: in.Task, Hosts: in.Hosts, Vars: in.Vars, Sudo: in.Sudo, Check: true}, in.Wait)
+			return start(ctx, d.In, app.RunRequest{Task: in.Task, Hosts: in.Hosts, Failed: in.Failed, Vars: in.Vars, Sudo: in.Sudo, Check: true}, in.Wait)
 		})
 	tool(t, "run_task", "Runs a task on the servers, for real: cops run TASK."+running, risks,
 		func(ctx context.Context, d Desk, in task) (any, error) {
-			return start(ctx, d.In, app.RunRequest{Task: in.Task, Hosts: in.Hosts, Vars: in.Vars, Sudo: in.Sudo}, in.Wait)
+			return start(ctx, d.In, app.RunRequest{Task: in.Task, Hosts: in.Hosts, Failed: in.Failed, Vars: in.Vars, Sudo: in.Sudo}, in.Wait)
 		})
 	tool(t, "run_command", "Runs one shell command on the servers: cops exec. For what has to stay as it is, write a task."+running, risks,
 		func(ctx context.Context, d Desk, in struct {
@@ -230,13 +231,15 @@ func (t tools) run() {
 		})
 	tool(t, "list_executions", "What was run in the project, the newest first, with the result on each server.", looks,
 		func(ctx context.Context, d Desk, in struct {
-			Limit int `json:"limit,omitempty" jsonschema:"how many, up to 100. 10 if not said"`
+			Limit  int    `json:"limit,omitempty" jsonschema:"how many, up to 100. 10 if not said"`
+			Task   string `json:"task,omitempty" jsonschema:"only of this task, or exec for the commands"`
+			Failed bool   `json:"failed,omitempty" jsonschema:"only the ones that failed on some server, or stopped without notice"`
 		}) (any, error) {
 			if in.Limit < 1 {
 				in.Limit = 10
 			}
 			var all []store.Run
-			err := d.In.Do(ctx, http.MethodGet, fmt.Sprintf("/runs?limit=%d", min(in.Limit, 100)), nil, &all)
+			err := d.In.Do(ctx, http.MethodGet, fmt.Sprintf("/runs?limit=%d&task=%s&failed=%t", min(in.Limit, 100), url.QueryEscape(in.Task), in.Failed), nil, &all)
 			return all, err
 		})
 	tool(t, "get_execution", "What each step of an execution did and wrote on the servers, to find out why it failed. Of one that still runs, what there is until now.", looks,
@@ -414,7 +417,9 @@ type Done struct {
 func start(ctx context.Context, c *Client, r app.RunRequest, wait *int) (any, error) {
 	r.Agent = true
 	var started Started
-	if err := c.Do(ctx, http.MethodPost, "/runs", r, &started); err != nil {
+	if err := c.Do(ctx, http.MethodPost, "/runs", r, &started); codeOf(err) == CodeNothing {
+		return "Nothing ran. There is " + err.Error() + ".", nil
+	} else if err != nil {
 		return nil, err
 	}
 	seconds := 45

@@ -4,9 +4,11 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/capikit/capiops/internal/core"
 )
@@ -101,7 +103,7 @@ func TestCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r, err := s.Runs(ctx, 5); err != nil || len(r) != 1 || r[0].Command != "uptime" {
+	if r, err := s.Runs(ctx, Which{}, 5); err != nil || len(r) != 1 || r[0].Command != "uptime" {
 		t.Errorf("%+v %v", r, err)
 	}
 }
@@ -145,7 +147,7 @@ func TestRuns(t *testing.T) {
 		}
 		last = id
 	}
-	runs, err := s.Runs(ctx, 10)
+	runs, err := s.Runs(ctx, Which{}, 10)
 	if err != nil || len(runs) != 2 || runs[0].ID != last || runs[0].Summary == nil {
 		t.Errorf("%+v %v", runs, err)
 	}
@@ -236,5 +238,86 @@ func TestAccess(t *testing.T) {
 	}
 	if _, _, err := s.KeyByHash(ctx, []byte("one")); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the key stayed: %v", err)
+	}
+}
+
+// The limit counts after the filter, and the last time of a task is never one
+// that only looked, was missed or still runs.
+func TestWhichRuns(t *testing.T) {
+	s, ctx := at(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
+	add := func(r Run, sum *core.Summary) int64 {
+		t.Helper()
+		r.Hosts = []string{"a", "b"}
+		id, err := s.StartRun(ctx, r, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sum != nil {
+			if err := s.EndRun(ctx, id, sum); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return id
+	}
+	last := func(task string) int64 {
+		t.Helper()
+		r, err := s.LastRun(ctx, task)
+		if errors.Is(err, ErrNotFound) {
+			return 0
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.ID
+	}
+	lose := func(id int64) {
+		t.Helper()
+		if _, err := s.db.Exec("UPDATE runs SET alive = 0 WHERE id = ?", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good := &core.Summary{Hosts: []core.HostSummary{{Host: "a"}, {Host: "b"}}}
+	bad := &core.Summary{Hosts: []core.HostSummary{{Host: "a"}, {Host: "b", Failed: true}}}
+	add(Run{Task: "site"}, bad)                                                                                         // 1
+	add(Run{Task: "site"}, good)                                                                                        // 2
+	add(Run{Task: "db"}, bad)                                                                                           // 3
+	lose(add(Run{Task: "site"}, nil))                                                                                   // 4
+	add(Run{Task: "site"}, good)                                                                                        // 5
+	add(Run{Task: "site", Check: true}, bad)                                                                            // 6
+	add(Run{Task: "site"}, nil)                                                                                         // 7, still running
+	if err := s.MissRun(ctx, Schedule{Name: "n", Task: "site", Next: new(time.Now())}, "it was off", 100); err != nil { // 8
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		which Which
+		limit int
+		want  []int64
+	}{
+		{Which{}, 2, []int64{8, 7}},
+		{Which{Task: "site"}, 100, []int64{8, 7, 6, 5, 4, 2, 1}},
+		{Which{Failed: true}, 100, []int64{6, 4, 3, 1}},
+		{Which{Task: "site", Failed: true}, 100, []int64{6, 4, 1}},
+		{Which{Task: "site", Failed: true}, 2, []int64{6, 4}},
+		{Which{Task: "db", Failed: true}, 1, []int64{3}},
+		{Which{Task: "nope"}, 100, nil},
+	} {
+		runs, err := s.Runs(ctx, x.which, x.limit)
+		var got []int64
+		for _, r := range runs {
+			got = append(got, r.ID)
+		}
+		if err != nil || !slices.Equal(got, x.want) {
+			t.Errorf("%+v: %v %v", x.which, got, err)
+		}
+	}
+	if got := last("site"); got != 5 {
+		t.Errorf("the last is %d", got)
+	}
+	lose(7)
+	if got := last("site"); got != 7 {
+		t.Errorf("a lost one is skipped: %d", got)
+	}
+	if got := last("nope"); got != 0 {
+		t.Errorf("the last of nothing is %d", got)
 	}
 }
