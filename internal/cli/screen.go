@@ -189,7 +189,7 @@ func (s *screen) row(e app.Event, named bool) string {
 	}
 	bar := s.paint(faint, "│ ")
 	if e.NoOutput {
-		b.WriteString(under + bar + s.paint(faint, notKept) + "\n")
+		b.WriteString(under + bar + s.paint(faint, noOutput(e)) + "\n")
 	}
 	if r.Output != "" {
 		for line := range strings.SplitSeq(strings.TrimRight(r.Output, "\n"), "\n") {
@@ -285,7 +285,7 @@ func (s *screen) plain(e app.Event) string {
 		host += "  | "
 	}
 	if e.NoOutput {
-		b.WriteString(host + notKept + "\n")
+		b.WriteString(host + noOutput(e) + "\n")
 	}
 	if r.Output != "" {
 		for line := range strings.SplitSeq(r.Output, "\n") {
@@ -295,7 +295,13 @@ func (s *screen) plain(e app.Event) string {
 	return b.String()
 }
 
-const notKept = "(there was output, but it is only kept when the vault is open)"
+// noOutput says why an output is not here, and what shows it, if something can.
+func noOutput(e app.Event) string {
+	if e.Sealed {
+		return "(the output is kept in the vault, which is closed. To see it: cops vault open)"
+	}
+	return "(there was output, but it was not kept, because the vault was not open at the time)"
+}
 
 // said is what a command did in one host, for a person. With one host, it is a
 // block, like in a task. With more, an answer of a single line goes beside the
@@ -317,7 +323,7 @@ func (s *screen) said(e app.Event) string {
 			said[0] = strings.TrimLeft(said[0], " ")
 		}
 		if e.NoOutput {
-			said = []string{s.paint(faint, notKept)}
+			said = []string{s.paint(faint, noOutput(e))}
 		}
 		if e.Result.Status == proto.Failed {
 			failed = true

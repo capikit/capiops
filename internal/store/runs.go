@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/capikit/capiops/internal/core"
@@ -149,7 +150,7 @@ func (s *Store) Runs(ctx context.Context, limit int) ([]Run, error) {
 func (s *Store) Run(ctx context.Context, id int64) (*Run, error) {
 	var r runRow
 	if err := s.selectRuns(&r).Where("runs.id = ?", id).Scan(ctx); err != nil {
-		return nil, notFound(err)
+		return nil, fmt.Errorf("the execution %d: %w", id, notFound(err))
 	}
 	out := runOf(r)
 	return &out, nil

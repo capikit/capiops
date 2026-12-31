@@ -95,8 +95,11 @@ Ela foi apagada lá, ou o usuário foi. Rode `cops login` de novo.
 
 **A tarefa parou no meio.** O passo com `✗ failed` mostra a saída do comando. Corrija e rode de novo: o que já estava certo aparece como `ok` e não é refeito. Cada `run` sem `creates` roda mais uma vez.
 
-**there was output, but it is only kept when the vault is open** (houve saída, mas ela só é guardada quando o cofre está aberto)
-A saída dos comandos só é guardada cifrada. Crie o cofre com `cops vault init` e mantenha a senha mestra definida.
+**the output is kept in the vault, which is closed** (a saída está guardada no cofre, que está fechado)
+A saída dos comandos só é guardada cifrada. Abra o cofre com `cops vault open` e olhe de novo.
+
+**there was output, but it was not kept** (houve saída, mas ela não foi guardada)
+O cofre não estava aberto quando rodou, então nada foi salvo, e não dá mais para ver. Para as próximas, crie o cofre com `cops vault init` e mantenha a senha mestra definida.
 
 **the task x needs root** (a tarefa x precisa de root)
 Uma tarefa que tem `sudo: true` foi usada por outra que não tem. Escreva `sudo: true` na que você executa.

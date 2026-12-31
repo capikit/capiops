@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -253,7 +252,8 @@ func executionCmd(o *options) *cobra.Command {
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 			var run store.Run
 			if len(args) == 1 {
-				if err := c.Do(ctx, http.MethodGet, "/runs/"+url.PathEscape(args[0]), nil, &run); err != nil {
+				var err error
+				if run, err = c.execution(ctx, args[0]); err != nil {
 					return err
 				}
 			} else {
@@ -294,16 +294,69 @@ func executionCmd(o *options) *cobra.Command {
 		},
 		show,
 		&cobra.Command{
-			Use: "stop NUMBER", Short: "Stop an execution", Args: takes("NUMBER"),
-			ValidArgsFunction: o.runNumbers(true),
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-				if _, err := strconv.ParseInt(args[0], 10, 64); err != nil {
-					return errors.New("give the number of the execution, as in `cops execution list`")
+			Use: "stop NUMBER", Short: "Stop an execution",
+			Args: func(cmd *cobra.Command, args []string) error {
+				if len(args) == 0 { // first, whether something is running
+					return nil
 				}
-				return c.Do(ctx, http.MethodPost, "/runs/"+args[0]+"/cancel", nil, nil)
-			}),
+				return takes("NUMBER")(cmd, args)
+			},
+			ValidArgsFunction: o.runNumbers(true),
+			RunE: o.filled(func(ctx context.Context, c *client, args []string) error {
+				run, err := c.execution(ctx, args[0])
+				if err != nil {
+					return err
+				}
+				if err := c.Do(ctx, http.MethodPost, fmt.Sprintf("/runs/%d/cancel", run.ID), nil, nil); err != nil {
+					return err
+				}
+				if run.State != store.Running {
+					fmt.Printf("Execution %d had already ended.\n", run.ID)
+				}
+				return nil
+			}, o.whileRunning),
 		},
 	)
+}
+
+// whileRunning opens the project for a command that needs something running,
+// before asking which one.
+func (o *options) whileRunning(do action) func(*cobra.Command, []string) error {
+	return o.inside(func(ctx context.Context, c *client, args []string) error {
+		if len(args) > 0 {
+			return do(ctx, c, args)
+		}
+		runs, err := c.running(ctx)
+		switch {
+		case err != nil:
+			return err
+		case len(runs) == 0:
+			fmt.Println("Nothing is running.")
+			return nil
+		case !interactive():
+			return fmt.Errorf("say which one, as in: cops execution stop %d", runs[0].ID)
+		}
+		return do(ctx, c, args)
+	})
+}
+
+func (c *client) running(ctx context.Context) ([]store.Run, error) {
+	var runs []store.Run
+	err := c.Do(ctx, http.MethodGet, "/runs?limit=500", nil, &runs)
+	return slices.DeleteFunc(runs, func(r store.Run) bool { return r.State != store.Running }), err
+}
+
+// execution gives one by its number, as it was typed.
+func (c *client) execution(ctx context.Context, number string) (run store.Run, err error) {
+	id, err := strconv.ParseInt(number, 10, 64)
+	if err != nil {
+		return run, fmt.Errorf("%q is not the number of an execution. See them with `cops execution list`", number)
+	}
+	err = c.Do(ctx, http.MethodGet, fmt.Sprintf("/runs/%d", id), nil, &run)
+	if isCode(err, "not_found") {
+		err = fmt.Errorf("%w. See them with `cops execution list`", err)
+	}
+	return run, err
 }
 
 func (o *options) listExecutions(ctx context.Context, c *client, _ []string) error {

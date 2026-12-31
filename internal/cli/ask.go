@@ -137,7 +137,7 @@ func (o *options) fill(c *cobra.Command, args []string) ([]string, error) {
 		var on []string
 		var command string
 		if len(args) == 1 {
-			on = strings.Split(args[0], ",")
+			on, err = hostsIn(args[0])
 		} else {
 			how := "Space chooses, Enter goes on."
 			for len(on) == 0 && err == nil {

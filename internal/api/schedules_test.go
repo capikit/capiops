@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/capikit/capiops/internal/store"
@@ -32,11 +33,13 @@ func TestSchedules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for want, err := range map[string]error{
-		"exists":    c.Do(ctx, http.MethodPost, path, in, nil),
-		"invalid":   c.Do(ctx, http.MethodPut, path+"/nightly", Schedule{Name: "other", Task: "lento", When: night}, nil),
+		"exists":  c.Do(ctx, http.MethodPost, path, in, nil),
+		"invalid": c.Do(ctx, http.MethodPut, path+"/nightly", Schedule{Name: "other", Task: "lento", When: night}, nil),
+		// Also when it is paused, or it would only be known much later.
+		"invalid ":  c.Do(ctx, http.MethodPut, path+"/nightly", Schedule{Task: "lento", When: night, Hosts: []string{""}, Paused: true}, nil),
 		"not_found": c.Do(ctx, http.MethodPut, path+"/other", Schedule{Task: "lento", When: night}, nil),
 	} {
-		if code(err) != want {
+		if code(err) != strings.TrimSpace(want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}

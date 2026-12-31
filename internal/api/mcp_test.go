@@ -118,6 +118,9 @@ func TestAgentRuns(t *testing.T) {
 	if out, ok := ask("run_command", map[string]any{"command": "echo hello; exit 3", "hosts": []string{"a"}}); !ok || !strings.Contains(out, "hello") || !strings.Contains(out, `"failed":true`) {
 		t.Fatalf("%v %s", ok, out)
 	}
+	if out, ok := ask("run_task", map[string]any{"task": "make", "hosts": []string{""}}); ok || !strings.Contains(out, "empty name") {
+		t.Errorf("%v %s", ok, out)
+	}
 	var runs []store.Run
 	if err := c.Do(t.Context(), http.MethodGet, "/runs", nil, &runs); err != nil || len(runs) != 3 || !runs[0].Agent || runs[0].Who() != "an AI agent" {
 		t.Errorf("%v %+v", err, runs)

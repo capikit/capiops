@@ -210,11 +210,13 @@ func (o *options) secretNames() complete {
 func (o *options) runNumbers(running bool) complete {
 	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
 		var runs []store.Run
-		_ = c.Do(ctx, http.MethodGet, "/runs", nil, &runs)
+		if running {
+			runs, _ = c.running(ctx)
+		} else {
+			_ = c.Do(ctx, http.MethodGet, "/runs", nil, &runs)
+		}
 		for _, r := range runs {
-			if !running || r.Summary == nil && r.State != store.Lost {
-				out = append(out, item(fmt.Sprint(r.ID), r.Task+", "+r.Started.Local().Format("2006-01-02 15:04")))
-			}
+			out = append(out, item(fmt.Sprint(r.ID), r.Task+", "+r.Started.Local().Format("2006-01-02 15:04")))
 		}
 		return out
 	}))

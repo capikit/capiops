@@ -69,6 +69,8 @@ export type Event = {
 	result?: Result;
 	error?: string;
 	no_output?: boolean;
+	/** The output that is not here is kept in the vault. */
+	sealed?: boolean;
 	/** What was done behind the step, when it was asked for. */
 	trace?: string[];
 	/** How the connection went. */

@@ -33,7 +33,7 @@ func scheduleCmd(o *options) *cobra.Command {
 	flags := func(c *cobra.Command) *cobra.Command {
 		c.Flags().StringVar(&task, "task", "", "the `task` that it runs")
 		c.Flags().StringVar(&at, "when", "", whenHelp)
-		c.Flags().StringSliceVar(&on, "on", nil, "`hosts` or groups, instead of the task's own")
+		c.Flags().Var(hostList{&on}, "on", "`hosts` or groups, instead of the task's own")
 		c.Flags().StringArrayVar(&vars, "var", nil, "a variable, as `name=value` (can be repeated)")
 		_ = c.RegisterFlagCompletionFunc("task", o.taskNames())
 		_ = c.RegisterFlagCompletionFunc("when", cobra.FixedCompletions(whens, noFiles))

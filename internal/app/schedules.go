@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/capikit/capiops/internal/when"
 )
@@ -32,6 +33,9 @@ func (a *App) SaveSchedule(ctx context.Context, x store.Schedule, create bool) e
 	}
 	if x.Task == "" {
 		return Invalid(errors.New("say which task it runs"))
+	}
+	if err := project.CheckTargets(x.Hosts); err != nil {
+		return Invalid(err)
 	}
 	if !x.Paused {
 		if _, err := a.Plan(ctx, scheduled(x)); err != nil {
