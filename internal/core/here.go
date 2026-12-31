@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/capikit/capiops/internal/helper"
 	"github.com/capikit/capiops/internal/project"
@@ -11,6 +12,10 @@ import (
 
 // here does a step on this computer when a host gets to it.
 func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto.HereRequest) (proto.Result, *string) {
+	stub := b.Stub(ask.ID)
+	if own := stub.Limit; own != nil && (ask.Limit == nil || ask.Limit.Time > own.Time) {
+		ask.Limit = &proto.Limit{Text: own.Text, Time: own.Time, Of: "this step"}
+	}
 	key := b.Once(ask.ID)
 	if key == "" {
 		return j.hereNow(ctx, b, ask, "here")
@@ -26,8 +31,15 @@ func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto
 		return mine.res, mine.value
 	}
 	j.mu.Unlock()
+	var up <-chan time.Time
+	if ask.Limit != nil {
+		up = time.After(ask.Limit.Time)
+	}
 	select {
 	case <-first.done:
+	case <-up:
+		return proto.Result{ID: ask.ID, Name: stub.Name, Module: stub.Module, Status: proto.Failed,
+			Detail: "here, with " + first.host + ", " + helper.OutOfTime(*ask.Limit)}, nil
 	case <-ctx.Done():
 		return proto.Result{ID: ask.ID, Status: proto.Failed, Detail: interrupted}, nil
 	}

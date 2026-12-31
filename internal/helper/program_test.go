@@ -154,7 +154,7 @@ func TestAnswers(t *testing.T) {
 
 func TestKeptPrograms(t *testing.T) {
 	dir := t.TempDir()
-	s := &session{kept: dir}
+	s := &session{ctx: t.Context(), kept: dir}
 	sum, path := put(t, dir, "one")
 	past := time.Now().Add(-8 * 24 * time.Hour)
 	if err := os.Chtimes(path, past, past); err != nil {

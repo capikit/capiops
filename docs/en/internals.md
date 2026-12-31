@@ -12,7 +12,7 @@ You do not need to read this to use capiops.
 6. Each answer is saved in the database, and the screen shows it.
 7. The helper ends. The connection closes by itself after a minute without use.
 
-If the connection drops, or with `Ctrl+C`, the helper stops the script that was running. The exception is a package installation, which finishes first: stopping it halfway can break the server.
+If the connection drops, or with `Ctrl+C`, the helper stops the script that was running. The exception is a package installation, which finishes first: stopping it halfway can break the server. Only a [`time_limit`](tasks/tasks.md#time_limit) of its step stops it.
 
 It works on current Linux systems, on amd64 and arm64.
 

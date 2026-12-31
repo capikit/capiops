@@ -306,7 +306,7 @@ func (s *session) download(d proto.Download) (changed bool, detail, output strin
 	case !info.Mode().IsRegular():
 		return false, "", "", fmt.Errorf("%s is not a regular file", d.To)
 	case d.SHA256 != "":
-		sum, err := digest(at.path)
+		sum, err := digest(s.ctx, at.path)
 		if err != nil {
 			return false, "", "", err
 		}
@@ -348,7 +348,7 @@ func (s *session) download(d proto.Download) (changed bool, detail, output strin
 		return false, "", "", fmt.Errorf("downloading: %w", err)
 	}
 	if d.SHA256 != "" {
-		sum, err := digest(tmp)
+		sum, err := digest(s.ctx, tmp)
 		if err != nil {
 			return false, "", "", err
 		}

@@ -48,6 +48,8 @@ func TestComplete(t *testing.T) {
 		{"tasks/t.yaml", "hosts:\n  - ‸", "all web1", "run"},
 		{"tasks/t.yaml", "sudo: ‸", "true false", ""},
 		{"tasks/t.yaml", "steps:\n  - run: id\n    here: ‸", "true once", "false"},
+		{"tasks/t.yaml", "steps:\n  - run: id\n    ‸", "time_limit", "timeout"},
+		{"tasks/t.yaml", "steps:\n  - run: id\n    time_limit: ‸", "30s 10m 2h", "true"},
 		{"tasks/t.yaml", "steps:\n  - ‸", "copy run package service module.site name if if_changed", "hosts"},
 		{"tasks/t.yaml", "steps:\n  - run: id\n    name: x\n  - ‸", "copy run name", ""},
 		{"tasks/t.yaml", "steps:\n  - ‸\n  - run: id\n    name: x", "copy run name", ""},
@@ -257,6 +259,7 @@ func TestHoverAndDefinition(t *testing.T) {
 		text, hover, file string
 		line              int
 	}{
+		{"steps:\n  - run: id\n    time_li‸mit: 10m", "How long the step can take", "", 0},
 		{"steps:\n  - co‸py: {to: /x}", "Sends a file", "", 0},
 		{"steps:\n  - module.si‸te: {titulo: x}", "Publica", "modules/site/module.yaml", 0},
 		{"steps:\n  - module.site: {tit‸ulo: x}", "O título. Required", "", 0},

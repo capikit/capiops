@@ -35,7 +35,18 @@ type archiveFile interface {
 }
 
 // each goes through the archive once. The format comes from the content.
-func (s *session) each(f archiveFile, do func(entry) error) error {
+func (s *session) each(f archiveFile, write func(entry) error) error {
+	do := func(e entry) error {
+		if err := s.ctx.Err(); err != nil {
+			return err
+		}
+		open := e.open
+		e.open = func() (io.Reader, error) {
+			r, err := open()
+			return whileLasts{s.ctx, r}, err
+		}
+		return write(e)
+	}
 	head := make([]byte, 6)
 	n, _ := f.ReadAt(head, 0)
 	head = head[:n]
@@ -76,6 +87,19 @@ func (s *session) through(program string, f io.Reader, do func(entry) error) err
 	defer r.Close()
 	go func() { w.CloseWithError(execute(ctx, nil, f, w, io.Discard, program, "-dc")) }()
 	return eachTar(r, do)
+}
+
+// whileLasts reads until the time of the step ends.
+type whileLasts struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r whileLasts) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.Reader.Read(p)
 }
 
 func eachTar(r io.Reader, do func(entry) error) error {

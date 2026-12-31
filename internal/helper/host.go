@@ -49,7 +49,7 @@ func (s *session) wait(w proto.Wait) (detail, output string, err error) {
 		switch {
 		case w.Port > 0:
 			var c net.Conn
-			if c, err = net.DialTimeout("tcp", net.JoinHostPort(w.Address, strconv.Itoa(w.Port)), 2*time.Second); err == nil {
+			if c, err = (&net.Dialer{Timeout: 2 * time.Second}).DialContext(s.ctx, "tcp", net.JoinHostPort(w.Address, strconv.Itoa(w.Port))); err == nil {
 				err = c.Close()
 			}
 		case w.URL != "":

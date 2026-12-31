@@ -42,6 +42,7 @@
 						{@render note('Only if this changed:', s.if_changed.join(', '))}
 					{/if}
 					{#if s.save_as}{@render note('Keeps the answer in', `saved.${s.save_as}`)}{/if}
+					{#if s.time_limit}{@render note('Stopped if it does not end in', s.time_limit)}{/if}
 					{#if s.always}{@render note('Even if a step before it failed')}{/if}
 					{#if s.here}
 						{@render note(

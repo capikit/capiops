@@ -12,7 +12,7 @@ No necesitas leer esto para usar capiops.
 6. Cada respuesta se guarda en la base de datos, y la pantalla la muestra.
 7. El ayudante termina. La conexión se cierra sola tras un minuto sin uso.
 
-Si se cae la conexión, o con `Ctrl+C`, el ayudante para el script que se estaba ejecutando. La excepción es la instalación de un paquete, que termina antes: pararla a medias puede estropear el servidor.
+Si se cae la conexión, o con `Ctrl+C`, el ayudante para el script que se estaba ejecutando. La excepción es la instalación de un paquete, que termina antes: pararla a medias puede estropear el servidor. Solo la detiene un [`time_limit`](tasks/tasks.md#time_limit) de su paso.
 
 Funciona en sistemas Linux actuales, en amd64 y arm64.
 

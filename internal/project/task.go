@@ -9,9 +9,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/capikit/capiops/internal/config"
 	"go.yaml.in/yaml/v3"
@@ -42,13 +44,15 @@ type Step struct {
 	IfChanged List      `yaml:"if_changed" ref:"step" help:"Only runs if the step with this name changed something. It can be a list."`
 	For       *Loop     `yaml:"for" help:"Repeats the step for each item: person in people. The list is a variable, or is right there: [ana, bia]."`
 	Always    bool      `yaml:"always" help:"Runs even when a step before it failed, to put something back or to tell somebody. The task still counts as failed."`
+	TimeLimit string    `yaml:"time_limit" values:"30s,10m,2h" help:"How long the step can take, like 30s, 10m or 2h. When the time ends, all that it started is stopped, and it fails. For everything that the step does: all the items of for, and all the steps of a task."`
 	SaveAs    string    `yaml:"save_as" help:"Saves the output of run or http, or what a task or a module returns, in a variable for the next steps."`
 	Here      bool      `yaml:"here" values:"true,once" help:"Does this step on the computer where capiops is running, and not on the host. true: for each host. once: one time only."`
 	Once      bool      `yaml:"-"` // here: once
 	Module    string    `yaml:"-"` // as ModuleName gives it
 	Args      yaml.Node `yaml:"-"`
 	Line      int       `yaml:"-"`
-	item      bool      // of a loop
+	limit     time.Duration
+	item      bool // of a loop
 }
 
 func (s *Step) UnmarshalYAML(n *yaml.Node) error {
@@ -76,6 +80,9 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 			err = v.Decode(s.For)
 		case "always":
 			err = yes(v, &s.Always)
+		case "time_limit":
+			s.TimeLimit = strings.TrimSpace(v.Value)
+			s.limit, err = howLong(v)
 		case "here":
 			if s.Once = v.Value == "once"; s.Once {
 				s.Here = true
@@ -120,6 +127,27 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 var hereModules = []string{"host", "run", "http", "wait"}
 
 var saveModules = []string{"run", "http", "task"}
+
+var duration = regexp.MustCompile(`^(\d+h)?(\d+m)?(\d+s)?$`)
+
+// howLong reads a time with its unit.
+func howLong(n *yaml.Node) (time.Duration, error) {
+	text := strings.TrimSpace(n.Value)
+	if strings.Contains(text, "${{") {
+		return 0, errors.New("write the time itself, like 10m: it cannot come from a variable")
+	}
+	if n.Kind != yaml.ScalarNode || text == "" || !duration.MatchString(text) {
+		return 0, errors.New("write a time with its unit, like 30s, 10m, 2h or 1h30m")
+	}
+	d, err := time.ParseDuration(text)
+	if err != nil {
+		return 0, fmt.Errorf("%s is too long", text)
+	}
+	if d == 0 {
+		return 0, errors.New("the step would have no time at all. Without `time_limit`, it has no limit")
+	}
+	return d, nil
+}
 
 func yes(n *yaml.Node, into *bool) error {
 	if n.Decode(into) != nil {

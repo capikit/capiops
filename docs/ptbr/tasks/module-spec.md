@@ -13,7 +13,7 @@ Esta é a **versão 1** do protocolo. As mensagens não trazem esse número: o `
 - Ele roda como o usuário da tarefa: o do SSH, ou root com `sudo: true`.
 - Nada fica guardado de uma execução para outra. Um módulo DEVE olhar como o servidor está agora, e DEVE responder `changed: false` quando não há nada a fazer.
 - Ele NÃO DEVE contar com a pasta em que começa, com o nome do próprio arquivo, nem com qualquer outro arquivo da pasta dele no projeto: só o programa vai para o servidor.
-- Não há limite de tempo. Quando alguém para a tarefa, ou a conexão cai, o programa e tudo o que ele iniciou são encerrados sem aviso. Então a próxima execução DEVE conseguir continuar um trabalho que ficou pela metade.
+- Não há limite de tempo, a não ser que o passo tenha um [`time_limit`](tasks.md#time_limit). Quando ele acaba, o programa e tudo o que ele iniciou recebem um SIGTERM e, 5 segundos depois, são encerrados à força. Quando alguém para a tarefa, ou a conexão cai, o programa e tudo o que ele iniciou são encerrados sem aviso. Então a próxima execução DEVE conseguir continuar um trabalho que ficou pela metade.
 - Ele NÃO DEVE perguntar nada: não há ninguém na frente dele.
 
 ## O pedido

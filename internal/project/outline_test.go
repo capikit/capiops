@@ -23,13 +23,14 @@ steps:
       id
     if_changed: page
     save_as: up
+    time_limit: 10m
 `), &task); err != nil {
 		t.Fatal(err)
 	}
 	want := []Outline{
 		{Module: "package", About: "curl, vim", State: "installed", Line: 3},
 		{Name: "page", Module: "file", About: "/srv/${{ x }}", If: "test -d /srv", For: "x in [a, b]", Line: 4},
-		{Module: "run", About: "uptime …", IfChanged: List{"page"}, SaveAs: "up", Line: 10},
+		{Module: "run", About: "uptime …", IfChanged: List{"page"}, SaveAs: "up", TimeLimit: "10m", Line: 10},
 	}
 	if got := task.Outline(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
