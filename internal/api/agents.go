@@ -22,7 +22,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"golang.org/x/time/rate"
 )
 
 // An AI agent comes in to a server as the authorization of the Model Context
@@ -64,12 +63,12 @@ type agents struct {
 	mu    sync.Mutex
 	asked map[string]*asking
 	codes map[string]*allowed // by hash
-	hurry map[string]*rate.Limiter
+	hurry pace
 	swept time.Time
 }
 
 func newAgents() *agents {
-	return &agents{asked: map[string]*asking{}, codes: map[string]*allowed{}, hurry: map[string]*rate.Limiter{}}
+	return &agents{asked: map[string]*asking{}, codes: map[string]*allowed{}, hurry: pace{most: 30}}
 }
 
 // clean is always called with the lock.
@@ -89,18 +88,7 @@ func (a *agents) clean() {
 
 // calm says whether an address is not asking too much: these routes are for who
 // has no key yet.
-func (a *agents) calm(r *http.Request) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	from := hostOf(r.RemoteAddr)
-	if len(a.hurry) > 10000 {
-		clear(a.hurry)
-	}
-	if a.hurry[from] == nil {
-		a.hurry[from] = rate.NewLimiter(rate.Every(time.Second), 30)
-	}
-	return a.hurry[from].Allow()
-}
+func (a *agents) calm(r *http.Request) bool { return a.hurry.allow(r) }
 
 // forget cleans the database, at most once an hour.
 func (s *server) forget(ctx context.Context) error {
@@ -512,7 +500,7 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 	who, err := of(r.Context(), app.Hash(key))
 	if errors.Is(err, store.ErrNotFound) {
 		w.Header().Set("WWW-Authenticate", ask+`, error="invalid_token"`)
-		reply(w, http.StatusUnauthorized, errToken)
+		s.wrongKey(w, r)
 		return
 	}
 	if err != nil {
@@ -527,7 +515,12 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 	who.Most = most
 	r.Header.Set("Accept", "application/json, text/event-stream") // some forget to say it
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
-	tools := MCP(version, s.desk(who, hostOf(r.RemoteAddr)), who.ReadOnly || most == app.Viewer)
+	again := func() (app.Who, error) {
+		who, err := of(r.Context(), app.Hash(key))
+		who.Most = most
+		return who, err
+	}
+	tools := MCP(version, s.desk(who, hostOf(r.RemoteAddr), again), who.ReadOnly || most == app.Viewer)
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return tools }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true,
 		// It refuses a server behind a proxy of the same computer. The key and
@@ -538,11 +531,11 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 
 // desk opens a project for one call. The routes are the same of everybody, with
 // the role of who asks.
-func (s *server) desk(who app.Who, address string) Opener {
+func (s *server) desk(who app.Who, address string, again func() (app.Who, error)) Opener {
 	home := Local(middleware.Recoverer(s.router)) // it answers outside of the one of the network
 	return func(ctx context.Context, name string, need Need, do func(context.Context, Desk) error) error {
 		ctx = context.WithValue(context.WithValue(ctx, chi.RouteCtxKey, nil), callerKey{}, who)
-		ctx = context.WithValue(ctx, addressKey{}, address)
+		ctx = context.WithValue(context.WithValue(ctx, addressKey{}, address), againKey{}, again)
 		d := Desk{Home: home}
 		if need == NeedProject {
 			if name == "" {

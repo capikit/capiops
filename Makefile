@@ -49,7 +49,7 @@ check-modules: ## Check that each official module that changed since main has a 
 raise-modules: ## Give a new version to each official module that changed since main
 	scripts/check-modules.sh raise
 
-try-modules: ## Try the official modules of this source, before they are published
+try-modules: helpers ui ## Try the official modules of this source, before they are published
 	go run ./scripts/modules try
 
 sign-modules: ## Sign the list of the official modules and send it (only who has the key)

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/project"
@@ -35,6 +36,8 @@ type App struct {
 	traces  map[int64][2][]string      // by event. They are never saved
 	began   map[int64]map[string]Began // the step that each host is at, by run of this program
 	seen    *remote.Identity           // the last one that was asked for
+	stops   map[int64]func()           // each one stops a run of this program
+	news    atomic.Int64               // grows with what is saved about the runs of this program
 
 	stuck map[string]error // by schedule, why its time could not be taken. Only RunSchedules uses it
 }

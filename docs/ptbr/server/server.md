@@ -97,6 +97,13 @@ Faça um [backup](../projects/backup.md) de vez em quando, para outro computador
 
 Para levar os projetos que você tem no seu computador, faça um backup deles aqui, e restaure lá: `cops backup shop.age --context local` e `cops restore shop.age`.
 
+### Memória, disco e tempo
+
+- **Memória.** Um backup precisa de uns 450 MB livres enquanto é feito ou restaurado, por causa da forma como a senha dele é protegida. Só um é feito por vez, e os outros esperam. Em um servidor com menos de 1 GB, faça quando nada mais estiver rodando.
+- **Um disco cheio.** Nada novo começa e nada é mudado, porque não daria para salvar. Quem já entrou ainda vê o histórico e para o que está rodando, no navegador e no terminal, mas ninguém novo entra pelo navegador. Como uma tarefa terminou é salvo quando houver espaço de novo. Se você tirar o acesso de alguém, ele acaba na hora, mas a resposta diz que não deu para salvar: libere espaço e faça de novo, porque depois de reiniciar aquele acesso funcionaria.
+- **Tempo.** Um passo não tem limite de tempo, então um que espera por algo que nunca chega fica lá. Para parar a execução: `cops execution stop 42`, com o número dela em `cops execution list`, ou o botão no navegador. Para um comando que pode travar, ponha o limite nele: `timeout 10m ./deploy.sh`.
+- **Uma rede cortada.** O host percebe que o servidor sumiu, e para o passo em uns 2 minutos.
+
 ## Rodar tarefas sozinho
 
 Ele está sempre ligado, então pode rodar uma tarefa toda noite: [Agendamentos](schedules.md).

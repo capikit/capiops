@@ -50,6 +50,7 @@ type Home struct {
 	going atomic.Int64 // runs of this program
 
 	backups chan struct{} // one at a time
+	out     out           // who was taken out and could not be saved
 }
 
 // All is every project, in what a user can do.
@@ -232,7 +233,7 @@ func (h *Home) Project(name string) (*App, error) {
 	if err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}, began: map[int64]map[string]Began{}, stuck: map[string]error{}}
+	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}, began: map[int64]map[string]Began{}, stuck: map[string]error{}, stops: map[int64]func(){}}
 	h.open[name] = a
 	return a, nil
 }

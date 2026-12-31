@@ -95,7 +95,7 @@ func (s *server) modules() {
 	}
 	on("POST "+inProject+"/modules", bring(false))
 	on("POST "+inProject+"/modules/update", bring(true))
-	on("POST "+inProject+"/modules/file", moduleFile)
+	on("POST "+inProject+"/modules/file", s.moduleFile)
 	on("PUT "+inProject+"/modules/{name}", func(r *http.Request) (any, error) {
 		var in ModuleUse
 		if err := read(r, &in); err != nil {
@@ -109,7 +109,7 @@ func (s *server) modules() {
 }
 
 // moduleFile reads a form, with the file at the end, as restore does.
-func moduleFile(r *http.Request) (any, error) {
+func (s *server) moduleFile(r *http.Request) (any, error) {
 	said, file, err := form(r)
 	if err != nil {
 		return nil, err
@@ -120,7 +120,8 @@ func moduleFile(r *http.Request) (any, error) {
 	}
 	// Without anything to do, it is only to look.
 	act := len(ask.Names) > 0 || ask.Update || said["install"] == "true"
-	return at(r).ModuleFrom(r.Context(), file, ask, act, said["trust"])
+	a := at(r)
+	return a.ModuleFrom(r.Context(), checked{file, s.still(r, app.Admin, a)}, ask, act, said["trust"])
 }
 
 // form gives the fields that come before the file, and the file as it arrives.

@@ -63,6 +63,7 @@ const (
 	CodePassword = "wrong_password"
 	// The change was made, and only its line in the audit is missing.
 	CodeUnrecorded = "not_recorded"
+	CodeUnsaved    = "not_saved"         // it counts until a restart
 	CodeNothing    = "nothing_to_repeat" // and nothing ran
 	CodeWaits      = "waits_for_approval"
 	// The official modules could not be downloaded. All the rest works.
@@ -146,6 +147,7 @@ type server struct {
 	terminals terminals // that wait for an answer
 	links     links
 	agents    *agents // that come in
+	wrong     pace    // the keys that are not good
 	central   bool
 }
 
@@ -171,7 +173,7 @@ func (s *server) on(route string, do func(r *http.Request) (any, error)) {
 }
 
 func newServer(h *app.Home, log *slog.Logger) *server {
-	s := &server{home: h, log: log, router: chi.NewRouter(), agents: newAgents()}
+	s := &server{home: h, log: log, router: chi.NewRouter(), agents: newAgents(), wrong: pace{most: mostWrong}}
 	on := s.on
 	s.handle("GET ", s.reference)
 	s.handle("GET /reference", s.reference)
@@ -422,10 +424,17 @@ func (s *server) follow(w http.ResponseWriter, r *http.Request) {
 		}
 		return flush.Flush()
 	}
+	still, left := s.still(r, app.Viewer, a), false
 	run, err := a.Follow(r.Context(), id, after, func(e app.Event) error { return send("step", e.ID, e) },
-		func(b app.Began) error { return send("began", 0, b) })
+		func(b app.Began) error { return send("began", 0, b) },
+		func() error {
+			err := still()
+			left = err != nil
+			return err
+		})
 	if err != nil {
-		if r.Context().Err() == nil {
+		// Who left connects again by itself, and the door says why it is closed.
+		if r.Context().Err() == nil && !left {
 			_ = send("error", 0, Error{Message: err.Error(), Code: "internal"})
 		}
 		return
@@ -477,7 +486,7 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	e := errorOf(err)
 	if e.Status == http.StatusInternalServerError && r.Context().Err() == nil {
 		s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "by", caller(r).Name, "error", err)
-		if e.Code != CodeUnrecorded && !caller(r).Everywhere().Role.Includes(app.Admin) { // it can tell about this computer
+		if e.Code != CodeUnrecorded && e.Code != CodeUnsaved && !caller(r).Everywhere().Role.Includes(app.Admin) { // it can tell about this computer
 			e.Message = "something went wrong: who runs capiops can see what in its log"
 		}
 	}
@@ -491,6 +500,8 @@ func errorOf(err error) Error {
 	switch {
 	case errors.Is(err, app.ErrUnrecorded):
 		e.Code = CodeUnrecorded
+	case errors.Is(err, app.ErrUnsaved):
+		e.Code = CodeUnsaved
 	case errors.Is(err, vault.ErrLocked):
 		e.Code, e.Status = CodeLocked, http.StatusLocked
 	case errors.Is(err, vault.ErrServer), errors.Is(err, vault.ErrKey), errors.Is(err, vault.ErrAlone):

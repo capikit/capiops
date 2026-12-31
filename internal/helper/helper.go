@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -62,11 +63,19 @@ type stream struct {
 }
 
 // Serve does what it is asked until the input ends, which means that the
-// controller is gone: whatever is still running is stopped.
+// controller is gone: whatever is still running is stopped. When the network is
+// cut the input does not end, so a long silence means the same.
 func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 	ctx, cancel := context.WithCancel(context.Background())
+	life := &life{Reader: in}
+	in = life
 	var wg sync.WaitGroup
+	var busy atomic.Int64
 	h := jsonrpc2.HandlerWithError(func(ctx context.Context, c *jsonrpc2.Conn, r *jsonrpc2.Request) (any, error) {
+		if r.Method == proto.MethodAlive {
+			life.expected.Store(true)
+			return nil, nil
+		}
 		if r.Method != proto.MethodRun || r.Params == nil {
 			return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeMethodNotFound, Message: "unknown " + r.Method}
 		}
@@ -91,20 +100,80 @@ func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 		return struct{}{}, err
 	})
 	quiet := jsonrpc2.SetLogger(log.New(io.Discard, "", 0))
-	conn := jsonrpc2.NewConn(ctx, jsonrpc2.NewPlainObjectStream(stream{in, out}), background{h, &wg}, quiet)
-	<-conn.DisconnectNotify()
-	cancel()
-	wg.Wait()
+	conn := jsonrpc2.NewConn(ctx, jsonrpc2.NewPlainObjectStream(stream{in, out}), background{h, &wg, &busy}, quiet)
+	select {
+	case <-conn.DisconnectNotify():
+		cancel()
+		wg.Wait()
+	case <-life.gone(ctx):
+		cancel()
+		// Not for long: what still wants to tell something waits for the network.
+		for end := time.Now().Add(5 * time.Second); busy.Load() > 0 && time.Now().Before(end); {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+}
+
+// life is the input, and knows when something came for the last time. All that
+// comes counts, because a big file can be in front of the sign of life.
+type life struct {
+	io.Reader
+	expected atomic.Bool // the controller is one that says that it is there
+	came     atomic.Int64
+}
+
+func (l *life) Read(p []byte) (int, error) {
+	n, err := l.Reader.Read(p)
+	if n > 0 {
+		l.came.Add(1)
+	}
+	return n, err
+}
+
+// silence is how long nothing can come.
+var silence = proto.Gone
+
+// gone ends when nothing came for that long. It counts by looking now and then,
+// so the time when the host itself was stopped is not taken as a silence.
+func (l *life) gone(ctx context.Context) <-chan struct{} {
+	out := make(chan struct{})
+	go func() {
+		const looks = 24
+		tick := time.NewTicker(silence / looks)
+		defer tick.Stop()
+		last, still := int64(0), 0
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+			if now := l.came.Load(); now != last || !l.expected.Load() {
+				last, still = now, 0
+				continue
+			}
+			if still++; still >= looks {
+				close(out)
+				return
+			}
+		}
+	}()
+	return out
 }
 
 // background leaves the reader free for the answers that the plan waits for.
 type background struct {
 	jsonrpc2.Handler
-	wg *sync.WaitGroup
+	wg   *sync.WaitGroup
+	busy *atomic.Int64
 }
 
 func (b background) Handle(ctx context.Context, c *jsonrpc2.Conn, r *jsonrpc2.Request) {
-	b.wg.Go(func() { b.Handler.Handle(ctx, c, r) })
+	b.busy.Add(1)
+	b.wg.Go(func() {
+		defer b.busy.Add(-1)
+		b.Handler.Handle(ctx, c, r)
+	})
 }
 
 // list runs steps in order. After a failure, only the ones with always. The

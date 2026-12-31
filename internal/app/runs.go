@@ -247,6 +247,9 @@ func (a *App) begin(ctx context.Context, job *Planned, x store.Run, r RunRequest
 func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 	ctx, cancel := context.WithCancel(a.ctx)
 	defer cancel()
+	a.mu.Lock()
+	a.stops[id] = cancel
+	a.mu.Unlock()
 	go func() {
 		beat := time.NewTicker(store.Beat / 8)
 		defer beat.Stop()
@@ -283,6 +286,9 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 		complain(err)
 		mine = append(mine, event)
 	})
+	a.mu.Lock()
+	delete(a.stops, id)
+	a.mu.Unlock()
 	for _, h := range sum.Hosts {
 		if !h.Failed && !h.NotRun && !job.Check {
 			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
@@ -296,6 +302,7 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 		}
 		return a.Store.EndRun(keep, id, sum)
 	})
+	a.news.Add(1)
 	if !sealed || job.Traced() {
 		// Long enough for who is watching to read the end.
 		time.AfterFunc(10*time.Minute, func() {
@@ -357,6 +364,7 @@ func (a *App) save(ctx context.Context, run int64, e core.Event, sealed bool) (i
 		defer a.mu.Unlock()
 	}
 	id, err := a.Store.AddEvent(ctx, run, data, box)
+	a.news.Add(1)
 	if err == nil && output != "" && !sealed {
 		a.outputs[id] = output
 	}
@@ -407,12 +415,37 @@ func (a *App) output(ctx context.Context, run int64, row store.Event) (string, b
 
 // Follow calls on for each event from after on, as they happen, until the run
 // ends. began is told the step that each host is at, if this program is the one
-// that runs it: the run can belong to another.
-func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error, began func(Began) error) (*store.Run, error) {
+// that runs it: the run can belong to another. still is asked all the time, and
+// before each event: with an error, nothing more comes.
+func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error, began func(Began) error, still func() error) (*store.Run, error) {
 	told := map[string]time.Time{}
-	tick := time.NewTicker(50 * time.Millisecond)
+	const often = 50 * time.Millisecond
+	tick := time.NewTicker(often)
 	defer tick.Stop()
+	var (
+		seen int64
+		read time.Time // the last time in the database
+		wait time.Duration
+	)
 	for {
+		if err := still(); err != nil {
+			return nil, err
+		}
+		// What this program saves is known at once. For a run of another one, the
+		// database is read less and less while there is nothing new.
+		news, idle := a.news.Load(), time.Since(read)
+		if idle < wait && (news == seen || idle < often) {
+			if err := a.tellBegan(id, told, began); err != nil {
+				return nil, err
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-tick.C:
+			}
+			continue
+		}
+		seen, read = news, time.Now()
 		// The state first: events saved before the end are then all there.
 		run, err := a.Store.Run(ctx, id)
 		if err != nil {
@@ -423,33 +456,38 @@ func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error,
 			return nil, err
 		}
 		for _, e := range events {
+			if err := still(); err != nil {
+				return nil, err
+			}
 			if err := on(e); err != nil {
 				return nil, err
 			}
 			after = e.ID
 		}
 		if len(events) > 0 {
+			wait = 0
 			continue
 		}
 		if run.State != store.Running {
 			return run, nil
 		}
-		for _, b := range a.at(id) {
-			if told[b.Host].Equal(b.at) {
-				continue
-			}
-			told[b.Host] = b.at
-			b.For = time.Since(b.at)
-			if err := began(b); err != nil {
-				return nil, err
-			}
+		wait = min(max(2*wait, often), time.Second)
+	}
+}
+
+// tellBegan tells the steps that began since the last time.
+func (a *App) tellBegan(id int64, told map[string]time.Time, began func(Began) error) error {
+	for _, b := range a.at(id) {
+		if told[b.Host].Equal(b.at) {
+			continue
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-tick.C:
+		told[b.Host] = b.at
+		b.For = time.Since(b.at)
+		if err := began(b); err != nil {
+			return err
 		}
 	}
+	return nil
 }
 
 func (a *App) at(run int64) []Began {

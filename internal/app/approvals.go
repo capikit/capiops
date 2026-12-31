@@ -400,6 +400,9 @@ func (a *App) waiting(ctx context.Context, id int64) (*store.Approval, error) {
 // with what they can do now. When it is not the same anymore, the request ends.
 func (a *App) again(ctx context.Context, by Caller, x *store.Approval) (*Planned, RunRequest, error) {
 	none := RunRequest{}
+	if a.home.out.has(outUser(x.By)) { // the database still has them, until it can be saved
+		return nil, none, stillWaits(denied("the access of %s was taken back, and that is not saved yet. Do it once more, and then ask again", x.By))
+	}
 	who, since, err := a.home.person(ctx, x.By)
 	gone := errors.Is(err, store.ErrNotFound) || err == nil && since != x.UserSince
 	if err != nil && !gone {

@@ -29,6 +29,14 @@ const (
 // the plan. Meanwhile the helper notifies each Result and each Debt, and asks for
 // File and Build.
 const (
+	// Alive is how often the controller says it, and Gone is how long the helper
+	// waits. It is longer than what ssh waits here, so the helper is never the
+	// first to give up in a network that is slow.
+	Alive = 20 * time.Second
+	Gone  = 2 * time.Minute
+)
+
+const (
 	MethodRun    = "run"
 	MethodBegan  = "began"
 	MethodResult = "result"
@@ -37,6 +45,9 @@ const (
 	MethodDebt   = "debt"
 	MethodHere   = "here"
 	MethodFacts  = "facts"
+	// MethodAlive is a notification of the controller, that says nothing else than
+	// that it is there. A helper that got one stops when nothing more comes.
+	MethodAlive = "alive"
 )
 
 // Plan is everything one server has to do, sent at once.

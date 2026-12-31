@@ -110,8 +110,12 @@ func Serve(h *app.Home, n Network) http.Handler {
 	// Anyone can ask whether it is up. The version is only for who has a token.
 	r.Get(root+"/health", func(w http.ResponseWriter, r *http.Request) {
 		out := Health{Status: "ok", Name: "capiops"}
-		if _, _, _, err := who(r); err == nil {
+		_, _, _, err := who(r)
+		if err == nil {
 			out.Version = n.Version
+		} else if given(r) && errors.Is(err, store.ErrNotFound) && !s.wrong.allow(r) {
+			reply(w, http.StatusTooManyRequests, errManyWrong)
+			return
 		}
 		reply(w, http.StatusOK, out)
 	})
@@ -131,7 +135,7 @@ func Serve(h *app.Home, n Network) http.Handler {
 		}
 		c, err := of(r.Context(), key)
 		if errors.Is(err, store.ErrNotFound) {
-			reply(w, http.StatusUnauthorized, errToken)
+			s.wrongKey(w, r)
 			return
 		}
 		if err != nil {
@@ -181,7 +185,11 @@ func Serve(h *app.Home, n Network) http.Handler {
 	inside := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, key, browser, err := who(r)
 		if errors.Is(err, store.ErrNotFound) {
-			reply(w, http.StatusUnauthorized, errToken)
+			if given(r) {
+				s.wrongKey(w, r)
+				return
+			}
+			reply(w, http.StatusUnauthorized, errToken) // also a session that ended: the page asks for the key
 			return
 		}
 		if err != nil {
@@ -200,6 +208,10 @@ func Serve(h *app.Home, n Network) http.Handler {
 		}
 		// Without the context of this router, which is not the one of the routes.
 		ctx := context.WithValue(r.Context(), chi.RouteCtxKey, nil)
+		ctx = context.WithValue(ctx, againKey{}, func() (app.Who, error) {
+			c, _, _, err := who(r)
+			return c, err
+		})
 		s.router.ServeHTTP(w, r.WithContext(context.WithValue(context.WithValue(ctx, callerKey{}, c), keyKey{}, key)))
 	})
 	r.NotFound(inside)
