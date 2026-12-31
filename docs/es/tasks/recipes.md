@@ -1,10 +1,16 @@
 # Recetas
 
-Cópialas a `tasks/`, cambia los nombres y ejecútalas primero con `--check`. Para las más comunes también hay [plantillas](tasks.md#empezar-desde-una-plantilla).
+Tareas listas para trabajos comunes, para copiar y adaptar. Para usar una:
+
+1. Cópiala en un archivo de `tasks/` y cambia los nombres y los valores por los tuyos.
+2. Mira qué haría, como en `cops run update --check`.
+3. Si es lo que quieres, ejecútala otra vez sin `--check`.
+
+Cuando una receta tiene `from:` o `ssh_keys:`, ese archivo tiene que estar en la carpeta `files/` del proyecto. También hay [plantillas](tasks.md#empezar-desde-una-plantilla), que capiops copia por ti.
 
 ## Mirar todos los servidores
 
-No hace falta una tarea:
+Para un vistazo rápido no necesitas una tarea. Estos comandos muestran el espacio libre en el disco, los servicios que fallaron y las últimas líneas del registro de nginx:
 
 ```bash
 cops exec all -- 'df -h / | tail -1'
@@ -13,6 +19,8 @@ cops exec web --sudo -- 'journalctl -u nginx -n 20 --no-pager'
 ```
 
 ## Actualizar los paquetes
+
+Funciona en servidores que usan `apt` y en los que usan `dnf`, porque cada paso se ejecuta solo donde existe su programa. Al final, la tarea dice qué servidores necesitan reiniciarse. Solo los que usan `apt`, como Debian y Ubuntu, dejan el archivo que lo indica.
 
 ```yaml
 # tasks/update.yaml
@@ -37,11 +45,11 @@ cops exec web --sudo -- 'journalctl -u nginx -n 20 --no-pager'
       if: test -e /var/run/reboot-required
 ```
 
-Empieza con un solo servidor: `cops run update --on web1`.
+Empieza con un solo servidor, y después sigue con los demás: `cops run update --on web1`.
 
 ## Crear un usuario con tu clave
 
-Pon la clave **pública** en `files/keys.pub`.
+El usuario entra con tu clave SSH, sin contraseña. Pon la clave **pública**, la que termina en `.pub`, en `files/keys.pub`.
 
 ```yaml
 # tasks/user.yaml
@@ -59,7 +67,7 @@ Pon la clave **pública** en `files/keys.pub`.
 
 ## Configurar nginx sin tumbar el sitio
 
-`nginx -t` comprueba primero. Si la configuración está mal, la tarea se detiene ahí y el sitio sigue en pie con la anterior.
+Pon tu configuración en `files/site.conf`. Antes de que nginx use el archivo, `nginx -t` comprueba si está bien. Si hay un error, la tarea se detiene ahí y el sitio sigue en pie con la configuración anterior.
 
 ```yaml
 # tasks/nginx.yaml
@@ -94,9 +102,11 @@ Pon la clave **pública** en `files/keys.pub`.
       if_changed: config
 ```
 
-Si `nginx -t` falla, el archivo nuevo ya está en su sitio. Corrígelo y ejecuta otra vez: la recarga que quedó pendiente se hace entonces.
+Si `nginx -t` falla, el archivo equivocado ya está en el servidor, así que no reinicies nginx a mano. Corrige el archivo y ejecuta la tarea otra vez: la recarga que quedó pendiente se hace en ese momento.
 
 ## Actualizar solo una versión antigua
+
+El primer paso lee la versión instalada. La actualización se ejecuta solo si no es la que está en `wanted`, y la aplicación se reinicia solo si se actualizó.
 
 ```yaml
 # tasks/update-app.yaml
@@ -125,7 +135,7 @@ Si `nginx -t` falla, el archivo nuevo ya está en su sitio. Corrígelo y ejecuta
 
 ## Ejecutar una aplicación con Docker Compose
 
-`docker compose up -d` solo vuelve a crear lo que cambió, así que se puede ejecutar siempre.
+Pon tu `compose.yaml` en `files/` y guarda la contraseña con `cops vault set db_password`. Puedes ejecutar esta tarea tantas veces como quieras, porque `docker compose up -d` solo vuelve a crear lo que cambió.
 
 ```yaml
 # tasks/app.yaml
@@ -158,6 +168,8 @@ Si `nginx -t` falla, el archivo nuevo ya está en su sitio. Corrígelo y ejecuta
 
 ## Programar una copia de seguridad
 
+Escribe el script de tu copia de seguridad en `files/backup.sh`. La tarea lo envía a los servidores y hace que `cron` lo ejecute todos los días a las 3 de la mañana.
+
 ```yaml
 # tasks/backup.yaml
 - name: backup
@@ -180,6 +192,8 @@ Si `nginx -t` falla, el archivo nuevo ya está en su sitio. Corrígelo y ejecuta
 ```
 
 ## Instalar un programa que no está en los paquetes
+
+La tarea descarga el programa de su sitio, abre el archivo y pone el programa donde el sistema lo encuentra.
 
 ```yaml
 # tasks/program.yaml
@@ -206,4 +220,4 @@ Si `nginx -t` falla, el archivo nuevo ya está en su sitio. Corrígelo y ejecuta
         state: present
 ```
 
-Para actualizarlo, cambia `version` y ejecuta otra vez. El anterior se queda allí, así que volver atrás es cambiarla de nuevo.
+Para actualizar el programa, cambia `version` y ejecuta la tarea otra vez. La versión anterior se queda en el servidor, así que para volver atrás solo tienes que cambiar `version` de nuevo.

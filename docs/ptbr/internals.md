@@ -18,17 +18,27 @@ Funciona nos sistemas Linux atuais, em amd64 e arm64.
 
 ## O helper que fica
 
-Ele é um arquivo, não um serviço: nada roda quando o capiops não está fazendo alguma coisa. Ele fica em `/tmp/.capiops-UID` (ou em `/var/tmp`, ou na pasta pessoal, quando não dá para rodar programas em `/tmp`), com cerca de 8 MB para cada usuário que entra, e uns 3 MB para cada [módulo oficial](tasks/official.md) usado nos últimos 7 dias, até o sistema limpar essa pasta, o que muitos fazem ao ligar.
+O helper é um arquivo, não um serviço: quando o capiops não está trabalhando, nada dele roda no servidor. O arquivo fica lá para não precisar ser enviado de novo na próxima execução.
 
-Antes de ele ser usado, o servidor calcula o SHA-256 dele, que tem que ser o que o seu computador diz. A pasta tem que ser de quem o executa, estar fechada para todos os outros e ficar em um lugar onde ninguém mais possa colocar outra com o mesmo nome. Com `sudo`, o root tem o próprio helper, que o usuário não consegue mudar. Se algo disso não estiver certo, o helper é enviado de novo, e quando não há um lugar seguro ele é usado uma vez e apagado.
+Ele fica em `/tmp/.capiops-UID`. Se não der para rodar programas em `/tmp`, vai para `/var/tmp` ou para a pasta pessoal. Ocupa cerca de 8 MB para cada usuário que entra, e mais uns 3 MB para cada [módulo oficial](tasks/official.md) usado nos últimos 7 dias. Ele some quando o sistema limpa essa pasta, o que muitos fazem ao ligar.
 
-A [configuração](projects/settings.md) `keep_helper: false` apaga o helper no fim de cada execução, e também o que já estava lá.
+Ninguém consegue colocar outro programa no lugar dele:
+
+- Antes de cada uso, o servidor calcula o SHA-256 do arquivo e compara com o que o seu computador enviou.
+- A pasta tem que pertencer ao usuário que roda o helper, estar fechada para todos os outros e ficar onde ninguém possa criar outra com o mesmo nome.
+- Com `sudo`, o root tem um helper só dele, que o usuário não consegue mudar.
+
+Se algo disso não estiver certo, o helper é enviado de novo. Se o servidor não tiver um lugar seguro para guardar o arquivo, ele é usado uma vez e apagado.
+
+Se você prefere não deixar nada nos servidores, mude a [configuração](projects/settings.md) `keep_helper` para `false`. O helper passa a ser apagado no fim de cada execução, inclusive o que já estava lá.
 
 ## A conexão que fica aberta
 
-É o `ControlMaster` do `ssh`, por um minuto desde o último comando (`ssh_seconds`, e 0 desliga). O socket dela fica em uma pasta que só o seu usuário abre. Enquanto ela está aberta, um programa que roda com o seu usuário pode entrar naquele servidor sem a senha, como com um `ssh-agent`.
+Abrir uma conexão SSH leva tempo, por isso o capiops mantém cada uma aberta por um minuto depois do último comando. É o `ControlMaster` do `ssh`. A configuração `ssh_seconds` muda esse tempo, e `0` desliga.
 
-Cada projeto tem as próprias conexões, mesmo para o mesmo servidor. Se o seu `~/.ssh/config` tem um `ControlPath` para o servidor, o seu é usado. Quando uma conexão aberta não responde em 10 segundos, outra é feita. O `cops ssh` sempre abre a dele.
+Só o seu usuário tem acesso a essa conexão. Mas, enquanto ela está aberta, qualquer programa que roda com o seu usuário pode entrar naquele servidor sem a senha, como acontece com um `ssh-agent`.
+
+Cada projeto tem as próprias conexões, mesmo quando o servidor é igual. Se o seu `~/.ssh/config` tem um `ControlPath` para o servidor, vale o que está lá. Quando uma conexão aberta não responde em 10 segundos, o capiops abre outra. O `cops ssh` sempre abre uma nova.
 
 ## O que há nas pastas
 
@@ -50,9 +60,15 @@ modules.yaml        the version of each installed module, and which are disabled
 
 ## O cofre
 
-A senha mestra vira uma chave com Argon2id (64 MiB, três passadas). Essa chave abre outra, aleatória, em `home.db`. Essa segunda abre a chave de cada projeto, também aleatória, que fecha cada valor com AES-256-GCM. É por isso que trocar a senha mestra não mexe nos projetos. Um projeto que vai sozinho em um backup tem a chave dele fechada de novo onde chega. A saída dos comandos é salva do mesmo jeito.
+São três chaves, uma dentro da outra:
 
-Em [um servidor](projects/vault.md#em-um-servidor), a senha é uma chave aleatória daquele computador (`internal/vault/server.go`), e `params` em `home.db` diz isso. Uma cópia de `home.db` para um backup é fechada de novo com a senha do backup.
+1. A senha mestra vira uma chave, com Argon2id (64 MiB, três passadas).
+2. Essa chave abre uma segunda, que é aleatória e fica em `home.db`.
+3. A segunda abre a chave de cada projeto, que também é aleatória. É ela que cifra cada valor, com AES-256-GCM.
+
+É por isso que você pode trocar a senha mestra sem mexer nos projetos. A saída dos comandos é cifrada do mesmo jeito. Quando só um projeto vai em um backup, a chave dele é cifrada de novo no computador onde chega.
+
+Em [um servidor](projects/vault.md#em-um-servidor), ninguém digita senha: no lugar dela há uma chave aleatória daquele computador (`internal/vault/server.go`), e `params` em `home.db` diz isso. A cópia de `home.db` que vai em um backup é cifrada com a senha do backup.
 
 ## A API
 

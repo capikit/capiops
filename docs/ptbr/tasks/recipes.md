@@ -1,10 +1,16 @@
 # Receitas
 
-Copie-as para `tasks/`, mude os nomes e rode primeiro com `--check`. Para as mais comuns, também há [modelos](tasks.md#começar-de-um-modelo).
+Tarefas prontas para trabalhos comuns, para você copiar e adaptar. Para usar uma:
+
+1. Copie a receita para um arquivo em `tasks/` e troque os nomes e valores pelos seus.
+2. Veja o que ela faria, como em `cops run update --check`.
+3. Se for isso que você quer, rode de novo sem o `--check`.
+
+Quando uma receita tem `from:` ou `ssh_keys:`, esse arquivo precisa estar na pasta `files/` do projeto. Também existem os [modelos](tasks.md#começar-de-um-modelo), que o capiops copia para você.
 
 ## Olhar todos os servidores
 
-Não precisa de uma tarefa:
+Para uma olhada rápida, você não precisa de uma tarefa. Estes comandos mostram o espaço livre no disco, os serviços que falharam e as últimas linhas do log do nginx:
 
 ```bash
 cops exec all -- 'df -h / | tail -1'
@@ -13,6 +19,8 @@ cops exec web --sudo -- 'journalctl -u nginx -n 20 --no-pager'
 ```
 
 ## Atualizar os pacotes
+
+Funciona em servidores que usam `apt` e nos que usam `dnf`, porque cada passo só roda onde o programa dele existe. No fim, a tarefa diz quais servidores precisam reiniciar. Só os que usam `apt`, como Debian e Ubuntu, deixam o arquivo que avisa isso.
 
 ```yaml
 # tasks/update.yaml
@@ -37,11 +45,11 @@ cops exec web --sudo -- 'journalctl -u nginx -n 20 --no-pager'
       if: test -e /var/run/reboot-required
 ```
 
-Comece com um servidor só: `cops run update --on web1`.
+Comece com um servidor só, e depois faça os outros: `cops run update --on web1`.
 
 ## Criar um usuário com a sua chave
 
-Coloque a chave **pública** em `files/keys.pub`.
+O usuário entra com a sua chave SSH, sem senha. Coloque a chave **pública**, a que termina em `.pub`, em `files/keys.pub`.
 
 ```yaml
 # tasks/user.yaml
@@ -59,7 +67,7 @@ Coloque a chave **pública** em `files/keys.pub`.
 
 ## Configurar o nginx sem derrubar o site
 
-O `nginx -t` confere primeiro. Se a configuração está errada, a tarefa para ali e o site continua no ar com a antiga.
+Coloque a sua configuração em `files/site.conf`. Antes de o nginx usar o arquivo, o `nginx -t` confere se está certo. Se houver um erro, a tarefa para ali e o site continua no ar com a configuração antiga.
 
 ```yaml
 # tasks/nginx.yaml
@@ -94,9 +102,11 @@ O `nginx -t` confere primeiro. Se a configuração está errada, a tarefa para a
       if_changed: config
 ```
 
-Se o `nginx -t` falhar, o arquivo novo já está no lugar. Corrija e rode de novo: o reload que ficou pendente acontece nessa hora.
+Se o `nginx -t` falhar, o arquivo errado já está no servidor, então não reinicie o nginx à mão. Corrija o arquivo e rode a tarefa de novo: a recarga que ficou pendente acontece nessa hora.
 
 ## Atualizar só uma versão antiga
+
+O primeiro passo lê a versão instalada. A atualização só roda se ela não for a que está em `wanted`, e a aplicação só reinicia se foi atualizada.
 
 ```yaml
 # tasks/update-app.yaml
@@ -125,7 +135,7 @@ Se o `nginx -t` falhar, o arquivo novo já está no lugar. Corrija e rode de nov
 
 ## Rodar uma aplicação com Docker Compose
 
-`docker compose up -d` só recria o que mudou, então pode rodar sempre.
+Coloque o seu `compose.yaml` em `files/` e guarde a senha com `cops vault set db_password`. Você pode rodar esta tarefa quantas vezes quiser, porque o `docker compose up -d` só recria o que mudou.
 
 ```yaml
 # tasks/app.yaml
@@ -158,6 +168,8 @@ Se o `nginx -t` falhar, o arquivo novo já está no lugar. Corrija e rode de nov
 
 ## Agendar um backup
 
+Escreva o script do seu backup em `files/backup.sh`. A tarefa envia o script para os servidores e faz o `cron` rodá-lo todo dia às 3 da manhã.
+
 ```yaml
 # tasks/backup.yaml
 - name: backup
@@ -180,6 +192,8 @@ Se o `nginx -t` falhar, o arquivo novo já está no lugar. Corrija e rode de nov
 ```
 
 ## Instalar um programa que não está nos pacotes
+
+A tarefa baixa o programa do site dele, abre o arquivo e coloca o programa onde o sistema o encontra.
 
 ```yaml
 # tasks/program.yaml
@@ -206,4 +220,4 @@ Se o `nginx -t` falhar, o arquivo novo já está no lugar. Corrija e rode de nov
         state: present
 ```
 
-Para atualizar, mude `version` e rode de novo. A versão antiga continua lá, então voltar é só mudar de novo.
+Para atualizar o programa, mude `version` e rode a tarefa de novo. A versão antiga continua no servidor, então, para voltar atrás, basta mudar `version` outra vez.

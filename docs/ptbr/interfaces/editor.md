@@ -1,10 +1,8 @@
 # Editor
 
-O capiops ajuda o seu editor a escrever os arquivos do projeto: `hosts.yaml`, `config.yaml`, as tarefas e os módulos.
+O capiops pode ajudar o seu editor enquanto você escreve os arquivos de um projeto: `hosts.yaml`, `config.yaml`, as tarefas e os módulos. O editor completa nomes, explica as opções e mostra os erros antes de você rodar qualquer coisa.
 
-As respostas vêm do próprio programa, com o mesmo código que executa as tarefas. Assim, o editor sempre conhece exatamente a versão que você tem instalada.
-
-## Neovim com LazyVim
+## Configurar o Neovim com LazyVim
 
 Rode isto uma vez e abra o Neovim de novo:
 
@@ -12,56 +10,72 @@ Rode isto uma vez e abra o Neovim de novo:
 cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 ```
 
+Depois, abra qualquer arquivo de um projeto:
+
 | Eu quero | Como |
 |---|---|
 | Ver os erros | Eles aparecem na linha enquanto você digita |
-| Completar | Aparece sozinho, ou com `Ctrl+Space` |
-| Saber o que é uma opção, uma variável ou um servidor | `K` com o cursor em cima |
-| Ir para o módulo, o arquivo ou o servidor | `gd` |
+| Completar um nome | A lista abre sozinha, ou com `Ctrl+Space` |
+| Saber o que é uma opção, uma variável ou um servidor | Aperte `K` com o cursor em cima do nome |
+| Ir para um módulo, um arquivo ou um servidor | Aperte `gd` com o cursor em cima do nome |
 
-Digitar `core.` mostra só os módulos prontos, e `module.` só os do seu projeto. Um que está desativado, ou um [oficial](../tasks/official.md) que não está instalado, aparece como erro, com o comando que resolve. Para isso o editor usa a última lista que o `cops module` viu, e nunca a internet.
+Se nada acontecer, confira se você está dentro de um projeto. O Neovim reconhece um projeto pela pasta `.capiops`, ou quando `hosts.yaml` e `config.yaml` estão juntos.
 
-Ele conhece o seu projeto: servidores, grupos, módulos, arquivos em `files/`, variáveis e os nomes dos segredos. Os valores do cofre nunca são mostrados.
+<details>
+<summary><b>O que isso muda no Neovim</b></summary>
 
-Dentro de um projeto do capiops, essa configuração desliga o servidor de YAML geral, que confunde estas tarefas com as do Ansible, e os trechos prontos para Kubernetes. Fora dele, nada muda.
+Dentro de um projeto do capiops, a configuração desliga o servidor geral de YAML, que confunde as tarefas com arquivos de outra ferramenta, e os trechos prontos de YAML, que não servem para esses arquivos. Em todos os outros lugares, nada muda.
 
-O Neovim reconhece um projeto pela pasta `.capiops`, ou pelo par `hosts.yaml` e `config.yaml`.
+</details>
 
-## Outros editores
+## Configurar outro editor
 
-Serve qualquer editor que fale LSP. Configure o comando `cops lsp` para arquivos YAML.
+Serve qualquer editor que aceite LSP (Language Server Protocol). Configure `cops lsp` como o comando para arquivos YAML. O próprio editor inicia o comando.
 
-## Abrir pelo terminal
+## O que ele completa e confere
+
+O editor conhece os seus servidores, grupos, módulos e variáveis, os arquivos em `files/` e os nomes dos segredos. Os valores do cofre nunca são mostrados.
+
+Para ver só uma parte dos módulos, digite o começo do nome: `core.` mostra os que vêm com o capiops, e `module.` mostra os do seu projeto.
+
+Um módulo desativado aparece como erro, e um [oficial](../tasks/official.md) que não está instalado também. A mensagem traz o comando que resolve. O editor nunca vai à internet para isso: ele usa a última lista que o `cops module` recebeu.
+
+As respostas vêm do mesmo programa que roda as tarefas, então estão sempre certas para a versão que você tem instalada.
+
+## Abrir um arquivo pelo terminal
 
 ```bash
 cops task edit site
 ```
 
-Ele abre uma cópia no editor da variável `EDITOR`, e só troca o arquivo quando você salva e fecha. `task create`, `host edit` e `config edit` funcionam do mesmo jeito.
+Isso abre uma cópia do arquivo no editor da variável `EDITOR`. O arquivo de verdade só muda quando você salva e fecha. `cops task create`, `cops host edit` e `cops config edit` funcionam do mesmo jeito.
 
-## Sem um editor
-
-Os mesmos erros, no terminal:
+## Procurar erros sem um editor
 
 ```bash
 cops lint
 ```
 
-Ele lê todos os arquivos do projeto, ou só os que você disser, como em `cops lint tasks/site.yaml`, sem conectar a nada, e termina com erro se achar um problema. Também é bom rodar antes de um commit: com `--strict`, um aviso também conta como erro.
+Ele lê todos os arquivos do projeto, sem se conectar a nenhum servidor, e mostra os mesmos erros que o editor mostraria. Se encontrar algum, termina com erro, então também serve para usar em um script.
+
+| Eu quero | Comando |
+|---|---|
+| Conferir só um arquivo | `cops lint tasks/site.yaml` |
+| Falhar também com avisos, por exemplo antes de um commit | `cops lint --strict` |
 
 ### As regras
 
-A maioria dos erros faria a tarefa parar, e não tem nome. Os que estão abaixo rodariam e mesmo assim seriam uma surpresa. O nome vem no fim da mensagem, e o editor e o painel web mostram o mesmo:
+A maioria dos erros faria a tarefa parar. As regras abaixo encontram outra coisa: uma tarefa que rodaria, mas com um resultado que talvez você não espere. O nome da regra aparece no fim da mensagem, no terminal, no editor e no painel web.
 
 | Regra | O que ela encontra |
 |---|---|
-| `script` | Um `run` que o shell não consegue ler, como um `if` sem o `fi`. Este é um erro, e os outros são avisos |
-| `pipe` | Um programa antes de um `\|` cuja falha ninguém veria, como em `pg_dump app \| gzip > app.gz`. Com `set -o pipefail` na primeira linha do script, o passo também falha. Um script com `read_only` ou `save_as` fica de fora |
-| `secret-file` | Um arquivo com uma senha do cofre que todo usuário do servidor pode ler |
-| `writable` | Um arquivo ou pasta que todo usuário do servidor pode mudar, como `mode: "0777"` |
-| `unused` | Uma variável da tarefa que nada nela usa |
+| `script` | Um `run` que o shell não consegue ler, como um `if` sem o `fi`. Esta é um erro, e as outras são avisos |
+| `pipe` | Um programa antes de um `\|` que poderia falhar sem ninguém perceber, como em `pg_dump app \| gzip > app.gz`. Coloque `set -o pipefail` na primeira linha do script, e o passo também falha. Scripts com `read_only` ou `save_as` não são conferidos |
+| `secret-file` | Um arquivo com uma senha do cofre que qualquer usuário do servidor pode ler |
+| `writable` | Um arquivo ou pasta que qualquer usuário do servidor pode mudar, como `mode: "0777"` |
+| `unused` | Uma variável da tarefa que a tarefa nunca usa |
 
-Um projeto que não quer uma delas diz isso no `config.yaml` dele:
+Se alguma delas não fizer sentido no seu projeto, desligue no `config.yaml`:
 
 ```yaml
 lint_ignore: [pipe, unused]

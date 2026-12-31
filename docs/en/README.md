@@ -22,7 +22,7 @@ To start, follow [the first five minutes](../../README.md#the-first-five-minutes
 ## Other ways to use it
 
 - [Web interface](interfaces/web.md): from the browser and the phone.
-- [Terminal](interfaces/terminal.md): choose how the commands write, for you or for another program.
+- [Terminal](interfaces/terminal.md): all the commands, and how to choose the way they write, for you or for another program.
 - [Editor](interfaces/editor.md): errors and completion in Neovim and others.
 - [With an AI agent](interfaces/ai.md): it writes tasks and runs them, as you do.
 

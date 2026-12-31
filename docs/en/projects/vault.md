@@ -1,18 +1,20 @@
 # Vault
 
-It keeps passwords encrypted, each one in its project. One [**master password**](projects.md#the-master-password) opens the ones of all projects.
+The vault keeps the passwords that your tasks and hosts need, so that you never write them in a file. They stay encrypted on your computer, and one [**master password**](projects.md#the-master-password) opens the ones of all your projects.
 
-On [a server](../server/server.md) there is no master password: [the server opens it alone](#on-a-server).
+This page is about capiops on your own computer. On [a server](../server/server.md), there is no master password: [the vault opens by itself](#on-a-server).
 
-## Use it
+## Save a password and use it
 
-**1. Save a password.** The first time, the vault is created, and you choose the master password:
+**1. Save the password, with a name.** The first time, capiops creates the vault and asks you to choose the master password:
 
 ```bash
 cops vault set db_password
 ```
 
-**2. Use its name** in the files:
+**Keep the master password in a password manager.** If you lose it, you lose what is in the vault, because nobody can recover it.
+
+**2. Use the name in your files**, in the place of the password:
 
 ```yaml
 # tasks/example-vault.yaml
@@ -31,37 +33,19 @@ cops vault set db_password
       run: test -n "${{ password }}" && echo "the password is here"
 ```
 
-It works inside `run` too. The password is never written in the script: it goes in a variable of the shell, so it does not show up in the list of programs of the host, unless the script gives it to a program as an argument.
-
-## How long it stays open
-
-The master password is asked when it is needed. Then the vault stays open for 15 minutes since the last use, in every terminal of yours.
-
-```bash
-cops config edit vault_minutes 60     # one hour; 0 always asks
-cops vault open                       # for the next commands, and for an AI agent
-cops vault close                      # forget it now
-```
-
-What it remembers is a key, and not your password. It is only in the memory of Linux, and goes away when the time ends or the computer restarts. While it is open, any program of your user can use the passwords, so choose a time that makes sense for your computer. On other systems, it asks every time.
-
-In a script, where nobody can answer, [use a variable](projects.md#without-typing-it).
-
-## On a server
-
-A server works when nobody is there, also after it starts again. So its vault opens by itself, with a random key that the server makes the first time. You type nothing and have nothing to keep.
-
-| Where the server is | Where the key is |
-|---|---|
-| `cops server install` | Encrypted by systemd, in `/etc/credstore.encrypted/capiops.server_key`. It works only in that computer |
-| Docker, or a computer where systemd cannot do it | In `.capiops/server.key`, beside the data, that only the server can read |
-
-- **Who is root on the server can read the passwords.** With Docker, also who copies its whole volume. Look after both as the most important ones.
-- **The key does not go in a backup.** You choose a password for each [backup](backup.md#of-a-server), and with it the passwords come back in another server.
-- **If the key is lost, the passwords are lost.** Copying the directory of the data to another server does not take the key: use a backup.
-- If the data came from a computer that had a master password, the server asks for it once, and from then on opens alone.
+It works in a `run` too. There, the password goes in a variable of the shell and is not written in the script. But if your script gives it to a program as an argument, the other users of that server can see it in the list of programs that are running.
 
 ## Passwords to get into the hosts
+
+If you get into a server with a password, capiops can save it when you add the host:
+
+```bash
+cops host create web1 192.0.2.10 --ask-password
+```
+
+The password goes to the vault, and only its name goes to `hosts.yaml`. The form **Add a host**, in the browser, does the same.
+
+You can also write the names yourself:
 
 ```yaml
 # hosts.yaml
@@ -74,30 +58,60 @@ hosts:
     sudo_password: ${{ vault.sudo_web1 }}     # if sudo asks for a password
 ```
 
-The form of **Add a host**, and `cops host create web1 192.0.2.10 --ask-password`, do both things for you: the password goes to the vault, and only its name to the file.
+If several hosts have the same password, write it once, in `defaults:` or in the group. A password written directly in the file is refused.
 
-If several hosts have the same password, put it in `defaults:` or in the group. capiops refuses a password written directly in the file.
+To use a `sudo` password only once, without saving it, add `--ask-sudo` to `cops run` or `cops exec`.
 
-Just this once, without saving anything? Use `--ask-sudo`.
+## How long it stays open
+
+capiops asks for the master password when it needs it. After that, the vault stays open in all your terminals, until 15 minutes pass without anybody using it. You can change this time, or open and close the vault yourself:
+
+```bash
+cops config edit vault_minutes 60     # one hour; 0 always asks
+cops vault open                       # for the next commands, and for an AI agent
+cops vault close                      # forget it now
+```
+
+While the vault is open, any program that runs with your user can use the passwords. So choose a time that makes sense for your computer.
+
+capiops does not keep your master password during this time. It keeps a key, only in the memory of Linux, which disappears when the time ends or the computer restarts. On other systems, it asks every time.
+
+A script cannot answer the question, so for scripts [use a variable](projects.md#without-typing-it).
 
 ## Other commands
 
-| I want to | Command |
+| To | Use |
 |---|---|
-| See the saved names | `cops vault list` |
+| See the names that are saved | `cops vault list` |
 | Save a file, like a certificate | `cops vault set certificate < cert.pem` |
-| Change the value | `cops vault set db_password`, again |
-| Delete it | `cops vault delete db_password` |
-| Open it for a while | `cops vault open` |
-| Close it now | `cops vault close` |
+| Change a password | `cops vault set db_password`, again |
+| Delete a password | `cops vault delete db_password` |
 | Change the master password, of all projects | `cops vault password` |
 
-## What you need to know
+## Who can see a password
 
-- **Lose the master password of your computer and you lose the passwords.** There is no recovery. Keep it in a password manager.
-- **The vault is in `.capiops/`, outside Git.** Whoever clones the project does not get the passwords. If you want a copy, [make a backup](backup.md).
-- **No command shows a value back.**
-- **On the screen and in the history, the password becomes `***`.** It only escapes if your script transforms it, for example into base64.
-- **Each password only goes to who uses it:** the script that mentions its variable, or the file that contains it.
-- **Each project has its own passwords.** A task of one does not reach the ones of another.
-- Writing the master password in `.zshrc` works, but then every program that you open can read it.
+- **No command shows a saved password.** You can only replace it or delete it.
+- **On the screen and in the history, it appears as `***`.** This does not work if your script transforms the password, for example into base64, so avoid printing it.
+- **Each password goes only to what uses it:** the script that mentions its variable, or the file that has it.
+- **Each project has its own passwords.** A task of one project cannot use the ones of another.
+- **They do not go to Git.** The vault is in `.capiops/`, which stays outside of it, so who clones the project does not get the passwords. To have a copy, [make a backup](backup.md).
+- **Avoid writing the master password in `.zshrc`.** It works, but then every program that you open can read it.
+
+## On a server
+
+A capiops server has to work when nobody is there, also after it restarts. So its vault opens by itself, with a random key that the server creates the first time. You do not type anything, and there is no password to keep.
+
+Where this key is depends on how you installed the server:
+
+| Installed with | Where the key is |
+|---|---|
+| `cops server install` | In `/etc/credstore.encrypted/capiops.server_key`, encrypted by systemd. It only works on that computer |
+| Docker, or a computer where systemd cannot do this | In `.capiops/server.key`, beside the data. Only the server can read it |
+
+What this means for you:
+
+- **Who is root on the server can read the passwords.** With Docker, so can anybody who copies the whole volume. Protect both as you protect your most important passwords.
+- **If the key is lost, the passwords are lost.** Copying the directory of the data to another server does not take the key with it. To move to another server, use a [backup](backup.md#of-a-server): you choose a password for it, and with it the saved passwords come back.
+- **The key is not in the backup**, so the backup is only as safe as the password that you choose for it.
+
+If the data came from a computer that had a master password, the server asks for that password once. After that, it opens the vault by itself.

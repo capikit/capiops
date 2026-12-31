@@ -1,135 +1,213 @@
 # Troubleshooting
 
+Look for a part of the message that is on your screen, with `Ctrl+F`. Below each message is why it happens, and then what to do.
+
+If your message is not here, `cops status` shows which project or server the commands are about, and `cops lint` looks for mistakes in the files.
+
 ## When connecting
 
-**this host is not known yet, or its identity changed**
-Run `cops host trust NAME`, or press **See its identity** in the page of the host, and confirm. If you had connected to it before and did not reinstall the server, stop and find out why its identity changed.
+### `this host is not known yet, or its identity changed`
 
-**this server has another identity than the one that was known**
-The same: it was installed again, or it is not your server. If you are sure that it is the first, run the command that the message shows, which forgets the old one, and try again.
+Each server has its own identity, which capiops checks before it connects. Either nobody confirmed the identity of this one yet, or it is not the same as before.
 
-**the host did not accept your SSH key or password**
-Try `ssh user@address`. If it asks for a password, your key is not there yet: `ssh-copy-id user@address` puts it there. If it works there and not here, check `user`, `port` and `key` in `hosts.yaml`. If your key has a password, use `ssh-agent` or the `key_password` [from the vault](projects/vault.md).
+- **If it is the first time,** run `cops host trust NAME` and confirm. In the browser, open the page of the host and press **See its identity**, in **Details**.
+- **If you connected to it before** and did not install the server again, stop. Find out why the identity changed before you go on, because another computer can be answering in its place.
 
-**address not found**
-The `address` is wrong, or the name is not in your `~/.ssh/config`.
+### `this server has another identity than the one that was known`
 
-**the host did not answer in time** or **refused the connection on this port**
-The server is off, a firewall, a disconnected VPN or the wrong port.
+The server was installed again, or another computer is answering in its place.
 
-**a new group, or a change in the SSH of the host, does not count yet**
-The connection stays open for a minute after the last command, and a user who was put in a group is only in it in a new one. Wait a minute, or turn that off with `cops config edit ssh_seconds 0`.
+If you are sure that it was installed again, run the command that the message shows. It forgets the old identity, and then you can try again. If you are not sure, do not connect.
+
+### `the host did not accept your SSH key or password`
+
+The user, the key or the password is not the right one for this host. To find out which, try without capiops: `ssh user@address`.
+
+- **If it asks for a password,** your key is not there yet. Run `ssh-copy-id user@address` to put it there.
+- **If it works there and not in capiops,** check `user`, `port` and `key` in `hosts.yaml`.
+- **If your key has a password,** use `ssh-agent`, or save that password in the [vault](projects/vault.md) and use it in `key_password`.
+
+### `address not found`
+
+The `address` in `hosts.yaml` is wrong, or it is a name that is not in your `~/.ssh/config`. Correct it with `cops host edit`.
+
+### `the host did not answer in time`
+
+The server is off, or something between you and it stops the connection. Check that the server is on, that your VPN is connected and that no firewall is in the way.
+
+### `the host refused the connection on this port`
+
+There is a computer at that address, but SSH does not answer on that port. Check `port` in `hosts.yaml`, whether SSH is running there, and the firewall.
+
+### A new group, or a change in the SSH of the host, does not count yet
+
+capiops keeps the connection open for a minute after the last command, and the change only counts in a new connection. For example, a user that you put in a group is only in it the next time that they come in.
+
+Wait a minute and try again. If this happens often, turn it off with `cops config edit ssh_seconds 0`. Each command then connects again, so it is a bit slower.
 
 ## With sudo
 
-**sudo on this host asks for a password**
-Use `--ask-sudo` to type it now, or save it in the vault as `sudo_password`.
+### `sudo on this host asks for a password`
 
-**the sudo password was not accepted**
-The password is wrong, or the user is not allowed to use sudo.
+The task or the command needs root, and the user of this host has to type a password for that. Add `--ask-sudo` to type it now, or save it [in the vault](projects/vault.md) as `sudo_password`, so that it is not asked again.
+
+### `the sudo password was not accepted`
+
+The password is wrong, or the user is not allowed to use sudo. Get in with `cops ssh NAME` and try `sudo -v` there.
+
+### `sudo: cops: command not found`
+
+Some systems, like Rocky and Fedora, do not look in `/usr/local/bin` when you use sudo. Write the whole path: `sudo /usr/local/bin/cops server link`.
 
 ## With the vault
 
-**the vault is closed: the master password is missing**
-In a terminal, it asks for it. A script needs [a variable](projects/projects.md#without-typing-it).
+### `the vault is closed: the master password is missing`
 
-**that is not the master password of this vault**
-It is the same for all projects. For a backup, it is the one that you had on the day when it was made.
+Something needs a password from the vault, and nobody could type the master password. In a terminal, capiops asks for it. In a script, give it with [a variable](projects/projects.md#without-typing-it).
 
-**only the server opens this vault**
-The command was run in the computer of the capiops server, but not by the server. Use it [from another computer](server/server.md#use-it-from-your-computer), or in the browser.
+### `that is not the master password of this vault`
 
-**the key of this server is not the one of its vault**
-The data was copied from another server, or the key was lost. The passwords do not open without it: move `/var/lib/capiops` to another place, install the server again and [bring a backup back](projects/backup.md#bring-it-back).
+The password is wrong. There is only one, for all projects. When you restore a backup, the right one is the password that you had on the day when the backup was made.
 
-**the secret "x" is not in the vault**
-Save it with `cops vault set x`, or check the name in `cops vault list`.
+### `only the server opens this vault`
+
+You ran the command inside the computer of the capiops server, but only the server itself has the key of that vault. Use it [from your own computer](server/server.md#use-it-from-your-computer), with `cops login`, or in the browser.
+
+### `the key of this server is not the one of its vault`
+
+The data was copied from another server, or the key was lost. Without that key, the passwords cannot be opened.
+
+1. Move `/var/lib/capiops` to another place, and do not delete it.
+2. Install the server again.
+3. [Bring a backup back](projects/backup.md#bring-it-back).
+
+### `the secret "x" is not in the vault`
+
+A file uses a password that was not saved, or was saved with another name. See the names with `cops vault list`. If it is missing, save it with `cops vault set x`.
 
 ## In the files
 
-**something was not closed or separated**
-There are quotes missing around a `${{ ... }}` inside `{ }`. Write `{ to: "${{ dir }}/x" }`.
+### `something was not closed or separated`
 
-**invalid YAML near here**
-The mistake is in that line or right after it. It is almost always one space too many or too few at the start, or a `:` in the middle of a text without quotes.
+It is almost always a `${{ ... }}` inside `{ }` without quotes. Put quotes around it: `{ to: "${{ dir }}/x" }`.
 
-**unknown module "x"**
-The name is misspelled. If it is `module.x`, the directory `modules/x/` with its `module.yaml` is missing.
+### `invalid YAML near here`
 
-**"module.x" is an official module that is not in this project**
-Install it with `cops module install x`. If it is in `modules.yaml` and its files are not here, as in a new clone, `cops module install` brings all that the project uses. See [Official modules](tasks/official.md).
+The mistake is in that line or right after it. Look for one space too many or too few at the start of the line, or for a `:` in the middle of a text. A text with `:` needs quotes around it.
 
-**the module "module.x" is disabled in this project**
-Somebody turned it off with `cops module disable x`. To use it again: `cops module enable x`.
+### `unknown module "x"`
 
-**"x" is a module of this project: write module.x**
-The [modules of the project](tasks/modules.md) are always written with `module.`, and the ones that come with capiops are not.
+The name is misspelled, or the module is not in the project. See the ones that you can use with `cops module list`. If it is `module.x`, the project needs the directory `modules/x/` with a `module.yaml` inside.
 
-**unknown option "x"**
-The name is misspelled, or in the wrong place. See the ones of each module with `cops module show copy`, or in [Built-in modules](tasks/builtin.md).
+### `"module.x" is an official module that is not in this project`
 
-**There is no project yet**
-Create one with `cops init shop`, or in the browser with `cops ui`.
+Official modules are not inside capiops: each project installs the ones that it uses. Run `cops module install x`. See [Official modules](tasks/official.md).
 
-**there is no project here**
-The commands are about the project whose directory you are in. Go into it, or say its name: `--project shop`. `cops project list` shows where each one is.
+If you have just cloned the project, `cops module install` without a name brings everything that is in its `modules.yaml`.
 
-**is not in your list yet**
-You are in a project that capiops does not know, like one that came from Git. Run `cops init`.
+### `the module "module.x" is disabled in this project`
 
-**is not in ... anymore**
-The directory of that project was moved or deleted. If you moved it, run `cops init` in its new place. If you deleted it, take it out of the list: `cops project delete shop`.
+Somebody turned it off with `cops module disable x`. If it can be used again, run `cops module enable x`.
 
-**A command shows other hosts than the ones that I expected**
-In the directory of a project, the commands are about it. Outside, they are about the [server](server/server.md) where you signed in. `cops status` says which one it is now.
+### `"x" is a module of this project: write module.x`
 
-**is only for a capiops installed on a server**
-Users and keys do not exist in your own computer, because there is only you. See [On a server](server/server.md).
+The [modules of the project](tasks/modules.md) always have `module.` before the name, so that they are not mistaken for the ones that come with capiops. Write `module.x` in the step.
 
-**sudo: cops: command not found**
-Some systems, like Rocky and Fedora, do not look in `/usr/local/bin` with sudo. Say the whole path: `sudo /usr/local/bin/cops server link`.
+### `unknown option "x"`
 
-**no project was chosen**
-In a server there is no directory to say it: choose it with `cops use NAME`.
+The option is misspelled, or is in the wrong place, like inside the module when it should be beside it. See the options of a module with `cops module show copy`, or in [Built-in modules](tasks/builtin.md).
 
-**the certificate of the server is not the one that you confirmed**
-If capiops was installed again there, or its data is new, run `cops login` again and compare the fingerprint. If nothing changed there, do not go on: somebody can be in the middle.
+## Projects and servers
 
-**does not accept this key anymore**
-It was deleted there, or the user was. Run `cops login` again.
+### Where are my files?
 
-**Where are my files?** `cops status` shows it.
+Run `cops status`. It shows where everything is.
+
+### `There is no project yet`
+
+capiops needs a project to know which servers to look after. Create one with `cops init shop`, or in the browser with `cops ui`.
+
+### `there is no project here`
+
+The commands are about the project of the directory where you are, and this directory is not in one. Go into the directory of the project, or say its name with `--project shop`. To see where each project is, run `cops project list`.
+
+### `is not in your list yet`
+
+You are in the directory of a project that capiops does not know, for example one that you have just cloned with Git. Run `cops init` there. The files stay as they are.
+
+### `the project "shop" is not in ... anymore`
+
+The directory of the project was moved or deleted.
+
+- **If you moved it,** run `cops init --name shop` in the new place.
+- **If you deleted it,** take it out of the list with `cops project delete shop`.
+
+### A command shows other hosts than I expected
+
+In the directory of a project, the commands are about that project. In any other place, they are about the [server](server/server.md) where you signed in. Run `cops status` to see which one it is now.
+
+### `is only for a capiops installed on a server`
+
+Some commands, like the ones for users and keys, do not make sense on your own computer, because there is only you. To use them, install capiops [on a server](server/server.md).
+
+### `no project was chosen`
+
+On a capiops server there is no directory to say which project you want. Choose one with `cops use NAME`.
+
+### `the certificate of the server is not the one that you confirmed`
+
+capiops was installed again on that server or its data is new, or somebody is between you and the server.
+
+- **If it was installed again,** run `cops login` once more, and compare the fingerprint with the one that the server shows.
+- **If nothing changed there,** do not go on, and find out what is answering in its place.
+
+### `does not accept this key anymore`
+
+The key of this terminal was deleted on the server, or your user was. Run `cops login` again. If you cannot get in, talk to the admin.
 
 ## While running
 
-**The task stopped halfway.** The step with `✗ failed` shows the output of the command. Fix it and run again: what was already right shows up as `ok` and is not done again. Each `run` without `creates` runs once more.
+### The task stopped halfway
 
-**the output is kept in the vault, which is closed**
-The output of the commands is only saved encrypted. Open the vault with `cops vault open` and look again.
+A step failed. Look for `✗ failed`: right below it is the output of the command. Correct the problem and run the task again.
 
-**there was output, but it was not kept**
-The vault was not open when it ran, so nothing was saved, and it cannot be seen anymore. For the next ones, create the vault with `cops vault init` and keep the master password set.
+It is safe to repeat the steps that were already right, because they show up as `ok` and are not done again. The exception is a `run` without `creates`, which runs every time.
 
-**the task x needs root**
-A task that has `sudo: true` was used by another that does not. Write `sudo: true` in the one that you run.
+### `the output is kept in the vault, which is closed`
 
-**this host does not have the program that runs the module**
-The module is in Python or another language that the host does not have. Install it before, with a `package` step, or write the module in shell.
+The output of the commands is saved encrypted, because it can have something private. Open the vault with `cops vault open`, and look again.
 
-**the module ended without an answer**
-It has to write the [answer](tasks/modules.md#what-it-answers) in a single line.
+### `there was output, but it was not kept`
 
-**no directory on this host allows running programs**
-`/tmp`, `/var/tmp` and the home of the user are mounted with `noexec`. capiops needs one of them.
+The vault was not open when the command ran, so the output could not be saved, and it cannot be recovered. For the next times, create the vault with `cops vault init`, and keep it open while something runs. In a script, [give the master password](projects/projects.md#without-typing-it).
 
-**stopped without notice**
-The terminal that was running it was killed. The steps already done count; run the task again.
+### `the task x needs root`
+
+The task that you ran uses another one that has `sudo: true`, but does not have it itself. Write `sudo: true` in the task that you run.
+
+### `this host does not have the program that runs the module`
+
+The module was written in a language that the host does not have, like Python. Install that language before, with a `package` step, or write the module in shell.
+
+### `the module ended without an answer`
+
+A module has to write its [answer](tasks/modules.md#what-it-answers) in a single line, and this one did not. If the module is yours, check that it always gets to that line.
+
+### `no directory on this host allows running programs`
+
+capiops has to run a small program on the host. `/tmp`, `/var/tmp` and the home of the user are all mounted with `noexec`, which does not let any program run there. Take `noexec` out of one of them.
+
+### `the program that was running this stopped without notice`
+
+The terminal or the program that was running the task was killed. The steps that ended still count, so run the task again.
 
 ## Before asking for help
+
+Run these two commands, and send what they show:
 
 ```bash
 cops version
 cops exec web1 -- uname -a
 ```
 
-The first one tells your version, with the commit and the day of its source, and the second one whether the connection works.
+The first one shows your version, with the commit and the day of its source. The second one shows whether the connection works. Take out any name or address that you do not want to share.

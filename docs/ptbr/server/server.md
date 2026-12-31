@@ -1,130 +1,182 @@
 # Em um servidor
 
-Há dois jeitos de usar o capiops, e os comandos são os mesmos nos dois:
-
-| | No seu computador | Em um servidor |
-|---|---|---|
-| Para | Quem cuida dos servidores sozinho, de um computador só | Mais pessoas, mais computadores, ou algo sempre ligado |
-| Para começar | `cops init shop` | `sudo cops server install`, lá, e `cops login`, aqui |
-| Os projetos, as senhas e o histórico | No seu computador | No servidor. Nada vem para o seu computador |
-| Quem conecta nos servidores | O seu computador, com a sua chave SSH | O servidor central, com uma chave própria |
-| Usuários e permissões | Nenhum: só existe você | [Sim](users.md) |
-
-Você não precisa desta página para usar no seu computador: ali, um [projeto](../projects/projects.md) é só uma pasta.
+Instale o capiops em um servidor quando mais de uma pessoa for usar, quando você trabalha em vários computadores ou quando uma tarefa precisa rodar com o seu computador desligado. Se você trabalha sozinho e em um computador só, não precisa de nada disto: um [projeto](../projects/projects.md) é só uma pasta, e você pode começar com `cops init`. No fim da página há uma [comparação dos dois jeitos](#seu-computador-ou-um-servidor).
 
 ## Instalar
 
-No servidor, [instale o programa](../../../README.md#instalação) e depois:
+Você precisa de um servidor Linux que dê para acessar por uma rede privada ou uma VPN, e que use o systemd, como quase todos. Se você prefere contêineres, ou se não há systemd, instale com [Docker](docker.md) e volte para [a próxima parte](#usar-do-seu-computador).
+
+**Este servidor consegue entrar em todos os outros, então cuide dele como o mais importante.** Nunca deixe a porta dele (7070) aberta para a internet.
+
+**1. Instale o programa.** Rode isto no servidor. É o mesmo [instalador](../../../README.md#instalação) que você usa no seu computador:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
+```
+
+**2. Transforme em servidor:**
 
 ```bash
 sudo ~/.local/bin/cops server install
 ```
 
-Ele pergunta por qual rede você o alcança, se houver mais de uma, e mostra três coisas:
+Se a máquina estiver em mais de uma rede, ele pergunta por qual delas você vai acessar. Escolha a rede privada ou a VPN. No fim, aparece o que você vai usar nos próximos passos:
 
-1. **Um link**, para entrar como dono pelo navegador. Ele tem a chave de tudo, então não dê a ninguém.
-2. **A linha para o seu terminal**, para a próxima etapa.
-3. **A chave SSH do servidor central.** Coloque essa linha no `~/.ssh/authorized_keys` de cada servidor de que ele vai cuidar.
+```
+✓ The server is open, and comes back with this computer
 
-É um serviço do systemd que volta quando o servidor liga. Ele roda com um usuário próprio, `capiops`, que não consegue mudar o sistema, e guarda tudo em `/var/lib/capiops`. Sem systemd, ou se você prefere contêineres, use [Docker](docker.md).
+Come in as the owner with this link, and do not give it to anybody.
 
-**Este servidor abre todos os outros, então cuide dele como o mais importante.** Nunca deixe a porta dele aberta para a internet: use uma rede privada ou uma VPN.
+On the network, encrypted:
+
+  https://192.0.2.10:7070/#token=...
+
+The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
+
+  9f2c...
+
+From the terminal of your computer:
+
+  cops login 192.0.2.10:7070
+
+The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:
+
+  ssh-ed25519 AAAA... capiops@office
+```
+
+**3. Abra o link no navegador do seu computador.** Você entra como dono, que pode fazer tudo. Não mande esse link para ninguém, porque quem tiver o link também entra como dono.
+
+O navegador avisa que não conhece o certificado, porque foi o próprio servidor que o criou. Confira se a impressão digital (*fingerprint*) é a que a instalação mostrou e continue. Para não ver mais o aviso, [instale o certificado](../interfaces/web.md#o-aviso-da-primeira-vez).
+
+O servidor está pronto. Você já pode fazer tudo pelo navegador, ou conectar também o seu terminal.
 
 ## Usar do seu computador
+
+**1. Faça login.** No seu computador, onde o capiops também precisa estar instalado, use o endereço do seu servidor e o nome que você quiser:
 
 ```bash
 cops login 192.0.2.10:7070 --name office
 ```
 
-1. Se o seu computador não conhece o certificado, ele mostra a impressão digital. Compare com a que a instalação mostrou. Ele pergunta uma vez só, e dali em diante recusa qualquer outra.
-2. O navegador abre. Confira se o código é o mesmo do terminal, e aperte **Allow** (permitir).
+Ele mostra a impressão digital do certificado. Compare com a da instalação e confirme. Essa pergunta aparece uma vez só: dali em diante, o capiops recusa um servidor que mostre outra.
 
-Depois crie um projeto lá, escolha esse projeto, e trabalhe como sempre:
+Depois, o navegador abre. Confira se o código é o mesmo do terminal e clique em **Allow** (permitir).
+
+**2. Crie um projeto lá e escolha esse projeto:**
 
 ```bash
 cops init shop
 cops use shop
+```
+
+**3. Deixe o servidor do capiops entrar nos outros.** Ele se conecta com uma chave SSH própria, e não com a sua. Em cada servidor de que ele vai cuidar, cole a linha que começa com `ssh-ed25519`, que a instalação mostrou, no fim do arquivo `~/.ssh/authorized_keys` do usuário que o capiops vai usar ali.
+
+Se o servidor aceita senha, você pode pular este passo e acrescentar `--ask-password` ao próximo comando.
+
+**4. Adicione o servidor e veja se ele responde:**
+
+```bash
 cops host create web1 192.0.2.20 --user root
 cops exec all -- uptime
 ```
 
-Nenhuma pasta é criada no seu computador. Cada comando que muda alguma coisa diz antes onde está:
+Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os projetos ficam lá, e nenhuma pasta é criada no seu computador. Antes de mudar alguma coisa, cada comando diz onde vai mexer:
 
 ```
 → office, project shop
 ```
 
-Para ver no navegador, já conectado: `cops ui`.
+Para abrir o painel web já conectado, rode `cops ui`.
+
+## O que fazer agora
+
+- **Dê acesso a outras pessoas.** Crie um [usuário](users.md) para cada uma, em vez de compartilhar o seu, e escolha o que elas podem fazer.
+- **Rode uma tarefa toda noite**, ou em qualquer outro horário, com um [agendamento](schedules.md).
+- **Peça que outra pessoa olhe** antes de algo rodar em produção, com as [aprovações](approvals.md).
+- **Deixe um agente de IA entrar**, com um limite que o admin escolhe: [Com um agente de IA](../interfaces/ai.md#com-um-servidor).
+- **Faça um backup** de vez em quando e guarde em outro computador. [Veja como](#backup-e-mudança-de-servidor).
 
 ## Com projetos no seu computador também
 
-Uma regra só: **na pasta de um projeto, os comandos valem para aquele projeto. Fora dela, valem para o servidor central.**
+Você pode usar um servidor e continuar com projetos no seu computador. **Dentro da pasta de um projeto, os comandos valem para aquele projeto. Em qualquer outro lugar, valem para o servidor do capiops.**
 
 | Eu quero | Comando |
 |---|---|
-| Ver os servidores do capiops em que entrei, e o que está em uso | `cops use` |
+| Ver em quais servidores fiz login e qual está em uso | `cops use` |
 | Escolher um projeto do servidor | `cops use shop` |
-| Ir para outro servidor, e um dos projetos dele | `cops use home/blog` |
-| Dizer isso em um comando só | `--context office --project shop`, em qualquer comando |
+| Ir para outro servidor e um dos projetos dele | `cops use home/blog` |
+| Escolher o servidor e o projeto em um comando só | `--context office --project shop`, em qualquer comando |
 | Criar um projeto no meu computador enquanto um servidor está em uso | `cops init shop --context local` |
 | Sair | `cops logout office` |
 
 ## O que é diferente lá
 
-- `cops ssh` só funciona com os projetos do seu computador, porque nenhuma chave ou senha sai do servidor central. Para um servidor de lá, abra um [terminal no navegador](../interfaces/web.md#um-terminal-no-navegador).
-- Um servidor que fica atrás de outro (`ProxyJump`) precisa do `~/.ssh/config` do servidor central, em `/var/lib/capiops/.ssh/config`, e de ser confirmado uma vez lá: `sudo -Hu capiops ssh NAME`.
-- `cops backup` salva o arquivo no seu computador, e `cops restore` envia o arquivo para lá.
-- O [cofre](../projects/vault.md#em-um-servidor) está sempre aberto lá, sem senha mestra.
-- Uma tarefa com `hosts: here` roda no próprio servidor central, então lá isso vem desligado. Para permitir: `cops config edit run_here true`. Um passo com `here` não muda com isso.
-- Se a sua conexão cair enquanto uma tarefa roda, ela continua. Para ver de novo: `cops execution show`.
+Os comandos são os mesmos, com estas diferenças:
 
-O que você pode fazer é o que o seu [usuário](users.md) pode fazer. Para dar acesso a outra pessoa, crie um usuário para ela em vez de compartilhar o seu.
+- **O `cops ssh` só funciona com os projetos do seu computador**, porque nenhuma chave ou senha sai do servidor do capiops. Para entrar em uma máquina que está em um projeto de lá, abra um [terminal no navegador](../interfaces/web.md#um-terminal-no-navegador).
+- **Se a sua conexão cair enquanto uma tarefa roda, a tarefa continua.** Para voltar a acompanhar, rode `cops execution show`.
+- **O [cofre](../projects/vault.md#em-um-servidor) fica sempre aberto lá**, sem senha mestra.
+- **Uma tarefa com `hosts: here` não roda**, porque "here" (aqui) é o próprio servidor do capiops, onde estão os projetos de todo mundo. Para permitir, rode `cops config edit run_here true`. Um passo com `here` sempre funciona, não importa essa configuração.
+- **Uma máquina que fica atrás de outra** (`ProxyJump` no SSH) precisa estar na configuração de SSH do servidor do capiops, em `/var/lib/capiops/.ssh/config`. Depois, confirme uma vez a identidade dela, no próprio servidor: `sudo -Hu capiops ssh NAME`.
 
 ## Cuidar do servidor
 
-No próprio servidor central:
+Rode estes comandos no próprio servidor do capiops:
 
 | Eu quero | Comando |
 |---|---|
-| Atualizar. O que está rodando para, e se a versão nova não abrir, a antiga volta | `sudo cops update` |
+| Atualizar | `sudo cops update` |
 | Ver se está no ar | `cops server status` |
-| Ver o que ele diz | `sudo cops server logs -f` |
-| Reiniciar. O que está rodando para | `sudo cops server restart` |
-| Entrar de novo, quando o link se perdeu | `sudo cops server link`. O anterior para de funcionar |
-| Mudar o endereço em que ele está | `sudo cops server install --listen 192.0.2.10:7070` |
-| Remover. Os dados ficam | `sudo cops server uninstall` |
-| Remover com tudo, os dados também | A linha acima, e depois `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh \| sudo bash -s -- --purge` |
+| Acompanhar o log ao vivo | `sudo cops server logs -f` |
+| Reiniciar | `sudo cops server restart` |
+| Pedir um novo link de dono, se o primeiro se perdeu | `sudo cops server link` |
+| Mudar o endereço | `sudo cops server install --listen 192.0.2.10:7070` |
 
-Faça um [backup](../projects/backup.md) de vez em quando, para outro computador. Em um servidor novo, instale e restaure o backup: tudo volta, os usuários também. A chave SSH não vai no backup, então o servidor novo mostra a dele.
+- Atualizar e reiniciar interrompem as tarefas que estão rodando, então veja antes se há alguma. Se a versão nova não abrir, a antiga volta.
+- Quando você pede um novo link de dono, o anterior para de funcionar, e os navegadores que entraram com ele são desconectados.
 
-Para levar os projetos que você tem no seu computador, faça um backup deles aqui, e restaure lá: `cops backup shop.age --context local` e `cops restore shop.age`.
+### Backup e mudança de servidor
 
-### Memória, disco e tempo
+O `cops backup` roda no seu computador e salva o arquivo nele. O `cops restore` envia o arquivo para o servidor. O [backup](../projects/backup.md) tem tudo, inclusive os usuários.
 
-- **Memória.** Um backup precisa de uns 450 MB livres enquanto é feito ou restaurado, por causa da forma como a senha dele é protegida. Só um é feito por vez, e os outros esperam. Em um servidor com menos de 1 GB, faça quando nada mais estiver rodando.
-- **Um disco cheio.** Nada novo começa e nada é mudado, porque não daria para salvar. Quem já entrou ainda vê o histórico e para o que está rodando, no navegador e no terminal, mas ninguém novo entra pelo navegador. Como uma tarefa terminou é salvo quando houver espaço de novo, mas não o que cada passo disse nesse meio tempo, e a execução avisa. Se você tirar o acesso de alguém, ele acaba na hora, mas a resposta diz que não deu para salvar: libere espaço e faça de novo, porque depois de reiniciar aquele acesso funcionaria.
-- **Tempo.** Um passo não tem limite de tempo, então um que espera por algo que nunca chega fica lá. Para parar a execução: `cops execution stop 42`, com o número dela em `cops execution list`, ou o botão no navegador. Para um comando que pode travar, ponha o limite nele: `timeout 10m ./deploy.sh`.
-- **Uma rede cortada.** O host percebe que o servidor sumiu, e para o passo em uns 2 minutos.
+- **Para mudar de servidor**, instale o capiops no novo e restaure o backup. A chave SSH não vai no backup, então coloque a chave do servidor novo em cada máquina de que ele cuida.
+- **Para levar os projetos que estão no seu computador**, faça um backup deles com `cops backup shop.age --context local` e envie com `cops restore shop.age`.
 
-## Rodar tarefas sozinho
+### Remover
 
-Ele está sempre ligado, então pode rodar uma tarefa toda noite: [Agendamentos](schedules.md).
+Isto para o servidor e remove o serviço. Os dados continuam em `/var/lib/capiops`:
 
-Para outra pessoa olhar antes de algo rodar em produção: [Aprovações](approvals.md).
+```bash
+sudo cops server uninstall
+```
+
+Para apagar também os dados, rode isto depois. **Os projetos, as senhas e o histórico do servidor se perdem**, então faça um backup antes, se ainda puder precisar deles:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | sudo bash -s -- --purge
+```
+
+## Quando algo trava ou o disco enche
+
+**Um passo que nunca termina.** Os passos não têm limite de tempo, então um que espera por algo que nunca chega fica parado ali. Veja o número da execução em `cops execution list` e pare com `cops execution stop 42`, ou use o botão no navegador. Se um comando pode travar, coloque um limite nele, na tarefa: `timeout 10m ./deploy.sh`.
+
+**Uma queda de rede.** Se uma máquina perde a conexão com o servidor do capiops, ela percebe e para o passo em uns 2 minutos.
+
+**Pouca memória.** Um backup precisa de uns 450 MB livres enquanto é feito ou restaurado, por causa da forma como a senha dele é protegida. Se o servidor tem menos de 1 GB, faça o backup quando nada mais estiver rodando. Se duas pessoas pedirem ao mesmo tempo, a segunda espera.
+
+**Disco cheio.** Nada novo começa e nada pode ser mudado até haver espaço. Quem já entrou continua vendo o histórico e pode parar o que está rodando, mas ninguém novo consegue entrar pelo navegador. Quando houver espaço de novo, o resultado das tarefas que estavam rodando é salvo, mas não o que cada passo mostrou nesse meio-tempo, e a execução avisa isso.
+
+Se você tirar o acesso de alguém com o disco cheio, ele acaba na hora, mas a resposta diz que não deu para salvar a mudança. **Libere espaço e tire o acesso outra vez**, senão ele volta a funcionar quando o servidor reiniciar.
 
 ## A chave do terminal
 
-Cada terminal recebe a própria chave, que começa com `terminal_` em **Settings** (configurações). Apague ali para tirar o acesso, por exemplo de um notebook que se perdeu. `cops logout` só faz este computador esquecer a chave.
+Cada terminal que faz login recebe uma chave própria. **Se um notebook for perdido, apague a chave dele** em **Settings** (configurações), no painel web: o nome começa com `terminal_`. O `cops logout` não resolve esse caso, porque só faz este computador esquecer a chave.
 
-Ela fica em `~/.config/capiops/ctl.yaml`, que só você pode ler, e vai só para o endereço em que você entrou, sempre cifrada.
-
-## Um agente de IA
-
-Ele também pode entrar, com um limite que o admin escolhe: [Com um agente de IA](../interfaces/ai.md#com-um-servidor).
+A chave fica em `~/.config/capiops/ctl.yaml`. Só você pode ler esse arquivo, e ela só é enviada para o endereço em que você fez login, sempre criptografada.
 
 ## Em um script
 
-Não faça login: dê o endereço e uma [chave](users.md#chaves-para-programas), e sempre diga o projeto.
+Um script não faz login. Informe o endereço e uma [chave](users.md#chaves-para-programas) nestas variáveis, e sempre diga o projeto:
 
 ```bash
 export CAPIOPS_SERVER=https://infra.example.com
@@ -132,4 +184,18 @@ export CAPIOPS_TOKEN=cops_...
 cops run site --project shop
 ```
 
-Eles valem mais que a pasta e que o que o `cops use` escolheu. Com um certificado que o computador não conhece, entre uma vez com uma chave: `cops login ADDRESS --trust FINGERPRINT --with-token < key`.
+Enquanto as variáveis estiverem definidas, os comandos valem para esse servidor, mesmo dentro da pasta de um projeto ou com outra escolha no `cops use`.
+
+Se o computador não conhece o certificado do servidor, faça login nele uma vez com a chave: `cops login ADDRESS --trust FINGERPRINT --with-token < key`.
+
+## Seu computador ou um servidor
+
+| | No seu computador | Em um servidor |
+|---|---|---|
+| Bom para | Uma pessoa, em um computador só | Mais pessoas, mais computadores ou tarefas que rodam sozinhas |
+| Para começar | `cops init shop` | `sudo cops server install` no servidor e `cops login` no seu computador |
+| Onde ficam os projetos, as senhas e o histórico | No seu computador | No servidor. Nada vem para o seu computador |
+| Quem se conecta às máquinas | O seu computador, com a sua chave SSH | O servidor do capiops, com uma chave própria |
+| Usuários e permissões | Não há: só existe você | [Sim](users.md) |
+
+No servidor, o capiops é um serviço do systemd que inicia junto com a máquina. Ele roda com um usuário próprio, `capiops`, que não pode mudar o sistema, e guarda tudo em `/var/lib/capiops`.

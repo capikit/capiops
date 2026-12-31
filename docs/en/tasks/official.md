@@ -1,81 +1,23 @@
 # Official modules
 
-They are made and signed by capiops, like the [built-in ones](builtin.md), but do not come inside of the program. You install in the project only the ones that you need:
+These modules are made and signed by capiops, but they do not come inside the program as the [built-in ones](builtin.md) do. You install in each project only the ones that you need.
+
+| I want to | Module |
+|---|---|
+| Open and close ports, with `ufw` or `firewalld` | [firewall](#firewall) |
+| Create virtual machines and their networks | [libvirt](#libvirt) |
+
+To install one, go to the directory of the project and run:
 
 ```bash
-cops module list
 cops module install firewall
 ```
 
-A step writes them with `module.` before the name, as in `module.firewall:`, like [your own](modules.md).
-
-| I want to | Command |
-|---|---|
-| See all modules: built in, official and mine | `cops module list` |
-| Only the ones that are here | `cops module list --installed` |
-| Only the official ones that I can still install | `cops module list --available` |
-| See the options of one | `cops module show module.firewall` |
-| Install one, or one version | `cops module install firewall` or `cops module install firewall@1.0.0` |
-| Bring the ones that this project uses | `cops module install` |
-| Update all, or only one | `cops module update` or `cops module update firewall` |
-| Not let any task use one, and undo it | `cops module disable firewall` and `cops module enable firewall` |
-| Delete one from the project | `cops module delete firewall` |
-
-It is all in the page **Modules** of the [web interface](../interfaces/web.md) too. On a server, only an admin of the project changes them, and the [audit](../server/audit.md) has who did it.
-
-An installed module is in `modules/`, with the project. To run a task, nothing is downloaded, and the version only changes when you ask for it. If you changed the files of one, the update leaves it as it is and says how to go on.
-
-With one that is disabled, a task that uses it stops before anything runs. So does one that calls that task, and a schedule. It works for your own modules too.
-
-## modules.yaml
-
-Capiops writes this file, in the directory of the project, with the exact version of each module and the SHA-256 of its files:
-
-```yaml
-modules:
-  firewall:
-    version: 1.0.0
-    official: true
-    sha256: 6b1f0c5d9e2a47b8c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a
-```
-
-Keep it in Git. What about `modules/firewall/`? There are two ways, and capiops does not choose for you:
-
-- **Keep it in Git too**, which is what happens if you do nothing. Who clones the project can run it at once, without internet. Each version adds some MB to the repository.
-- **Leave it out**, with the line `modules/firewall/` in `.gitignore`. Then who clones the project, or a CI, runs `cops module install`, that brings exactly the same versions and checks them with `modules.yaml`. Without that, a run stops and says this command.
-
-Never leave out your own modules: nobody else has them.
-
-## Who signs them
-
-GitHub builds them from the code, that is public. The owner of capiops builds the same files, compares them and signs a list with the SHA-256 of each one. The program has the public key inside, and nothing changes that key or the address.
-
-Capiops refuses a list that has another signature, one that is older than the last that it saw, a file that is not the one of the list, and a module that needs a newer capiops.
-
-If a serious defect is found in a version, the list says so: nobody installs it anymore, and `cops module list` warns who has it. Nothing is turned off by itself.
-
-## Without internet
-
-In a computer that has it, download `capiops-modules.tar.gz` from [the page of the modules](https://github.com/capikit/capiops/releases/tag/modules). It has the signed list and the latest version of all of them:
-
-```bash
-cops module install firewall --from capiops-modules.tar.gz
-cops module update --from capiops-modules.tar.gz
-```
-
-## A module that is not official
-
-Somebody gave you a module in a `.tar.gz` or a `.zip`:
-
-```bash
-cops module install ./mine.zip
-```
-
-Nobody signed it, so capiops shows what is inside before it asks: the files, their sizes and the program that runs on the hosts. With `sudo: true` that program can do anything there. Install it only if you know who made it. In a script, `--yes` answers the question.
+In a step, its name has `module.` before it, as in `module.firewall:`. It is the same for [your own modules](modules.md).
 
 ## firewall
 
-Opens and closes ports with the firewall of the host: `ufw`, of Debian and Ubuntu, or `firewalld`, of Rocky and others like it. It needs `sudo: true`.
+Use it to choose which ports of a host are open. It works with the firewall that the host already has: `ufw`, of Debian and Ubuntu, or `firewalld`, of Rocky and others like it. The task needs `sudo: true`.
 
 ```yaml
 # tasks/firewall.yaml
@@ -99,26 +41,33 @@ Opens and closes ports with the firewall of the host: `ufw`, of Debian and Ubunt
 
 | Option | What it is |
 |---|---|
-| `port` | One, a range like `8000-8010`, or a list |
+| `port` | One port, a range like `8000-8010`, or a list |
 | `state` | `open` or `closed`. Required with `port` |
-| `protocol` | `tcp`, which is the normal, or `udp` |
-| `from` | Only from this address or network. Without it, from anywhere |
-| `enabled` | `true` turns the firewall on, now and when the host starts |
+| `protocol` | `tcp` or `udp`. Without this option, it is `tcp` |
+| `from` | Opens the port only for this address or network. Without this option, it is open for everybody |
+| `enabled` | `true` turns the firewall on, now and every time that the host starts |
 
-**You are never locked out.** Before it turns the firewall on, it opens the port where SSH is: the one of your connection, the ones of the configuration of `sshd` and the ones where systemd listens for it. It refuses to close any of them. If it cannot find that port, or a rule that is already there could close it, it changes nothing and says why.
+**You do not get locked out.** Before it turns the firewall on, the module opens the port that SSH uses. It looks at the port of your connection, at the configuration of `sshd` and at the ports where systemd listens for it, and it refuses to close any of them. If it cannot find the port of SSH, or if a rule that is already there could close it, it changes nothing and says why.
 
-- If the host has no firewall program, the step fails and says so. Install one before, with a [`package`](builtin.md#package) step.
-- Without `enabled: true`, the ports are written, but a firewall that is off stays off. The step says so.
-- `closed` takes an opening out. What was opened with `from` is closed with the same `from`. If another rule also opens the port, it changes nothing and says which.
-- With `firewalld`, it changes the default zone.
-- Ports that Docker publishes do not go through `ufw`: close them in Docker.
+- If the host has no firewall program, the step fails. Install one first, with a [package](builtin.md#package) step.
+- Without `enabled: true`, the ports are configured, but a firewall that is off stays off. The step tells you when this happens.
+- To close a port that was opened with `from`, use the same `from`. If another rule also opens that port, the step changes nothing and says which rule it is.
+- With `firewalld`, the changes are made in the default zone.
+- Ports that Docker publishes do not go through `ufw`, so this module cannot close them. Close them in Docker.
 
 ## libvirt
 
-Creates, changes and deletes virtual machines and their networks on a Linux computer with [libvirt](https://libvirt.org). With [`hosts: here`](tasks.md#the-whole-task), it is on your own computer. With a host, it is there.
+Use it to create virtual machines, and the networks where they are, on a Linux computer that has [libvirt](https://libvirt.org). That can be your own computer, with [`hosts: here`](tasks.md#the-whole-task), or one of your hosts.
+
+Before you start, that computer needs:
+
+- The program `virsh`, and a user of the group `libvirt`. Without that group, use `sudo: true`.
+- A cloud image, which is a disk with the system already installed. Any system that has cloud-init works, like the images of [Ubuntu](https://cloud-images.ubuntu.com). Put the file in a pool of libvirt, which is a directory where it keeps disks. The image has to be for the processor of the computer, amd64 or arm64.
+
+This task creates a network and a machine, waits for its SSH and adds it to the hosts of the project:
 
 ```yaml
-# tasks/lab.yaml
+# tasks/lab-create.yaml
 - name: lab-create
   hosts: here
   steps:
@@ -152,7 +101,18 @@ Creates, changes and deletes virtual machines and their networks on a Linux comp
         groups: [k3s]
         trust: true
         state: present
+```
 
+After `cops run lab-create`, you can already use the machine like any other host. This is because of the step [host](builtin.md#host), which works for machines created in any other way too:
+
+```bash
+cops exec k3s-01 -- uptime
+```
+
+When you do not need the machine anymore, this other task deletes everything:
+
+```yaml
+# tasks/lab-delete.yaml
 - name: lab-delete
   hosts: here
   steps:
@@ -170,53 +130,138 @@ Creates, changes and deletes virtual machines and their networks on a Linux comp
         state: absent
 ```
 
-After `cops run lab-create`, the machine is already one more host: `cops exec k3s-01 -- uptime`. That is the step [`host`](builtin.md#host), which works for a machine made by anything.
+The module has two parts, one for networks and another for machines. Both also take the option `uri`, for when you use another libvirt than the one of the system.
 
-It needs `virsh`, and a user of the group `libvirt` or `sudo: true`. The image is a cloud image of any system that has cloud-init, like the ones of [Ubuntu](https://cloud-images.ubuntu.com), in a pool of libvirt. It is only read, so many machines can use the same one. It has to be for the same processor as the computer, amd64 or arm64.
+### module.libvirt.network
 
-**`module.libvirt.network`** is a network that goes to the internet through this computer:
-
-| Option | What it is |
-|---|---|
-| `name` | The name. Required |
-| `cidr` | Its addresses, like `192.168.150.0/24`. The first one is of this computer. Required to create it |
-| `mode` | `nat`, which is the normal, or `isolated`, without internet |
-| `state` | `present`, which is the normal, or `absent` |
-
-It returns `name`, `cidr` and `gateway`. It does not give addresses by itself, so each machine says its `ip`.
-
-**`module.libvirt.vm`** is a machine, with its disk:
+A network for the machines, which goes to the internet through the computer where they are.
 
 | Option | What it is |
 |---|---|
-| `name` | The name, which is also the hostname. Required |
-| `image` | The cloud image: the name of a volume of the pool, or a path. Required to create it |
-| `ssh_key` | The public key that gets in, as a file or as its text, or a list of them. Required to create it |
-| `network` | Its network. Without it, a new one is in `default` |
-| `ip` | Its address, always the same. Without it, the network gives one, as `default` does |
-| `cpus`, `memory`, `disk` | Its size. Without them, a new one has 2, `2GB` and `10GB` |
-| `state` | `running`, which is the normal, `stopped` or `absent` |
-| `autostart` | `true` starts it with the computer |
-| `rebuild` | `true` allows deleting it and creating it again, when a change needs that |
-| `pool` | The pool of its disk. Without it, `default` |
+| `name` | The name of the network. Required |
+| `cidr` | Its addresses, like `192.168.150.0/24`. The first one is of the computer itself. Required to create the network |
+| `mode` | `nat`, with internet, or `isolated`, without it. Without this option, a new network is `nat` |
+| `state` | `present` or `absent`. Without this option, it is `present` |
 
-It returns `name`, `ip` and `id`. Both parts also take `uri`, to use another libvirt.
+This network does not give addresses to the machines, so each one has to say its `ip`.
 
-- **Only what it made.** Each machine and network has a mark. One without it is never changed or deleted: the step fails and says so.
-- **Without the step, the machine stays.** To delete it, with its disk, use `state: absent`.
-- `cpus` and `memory` can change, and the machine restarts for that. If it does not turn off by itself, nothing changes: it is never turned off by force. `disk` can grow while it runs.
-- Another `image`, `network`, `ip` or `ssh_key`, or a smaller `disk`, needs a new disk. The step fails, unless it has `rebuild: true`. Then **all that is in the machine is lost**. Take it out afterwards.
-- If something goes wrong while it is created, what was already made is deleted.
+With `save_as`, you get `name`, `cidr` and `gateway`, which is the address of the computer in this network.
+
+### module.libvirt.vm
+
+A virtual machine, with its disk.
+
+| Option | What it is |
+|---|---|
+| `name` | The name of the machine, which is also its hostname. Required |
+| `image` | The cloud image: its name in the pool, or its path. It is only read, so many machines can use the same one. Required to create the machine |
+| `ssh_key` | The public key that gets into the machine: a file, its text, or a list of them. Required to create the machine |
+| `network` | The network where it is. Without this option, a new machine is in `default` |
+| `ip` | Its address, always the same. Without this option, the network has to give one, as `default` does |
+| `cpus`, `memory`, `disk` | Its size. Without them, a new machine has 2 processors, `2GB` of memory and `10GB` of disk |
+| `state` | `running`, `stopped` or `absent`. Without this option, it is `running` |
+| `autostart` | `true` starts the machine together with the computer |
+| `rebuild` | `true` allows the machine to be deleted and created again, when a change needs that. Read below before you use it |
+| `pool` | The pool where its disk is. Without this option, it is `default` |
+
+With `save_as`, you get `name`, `ip` and `id`.
+
+**Changing a machine.** You can change `cpus` and `memory` whenever you want, and the machine restarts for that. If it does not turn off when asked, nothing changes, because it is never turned off by force. The `disk` can grow while the machine is running.
+
+**Changes that delete everything.** Another `image`, `network`, `ip`, `ssh_key` or `pool`, or a smaller `disk`, needs a new disk. The step fails, unless it has `rebuild: true`. In that case the machine is created again and **everything that was in it is lost**. After that, take `rebuild` out of the task.
+
+**Deleting a machine.** If you only take the step out of the task, the machine stays there. To delete it, together with its disk, use `state: absent`.
+
+The module puts a mark on each machine and network that it creates, and never changes or deletes one without that mark: the step fails and says so. If something goes wrong while a machine is created, what was already made is deleted.
+
+## Install, update and delete
+
+| I want to | Command |
+|---|---|
+| See all modules: built in, official and mine | `cops module list` |
+| See only the ones that are here | `cops module list --installed` |
+| See only the official ones that I can still install | `cops module list --available` |
+| See the options of one | `cops module show module.firewall` |
+| Install one | `cops module install firewall` |
+| Install one version | `cops module install firewall@1.0.0` |
+| Install the ones that this project uses, after cloning it | `cops module install` |
+| Update all of them | `cops module update` |
+| Update only one | `cops module update firewall` |
+| Stop all tasks from using one | `cops module disable firewall` |
+| Let the tasks use it again | `cops module enable firewall` |
+| Delete one from the project | `cops module delete firewall` |
+
+You can do the same in the page **Modules** of the [web interface](../interfaces/web.md). On a server of capiops, only an admin of the project can change the modules, and the [audit](../server/audit.md) shows who did it.
+
+An installed module is in the directory `modules/` of the project. Nothing is downloaded when a task runs, and the version only changes when you ask for it. If you changed the files of a module, the update leaves it as it is and says how to go on.
+
+When a module is disabled, a task that uses it stops before anything runs. The same happens to a schedule, and to a task that calls that one. You can also disable your own modules.
+
+## modules.yaml
+
+Capiops writes this file in the directory of the project. It has the exact version of each module, and the SHA-256 of its files:
+
+```yaml
+modules:
+  firewall:
+    version: 1.0.0
+    official: true
+    sha256: 6b1f0c5d9e2a47b8c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a
+```
+
+Keep this file in Git. For the directory of the module, `modules/firewall/`, you can choose:
+
+- **Keep it in Git too.** Whoever clones the project can use it at once, without internet, but each new version adds some MB to the repository. This is what happens if you do nothing.
+- **Leave it out**, with the line `modules/firewall/` in `.gitignore`. Then whoever clones the project, or a CI, has to run `cops module install`. It brings exactly the same versions and checks them with `modules.yaml`. Without that, a run stops and tells you to use this command.
+
+Always keep your own modules in Git, because nobody else has them.
+
+## Without internet
+
+On a computer that has internet, download `capiops-modules.tar.gz` from [the page of the modules](https://github.com/capikit/capiops/releases/tag/modules). It has the latest version of all the official modules, and the signed list of them. Then take the file to the other computer and use it with `--from`:
+
+```bash
+cops module install firewall --from capiops-modules.tar.gz
+cops module update --from capiops-modules.tar.gz
+```
+
+## A module that is not official
+
+If somebody gave you a module in a `.tar.gz` or a `.zip`, install it from the file:
+
+```bash
+cops module install ./mine.zip
+```
+
+Nobody signed this module, so capiops first shows what is inside: the files, their sizes and the program that runs on the hosts. Only then it asks if you want to install it.
+
+Say yes only if you know who made it, because with `sudo: true` that program can do anything on your hosts. In a script, `--yes` answers the question.
+
+## Who signs them
+
+You do not need to do anything about this: capiops checks the official modules by itself. This is how it works.
+
+GitHub builds the modules from the code, which is public. The owner of capiops builds the same files, compares them, and signs a list with the SHA-256 of each one. The public key that checks this signature is inside the program, and no setting changes the key or the address of the list.
+
+Capiops refuses:
+
+- a list with another signature, or one older than the last that it saw;
+- a file that is not the one of the list;
+- a module that needs a newer capiops.
+
+If a serious defect is found in a version, the list says so. From then on nobody can install that version, and `cops module list` warns whoever has it. Nothing is turned off by itself.
 
 ## Make an official one
 
-Anybody can propose one, in a pull request in [the repository](https://github.com/capikit/capiops). It is always in Go, and small. Only the code goes there: GitHub builds it.
+This part is for whoever wants to contribute to capiops. Anybody can propose a module, with a pull request in [the repository](https://github.com/capikit/capiops). It has to be small and written in Go. Send only the code, because GitHub is what builds it.
 
 | In `modules/NAME/` | What it has |
 |---|---|
-| `module.yaml` | As in [your own](modules.md), with `version`, `description`, `check: true` and a description for each option. `run` is the name of the module |
-| `main.go` and others | The rules of the module. The rest comes from `pkg/sdk`, and it only uses that and the standard library |
+| `module.yaml` | The same as in [your own modules](modules.md), with `version`, `description`, `check: true` and a description for each option. `run` is the name of the module |
+| `main.go` and others | The rules of the module. They can only use `pkg/sdk`, which does the rest, and the standard library |
 | Files that end in `_test.go` | Its tests |
+
+This is a whole module, which creates an empty file:
 
 ```go
 package main
@@ -238,9 +283,11 @@ func run(r *sdk.Request) error {
 }
 ```
 
-Everything that changes the host goes inside of `Change`: in `--check` it is only said, and not done. Your own module can use the same package, in its own repository.
+Everything that changes the host goes inside `Change`. With `--check`, what is there is only announced, and not done.
 
-For something that exists or not, like a user, a network or a page, `Keep` does the rest: it looks, compares, does only what is missing and says what was different. The module says how to find it, create it, change it and delete it. A number that can be more and never less, like the size of a disk, is `grows`. What is `fixed` is an error, unless the step allows to build it again, with `Rebuild`:
+### When something exists or not
+
+A user, a network or a page of a site either exists or does not. For things like that, use `Keep`. You say how to find, create, change and delete the thing, and `Keep` looks at how it is now, does only what is missing and says what was different:
 
 ```go
 type page struct {
@@ -270,11 +317,17 @@ func keepPage(r *sdk.Request) error {
 }
 ```
 
-Nothing is kept between two runs: what exists is looked at again each time. There are also `Return`, for `save_as`, and `Progress`, for what takes a while.
+In the options of the example, `fixed` marks what cannot change while the thing exists. Changing it is an error, unless the step allows the thing to be made again, with `Rebuild`. There is also `grows`, for a number that can go up and never down, like the size of a disk.
 
-All of this is only a shorter way of writing [what any module can do](modules.md), in any language. Capiops has no rule about a module, and does not know which one is official when it runs.
+Nothing is kept between two runs, so `Find` looks at the host every time. The package also has `Return`, which gives values to `save_as`, and `Progress`, to say what is happening when something takes a while.
 
-1. Write it, with a part about it in this page, in the three languages.
-2. Try it with `make try-modules`: it builds a capiops that sees the modules of your copy, only in your computer.
-3. Run `make check-modules`. What changed needs a new version in its `module.yaml`, also when the change was in `pkg/sdk` or in the version of Go. `make raise-modules` raises all of them.
-4. After the merge, GitHub builds it, and the owner signs it with `make sign-modules`. A version with a serious defect goes in `modules/defects.yaml`, as `NAME: { 1.0.0: the reason }`.
+The package `pkg/sdk` is only a shorter way of writing [what any module can do](modules.md), in any language. You can use it in a module of your own too, in another repository. Capiops has no special rule for an official module, and does not even know which one is official when it runs.
+
+### Send your module
+
+1. Write the module, and a part about it in this page, in the three languages.
+2. Try it with `make try-modules`. It builds a capiops that sees the modules of your copy, only on your computer.
+3. Run `make check-modules`. Each module that changed needs a new version in its `module.yaml`, even if the change was in `pkg/sdk` or in the version of Go. To raise the version of all of them, use `make raise-modules`.
+4. After the merge, GitHub builds the module, and the owner of capiops signs it with `make sign-modules`.
+
+If a version has a serious defect, it goes in `modules/defects.yaml`, as `NAME: { 1.0.0: the reason }`.

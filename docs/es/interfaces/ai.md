@@ -1,8 +1,6 @@
 # Con un agente de IA
 
-Un agente, como Claude Code, puede hacer en capiops lo que tú haces en la terminal: escribir tareas, ver qué cambiarían, ejecutarlas y averiguar por qué falló algo.
-
-Usa el Model Context Protocol (MCP), y nada queda encendido: el agente inicia `cops mcp` cuando lo necesita, y lo termina después.
+Un agente de IA, como Claude Code, puede usar capiops por ti. Tú le pides algo con tus palabras, y el agente escribe las tareas, muestra qué cambiarían, las ejecuta y averigua por qué falló algo.
 
 ## Conéctalo
 
@@ -12,78 +10,23 @@ En Claude Code, ejecuta esto una vez:
 claude mcp add --scope user capiops -- cops mcp
 ```
 
-Abre Claude Code en la carpeta de un proyecto, y pide lo que quieras, como "instala nginx en los servidores web, y muéstrame antes qué cambiaría".
+Después, abre Claude Code en la carpeta de un proyecto y pide lo que quieras, como "instala nginx en los servidores web, y muéstrame antes qué cambiaría".
 
-En cualquier otro agente, añade un servidor MCP de tipo stdio, con el comando `cops` y el argumento `mcp`. Muchos lo guardan en un archivo como este:
+En cualquier otro agente, añade un servidor MCP de tipo stdio, con el comando `cops` y el argumento `mcp`. MCP (Model Context Protocol) es la forma que tienen los agentes de usar otros programas. Muchos agentes lo guardan en un archivo como este:
 
 ```json
 {"mcpServers": {"capiops": {"command": "cops", "args": ["mcp"]}}}
 ```
 
-El proyecto es el de la carpeta donde está el agente, como en todos los comandos. Para otro, añade `-p shop` después de `mcp`.
+El agente trabaja en el proyecto de la carpeta donde está, como todos los comandos. Para elegir otro, añade `-p shop` después de `mcp`.
 
-## Con un servidor
-
-Si entraste en [un servidor](../server/server.md) con `cops login`, no necesitas nada más: fuera de un proyecto, el mismo `cops mcp` trabaja en ese servidor, en tu nombre.
-
-Un agente en un ordenador sin capiops se conecta al propio servidor, en `/api/v1/mcp`:
-
-```bash
-claude mcp add --scope user --transport http capiops https://infra.example.com/api/v1/mcp
-```
-
-1. Pide al agente que inicie sesión. En Claude Code, es `/mcp`, luego **capiops** y **Authenticate** (autenticar).
-2. El navegador se abre en el panel web del servidor. Mira el nombre del agente, elige **Read-only** (solo lectura) si es solo para mirar, y pulsa **Allow** (permitir).
-
-Nadie copia una clave. El agente recibe una propia, que caduca en una hora, se renueva mientras el agente la usa, y abre solo esta dirección. Para retirarla, bórrala en **Settings** (ajustes), donde empieza por `agent_`.
-
-El agente tiene que confiar en [el certificado que creó el servidor](web.md). Guarda el archivo `https://ADDRESS/ca.crt`, compara su huella con la que mostró la instalación, e inicia el agente con él: `NODE_EXTRA_CA_CERTS=capiops.crt claude`.
-
-### Cuánto puede hacer allí un agente
-
-Nunca hace más que la persona que lo dejó entrar, con su [rol](../server/users.md), sus servidores y sus tareas. El admin también puede poner un límite para todos los agentes:
-
-```bash
-cops config edit agents operator
-```
-
-| `agents` | Lo máximo que puede hacer un agente |
-|---|---|
-| `admin` | Todo lo que puede la persona. Es este si nadie lo cambia |
-| `operator` | Ver, y ejecutar las tareas que existen |
-| `viewer` | Solo ver |
-| `off` | No entra ningún agente |
-
-Vale al momento, también para los agentes que ya están dentro. El límite es de `/api/v1/mcp`: quien entró con `cops login` tiene una clave de persona, y un agente que usa esa terminal hace lo que puede la persona.
-
-Para dejar que ejecute lo que quiera, pero mirar tú antes de que toque producción, usa las [aprobaciones](../server/approvals.md).
-
-## Qué puede hacer
-
-| Puede | Con |
-|---|---|
-| Aprender a escribir una tarea | `guide`, `list_modules`, `get_module` |
-| Ver los [módulos oficiales](../tasks/official.md), instalarlos y actualizarlos | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
-| Leer y escribir los archivos del proyecto | `list_tasks`, `get_file`, `lint_file`, `save_file`, `lint_project` |
-| Empezar desde una plantilla | `list_templates`, `get_template` |
-| Ver qué cambiaría una tarea | `preview_task` |
-| Ejecutar una tarea o un comando | `run_task`, `run_command`, `stop_execution` |
-| Ver por qué falló algo | `list_executions`, `get_execution` |
-| Ver lo que espera a una persona, sin aprobarlo | `list_approvals`, `get_approval` |
-| Hacer que una tarea se ejecute sola, en un servidor | `list_schedules`, `save_schedule`, `delete_schedule` |
-| Ver los servidores, y añadir uno | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
-| Usar la caja fuerte, sin ver los valores | `list_secrets`, `set_secret`, `delete_secret` |
-| Ver y cambiar los ajustes | `list_settings`, `change_setting` |
-| Ver quién cambió qué, para un admin | `list_audit` |
-| Ver los proyectos, y crear uno | `list_projects`, `create_project` |
-
-Un archivo con un error no se guarda, y el agente recibe la línea y qué está mal. El historial dice qué ejecutó un agente: `by an AI agent`.
+No tienes que dejar nada encendido. El agente inicia `cops mcp` cuando lo necesita, y lo cierra después.
 
 ## Tú decides qué hace solo
 
-En tu ordenador, el agente tiene el mismo poder que tú. **Es el agente quien te pregunta antes de usar una herramienta**, y ahí eliges cuáles no necesitan pregunta. Un buen comienzo es permitir las que solo leen y `preview_task`, y que te pregunte por `run_task` y `run_command`.
+En tu ordenador, el agente puede hacer todo lo que puedes hacer tú. **Quien te pregunta antes de usar una herramienta es el agente, y no capiops**. Por eso, es en el agente donde eliges qué puede hacer sin preguntar.
 
-En Claude Code, eso está en `~/.claude/settings.json`:
+Un buen comienzo es permitir las herramientas que solo leen, y también `preview_task`, que muestra qué cambiaría una tarea. Deja que te pregunte antes de usar `run_task` y `run_command`, que cambian los servidores. En Claude Code, eso va en `~/.claude/settings.json`:
 
 ```json
 {"permissions": {
@@ -92,15 +35,94 @@ En Claude Code, eso está en `~/.claude/settings.json`:
 }}
 ```
 
+Si cierras el agente en medio de una ejecución, la ejecución se para, como con `Ctrl+C` en la terminal. En el historial, lo que ejecutó un agente aparece con `by an AI agent` (por un agente de IA).
+
 ## Las contraseñas
 
-- Ninguna herramienta da el valor de una contraseña, y ninguna recibe la contraseña maestra. Para escribir una tarea, el agente solo necesita el nombre.
-- Cuando una tarea necesite la caja fuerte, ábrela para el agente en tu terminal: `cops vault open`. Se cierra tras unos minutos sin uso, o con `cops vault close`. En un servidor siempre está abierta.
-- `set_secret` sin un valor crea una buena contraseña, que ni siquiera el agente ve. Una que ya tienes es mejor que la guardes tú, con `cops vault set db_password`: lo que escribes a un agente va a la empresa del agente.
-- Un agente que ejecuta comandos puede leer los archivos de los servidores, y en alguno puede haber una contraseña.
+El agente nunca recibe el valor de una contraseña de la caja fuerte, y nunca pide la contraseña maestra. Para escribir una tarea, le basta con el nombre de la contraseña.
 
-## También conviene saber
+- **Cuando una tarea necesite la caja fuerte,** ábrela en tu terminal con `cops vault open`. Se cierra después de 15 minutos sin uso, salvo que hayas cambiado ese [ajuste](../projects/vault.md#cuánto-tiempo-queda-abierta), o cuando ejecutas `cops vault close`. En un servidor de capiops siempre está abierta.
+- **Para crear una contraseña nueva,** pídesela al agente. Puede guardar una contraseña fuerte que no ve nadie, ni siquiera él.
+- **Para guardar una contraseña que ya tienes,** ejecuta tú `cops vault set db_password`, y no la escribas en la conversación.
 
-- Lo que lee el agente, como las direcciones de los servidores y la salida de los pasos, va a la empresa del agente.
-- Lo que ejecuta un agente depende de él: si cierras el agente a la mitad, la ejecución se para, como con `Ctrl+C` en la terminal.
-- En un servidor es distinto: lo que ejecuta un agente sigue, aunque lo cierres.
+### Qué puede ver el agente
+
+Lo que le escribes al agente, y todo lo que lee, va a la empresa que lo hace. Eso incluye las direcciones de tus servidores y la salida de los pasos.
+
+Un agente que ejecuta comandos también puede leer archivos en los servidores, y en alguno puede haber una contraseña. Tenlo en cuenta si permites `run_command` sin preguntar.
+
+## Con un servidor
+
+Si usas capiops en [un servidor](../server/server.md) y ya entraste con `cops login`, no hay nada más que configurar. Fuera de la carpeta de un proyecto, el mismo `cops mcp` trabaja en ese servidor, en tu nombre.
+
+Si el ordenador del agente no tiene capiops, conecta el agente a la dirección del servidor:
+
+```bash
+claude mcp add --scope user --transport http capiops https://infra.example.com/api/v1/mcp
+```
+
+1. Pide al agente que inicie sesión. En Claude Code, escribe `/mcp` y elige **capiops** y después **Authenticate** (autenticar).
+2. El navegador se abre en el panel web del servidor. Comprueba el nombre del agente. Si no acabas de conectar ninguno, haz clic en **Refuse** (rechazar).
+3. Marca **Read-only** (solo lectura) si el agente solo necesita mirar, y haz clic en **Allow** (permitir).
+
+No copias ninguna clave. El agente recibe una propia, que solo funciona en esa dirección y caduca en una hora. Mientras está en uso, el propio agente la renueva.
+
+Para quitarle el acceso, borra la clave en **Settings** (ajustes). Su nombre empieza por `agent_`.
+
+En un servidor, lo que ejecuta el agente sigue aunque cierres el agente.
+
+### Si el agente rechaza el certificado
+
+El servidor de capiops crea su propio [certificado](web.md#el-aviso-de-la-primera-vez), y tienes que decirle al agente que confíe en él:
+
+1. Abre la dirección del servidor en el navegador. En los detalles del certificado, comprueba que el SHA-256 es el que mostró la instalación. Si no lo guardaste, `sudo cops server link` en el servidor lo muestra otra vez, pero también crea un enlace nuevo y cierra la sesión de los navegadores que entraron con el anterior.
+2. Descarga `https://ADDRESS/ca.crt` de esa misma dirección. El archivo se guarda como `capiops.crt`.
+3. Inicia el agente con ese archivo:
+
+```bash
+NODE_EXTRA_CA_CERTS=capiops.crt claude
+```
+
+### Cuánto puede hacer allí un agente
+
+Un agente nunca hace más que la persona que lo dejó entrar. Tiene el mismo [rol](../server/users.md), los mismos servidores y las mismas tareas. El admin también puede poner un límite para todos los agentes:
+
+```bash
+cops config edit agents operator
+```
+
+| `agents` | Lo máximo que puede hacer un agente |
+|---|---|
+| `admin` | Todo lo que puede la persona. Es el valor por defecto |
+| `operator` | Ver, y ejecutar las tareas que ya existen |
+| `viewer` | Solo ver |
+| `off` | Nada: no entra ningún agente |
+
+El límite vale al momento, también para los agentes que ya están conectados.
+
+**No vale para un agente que usa tu terminal.** Quien entró con `cops login` tiene una clave de persona, así que un agente en esa terminal puede hacer todo lo que puede la persona. El límite es solo para los agentes que se conectan a `/api/v1/mcp`.
+
+Si quieres que el agente trabaje con libertad, pero prefieres mirar tú antes de que cambie algo en producción, usa las [aprobaciones](../server/approvals.md).
+
+## Qué puede hacer
+
+Estas son las herramientas que recibe el agente. No necesitas saber sus nombres para pedir algo, pero te ayudan a elegir qué puede hacer solo.
+
+| Puede | Con |
+|---|---|
+| Aprender a escribir una tarea | `guide`, `list_modules`, `get_module` |
+| Leer y escribir los archivos del proyecto | `list_tasks`, `get_file`, `lint_file`, `save_file`, `lint_project` |
+| Empezar desde una plantilla | `list_templates`, `get_template` |
+| Ver qué cambiaría una tarea | `preview_task` |
+| Ejecutar una tarea o un comando, y pararlo | `run_task`, `run_command`, `stop_execution` |
+| Ver por qué falló algo | `list_executions`, `get_execution` |
+| Ver los servidores, y añadir uno | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
+| Usar la caja fuerte, sin ver los valores | `list_secrets`, `set_secret`, `delete_secret` |
+| Ver los [módulos oficiales](../tasks/official.md), instalarlos, actualizarlos, desactivarlos y borrarlos | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
+| Ver y cambiar los ajustes | `list_settings`, `change_setting` |
+| Ver los proyectos, y crear uno | `list_projects`, `create_project` |
+| Programar una tarea, en un servidor de capiops | `list_schedules`, `save_schedule`, `delete_schedule` |
+| Ver lo que espera a una persona, sin aprobarlo | `list_approvals`, `get_approval` |
+| Ver quién cambió qué, para un admin | `list_audit` |
+
+Cuando el agente escribe un archivo con un error, el archivo no se guarda. El agente recibe la línea y el problema, y puede corregirlo.

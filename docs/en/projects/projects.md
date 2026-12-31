@@ -1,8 +1,8 @@
 # Projects
 
-A project is a directory with some servers and what you do with them. Most people need only one. Make another when things should not mix, like the servers of each client.
+A project is a directory with some servers and what you do with them. Most people need only one. Create another when things should not mix, like the servers of each client.
 
-**You are in the project whose directory you are in**, as with Git. The commands are about it:
+## Create a project
 
 ```bash
 cops init shop
@@ -11,26 +11,34 @@ cops host create web1 192.0.2.10 --user root
 cops exec all -- uptime
 ```
 
-To work on another one, go into its directory. Without leaving where you are, use its name: `cops run site --project shop`. Anywhere else, a command that needs a project stops and says it. It never guesses, so that a task does not run in the wrong place.
+The first command creates the directory `shop`. The other ones go into it, add a server and check that it answers.
 
-What is of all projects works in any directory: `status`, `ui`, `backup`, `restore`, and the master password.
+There are other ways to start:
 
-## Create one
-
-| I want | Command |
+| You want | Use |
 |---|---|
-| A new directory | `cops init shop` |
-| The directory where I am | `cops init` |
-| A name that is not the one of the directory | `cops init ~/work/shop/servers --name shop` |
-| One that came from Git | `cops init`, inside of it. Its files stay as they are. The passwords do not come with Git: save them again |
+| To use the directory where you are | `cops init` |
+| To give the project a name that is not the one of the directory | `cops init ~/work/shop/servers --name shop` |
+| To use a project that came from Git | `cops init`, inside of its directory. The files stay as they are, but the passwords do not come with Git, so you save them again |
+| To use the browser | **New project**. If you do not choose a directory, the project goes to `~/.local/share/capiops/projects` |
 
-In the browser, it is **New project**. There, without choosing a directory, it goes to `~/.local/share/capiops/projects`.
+Keep in this directory only what is part of the project, because the [backup](backup.md) saves everything that is in it.
 
-Use a directory only for the project: the [backup](backup.md) takes everything that is in it.
+## Choose the project of a command
+
+As with Git, a command is about the project of the directory where you are. To work on another project, go into its directory, or say its name:
+
+```bash
+cops run site --project shop
+```
+
+If you are outside of any project and do not say a name, the command stops and tells you. capiops does not guess, because a task could run on the wrong servers.
+
+Some commands are about all projects, so they work in any directory: `status`, `ui`, `backup`, `restore` and the ones of the master password.
 
 ## Where things are
 
-`cops status` shows it, and so does **Settings**, in the browser.
+To see where your projects and settings are, use `cops status`, or open **Settings** in the browser. This is what each directory has:
 
 ```
 shop/                             a project, where you want
@@ -48,33 +56,52 @@ shop/                             a project, where you want
 ~/.config/capiops/config.yaml     the settings of all projects
 ```
 
-- **To move a project**, move its directory and run `cops init` in the new place. If the directory has another name now, add `--name` with the one that it had.
-- **To remove one**, use `cops project delete shop`. It leaves the list, and no file is deleted: delete the directory yourself if you do not want it anymore, before or after. One that was made in the browser without choosing a directory has its files in `projects/`: delete `projects/shop` there.
-- **To keep one in Git**, use `git init` inside of it: `.capiops/` stays outside by itself.
+## Move, remove or keep in Git
+
+**To move a project,** move its directory and run `cops init` in the new place. If you also changed the name of the directory, add `--name` with the old name, so that capiops knows that it is the same project.
+
+**To remove a project,** use `cops project delete shop`. It leaves the list, but no file is deleted. If you do not want the files anymore, delete the directory yourself, before or after.
+
+A project that you created in the browser without choosing a directory, or that came back from a backup, has its only files in `~/.local/share/capiops/projects/shop`. To remove one like this, delete that directory, and its files go with it.
+
+**To keep a project in Git,** run `git init` inside of it. The directory `.capiops/`, with the history and the passwords, already stays outside of Git.
 
 ## The master password
 
-You choose it once, the first time that there is something to protect. capiops suggests six words, which are easy to type and hard to guess: use them, or any password of yours with 10 characters or more. The longer, the better.
+The master password protects the passwords that you save in capiops, in all projects. You choose it only once, when there is something to protect for the first time.
 
-- **Keep it in a password manager.** capiops does not write it anywhere, so nobody can recover it for you, and without it the saved passwords are lost.
-- **To change it:** `cops vault password`, or **Change password** in the vault. It counts for all projects at once, and you do not save anything again.
-- **What stays open, and for how long,** is in [Vault](vault.md#how-long-it-stays-open).
+capiops suggests six words, which are easy to type and hard to guess. You can use them, or choose a password of yours with at least 10 characters. The longer it is, the better.
 
-It works like a safe with the key inside of another safe. Each project has its own key, made at random. Those keys are kept locked by one more key, and only that last one is locked with your password. So changing the password locks one thing again, and not everything.
+**Keep it in a password manager.** capiops does not write it anywhere, so nobody can recover it for you. Without it, the saved passwords are lost.
+
+To change it, use `cops vault password`, or **Change password** in the page of the vault. The change counts for all projects at once, and you do not need to save the other passwords again.
+
+You do not type it in every command, because the vault [stays open for some time](vault.md#how-long-it-stays-open).
+
+<details>
+<summary><b>How one password opens all projects</b></summary>
+
+Each project has its own key, made at random, that encrypts its passwords. One more key locks the keys of the projects, and your master password locks only this last one. That is why changing the password is fast: only one key is locked again.
+
+</details>
 
 ### Without typing it
 
-For scripts, one of these variables opens all projects:
+A script cannot type the password, so it reads it from one of these variables:
 
-| Variable | What it has |
+| Variable | What to put in it |
 |---|---|
-| `CAPIOPS_MASTER_PASSWORD_FILE` | The path of a file with the password, that only you can read (`chmod 600`). Prefer this one |
-| `CAPIOPS_MASTER_PASSWORD` | The password |
+| `CAPIOPS_MASTER_PASSWORD_FILE` | The path of a file with the password. Prefer this one, and let only your user read the file, with `chmod 600` |
+| `CAPIOPS_MASTER_PASSWORD` | The password itself |
 
-[A server](vault.md#on-a-server) does not need them. Whoever can read that file, or the variables of the program, can open everything. On your own computer, typing it is safer.
+Who can read this file, or the variables of the program, can open the passwords of all projects. So, when you use capiops yourself, typing the password is safer.
 
-## Another place for what is of all
+[A capiops server](vault.md#on-a-server) does not need these variables, because its vault opens by itself.
 
-`CAPIOPS_HOME=/srv/capiops` puts in that directory what would be in `~/.local/share/capiops` and in `~/.config/capiops`. The [Docker image](../server/docker.md) does it, with `/data`. Inside of a directory like that, capiops finds it by itself.
+## Another place for what is of all projects
 
-Without it, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` count, if you use them.
+If you want the data and the settings of capiops in another place, set the variable `CAPIOPS_HOME`, for example `CAPIOPS_HOME=/srv/capiops`. This directory then has what would be in `~/.local/share/capiops` and in `~/.config/capiops`. The [Docker image](../server/docker.md) does this, with `/data`.
+
+When you are inside of a directory like this, capiops finds it even without the variable.
+
+If you do not set `CAPIOPS_HOME`, capiops follows `XDG_DATA_HOME` and `XDG_CONFIG_HOME`, the variables that many Linux programs use for this.

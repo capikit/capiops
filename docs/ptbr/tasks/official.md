@@ -1,81 +1,23 @@
 # Módulos oficiais
 
-Eles são feitos e assinados pelo capiops, como os [que já vêm prontos](builtin.md), mas não ficam dentro do programa. Você instala no projeto só os que precisar:
+Estes módulos são feitos e assinados pelo capiops, mas não vêm dentro do programa como os [módulos prontos](builtin.md). Você instala em cada projeto só os que precisar.
+
+| Eu quero | Módulo |
+|---|---|
+| Abrir e fechar portas, com `ufw` ou `firewalld` | [firewall](#firewall) |
+| Criar máquinas virtuais e as redes delas | [libvirt](#libvirt) |
+
+Para instalar um, entre na pasta do projeto e rode:
 
 ```bash
-cops module list
 cops module install firewall
 ```
 
-Um passo os escreve com `module.` antes do nome, como em `module.firewall:`, igual aos [seus](modules.md).
-
-| Eu quero | Comando |
-|---|---|
-| Ver todos os módulos: prontos, oficiais e meus | `cops module list` |
-| Só os que estão aqui | `cops module list --installed` |
-| Só os oficiais que ainda posso instalar | `cops module list --available` |
-| Ver as opções de um | `cops module show module.firewall` |
-| Instalar um, ou uma versão dele | `cops module install firewall` ou `cops module install firewall@1.0.0` |
-| Trazer os que este projeto usa | `cops module install` |
-| Atualizar todos, ou só um | `cops module update` ou `cops module update firewall` |
-| Não deixar nenhuma tarefa usar um, e desfazer isso | `cops module disable firewall` e `cops module enable firewall` |
-| Apagar um do projeto | `cops module delete firewall` |
-
-Tudo isso também está na página **Modules** do [painel web](../interfaces/web.md). Em um servidor do capiops, só um administrador do projeto os muda, e a [auditoria](../server/audit.md) mostra quem fez.
-
-Um módulo instalado fica em `modules/`, junto com o projeto. Para rodar uma tarefa nada é baixado, e a versão só muda quando você pede. Se você mudou os arquivos de um, a atualização o deixa como está e diz como continuar.
-
-Com um módulo desativado, a tarefa que o usa para antes de executar qualquer coisa. O mesmo vale para uma tarefa que chama aquela, e para um agendamento. Funciona também com os seus próprios módulos.
-
-## modules.yaml
-
-O capiops escreve este arquivo, na pasta do projeto, com a versão exata de cada módulo e o SHA-256 dos arquivos dele:
-
-```yaml
-modules:
-  firewall:
-    version: 1.0.0
-    official: true
-    sha256: 6b1f0c5d9e2a47b8c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a
-```
-
-Guarde-o no Git. E a pasta `modules/firewall/`? Há dois jeitos, e o capiops não escolhe por você:
-
-- **Guardar no Git também**, que é o que acontece se você não fizer nada. Quem clona o projeto já pode usar, sem internet. Cada versão soma alguns MB ao repositório.
-- **Deixar de fora**, com a linha `modules/firewall/` no `.gitignore`. Então quem clona o projeto, ou um CI, roda `cops module install`, que traz exatamente as mesmas versões e as confere com o `modules.yaml`. Sem isso, a execução para e diz este comando.
-
-Nunca deixe de fora os seus próprios módulos: mais ninguém os tem.
-
-## Quem assina
-
-O GitHub os compila a partir do código, que é público. O dono do capiops compila os mesmos arquivos, compara e assina uma lista com o SHA-256 de cada um. O programa tem a chave pública dentro dele, e nada muda essa chave nem o endereço.
-
-O capiops recusa uma lista com outra assinatura, uma mais antiga do que a última que ele viu, um arquivo que não é o da lista, e um módulo que precisa de um capiops mais novo.
-
-Se um defeito sério é encontrado em uma versão, a lista diz: ninguém mais a instala, e `cops module list` avisa quem a tem. Nada é desligado sozinho.
-
-## Sem internet
-
-Em um computador que tenha, baixe `capiops-modules.tar.gz` na [página dos módulos](https://github.com/capikit/capiops/releases/tag/modules). Ele tem a lista assinada e a última versão de todos:
-
-```bash
-cops module install firewall --from capiops-modules.tar.gz
-cops module update --from capiops-modules.tar.gz
-```
-
-## Um módulo que não é oficial
-
-Alguém deu a você um módulo em `.tar.gz` ou `.zip`:
-
-```bash
-cops module install ./mine.zip
-```
-
-Ninguém o assinou, então o capiops mostra o que há dentro antes de perguntar: os arquivos, os tamanhos e o programa que roda nos servidores. Com `sudo: true` esse programa pode fazer qualquer coisa lá. Instale só se você sabe quem o fez. Em um script, `--yes` responde à pergunta.
+Em um passo, o nome dele leva `module.` antes, como em `module.firewall:`. É igual para os [seus próprios módulos](modules.md).
 
 ## firewall
 
-Abre e fecha portas com o firewall do servidor: o `ufw`, do Debian e do Ubuntu, ou o `firewalld`, do Rocky e parecidos. Precisa de `sudo: true`.
+Use para escolher quais portas de um servidor ficam abertas. Funciona com o firewall que o servidor já tem: o `ufw`, do Debian e do Ubuntu, ou o `firewalld`, do Rocky e de outros parecidos. A tarefa precisa de `sudo: true`.
 
 ```yaml
 # tasks/firewall.yaml
@@ -99,26 +41,33 @@ Abre e fecha portas com o firewall do servidor: o `ufw`, do Debian e do Ubuntu, 
 
 | Opção | O que é |
 |---|---|
-| `port` | Uma, um intervalo como `8000-8010`, ou uma lista |
+| `port` | Uma porta, um intervalo como `8000-8010` ou uma lista |
 | `state` | `open` (aberta) ou `closed` (fechada). Obrigatória com `port` |
-| `protocol` | `tcp`, que é o normal, ou `udp` |
-| `from` | Só deste endereço ou rede. Sem ela, de qualquer lugar |
-| `enabled` | `true` liga o firewall, agora e quando o servidor inicia |
+| `protocol` | `tcp` ou `udp`. Sem esta opção, é `tcp` |
+| `from` | Abre a porta só para este endereço ou rede. Sem esta opção, fica aberta para todos |
+| `enabled` | `true` liga o firewall, agora e toda vez que o servidor iniciar |
 
-**Você nunca fica trancado do lado de fora.** Antes de ligar o firewall, ele abre a porta onde o SSH está: a da sua conexão, as da configuração do `sshd` e as em que o systemd escuta por ele. Ele se recusa a fechar qualquer uma delas. Se não consegue achar essa porta, ou se uma regra que já existe poderia fechá-la, não muda nada e diz o motivo.
+**Você não fica trancado do lado de fora.** Antes de ligar o firewall, o módulo abre a porta que o SSH usa. Ele olha a porta da sua conexão, a configuração do `sshd` e as portas em que o systemd escuta pelo SSH, e se recusa a fechar qualquer uma delas. Se não encontra a porta do SSH, ou se uma regra que já existe poderia fechar essa porta, não muda nada e diz o motivo.
 
-- Se o servidor não tem um programa de firewall, o passo falha e diz isso. Instale um antes, com um passo [`package`](builtin.md#package).
-- Sem `enabled: true`, as portas são escritas, mas um firewall desligado continua desligado. O passo avisa.
-- `closed` tira uma abertura. O que foi aberto com `from` se fecha com o mesmo `from`. Se outra regra também abre a porta, ele não muda nada e diz qual é.
-- Com o `firewalld`, ele muda a zona padrão.
-- As portas que o Docker publica não passam pelo `ufw`: feche-as no Docker.
+- Se o servidor não tem um programa de firewall, o passo falha. Instale um antes, com um passo [package](builtin.md#package).
+- Sem `enabled: true`, as portas são configuradas, mas um firewall desligado continua desligado. O passo avisa quando isso acontece.
+- Para fechar uma porta que foi aberta com `from`, use o mesmo `from`. Se outra regra também abre essa porta, o passo não muda nada e diz qual é a regra.
+- Com o `firewalld`, as mudanças são feitas na zona padrão.
+- As portas que o Docker publica não passam pelo `ufw`, então este módulo não consegue fechar essas portas. Feche no Docker.
 
 ## libvirt
 
-Cria, muda e apaga máquinas virtuais e as redes delas em um computador Linux com [libvirt](https://libvirt.org). Com [`hosts: here`](tasks.md#a-tarefa-inteira), é no seu próprio computador. Com um servidor, é nele.
+Use para criar máquinas virtuais, e as redes em que elas ficam, em um computador Linux que tem o [libvirt](https://libvirt.org). Pode ser o seu próprio computador, com [`hosts: here`](tasks.md#a-tarefa-inteira), ou um dos seus servidores.
+
+Antes de começar, esse computador precisa de:
+
+- O programa `virsh`, e um usuário do grupo `libvirt`. Sem esse grupo, use `sudo: true`.
+- Uma imagem de nuvem, que é um disco com o sistema já instalado. Serve a de qualquer sistema que tenha cloud-init, como as do [Ubuntu](https://cloud-images.ubuntu.com). Coloque o arquivo em um pool do libvirt, que é uma pasta onde ele guarda discos. A imagem tem que ser para o processador do computador, amd64 ou arm64.
+
+Esta tarefa cria uma rede e uma máquina, espera o SSH responder e adiciona a máquina aos servidores do projeto:
 
 ```yaml
-# tasks/lab.yaml
+# tasks/lab-create.yaml
 - name: lab-create
   hosts: here
   steps:
@@ -152,7 +101,18 @@ Cria, muda e apaga máquinas virtuais e as redes delas em um computador Linux co
         groups: [k3s]
         trust: true
         state: present
+```
 
+Depois de `cops run lab-create`, você já pode usar a máquina como qualquer outro servidor. Quem faz isso é o passo [host](builtin.md#host), que também funciona com máquinas criadas de qualquer outro jeito:
+
+```bash
+cops exec k3s-01 -- uptime
+```
+
+Quando você não precisar mais da máquina, esta outra tarefa apaga tudo:
+
+```yaml
+# tasks/lab-delete.yaml
 - name: lab-delete
   hosts: here
   steps:
@@ -170,53 +130,138 @@ Cria, muda e apaga máquinas virtuais e as redes delas em um computador Linux co
         state: absent
 ```
 
-Depois de `cops run lab-create`, a máquina já é mais um servidor: `cops exec k3s-01 -- uptime`. Isso é o passo [`host`](builtin.md#host), que serve para uma máquina feita por qualquer coisa.
+O módulo tem duas partes, uma para as redes e outra para as máquinas. As duas também aceitam a opção `uri`, para quando você usa um libvirt que não é o do sistema.
 
-Precisa do `virsh`, e de um usuário do grupo `libvirt` ou de `sudo: true`. A imagem é uma imagem de nuvem de qualquer sistema que tenha cloud-init, como as do [Ubuntu](https://cloud-images.ubuntu.com), em um pool do libvirt. Ela só é lida, então muitas máquinas podem usar a mesma. Ela tem que ser do mesmo processador do computador, amd64 ou arm64.
+### module.libvirt.network
 
-**`module.libvirt.network`** é uma rede que sai para a internet por este computador:
-
-| Opção | O que é |
-|---|---|
-| `name` | O nome. Obrigatória |
-| `cidr` | Os endereços dela, como `192.168.150.0/24`. O primeiro é deste computador. Obrigatória para criar |
-| `mode` | `nat`, que é o normal, ou `isolated`, sem internet |
-| `state` | `present`, que é o normal, ou `absent` |
-
-Devolve `name`, `cidr` e `gateway`. Ela não distribui endereços sozinha, então cada máquina diz o seu `ip`.
-
-**`module.libvirt.vm`** é uma máquina, com o disco dela:
+Uma rede para as máquinas, que sai para a internet pelo computador onde elas estão.
 
 | Opção | O que é |
 |---|---|
-| `name` | O nome, que também é o hostname. Obrigatória |
-| `image` | A imagem de nuvem: o nome de um volume do pool, ou um caminho. Obrigatória para criar |
-| `ssh_key` | A chave pública que entra nela, como arquivo ou como texto, ou uma lista delas. Obrigatória para criar |
-| `network` | A rede dela. Sem ela, uma nova fica na `default` |
-| `ip` | O endereço dela, sempre o mesmo. Sem ela, a rede dá um, como a `default` faz |
-| `cpus`, `memory`, `disk` | O tamanho dela. Sem elas, uma nova tem 2, `2GB` e `10GB` |
-| `state` | `running` (ligada), que é o normal, `stopped` (desligada) ou `absent` (apagada) |
+| `name` | O nome da rede. Obrigatória |
+| `cidr` | Os endereços da rede, como `192.168.150.0/24`. O primeiro é do próprio computador. Obrigatória para criar a rede |
+| `mode` | `nat`, com internet, ou `isolated`, sem internet. Sem esta opção, uma rede nova é `nat` |
+| `state` | `present` (existe) ou `absent` (não existe). Sem esta opção, é `present` |
+
+Esta rede não distribui endereços para as máquinas, então cada uma precisa dizer o seu `ip`.
+
+Com `save_as`, você recebe `name`, `cidr` e `gateway`, que é o endereço do computador nesta rede.
+
+### module.libvirt.vm
+
+Uma máquina virtual, com o disco dela.
+
+| Opção | O que é |
+|---|---|
+| `name` | O nome da máquina, que também é o hostname dela. Obrigatória |
+| `image` | A imagem de nuvem: o nome dela no pool, ou o caminho. A imagem só é lida, então muitas máquinas podem usar a mesma. Obrigatória para criar a máquina |
+| `ssh_key` | A chave pública que entra na máquina: um arquivo, o texto da chave ou uma lista. Obrigatória para criar a máquina |
+| `network` | A rede em que a máquina fica. Sem esta opção, uma máquina nova fica na `default` |
+| `ip` | O endereço da máquina, sempre o mesmo. Sem esta opção, a rede precisa dar um, como a `default` faz |
+| `cpus`, `memory`, `disk` | O tamanho da máquina. Sem elas, uma máquina nova tem 2 processadores, `2GB` de memória e `10GB` de disco |
+| `state` | `running` (ligada), `stopped` (desligada) ou `absent` (não existe). Sem esta opção, é `running` |
 | `autostart` | `true` liga a máquina junto com o computador |
-| `rebuild` | `true` permite apagar e criar de novo, quando uma mudança precisa disso |
-| `pool` | O pool do disco dela. Sem ela, `default` |
+| `rebuild` | `true` permite apagar a máquina e criar de novo, quando uma mudança precisa disso. Leia abaixo antes de usar |
+| `pool` | O pool em que fica o disco. Sem esta opção, é o `default` |
 
-Devolve `name`, `ip` e `id`. As duas partes também aceitam `uri`, para usar outro libvirt.
+Com `save_as`, você recebe `name`, `ip` e `id`.
 
-- **Só o que ele fez.** Cada máquina e cada rede tem uma marca. Uma sem a marca nunca é mudada nem apagada: o passo falha e diz isso.
-- **Sem o passo, a máquina continua.** Para apagar, com o disco, use `state: absent`.
-- `cpus` e `memory` podem mudar, e a máquina reinicia para isso. Se ela não desligar sozinha, nada muda: ela nunca é desligada à força. O `disk` pode crescer com ela ligada.
-- Outra `image`, `network`, `ip` ou `ssh_key`, ou um `disk` menor, precisa de um disco novo. O passo falha, a não ser que tenha `rebuild: true`. Aí **tudo o que está na máquina se perde**. Tire essa opção depois.
-- Se algo der errado durante a criação, o que já tinha sido feito é apagado.
+**Mudar uma máquina.** Você pode mudar `cpus` e `memory` quando quiser, e a máquina reinicia para isso. Se ela não desligar quando for pedido, nada muda, porque a máquina nunca é desligada à força. O `disk` pode crescer com a máquina ligada.
+
+**Mudanças que apagam tudo.** Outra `image`, `network`, `ip`, `ssh_key` ou `pool`, ou um `disk` menor, precisa de um disco novo. O passo falha, a não ser que tenha `rebuild: true`. Nesse caso, a máquina é criada de novo e **tudo o que estava nela se perde**. Depois disso, tire o `rebuild` da tarefa.
+
+**Apagar uma máquina.** Se você só tirar o passo da tarefa, a máquina continua lá. Para apagar a máquina e o disco dela, use `state: absent`.
+
+O módulo coloca uma marca em cada máquina e em cada rede que cria, e nunca muda nem apaga uma que não tenha essa marca: o passo falha e avisa. Se algo der errado durante a criação de uma máquina, o que já tinha sido feito é apagado.
+
+## Instalar, atualizar e apagar
+
+| Eu quero | Comando |
+|---|---|
+| Ver todos os módulos: prontos, oficiais e meus | `cops module list` |
+| Ver só os que estão aqui | `cops module list --installed` |
+| Ver só os oficiais que ainda posso instalar | `cops module list --available` |
+| Ver as opções de um | `cops module show module.firewall` |
+| Instalar um | `cops module install firewall` |
+| Instalar uma versão dele | `cops module install firewall@1.0.0` |
+| Instalar os que este projeto usa, depois de clonar | `cops module install` |
+| Atualizar todos | `cops module update` |
+| Atualizar só um | `cops module update firewall` |
+| Impedir que as tarefas usem um | `cops module disable firewall` |
+| Deixar as tarefas usarem de novo | `cops module enable firewall` |
+| Apagar um do projeto | `cops module delete firewall` |
+
+Você pode fazer tudo isso também na página **Modules** (módulos) do [painel web](../interfaces/web.md). Em um servidor do capiops, só um administrador do projeto pode mudar os módulos, e a [auditoria](../server/audit.md) mostra quem mudou.
+
+Um módulo instalado fica na pasta `modules/` do projeto. Nada é baixado quando uma tarefa roda, e a versão só muda quando você pede. Se você mudou os arquivos de um módulo, a atualização deixa tudo como está e diz como continuar.
+
+Quando um módulo está desativado, a tarefa que usa esse módulo não roda nada. O mesmo acontece com um agendamento, e com uma tarefa que chama essa outra. Você também pode desativar os seus próprios módulos.
+
+## modules.yaml
+
+O capiops escreve este arquivo na pasta do projeto. Ele tem a versão exata de cada módulo e o SHA-256 dos arquivos:
+
+```yaml
+modules:
+  firewall:
+    version: 1.0.0
+    official: true
+    sha256: 6b1f0c5d9e2a47b8c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a
+```
+
+Guarde este arquivo no Git. Já para a pasta do módulo, `modules/firewall/`, você pode escolher:
+
+- **Guardar no Git também.** Quem clona o projeto já pode usar o módulo, sem internet, mas cada versão nova soma alguns MB ao repositório. É o que acontece se você não fizer nada.
+- **Deixar de fora**, com a linha `modules/firewall/` no `.gitignore`. Aí quem clona o projeto, ou um CI, precisa rodar `cops module install`. Esse comando traz exatamente as mesmas versões e confere com o `modules.yaml`. Sem isso, a execução para e pede que você use esse comando.
+
+Os seus próprios módulos devem ficar sempre no Git, porque ninguém mais tem uma cópia deles.
+
+## Sem internet
+
+Em um computador com internet, baixe o `capiops-modules.tar.gz` na [página dos módulos](https://github.com/capikit/capiops/releases/tag/modules). Ele tem a última versão de todos os módulos oficiais e a lista assinada deles. Depois, leve o arquivo para o outro computador e use com `--from`:
+
+```bash
+cops module install firewall --from capiops-modules.tar.gz
+cops module update --from capiops-modules.tar.gz
+```
+
+## Um módulo que não é oficial
+
+Se alguém passou para você um módulo em `.tar.gz` ou `.zip`, instale a partir do arquivo:
+
+```bash
+cops module install ./mine.zip
+```
+
+Ninguém assinou esse módulo, então o capiops primeiro mostra o que há dentro: os arquivos, os tamanhos e o programa que roda nos servidores. Só depois pergunta se você quer instalar.
+
+Diga sim só se você sabe quem fez o módulo, porque com `sudo: true` esse programa pode fazer qualquer coisa nos seus servidores. Em um script, `--yes` responde à pergunta.
+
+## Quem assina
+
+Você não precisa fazer nada a respeito disso: o capiops confere os módulos oficiais sozinho. Funciona assim.
+
+O GitHub compila os módulos a partir do código, que é público. O dono do capiops compila os mesmos arquivos, compara e assina uma lista com o SHA-256 de cada um. A chave pública que confere essa assinatura está dentro do programa, e nenhuma configuração muda a chave nem o endereço da lista.
+
+O capiops recusa:
+
+- uma lista com outra assinatura, ou mais antiga do que a última que ele viu;
+- um arquivo que não é o da lista;
+- um módulo que precisa de um capiops mais novo.
+
+Se um defeito sério é encontrado em uma versão, a lista avisa. A partir daí ninguém mais consegue instalar essa versão, e o `cops module list` avisa quem já tem. Nada é desligado sozinho.
 
 ## Fazer um módulo oficial
 
-Qualquer pessoa pode propor um, em um pull request no [repositório](https://github.com/capikit/capiops). Ele é sempre em Go, e pequeno. Só o código vai para lá: quem compila é o GitHub.
+Esta parte é para quem quer contribuir com o capiops. Qualquer pessoa pode propor um módulo, com um pull request no [repositório](https://github.com/capikit/capiops). Ele tem que ser pequeno e escrito em Go. Envie só o código, porque quem compila é o GitHub.
 
 | Em `modules/NAME/` | O que tem |
 |---|---|
-| `module.yaml` | Como nos [seus](modules.md), com `version`, `description`, `check: true` e uma descrição para cada opção. `run` é o nome do módulo |
-| `main.go` e outros | As regras do módulo. O resto vem de `pkg/sdk`, e ele só usa isso e a biblioteca padrão |
-| Arquivos que terminam em `_test.go` | Os testes dele |
+| `module.yaml` | O mesmo que nos [seus próprios módulos](modules.md), com `version`, `description`, `check: true` e uma descrição para cada opção. `run` é o nome do módulo |
+| `main.go` e outros | As regras do módulo. Eles só podem usar o `pkg/sdk`, que faz o resto, e a biblioteca padrão |
+| Arquivos que terminam em `_test.go` | Os testes do módulo |
+
+Este é um módulo inteiro, que cria um arquivo vazio:
 
 ```go
 package main
@@ -238,9 +283,11 @@ func run(r *sdk.Request) error {
 }
 ```
 
-Tudo o que muda o servidor vai dentro de `Change`: com `--check` isso só é dito, e não feito. Um módulo seu pode usar o mesmo pacote, no repositório dele.
+Tudo o que muda o servidor vai dentro de `Change`. Com `--check`, o que está ali é só anunciado, e não é feito.
 
-Para algo que existe ou não, como um usuário, uma rede ou uma página, o `Keep` faz o resto: olha, compara, faz só o que falta e diz o que estava diferente. O módulo diz como achar, criar, mudar e apagar. Um número que pode aumentar e nunca diminuir, como o tamanho de um disco, é `grows`. O que é `fixed` vira um erro, a não ser que o passo permita refazer tudo, com `Rebuild`:
+### Quando algo existe ou não
+
+Um usuário, uma rede ou uma página de um site existe ou não existe. Para coisas assim, use o `Keep`. Você diz como encontrar, criar, mudar e apagar a coisa, e o `Keep` olha como ela está agora, faz só o que falta e diz o que estava diferente:
 
 ```go
 type page struct {
@@ -270,11 +317,17 @@ func keepPage(r *sdk.Request) error {
 }
 ```
 
-Nada fica guardado entre duas execuções: o que existe é olhado de novo a cada vez. Existem também o `Return`, para o `save_as`, e o `Progress`, para o que demora.
+Nas opções do exemplo, `fixed` marca o que não pode mudar enquanto a coisa existe. Mudar isso é um erro, a não ser que o passo permita fazer tudo de novo, com `Rebuild`. Existe também o `grows`, para um número que pode subir e nunca descer, como o tamanho de um disco.
 
-Tudo isso é só um jeito mais curto de escrever [o que qualquer módulo pode fazer](modules.md), em qualquer linguagem. O capiops não tem nenhuma regra sobre um módulo, e não sabe qual é oficial na hora de rodar.
+Nada fica guardado entre duas execuções, então o `Find` olha o servidor toda vez. O pacote também tem o `Return`, que entrega valores ao `save_as`, e o `Progress`, para dizer o que está acontecendo quando algo demora.
 
-1. Escreva o módulo, com uma parte sobre ele nesta página, nas três línguas.
-2. Experimente com `make try-modules`: ele monta um capiops que vê os módulos da sua cópia, só no seu computador.
-3. Rode `make check-modules`. O que mudou precisa de uma versão nova no `module.yaml`, também quando a mudança foi em `pkg/sdk` ou na versão do Go. `make raise-modules` sobe a versão de todos.
-4. Depois do merge, o GitHub o compila, e o dono assina com `make sign-modules`. Uma versão com um defeito sério vai em `modules/defects.yaml`, como `NAME: { 1.0.0: the reason }`.
+O pacote `pkg/sdk` é só um jeito mais curto de escrever [o que qualquer módulo pode fazer](modules.md), em qualquer linguagem. Você também pode usar o pacote em um módulo seu, em outro repositório. O capiops não tem nenhuma regra especial para um módulo oficial, e nem sabe qual é oficial na hora de rodar.
+
+### Enviar o seu módulo
+
+1. Escreva o módulo, e uma parte sobre ele nesta página, nas três línguas.
+2. Experimente com `make try-modules`. Ele compila um capiops que enxerga os módulos da sua cópia, só no seu computador.
+3. Rode `make check-modules`. Cada módulo que mudou precisa de uma versão nova no `module.yaml`, mesmo que a mudança tenha sido no `pkg/sdk` ou na versão do Go. Para subir a versão de todos eles, use `make raise-modules`.
+4. Depois do merge, o GitHub compila o módulo, e o dono do capiops assina com `make sign-modules`.
+
+Se uma versão tem um defeito sério, ela vai em `modules/defects.yaml`, como `NAME: { 1.0.0: the reason }`.

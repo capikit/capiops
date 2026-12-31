@@ -1,130 +1,182 @@
 # On a server
 
-There are two ways to use capiops, and the commands are the same in both:
-
-| | On your computer | On a server |
-|---|---|---|
-| For | Who looks after the servers alone, from one computer | More people, more computers, or something always on |
-| To start | `cops init shop` | `sudo cops server install`, there, and `cops login`, here |
-| The projects, the passwords and the history | In your computer | In the server. Nothing comes to your computer |
-| Who connects to the hosts | Your computer, with your SSH key | The server, with a key of its own |
-| Users and permissions | None: there is only you | [Yes](users.md) |
-
-You do not need this page to use it on your computer: there, a [project](../projects/projects.md) is just a directory.
+Install capiops on a server when more than one person uses it, when you work from several computers, or when a task has to run while your computer is off. If you work alone and from one computer, you do not need any of this: a [project](../projects/projects.md) is only a directory, and you can start with `cops init`. The two ways are [compared at the end](#your-computer-or-a-server).
 
 ## Install it
 
-In the server, [install the program](../../../README.md#install) and then:
+You need a Linux server that you reach by a private network or a VPN, and that uses systemd, as almost all of them do. If you prefer containers, or there is no systemd, install it with [Docker](docker.md) and come back to [the next part](#use-it-from-your-computer).
+
+**This server can get into all the others, so look after it as the most important one.** Never leave its port (7070) open to the internet.
+
+**1. Install the program.** Run this in the server. It is the same [installer](../../../README.md#install) that you use on your own computer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
+```
+
+**2. Turn it into a server:**
 
 ```bash
 sudo ~/.local/bin/cops server install
 ```
 
-It asks from which network you reach it, if there is more than one, and shows three things:
+If the server is on more than one network, it asks from which one you reach it. Choose the private one or the VPN. At the end, it shows what you need for the next steps:
 
-1. **A link**, to come in as the owner with the browser. It has the key of everything, so do not give it to anybody.
-2. **The line for your terminal**, for the next step.
-3. **The SSH key of the server.** Put that line in the `~/.ssh/authorized_keys` of each host that it will look after.
+```
+✓ The server is open, and comes back with this computer
 
-It is a service of systemd that comes back when the server starts. It runs with a user of its own, `capiops`, that cannot change the system, and keeps everything in `/var/lib/capiops`. Without systemd, or if you prefer containers, use [Docker](docker.md).
+Come in as the owner with this link, and do not give it to anybody.
 
-**This server opens all the others, so look after it as the most important one.** Never leave its port open to the internet: use a private network or a VPN.
+On the network, encrypted:
+
+  https://192.0.2.10:7070/#token=...
+
+The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
+
+  9f2c...
+
+From the terminal of your computer:
+
+  cops login 192.0.2.10:7070
+
+The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:
+
+  ssh-ed25519 AAAA... capiops@office
+```
+
+**3. Open the link in the browser of your computer.** You come in as the owner, who can do everything. Do not send this link to anybody, because whoever has it is the owner too.
+
+The browser warns that it does not know the certificate, because the server made it by itself. Check that the fingerprint is the one that the installation showed, and go on. To not see the warning again, [install the certificate](../interfaces/web.md#the-warning-the-first-time).
+
+The server is ready. You can do everything from the browser, or connect your terminal too.
 
 ## Use it from your computer
+
+**1. Sign in.** In your computer, where capiops is also installed, use the address of your server and any name that you like:
 
 ```bash
 cops login 192.0.2.10:7070 --name office
 ```
 
-1. If your computer does not know the certificate, it shows the fingerprint. Compare it with the one that the installation showed. It asks only once, and from then on refuses any other.
-2. The browser opens. Check that the code is the same as in the terminal, and press **Allow**.
+It shows the fingerprint of the certificate. Compare it with the one of the installation and confirm. It asks only once, and from then on refuses a server that shows another one.
 
-Then make a project there, choose it, and work as always:
+Then the browser opens. Check that the code is the same as in the terminal, and press **Allow**.
+
+**2. Create a project there, and choose it:**
 
 ```bash
 cops init shop
 cops use shop
+```
+
+**3. Let the server into a host.** A host is each machine that capiops looks after. The server connects with an SSH key of its own, and not with yours. Copy the line that starts with `ssh-ed25519`, which the installation showed, to the end of `~/.ssh/authorized_keys` in the host, for the user that capiops will use there.
+
+If the host takes a password, you can skip this step and add `--ask-password` to the next command.
+
+**4. Add the host, and see if it answers:**
+
+```bash
 cops host create web1 192.0.2.20 --user root
 cops exec all -- uptime
 ```
 
-No directory is made in your computer. Each command that changes something says first where it is:
+From here on, you work as you would without a server. The projects stay there and no directory is made in your computer. Before a command changes something, it says where:
 
 ```
 → office, project shop
 ```
 
-To see it in the browser, already signed in: `cops ui`.
+To open the web interface, already signed in, run `cops ui`.
+
+## What to do next
+
+- **Give access to other people.** Create a [user](users.md) for each one instead of sharing yours, and choose what they can do.
+- **Run a task every night**, or at any other time, with a [schedule](schedules.md).
+- **Ask another person to look** before something runs in production, with [approvals](approvals.md).
+- **Let an AI agent in**, with a limit that the admin chooses: [With an AI agent](../interfaces/ai.md#with-a-server).
+- **Make a backup** now and then, and keep it in another computer. [How to do it](#backup-and-moving).
 
 ## With projects on your computer too
 
-One rule: **in the directory of a project, the commands are about that project. Outside of it, they are about the server.**
+You can use a server and still have projects on your computer. **Inside the directory of a project, the commands are about that project. Anywhere else, they are about the server.**
 
 | I want to | Command |
 |---|---|
 | See the servers where I signed in, and the one in use | `cops use` |
 | Choose a project of the server | `cops use shop` |
 | Go to another server, and one of its projects | `cops use home/blog` |
-| Say it only in one command | `--context office --project shop`, in any command |
+| Choose the server and the project for one command only | `--context office --project shop`, in any command |
 | Make a project on my computer while a server is in use | `cops init shop --context local` |
-| Leave | `cops logout office` |
+| Sign out | `cops logout office` |
 
 ## What is different there
 
-- `cops ssh` works only with the projects of your computer, because no key or password comes out of the server. For a host of the server, open a [terminal in the browser](../interfaces/web.md#a-terminal-in-the-browser).
-- A host behind another one (`ProxyJump`) needs the `~/.ssh/config` of the server, in `/var/lib/capiops/.ssh/config`, and to be confirmed once there: `sudo -Hu capiops ssh NAME`.
-- `cops backup` saves the file in your computer, and `cops restore` sends it.
-- The [vault](../projects/vault.md#on-a-server) is always open there, without a master password.
-- A task with `hosts: here` runs on the server itself, so there it is off. To allow it: `cops config edit run_here true`. A step with `here` is not changed by this.
-- If your connection falls while a task runs, it goes on. To see it again: `cops execution show`.
+The commands are the same, with these differences:
 
-What you can do is what your [user](users.md) can do. To give access to somebody else, create a user for them instead of sharing yours.
+- **`cops ssh` works only with the projects of your computer**, because no key or password leaves the server. For a host of the server, open a [terminal in the browser](../interfaces/web.md#a-terminal-in-the-browser).
+- **If your connection drops while a task runs, the task goes on.** To see it again, run `cops execution show`.
+- **The [vault](../projects/vault.md#on-a-server) is always open there**, without a master password.
+- **A task with `hosts: here` does not run**, because "here" is the server itself, where the projects of everybody are. To allow it, run `cops config edit run_here true`. A step with `here` always works, whatever this setting says.
+- **A host that is behind another one** (`ProxyJump` in SSH) has to be in the SSH settings of the server, in `/var/lib/capiops/.ssh/config`. Then confirm it once, in the server: `sudo -Hu capiops ssh NAME`.
 
 ## Look after the server
 
-In the server itself:
+Run these in the server itself:
 
 | I want to | Command |
 |---|---|
-| Update it. What is running stops, and if the new version does not open, the old one comes back | `sudo cops update` |
+| Update it | `sudo cops update` |
 | See whether it is open | `cops server status` |
-| See what it tells | `sudo cops server logs -f` |
-| Restart it. What is running stops | `sudo cops server restart` |
-| Come in again, when the link was lost | `sudo cops server link`. The one before it stops working |
-| Change the address where it is | `sudo cops server install --listen 192.0.2.10:7070` |
-| Take it out. The data stays | `sudo cops server uninstall` |
-| Remove it with everything, the data too | The line above, and then `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh \| sudo bash -s -- --purge` |
+| Read its log, live | `sudo cops server logs -f` |
+| Restart it | `sudo cops server restart` |
+| Get a new link for the owner, if the first one was lost | `sudo cops server link` |
+| Change its address | `sudo cops server install --listen 192.0.2.10:7070` |
 
-Make a [backup](../projects/backup.md) now and then, to another computer. On a new server, install it and restore the backup: everything comes back, also the users. The SSH key does not go in the backup, so the new server shows its own one.
+- Updating and restarting stop the tasks that are running, so check first that there is none. If the new version does not open, the old one comes back.
+- A new link for the owner makes the one before it stop working, together with the browsers that came in with it.
 
-To bring the projects that you have on your computer, make a backup of them here, and restore it there: `cops backup shop.age --context local` and `cops restore shop.age`.
+### Backup and moving
 
-### Memory, disk and time
+`cops backup` runs in your computer and saves the file there. `cops restore` sends the file to the server. The [backup](../projects/backup.md) has everything, also the users.
 
-- **Memory.** A backup needs about 450 MB free while it is made or restored, because of how its password is protected. Only one is made at a time, and the others wait. On a server with less than 1 GB, make it when nothing else runs.
-- **A full disk.** Nothing new starts and nothing is changed, because it could not be saved. Who is already in still sees the history and stops what is running, in the browser and in the terminal, but nobody new comes in with the browser. How a task ended is saved when there is room again, but not what each step said meanwhile, and the execution says so. If you take back the access of somebody, it ends at once, but the answer says that it could not be saved: make room and do it again, because after a restart that access would work.
-- **Time.** A step has no limit of time, so one that waits for something that never comes stays there. To stop the execution: `cops execution stop 42`, with its number in `cops execution list`, or the button in the browser. For a command that can hang, put the limit in it: `timeout 10m ./deploy.sh`.
-- **A network that is cut.** The host notices that the server is gone, and stops the step in about 2 minutes.
+- **To move to another server**, install capiops there and restore the backup. The SSH key does not go in the backup, so put the key of the new server in each host.
+- **To bring the projects that you have on your computer**, make a backup of them with `cops backup shop.age --context local`, and send it with `cops restore shop.age`.
 
-## Run tasks by itself
+### Remove it
 
-It is always on, so it can run a task every night: [Schedules](schedules.md).
+This stops the server and takes the service out. The data stays in `/var/lib/capiops`:
 
-So that another person looks before something runs in production: [Approvals](approvals.md).
+```bash
+sudo cops server uninstall
+```
+
+To delete the data too, run this after it. **The projects, the passwords and the history of the server are lost**, so make a backup first if you may need them:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | sudo bash -s -- --purge
+```
+
+## When something is stuck or full
+
+**A step that never ends.** Steps have no time limit, so one that waits for something that never comes stays there. Find the number of the execution with `cops execution list` and stop it with `cops execution stop 42`, or use the button in the browser. If a command can hang, give it a limit in the task: `timeout 10m ./deploy.sh`.
+
+**A network that is cut.** If a host loses the connection to the server, it notices and stops the step in about 2 minutes.
+
+**Little memory.** A backup needs about 450 MB free while it is made or restored, because of how its password is protected. If the server has less than 1 GB, make it when nothing else is running. If two people ask for one at the same time, the second waits.
+
+**A full disk.** Nothing new starts and nothing can be changed until there is room. People who are already signed in can still see the history and stop what is running, but nobody new can sign in with the browser. When there is room again, the result of the tasks that were running is saved, but not what each step said meanwhile, and the execution tells you so.
+
+If you take away the access of somebody while the disk is full, it ends at once, but the answer says that this could not be saved. **Make room and do it again**, because without that the access would work again after a restart.
 
 ## The key of the terminal
 
-Each terminal gets a key of its own, which starts with `terminal_` in **Settings**. Delete it there to take the access back, for example of a laptop that was lost. `cops logout` only makes this computer forget it.
+Each terminal that signs in gets a key of its own. **If a laptop is lost, delete its key** in **Settings**, in the web interface: the name starts with `terminal_`. `cops logout` is not enough for that, because it only makes this computer forget the key.
 
-It is in `~/.config/capiops/ctl.yaml`, that only you can read, and it goes only to the address where you signed in, always encrypted.
-
-## An AI agent
-
-It can come in too, with a limit that the admin chooses: [With an AI agent](../interfaces/ai.md#with-a-server).
+The key is in `~/.config/capiops/ctl.yaml`. Only you can read this file, and the key goes only to the address where you signed in, always encrypted.
 
 ## In a script
 
-Do not sign in: give the address and a [key](users.md#keys-for-programs), and always say the project.
+A script does not sign in. Give it the address and a [key](users.md#keys-for-programs) in these variables, and always say the project:
 
 ```bash
 export CAPIOPS_SERVER=https://infra.example.com
@@ -132,4 +184,18 @@ export CAPIOPS_TOKEN=cops_...
 cops run site --project shop
 ```
 
-They win over the directory and over what `cops use` chose. With a certificate that the computer does not know, sign in once with a key: `cops login ADDRESS --trust FINGERPRINT --with-token < key`.
+While the variables are there, the commands are about that server, even inside the directory of a project or with another choice in `cops use`.
+
+If the computer does not know the certificate of the server, sign in there once with the key: `cops login ADDRESS --trust FINGERPRINT --with-token < key`.
+
+## Your computer or a server
+
+| | On your computer | On a server |
+|---|---|---|
+| Good for | One person, from one computer | More people, more computers, or tasks that run by themselves |
+| To start | `cops init shop` | `sudo cops server install` in the server, and `cops login` in your computer |
+| Where the projects, the passwords and the history are | In your computer | In the server. Nothing comes to your computer |
+| Who connects to the hosts | Your computer, with your SSH key | The server, with a key of its own |
+| Users and permissions | None: there is only you | [Yes](users.md) |
+
+In the server, capiops is a systemd service that starts together with the machine. It runs with a user of its own, `capiops`, which cannot change the system, and keeps everything in `/var/lib/capiops`.

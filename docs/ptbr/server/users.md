@@ -1,53 +1,57 @@
 # Usuários
 
-Só há usuários em um capiops [instalado em um servidor](server.md), onde outras pessoas entram pelo painel web, pela API ou pelo terminal delas. No seu próprio computador só existe você. Os comandos daqui valem para o servidor em uso.
+Quando o capiops está [em um servidor](server.md), crie um usuário para cada pessoa que vai usar, e escolha quais projetos ela vê e o que pode fazer em cada um. No seu próprio computador não há usuários, porque só existe você.
 
-Cada um tem o próprio token. Se você perder o celular, apaga só o do celular.
+## Criar um usuário
+
+Este comando deixa a Maria rodar as tarefas do projeto `shop` nos servidores do grupo `web`:
 
 ```bash
-cops user create phone --role admin --all-projects
 cops user create maria --project shop --role operator --on web
 ```
 
-O token aparece uma vez só, já no link. O capiops guarda só um hash dele. Dá para fazer o mesmo no painel web, em Users (usuários).
+A resposta traz um link para ela entrar pelo navegador. **Esse link aparece uma vez só e funciona como uma senha**, então mande só para ela, e de um jeito seguro. Depois de entrar, ela também pode conectar o terminal, com o [`cops login`](server.md#usar-do-seu-computador).
+
+Você também pode criar usuários para os seus aparelhos. Se perder o celular, apaga só o usuário do celular:
+
+```bash
+cops user create phone --role admin --all-projects
+```
+
+No painel web, tudo isto fica em **Users** (usuários). Os comandos desta página valem para o servidor em uso, que é o que o `cops use` mostra.
+
+## O que cada papel pode fazer
+
+| | viewer | operator | admin |
+|---|---|---|---|
+| Ver os servidores, as tarefas, os arquivos e o que rodou, com as saídas | sim | sim | sim |
+| Rodar as tarefas que existem, nos servidores de `--on`: todas ou [só algumas](#só-algumas-tarefas) | | sim | sim |
+| Parar uma execução | | só as próprias | sim |
+| Rodar qualquer comando com `exec`, mudar arquivos e configurações | | | sim |
+| Guardar senhas no cofre e adicionar servidores | | | sim |
+
+Um viewer vê a saída de tudo o que rodou, em todos os servidores do projeto. Lembre-se disso se alguma tarefa mostra algo privado.
+
+**Dê o papel de admin só a quem você confiaria o servidor inteiro, mesmo que seja em um projeto só.** O painel mostra apenas aquele projeto para essa pessoa, mas uma tarefa pode [rodar comandos no próprio servidor do capiops](../tasks/tasks.md#here), onde estão os outros projetos. Para dar só uma parte, use operator.
+
+Não existe um papel só para editar tarefas, porque quem escreve uma tarefa pode rodar qualquer coisa nos servidores.
+
+O que é de todos os projetos exige um admin de todos eles (`--all-projects`): criar projetos, cuidar dos usuários e das configurações gerais, criar, abrir e mudar o cofre, e fazer o backup de tudo.
 
 ## Em quais projetos
 
-Um usuário vê só os [projetos](../projects/projects.md) que você der, cada um com o próprio papel: Maria pode rodar tarefas em `shop`, só olhar `clinic`, e não saber que existe um terceiro. `--all-projects` dá todos, também os que você criar depois.
+Um usuário só vê os [projetos](../projects/projects.md) que você liberar, e o papel pode ser diferente em cada um. A Maria pode rodar tarefas em `shop`, só olhar o `clinic` e nem saber que existe um terceiro projeto.
 
 ```bash
 cops user edit maria --project clinic --role viewer
 cops user edit maria --project clinic --no-access
 ```
 
-## O que cada papel pode fazer
-
-| | viewer | operator | admin |
-|---|---|---|---|
-| Ver servidores, tarefas, arquivos do projeto, execuções e as saídas delas | sim | sim | sim |
-| Rodar as tarefas que existem, nos servidores de `--on`: todas, ou [só algumas](#só-algumas-tarefas) | | sim | sim |
-| Parar uma execução | | só as próprias | sim |
-| Rodar comandos com `exec`, mudar arquivos e configurações | | | sim |
-| Guardar senhas no cofre, e adicionar servidores | | | sim |
-
-O que é de todos os projetos pede um admin de todos os projetos: criar um projeto, os usuários, as configurações gerais, criar, abrir e mudar o cofre, e o backup de tudo.
-
-**Um admin de um projeto é alguém a quem você confia tudo.** A página mostra só aquele projeto para essa pessoa, mas uma tarefa também pode [rodar comandos no próprio servidor do capiops](../tasks/tasks.md#here), onde estão os outros projetos. Para dar só uma parte, use operator.
-
-Não há um papel só para editar tarefas, porque quem escreve uma tarefa pode rodar qualquer coisa nos servidores.
-
-Um operator roda uma tarefa como ela foi escrita:
-
-- Ele dá só as variáveis sem valor, e não as que já têm um.
-- Ele não pode pedir `sudo` em uma tarefa que não tem.
-- Ele não pode pegar um arquivo do servidor do capiops que está fora do projeto.
-- Um valor nunca vira um comando em `run` ou em `cron`. Mas é o operator que escolhe o valor, então pense no que a tarefa faz com uma variável sem valor: como um caminho, como o nome de um pacote, como o nome de outra tarefa, dentro de um arquivo que é um script, ou em um comando que outro shell lê, como `bash -c "..."` e `ssh host "..."`.
-
-Uma tarefa pode usar os segredos do cofre sem que o operator os veja, mas um admin de todos os projetos tem que abrir o cofre antes.
+O primeiro comando dá acesso ao `clinic`, e o segundo tira. Com `--all-projects`, a pessoa recebe todos, inclusive os que você criar depois.
 
 ## Só algumas tarefas
 
-Um operator roda todas as tarefas do projeto, também as criadas depois. Com `--tasks`, só as que você disser. Uma equipe de suporte, por exemplo, reinicia o site e olha o disco, mas não publica uma versão nova:
+Um operator pode rodar todas as tarefas do projeto, inclusive as que forem criadas depois. Para liberar só algumas, use `--tasks`. Uma equipe de suporte, por exemplo, pode reiniciar o site e olhar o disco, mas não publicar uma versão nova:
 
 ```bash
 cops user create maria --project shop --role operator --on web --tasks restart-nginx,check-disk
@@ -55,52 +59,66 @@ cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
 cops user edit maria --project shop --tasks all
 ```
 
-Os nomes vão separados por vírgula, e o Tab os completa. No painel web, escolha em Users (usuários). Um nome que tem vírgula só pode ser escolhido lá.
+O último comando libera todas as tarefas de novo. Separe os nomes com vírgulas e use Tab para completar. No painel web, escolha as tarefas em **Users**, que também é o único lugar onde dá para escolher uma tarefa com vírgula no nome.
 
-- Vale igual no terminal, no navegador, na API e para um agente de IA. As outras tarefas aparecem, mas não rodam.
-- `all` é toda tarefa. Se uma das suas se chama mesmo `all`, mude o nome dela antes de dar só essa.
-- Uma tarefa que roda outra, com [`task:`](../tasks/tasks.md), roda inteira, mesmo que a outra não esteja na lista: quem a escreveu decidiu isso.
-- O que conta é o nome. Se uma tarefa muda de nome ou é apagada, o nome fica na lista e não libera nada. **Se uma tarefa nova usar aquele nome, ela fica liberada.**
-- Um operator de todos os projetos roda todas as tarefas. Para escolher algumas, dê um projeto de cada vez.
-- Um [agendamento](schedules.md) é feito por um admin, então não olha a lista de ninguém.
-- Para alguém olhar antes de uma tarefa rodar em alguns servidores, use as [aprovações](approvals.md).
+A pessoa continua vendo as outras tarefas, mas não consegue rodar nenhuma delas: nem no terminal, nem no navegador, nem pela API, nem com um agente de IA.
+
+- **A lista guarda nomes.** Se uma tarefa muda de nome ou é apagada, o nome antigo fica na lista e não libera nada. Mas, se alguém criar outra tarefa com aquele nome, ela já nasce liberada. Tire da lista os nomes antigos.
+- **Uma tarefa que chama outra**, com [`task:`](../tasks/tasks.md), roda inteira, mesmo que a outra não esteja na lista.
+- **`all` quer dizer todas as tarefas.** Se uma das suas se chama mesmo `all`, mude o nome dela antes de tentar liberar só essa.
+- **Funciona em um projeto de cada vez.** Um operator de todos os projetos roda todas as tarefas.
+- **Os [agendamentos](schedules.md) não olham essa lista**, porque só um admin cria agendamentos.
+
+Se você quer que alguém olhe antes de uma tarefa rodar em certos servidores, use as [aprovações](approvals.md).
+
+## O que um operator pode mudar em uma tarefa
+
+Um operator roda a tarefa como ela foi escrita e só preenche as variáveis que estão sem valor. As que já têm um valor não podem ser mudadas. Ele também não pode pedir `sudo` se a tarefa não tiver, nem pegar um arquivo do servidor do capiops que esteja fora do projeto.
+
+Uma tarefa pode usar senhas do cofre sem que o operator veja quais são. Se o cofre estiver fechado, um admin de todos os projetos precisa abrir antes.
+
+**Se você escreve tarefas para operators, pense nas variáveis sem valor**, porque quem escolhe o que vai nelas é o operator. Em `run` e em `cron`, um valor nunca vira um comando. Mas tenha cuidado quando a tarefa usa o valor:
+
+- como um caminho, o nome de um pacote ou o nome de outra tarefa;
+- dentro de um arquivo que é um script;
+- em um comando que outro shell vai ler, como `bash -c "..."` e `ssh host "..."`.
 
 ## No dia a dia
 
 | Eu quero | Comando |
 |---|---|
-| Ver quem existe, e quando entrou pela última vez | `cops user list` |
-| Mudar onde alguém pode rodar | `cops user edit maria --project shop --on web,db` |
-| Mudar quais tarefas alguém roda | `cops user edit maria --project shop --tasks check-disk` |
-| Deixar rodar todas as tarefas de novo | `cops user edit maria --project shop --tasks all` |
+| Ver quem tem acesso e quando entrou pela última vez | `cops user list` |
+| Mudar onde alguém pode rodar tarefas | `cops user edit maria --project shop --on web,db` |
+| Mudar quais tarefas alguém pode rodar | `cops user edit maria --project shop --tasks check-disk` |
 | Mudar o papel | `cops user edit maria --project shop --role viewer` |
 | Tirar um projeto de alguém | `cops user edit maria --project shop --no-access` |
-| Cancelar um token que vazou, com todas as chaves e navegadores abertos dessa pessoa | `cops user token maria` |
+| Dar um token novo, porque o antigo se perdeu ou vazou | `cops user token maria` |
 | Remover alguém | `cops user delete maria` |
 
-Tudo vale na hora. `cops execution list` mostra quem rodou cada coisa. Quando não aparece ninguém, foi o dono.
+Tudo passa a valer na hora. Um token novo também cancela todas as chaves e desconecta todos os navegadores daquela pessoa.
+
+Para ver quem rodou cada coisa, use `cops execution list`. Quando não aparece nenhum nome, foi o dono. Quem mudou o quê está na [auditoria](audit.md). Não procure isso nos logs de cada servidor: lá, tudo entra com a chave SSH do servidor do capiops.
+
+Estes usuários são só do capiops. Para criar um usuário do Linux dentro dos servidores, use o módulo [`user`](../tasks/builtin.md) em uma tarefa.
 
 ## Chaves para programas
 
-Um programa que usa a [API](../internals.md#a-api), como um script ou o capiflow, tem a própria chave. Você cria uma em **Settings** (configurações), no painel web, ou aqui:
+Um script, ou outro programa que usa a [API](../internals.md#a-api), precisa de uma chave. Crie uma para cada programa, para poder cancelar só aquela:
 
 ```bash
 cops key create capiflow --read-only
 ```
 
+Com `--read-only`, a chave vê tudo o que você vê e não muda nada. Sem essa opção, ela faz tudo o que você faz.
+
 | Eu quero | Comando |
 |---|---|
 | Criar uma chave que faz tudo o que eu faço | `cops key create backup_script` |
-| Criar uma que vê tudo e não muda nada | `cops key create capiflow --read-only` |
-| Ver as minhas chaves, e quando cada uma foi usada pela última vez | `cops key list` |
-| Cancelar uma | `cops key delete capiflow` |
+| Ver as minhas chaves e quando cada uma foi usada pela última vez | `cops key list` |
+| Cancelar uma chave | `cops key delete capiflow` |
 
-Cada um cria e vê só as próprias, e uma chave nunca faz mais do que o usuário dela. Todas começam com `cops_`, para ser fácil reconhecer uma chave encontrada em um arquivo ou em um log.
+Dá para fazer o mesmo em **Settings** (configurações), no painel web. Cada pessoa só vê as próprias chaves, e uma chave nunca pode mais do que o usuário dela.
 
-O programa a envia em cada pedido, no cabeçalho `Authorization: Bearer cops_...`.
+O programa envia a chave em cada pedido, no cabeçalho `Authorization: Bearer cops_...`. Todas começam com `cops_`, para que uma chave esquecida em um arquivo ou em um log seja fácil de reconhecer.
 
-## Limites
-
-- Nos servidores, tudo entra com a chave SSH do servidor central. Quem fez o quê está no histórico e na [auditoria](audit.md) do capiops, e não nos logs de cada servidor.
-- Um viewer vê as saídas de todas as execuções, de todos os servidores do projeto.
-- Os usuários do Linux, dentro dos servidores, são outra coisa: quem cuida deles é o módulo [`user`](../tasks/builtin.md).
+O servidor não guarda os tokens e as chaves, só um hash, um código que basta para conferir cada um. É por isso que ele não consegue mostrar um deles de novo.

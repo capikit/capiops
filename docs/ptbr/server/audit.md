@@ -1,38 +1,64 @@
 # Auditoria
 
-A auditoria é o registro de quem mudou o quê no capiops, quando e de onde. Ela se escreve sozinha, do mesmo jeito para o terminal, o navegador, a [API](../internals.md) e um [agente de IA](../interfaces/ai.md).
+A auditoria mostra quem mudou o quê no capiops, quando e de onde. Use quando algo está diferente e você quer saber quem mexeu. Não é preciso ligar nada: toda mudança fica registrada, seja pelo terminal, pelo navegador, pela [API](../internals.md) ou por um [agente de IA](../interfaces/ai.md).
 
 ```bash
 cops audit list
 ```
 
-No navegador, é a página **Audit** (auditoria). Ela também funciona no seu próprio computador, onde tudo é seu.
+As mudanças mais recentes aparecem primeiro:
 
-| Eu quero | Comando |
+```
+WHEN              WHO        FROM        PROJECT  WHAT               CHANGE
+2026-12-30 14:10  the owner  192.0.2.50  shop     config edit forks  7 → 8
+2026-12-30 14:02  the owner  192.0.2.50           user create maria  shop: viewer
+```
+
+No navegador, é a página **Audit** (auditoria). Ela também funciona no seu próprio computador, onde todas as mudanças são suas.
+
+A auditoria é sobre o próprio capiops. Para ver o que rodou nos servidores, use o histórico: `cops execution list`.
+
+## Encontrar uma mudança
+
+Você pode juntar mais de uma destas opções:
+
+| Eu quero ver | Opção |
 |---|---|
-| Só um projeto | `cops audit list --project shop` |
+| Só um projeto | `--project shop` |
 | Só uma pessoa | `--user maria`, ou `--user owner` para o dono |
-| Só a partir de um momento | `--since 7d`, `--since 12h` ou `--since 2026-12-01` |
-| Só até um momento | `--until 2026-12-31`. O dia conta inteiro |
-| Mais linhas do que as últimas 20 | `--limit 200`, até 500 |
+| Só a partir de uma data | `--since 7d`, `--since 12h` ou `--since 2026-12-01` |
+| Só até uma data | `--until 2026-12-31`. O dia inteiro conta |
+| Mais do que as últimas 20 linhas | `--limit 200`, até 500 |
 | Os dados, para outro programa | `-o json` |
 
-## O que tem nela
+## O que fica registrado
 
-- **Pessoas:** usuários, o que cada um pode fazer, antes e depois, tokens e chaves novos, e cada terminal ou agente de IA que alguém deixou entrar.
-- **Senhas:** o cofre, a senha mestra e os nomes do que está guardado lá. Nunca um valor, uma chave ou um token.
-- **Projetos:** os novos, os servidores e as identidades em que se confiou, os agendamentos, e uma execução que foi parada.
-- **Aprovações:** o que foi [pedido, aprovado, recusado e retirado](approvals.md), e quando os servidores protegidos mudam. Um pedido que ninguém respondeu a tempo só aparece em `cops approval list`.
-- **Arquivos:** o nome, e a impressão digital da versão de antes e da de depois. O texto, não.
-- **Módulos:** cada um instalado, atualizado, desativado, ativado ou apagado, com a versão.
-- **Configurações:** o valor de antes e o de depois.
-- **Backups:** cada um que foi feito ou restaurado.
+| Sobre | O que você encontra |
+|---|---|
+| Pessoas | Usuários novos, o que cada um podia fazer antes e depois, tokens e chaves novos, e cada terminal ou agente de IA que alguém deixou entrar |
+| Senhas | Mudanças no cofre e na senha mestra, e os nomes do que foi guardado. Nunca um valor, uma chave ou um token |
+| Projetos | Projetos e servidores novos, as identidades de servidores em que alguém confiou, agendamentos e execuções que alguém parou |
+| Aprovações | O que foi [pedido, aprovado e recusado, e as desistências](approvals.md), e as mudanças nos servidores protegidos. Um pedido que ninguém respondeu a tempo só aparece em `cops approval list` |
+| Arquivos | O nome e a impressão digital do arquivo antes e depois, mas não o texto |
+| Módulos | Cada um que foi instalado, atualizado, desativado, ativado ou apagado, com a versão |
+| Configurações | O valor de antes e o de depois |
+| Backups | Cada um que foi feito ou restaurado |
 
-O que só lê não está lá, nem a entrada por um navegador. O que rodou nos servidores está no histórico: `cops execution list`.
+Entrar pelo navegador não fica registrado, nem o que só lê.
 
-## Qual versão rodou
+## Quem pode ver
 
-Cada execução guarda a impressão digital dos arquivos de que ela foi feita: as tarefas, e os [seus próprios módulos](../tasks/modules.md). É a mesma da auditoria, então você descobre quem escreveu aquela versão:
+O dono e os admins de todos os projetos veem tudo. O admin de um projeto vê só o que é daquele projeto, e as outras pessoas não veem nada.
+
+Ninguém consegue mudar ou apagar uma linha pelo capiops, nem o dono. As linhas são apagadas sozinhas depois de um ano. Para escolher outro prazo, a partir de 30 dias:
+
+```bash
+cops config edit audit_days 730
+```
+
+## Descobrir quem escreveu a versão que rodou
+
+Uma impressão digital é um código curto que muda quando o texto de um arquivo muda. Cada execução guarda as impressões digitais das tarefas e dos [seus próprios módulos](../tasks/modules.md), e a auditoria tem as mesmas. Assim, dá para comparar:
 
 ```bash
 cops execution show 12
@@ -40,40 +66,34 @@ cops audit list --project shop
 sha256sum tasks/site.yaml
 ```
 
-Os dois primeiros mostram só o começo dela, e `-o json` mostra inteira. O `hosts.yaml`, as variáveis e os arquivos que a tarefa envia não entram nela.
+O primeiro comando mostra o que rodou, o segundo mostra quem salvou aquela versão, e o terceiro dá a impressão digital de um arquivo que você tem. Os dois primeiros mostram só o começo do código, e com `-o json` ele aparece inteiro.
 
-## Quem vê
+As impressões digitais não incluem o `hosts.yaml`, as variáveis nem os arquivos que a tarefa envia.
 
-O dono e os admins de todos os projetos veem tudo. O admin de um projeto vê só o que é daquele projeto. Os outros não veem nada.
+## Até onde dá para confiar
 
-Ninguém pode mudar ou apagar uma linha, nem o dono. As antigas saem sozinhas depois de um ano. Para guardar por mais tempo, ou por menos, a partir de 30 dias:
+A auditoria basta para entender o que aconteceu, mas não é uma prova contra alguém que controla o servidor do capiops:
 
-```bash
-cops config edit audit_days 730
-```
+- **Um arquivo editado direto no servidor do capiops** não aparece na auditoria. Você só percebe que a impressão digital da próxima execução é outra.
+- **Quem é root no servidor do capiops** pode mudar o banco de dados. Um admin também pode, se essa máquina também estiver entre os servidores de um projeto.
+- **O endereço é o da conexão.** Se há um proxy na frente do capiops, você vê o endereço do proxy, porque o que ele diz sobre a pessoa poderia ser inventado.
+- **Um agente de IA só aparece marcado** quando usa o MCP do capiops, e não quando usa o terminal de uma pessoa.
 
-## De onde veio
-
-O endereço é o da conexão. Atrás de um proxy, é o endereço do proxy: o que ele diz sobre a pessoa poderia ser inventado por qualquer um. Um agente de IA aparece marcado quando usa o MCP do capiops.
-
-## Quando não dá para escrever
-
-- **Usuários, chaves e a senha mestra:** nada muda. Um backup não é entregue, e um agente de IA não entra.
-- **O resto,** como um arquivo ou uma configuração: a mudança já foi feita, e fica. A resposta é um erro que diz isso, `not_recorded`, e a linha vai para o log do capiops.
-
-## O que ela não prova
-
-- Um arquivo que alguém edita **direto no servidor** não está na auditoria. Só a impressão digital da próxima execução muda.
-- Quem é root no servidor pode mudar o banco de dados. Um admin também pode, se esse servidor também for um dos servidores de um projeto.
-
-Para ter uma prova, envie o log para outro computador, onde essas pessoas não têm acesso. Cada mudança também é uma linha lá, `msg=change`, com qualquer `log_level`:
+Se você precisa de uma prova, envie o log para outro computador, onde essas pessoas não têm acesso. Cada mudança também é uma linha no log, com `msg=change`, qualquer que seja o `log_level`:
 
 ```bash
 sudo cops server logs
 ```
 
-O que você faz no terminal do próprio servidor, como `sudo cops server link`, está na auditoria, mas não nesse log.
+O que você faz no terminal do próprio servidor, como `sudo cops server link`, aparece na auditoria, mas não nesse log.
+
+## Se não der para registrar uma mudança
+
+Isso pode acontecer, por exemplo, com o disco cheio. O que o capiops faz depende da mudança:
+
+- **Usuários, chaves e a senha mestra** não são mudados. Um backup não é entregue, e um agente de IA não entra.
+- **O resto**, como um arquivo ou uma configuração, já foi mudado e fica assim. A resposta é o erro `not_recorded`, que avisa isso, e a linha vai para o log do capiops.
 
 ## Em um backup
 
-O [backup](../projects/backup.md) de tudo tem a auditoria. Ela só volta onde o capiops ainda não foi usado, junto com os usuários de quem ela fala. O backup de um projeto só não tem.
+O [backup](../projects/backup.md) de tudo inclui a auditoria, e o de um projeto só não inclui. Ao restaurar, a auditoria só volta se o capiops ainda não tiver sido usado ali, junto com os usuários.

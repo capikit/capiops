@@ -1,6 +1,6 @@
 # Backup
 
-All your projects go in one encrypted file, and come back on this computer or on another one.
+A backup saves all your projects in one encrypted file. With it, you can bring everything back on this computer or on another one.
 
 ## Make one
 
@@ -8,19 +8,26 @@ All your projects go in one encrypted file, and come back on this computer or on
 cops backup
 ```
 
-It asks for the master password (in [a server](#of-a-server), for one that you choose) and leaves a file like `capiops-2026-01-31-0900.tar.gz.age` where you are. To put it somewhere else, say the directory or the name: `cops backup /mnt/disk/`. In the browser, it is in **Settings**, **Download a backup**.
+capiops asks for the master password and leaves a file like `capiops-2026-01-31-0900.tar.gz.age` in the directory where you are. Before it says that the backup is ready, it opens the file and reads it until the end, to be sure that it works. Executions can continue meanwhile.
 
-Only one project? `cops backup --project shop`, or the button in the settings of the project.
-
-Each backup is opened and read until the end before capiops says that it is ready. Executions can go on meanwhile.
-
-| It has | It does not have |
+| To | Use |
 |---|---|
-| Everything in the directory of each project, [wherever it is](projects.md#where-things-are): servers, tasks, files, templates and modules | Your SSH keys and `~/.ssh`, which are not in the projects |
-| The history and the saved passwords | What a link inside a project points to: only the link goes |
-| The settings, the identities of the servers that you confirmed, and the certificate of the [web interface](../interfaces/web.md) | Older backups that are inside a project |
-| The users and their keys, which go on working. Not in the backup of only one project | |
-| The [audit](../server/audit.md). Not in the backup of only one project | |
+| Save it in another place | `cops backup /mnt/disk/`, with a directory or the name of a file |
+| Save only one project | `cops backup --project shop`, or the button in the settings of the project |
+| Use the browser | **Settings**, and then **Download a backup** |
+
+### What is in it
+
+| It has | Details |
+|---|---|
+| The projects | Everything in the directory of each one, [wherever it is](projects.md#where-things-are): servers, tasks, files, templates and modules |
+| The history and the saved passwords | The passwords stay encrypted |
+| The settings | Also the identities of the servers that you confirmed, and the certificate of the [web interface](../interfaces/web.md) |
+| The users, their keys and the [audit](../server/audit.md) | The keys continue to work. A backup of only one project does not have this part |
+
+**Your SSH keys are not in the backup**, and neither is the rest of `~/.ssh`, because they are not in the projects. Keep a copy of them in another place, or you may not be able to get into the servers.
+
+Two more things stay out. If a project has a link to a file outside of it, only the link is saved, and not the file. Older backups that are inside of a project are not saved either.
 
 ## Bring it back
 
@@ -28,37 +35,56 @@ Each backup is opened and read until the end before capiops says that it is read
 cops restore capiops-2026-01-31-0900.tar.gz.age
 ```
 
-In the browser, it is **Restore a backup**, in the page of the projects. Add `--project shop` to bring only one.
+capiops asks for the password and puts the projects in `~/.local/share/capiops/projects`. You can then move each one to where you want, and run `cops init` there.
 
-**It never writes over a project.** If one with the same name is there, nothing is restored: rename the directory of the old one first, or bring only another. If something goes wrong halfway, nothing is left behind. The settings that a new server already has, like its address, stay. The projects come back to `~/.local/share/capiops/projects`: move them to where you want, and run `cops init` there.
+To bring only one project, add `--project shop`. In the browser, use **Restore a backup**, on the page of the projects.
 
-- **On a computer where capiops was not used yet,** the users, the settings and the master password come too. It is all as it was. Put your SSH key back as well.
-- **Where it was,** the projects come in under the master password that you use there. The users and the settings stay the ones that you have. The audit too.
+### On a new computer
+
+If capiops was not used there yet, the users, the settings and the master password come too, and everything is as it was. If the new computer is a server, it keeps the settings that it already has, like its address. Remember to put your SSH key back as well.
+
+### Where you already use capiops
+
+The projects come in and use the master password that you have there. Your users, your settings and your audit do not change.
+
+**A backup never replaces a project.** If there is already one with the same name, nothing is restored. You can bring only another project, with `--project`, or make room for this one:
+
+- If the project is in a directory that you chose, use `cops project delete shop`. It leaves the list, and its files stay where they are.
+- If it is in `~/.local/share/capiops/projects`, rename its directory there.
+
+If something goes wrong in the middle, capiops undoes what it started, and nothing is left behind.
 
 ## The password
 
-- A backup is opened with the **master password that you had on that day**. If you change it later, the older backups still need the old one.
-- If you have no master password yet, it asks you to choose one for the file.
-- Without the password, nobody opens the backup, and you do not either. Keep it in a password manager, **not beside the backup**.
+A backup opens with the **master password that you had on the day that you made it**. If you change the password later, the older backups still need the old one. If you do not have a master password yet, capiops asks you to choose one for the file.
+
+**Without the password, nobody can open the backup, not even you.** Keep it in a password manager, and not in the same place as the backup.
 
 ## Every day, by itself
 
-A schedule cannot answer questions, so it reads the password from [a file](projects.md#without-typing-it). A line for `crontab -e`:
+A scheduled command cannot answer questions, so it reads the password from [a file that only you can read](projects.md#without-typing-it). Run `crontab -e` and add this line, which makes a backup every day at 3 in the morning:
 
 ```
 0 3 * * * CAPIOPS_MASTER_PASSWORD_FILE=$HOME/.capiops-password $HOME/.local/bin/cops backup /mnt/disk/
 ```
 
-Copy the backups to another computer: a copy on the same disk goes away with it. And try to bring one back now and then, with `CAPIOPS_HOME` in an empty directory.
+Copy the backups to another computer too, because a copy on the same disk is lost if the disk breaks.
+
+From time to time, test that you can bring one back. To do it without touching your projects, use `cops restore` with the variable `CAPIOPS_HOME` pointing to an empty directory.
 
 ## Of a server
 
-With the [server](../server/server.md) in use, the same commands count: `cops backup` leaves the file in your computer, and `cops restore` sends it. The browser does it too.
+If you use a [capiops server](../server/server.md), the commands are the same: `cops backup` saves the file on your computer, and `cops restore` sends it to the server. You can also use the browser.
 
-A server has no master password, so **you choose one for each backup**, with at least 10 characters. It opens that file, and nothing else. On another server, the passwords come under its own key. On your computer, if capiops was not used there yet, it becomes your master password.
+What changes is the password. A server has no master password, so **you choose one for each backup**, with at least 10 characters. It opens only that file.
 
-The key of the server and its SSH key are not in the backup.
+What happens to the saved passwords depends on where you restore the backup:
+
+- **On another server,** they are protected by the key of that server.
+- **On your computer,** if capiops was not used there yet, the password of the backup becomes your master password.
+
+The backup does not have the key of the server or its SSH key.
 
 ## Without capiops
 
-The file is a common `.tar.gz` inside of [age](https://age-encryption.org), a known format. In an emergency, `age -d FILE | tar xz` opens it.
+The backup is a common `.tar.gz` file, encrypted with [age](https://age-encryption.org), which is a known format. In an emergency, you can open it without capiops: `age -d FILE | tar xz`.

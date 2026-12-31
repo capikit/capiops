@@ -22,7 +22,7 @@ Para começar, siga [os primeiros cinco minutos](../../README.md#os-primeiros-ci
 ## Outros jeitos de usar
 
 - [Painel web](interfaces/web.md): pelo navegador e pelo celular.
-- [Terminal](interfaces/terminal.md): escolha como os comandos escrevem, para você ou para outro programa.
+- [Terminal](interfaces/terminal.md): todos os comandos, e como escolher o jeito que eles escrevem, para você ou para outro programa.
 - [Editor](interfaces/editor.md): erros e sugestões no Neovim e em outros.
 - [Com um agente de IA](interfaces/ai.md): ele escreve e executa tarefas, como você.
 
