@@ -14,6 +14,8 @@ What can be in more than one way needs a `state`, which says **how it must be** 
 
 `cops module show package` shows the options of one of them in the terminal, and the [editor](../interfaces/editor.md) completes them. If you need something else, [make your own](modules.md).
 
+A step writes them by their name, as in `file:`. `core.file:` is exactly the same, for who wants to make it clear that it comes with capiops. The [modules of your project](modules.md) always have `module.` before the name, as in `module.kubernetes:`, so the two are never mistaken, even with the same name.
+
 ## run
 
 ```yaml

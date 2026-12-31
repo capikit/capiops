@@ -19,6 +19,8 @@ cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 | Know what an option, a variable or a host is | `K` with the cursor on it |
 | Go to the module, the file or the host | `gd` |
 
+Typing `core.` shows only the built-in modules, and `module.` only the ones of your project.
+
 It knows your project: hosts, groups, modules, files in `files/`, variables and the names of the secrets. The values in the vault are never shown.
 
 Inside a capiops project, this setup turns off the general YAML server, which takes these tasks for Ansible ones, and the ready snippets for Kubernetes. Outside of it, nothing changes.

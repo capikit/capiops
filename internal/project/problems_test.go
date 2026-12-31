@@ -22,13 +22,13 @@ func TestProblems(t *testing.T) {
 		line       int
 		want       string // empty: no problem
 	}{
-		{"tasks/t.yaml", "hosts: web\nsteps:\n  - copy: {from: a, to: /x}\n  - m: {p: 1}\n", 0, ""},
+		{"tasks/t.yaml", "hosts: web\nsteps:\n  - copy: {from: a, to: /x}\n  - module.m: {p: 1}\n", 0, ""},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - run: id\n  - copy: {de: a, to: /x}\n", 4, `unknown option "de"`},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - run: id\n  - copy: {from: z, to: /x}\n", 4, "file z not found"},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - copy: {from: a, to: \"/${{ porta }}\"}\n", 3, "unknown variable ${{ porta }}"},
 		{"tasks/t.yaml", "sudo: true\nhosts: wbe\nsteps:\n  - run: id\n", 2, `"wbe"`},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - nada: 1\n", 3, "unknown module"},
-		{"tasks/t.yaml", "hosts: web\nsteps:\n  - m:\n", 3, `missing option "p"`},
+		{"tasks/t.yaml", "hosts: web\nsteps:\n  - module.m:\n", 3, `missing option "p"`},
 		{"tasks/t.yaml", "hots: web\n", 1, `"hots"`},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - file: {content: \"${{ vault.s }}\", path: /x, state: present, mode: \"0600\"}\n", 0, ""},
 		{"tasks/t.yaml", "hosts: web\nsteps:\n  - file: {content: \"${{ vault.z }}\", path: /x, state: present, mode: \"0600\"}\n", 3, "is not in the vault"},

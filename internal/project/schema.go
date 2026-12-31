@@ -26,7 +26,11 @@ type Field struct {
 	Schema *Schema
 }
 
+// Field is the one with a name. A module can be written in more than one way.
 func (s *Schema) Field(name string) *Field {
+	if s.Step {
+		name = ModuleName(name)
+	}
 	for i := range s.Fields {
 		if s.Fields[i].Name == name {
 			return &s.Fields[i]
@@ -126,7 +130,7 @@ func (p *Project) stepSchema() *Schema {
 	}
 	if p != nil {
 		for _, name := range p.Modules() {
-			f := Field{Name: name, Help: "A module of this project.", Module: true, Schema: &Schema{}}
+			f := Field{Name: OwnPrefix + name, Help: "A module of this project.", Module: true, Schema: &Schema{}}
 			if m, err := p.module(name); err == nil {
 				if m.Description != "" {
 					f.Help = m.Description

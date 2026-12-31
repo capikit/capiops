@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,7 +102,7 @@ type Host struct {
 }
 
 type Module struct {
-	Name    string   `json:"name"`
+	Name    string   `json:"name"` // as a step writes it: file, or module.mine for one of the project
 	BuiltIn bool     `json:"built_in"`
 	Help    string   `json:"help"`
 	Options []Option `json:"options,omitempty"`
@@ -248,9 +247,9 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 			return nil, app.Invalid(err)
 		}
 		out := []Module{}
-		ready := project.BuiltIn()
 		for _, f := range p.ModuleFields() {
-			m := Module{Name: f.Name, BuiltIn: slices.Contains(ready, f.Name), Help: f.Help}
+			_, own := project.OwnModule(f.Name)
+			m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help}
 			for _, o := range f.Schema.Fields {
 				m.Options = append(m.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: strings.Contains(o.Help, "Required.")})
 			}

@@ -6,9 +6,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/capikit/capiops/internal/project"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -48,9 +51,14 @@ func TestServe(t *testing.T) {
 			t.Fatal(method, err)
 		}
 	}
-	var hello struct{ ServerInfo struct{ Version string } }
+	var hello struct {
+		ServerInfo   struct{ Version string }
+		Capabilities struct {
+			CompletionProvider struct{ TriggerCharacters []string }
+		}
+	}
 	ask("initialize", struct{}{}, &hello)
-	if hello.ServerInfo.Version != "teste" {
+	if hello.ServerInfo.Version != "teste" || !slices.Contains(hello.Capabilities.CompletionProvider.TriggerCharacters, ".") {
 		t.Errorf("%+v", hello)
 	}
 	uri := uriOf(filepath.Join(dir, "tasks", "t.yaml"))
@@ -80,6 +88,22 @@ func TestServe(t *testing.T) {
 	if p := next(); len(p.Diagnostics) != 0 || p.Version != 2 {
 		t.Errorf("%+v", p)
 	}
+	// The prefix of a module is in what the suggestion replaces.
+	change = map[string]any{"textDocument": document{URI: uri, Version: 3}, "contentChanges": []any{map[string]string{"text": "- name: t\n  steps:\n  - name: x\n    core.co\n"}}}
+	if err := c.Notify(t.Context(), "textDocument/didChange", change); err != nil {
+		t.Fatal(err)
+	}
+	items = nil
+	ask("textDocument/completion", positionParams{document{URI: uri}, position{3, 11}}, &items)
+	if len(items) != len(project.BuiltIn()) {
+		t.Errorf("only the built-in ones: %+v", items)
+	}
+	for _, i := range items {
+		if !strings.HasPrefix(i.Label, "core.") || !strings.HasPrefix(i.TextEdit.NewText, i.Label+":") || i.Detail != "built in" || i.TextEdit.Range != (span{position{3, 4}, position{3, 11}}) {
+			t.Errorf("%+v", i)
+		}
+	}
+	next()
 	ask("shutdown", nil, &struct{}{})
 	if err := c.Notify(t.Context(), "exit", nil); err != nil {
 		t.Fatal(err)

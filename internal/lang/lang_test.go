@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/project/tasktest"
 )
 
@@ -46,11 +47,11 @@ func TestComplete(t *testing.T) {
 		{"tasks/t.yaml", "hosts:\n  - ‸", "all web1", "run"},
 		{"tasks/t.yaml", "sudo: ‸", "true false", ""},
 		{"tasks/t.yaml", "steps:\n  - run: id\n    here: ‸", "true once", "false"},
-		{"tasks/t.yaml", "steps:\n  - ‸", "copy run package service site name if if_changed", "hosts"},
+		{"tasks/t.yaml", "steps:\n  - ‸", "copy run package service module.site name if if_changed", "hosts"},
 		{"tasks/t.yaml", "steps:\n  - run: id\n    name: x\n  - ‸", "copy run name", ""},
 		{"tasks/t.yaml", "steps:\n  - ‸\n  - run: id\n    name: x", "copy run name", ""},
-		{"tasks/t.yaml", "steps:\n- ‸", "copy site", "hosts"},
-		{"tasks/t.yaml", "steps:\n  - name: oi\n    ‸", "copy site if", "name"},
+		{"tasks/t.yaml", "steps:\n- ‸", "copy module.site", "hosts"},
+		{"tasks/t.yaml", "steps:\n  - name: oi\n    ‸", "copy module.site if", "name"},
 		{"tasks/t.yaml", "steps:\n  - copy:\n      to: /x\n    ‸", "name if", "run copy"},
 		{"tasks/t.yaml", "steps:\n  - ‸\n    copy: {}\n  - run: x", "name if", "run copy"},
 		{"tasks/t.yaml", "steps:\n  - copy:\n      ‸", "from to mode owner", "run name"},
@@ -59,7 +60,9 @@ func TestComplete(t *testing.T) {
 		{"tasks/t.yaml", "steps:\n  - copy: { from: ng‸", "nginx/site.conf", "mode"},
 		{"tasks/t.yaml", "steps:\n  - service: { name: \"${{ porta }}\", state: ‸ }", "running reloaded", "name"},
 		{"tasks/t.yaml", "steps:\n  - service: { name: a${{ porta }}, ‸ }", "state at_boot", "run"},
-		{"tasks/t.yaml", "steps:\n  - site:\n      ‸", "titulo", "run"},
+		{"tasks/t.yaml", "steps:\n  - module.site:\n      ‸", "titulo", "run"},
+		{"tasks/t.yaml", "steps:\n  - core.copy: { to: /x, ‸", "from mode", "to run"},
+		{"tasks/t.yaml", "steps:\n  - core.copy: { from: ng‸", "nginx/site.conf", "mode"},
 		{"tasks/t.yaml", "vars: { cor: azul }\nsteps:\n  - copy:\n      to: /srv/${‸", "${{porta}} ${{dominio}} ${{host.name}} ${{host.os}} ${{cor}} ${{vault.senha}}", "from"},
 		{"tasks/t.yaml", "vars:\n  cor: azul\nsteps:\n  - run: |\n      set -e\n      x: y\n      echo ${{ ‸", "${{porta}} ${{cor}} ${{vault.senha}}", "$porta"},
 		{"tasks/t.yaml", "steps:\n  - run: |\n      sudo‸", "", "run copy"},
@@ -77,6 +80,7 @@ func TestComplete(t *testing.T) {
 		{"tasks/t.yaml", "steps:\n  - name: conf\n    run: id\n  - { name: b, run: id }\n  - if_changed: ‸\n    run: id\n  - name: later", "conf b", "later"},
 		{"tasks/t.yaml", "steps:\n  - name: conf\n    user: { name: ana }\n  - if_changed: [‸", "conf", "ana"},
 		{"tasks/t.yaml", "steps:\n  - save_as: a\n    task:\n      name: in it\n  - {task: lib, save_as: b}\n  - run: echo ${{ saved.‸\n---\nname: in it\nreturns:\n  one: 1\nsteps: [{run: id}]", "${{saved.a}} ${{saved.a.one}} ${{saved.b.two}}", "${{saved.b.one}}"},
+		{"tasks/t.yaml", "steps:\n  - save_as: a\n    core.task:\n      name: in it\n  - {core.task: lib, save_as: b}\n  - save_as: c\n    module.task: lib\n  - run: echo ${{ saved.‸\n---\nname: in it\nreturns:\n  one: 1\nsteps: [{run: id}]", "${{saved.a.one}} ${{saved.b.two}}", "${{saved.c.two}}"},
 		{"tasks/t.yaml", "vars: {far: 1}\nsteps:\n  - run: id\n    save_as: gone\n---\nname: x\nvars: {near: 1}\nreturns:\n  a: ${{ ‸\nsteps:\n  - run: id\n    save_as: v", "${{near}} ${{saved.v}} ${{host.name}} ${{host.os}}", "${{far}} ${{saved.gone}}"},
 		{"tasks/t.yaml", "vars:\n  all: [{ name: ana }]\nsteps:\n  - file:\n      content: |\n        ${{ for p in all | sort }}\n        ${{ ‸", "${{p.name}} ${{porta}}", "upper"},
 		{"tasks/t.yaml", "vars:\n  all: [{ name: ana }]\nsteps:\n  - file:\n      content: |\n        ${{ for p in all }}\n        ${{ if p.name }}x${{ end }}\n        ${{ end }}\n        ${{ ‸", "${{porta}}", "${{p.name}}"},
@@ -105,6 +109,80 @@ func TestComplete(t *testing.T) {
 			if got[w] {
 				t.Errorf("%q: %s should not be there", x.text, w)
 			}
+		}
+	}
+}
+
+// For an editor a dot ends a word, so a suggestion takes the place of all that
+// was typed: the prefix is never written twice.
+func TestModulePrefixes(t *testing.T) {
+	dir := folder(t)
+	path := filepath.Join(dir, "modules/file/module.yaml") // the name of a built-in one
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("module: file\ndescription: Minha\nparams: {meu: }\nrun: go\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ready := len(project.BuiltIn())
+	for _, x := range []struct {
+		text           string
+		builtIn, own   int
+		label, becomes string
+	}{
+		{"steps:\n  - ‸", ready, 2, "copy", "- name: $0\n  copy:\n    "},
+		{"steps:\n  - ‸", ready, 2, "module.site", "- name: $0\n  module.site:\n    "},
+		{"steps:\n  - name: x\n    core.‸", ready, 0, "core.copy", "core.copy:\n  $0"},
+		{"steps:\n  - name: x\n    core.co‸", ready, 0, "core.run", "core.run: |\n  $0"},
+		{"steps:\n  - core.‸", ready, 0, "core.run", "- name: $0\n  core.run: |\n    "},
+		{"steps:\n  - name: x\n    module.‸", 0, 2, "module.site", "module.site:\n  $0"},
+		{"steps:\n  - name: x\n    module.si‸", 0, 2, "module.file", "module.file:\n  $0"},
+		{"steps:\n  - {name: x, module.si‸", 0, 2, "module.site", "- {name: x, module.site: $0"},
+		{"steps:\n  - {name: x, core.‸", ready, 0, "core.file", "- {name: x, core.file: $0"},
+		{"steps:\n  - core.copy: {}\n    ‸", 0, 0, "if", "if: $0"},
+		{"steps:\n  - module.site: {}\n    module.‸", 0, 0, "", ""},
+	} {
+		f, row, col := at(dir, "tasks/t.yaml", x.text)
+		builtIn, own, found := 0, 0, false
+		for _, i := range f.Complete(row, col) {
+			switch i.Source {
+			case "built in":
+				builtIn++
+			case "of this project":
+				own++
+			}
+			if (i.Kind == Module) != (i.Source != "") {
+				t.Errorf("%q: %+v", x.text, i)
+			}
+			if i.Label == x.label {
+				found = true
+				line := f.Lines[row]
+				if got := strings.TrimLeft(line[:col-i.Replace], " ") + i.Insert; got != x.becomes {
+					t.Errorf("%q: %q becomes %q, and not %q", x.text, x.label, got, x.becomes)
+				}
+			}
+		}
+		if builtIn != x.builtIn || own != x.own || !found && x.label != "" {
+			t.Errorf("%q: %d built in, %d of the project, %v", x.text, builtIn, own, found)
+		}
+	}
+	for _, x := range [][3]string{ // the text, the hover and the definition
+		{"steps:\n  - core.co‸py: {to: /x}", "**copy**\n\nSends a file", ""},
+		{"steps:\n  - co‸re.copy: {to: /x}", "**copy**\n\nSends a file", ""},
+		{"steps:\n  - core.copy: {t‸o: /x}", "Full path", ""},
+		{"steps:\n  - fi‸le: {path: /x}", "**file**\n\nWrites a whole file", ""},
+		{"steps:\n  - core.fi‸le: {path: /x}", "**file**\n\nWrites a whole file", ""},
+		{"steps:\n  - module.fi‸le: {meu: x}", "**module.file**\n\nMinha", "modules/file/module.yaml"},
+		{"steps:\n  - si‸te: {titulo: x}", "", ""},
+		{"steps:\n  - core.si‸te: {titulo: x}", "", ""},
+		{"steps:\n  - core.task: li‸b", "", "tasks/lib.yaml"},
+	} {
+		f, row, col := at(dir, "tasks/t.yaml", x[0])
+		if got, _, _ := f.Hover(row, col); !strings.Contains(got, x[1]) || x[1] == "" && got != "" {
+			t.Errorf("%q: hover %q", x[0], got)
+		}
+		if file, _, ok := f.Definition(row, col); ok != (x[2] != "") || ok && file != filepath.Join(dir, x[2]) {
+			t.Errorf("%q: definition %s", x[0], file)
 		}
 	}
 }
@@ -141,8 +219,8 @@ func TestHoverAndDefinition(t *testing.T) {
 		line              int
 	}{
 		{"steps:\n  - co‸py: {to: /x}", "Sends a file", "", 0},
-		{"steps:\n  - si‸te: {titulo: x}", "Publica", "modules/site/module.yaml", 0},
-		{"steps:\n  - site: {tit‸ulo: x}", "O título Required", "", 0},
+		{"steps:\n  - module.si‸te: {titulo: x}", "Publica", "modules/site/module.yaml", 0},
+		{"steps:\n  - module.site: {tit‸ulo: x}", "O título Required", "", 0},
 		{"steps:\n  - task: li‸b", "", "tasks/lib.yaml", 0},
 		{"steps:\n  - task: go i‸n\n---\nname: go in\nsteps: [{run: id}]", "", "tasks/t.yaml", 3},
 		{"hosts: we‸b1", "1.1.1.1", "hosts.yaml", 2},

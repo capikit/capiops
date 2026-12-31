@@ -170,7 +170,12 @@ func (b *builder) list(steps []Step, sc scope) ([]proto.Step, scope, error) {
 	ch := &chain{b: b, key: map[int]string{}, last: map[int]int{}}
 	out := make([]proto.Step, 0, len(steps))
 	for _, s := range steps {
-		built, err := b.step(s, sc)
+		// Here, and not when it is built, that for some steps is only in the run.
+		var built proto.Step
+		err := b.project.hasModule(s.Module)
+		if err == nil {
+			built, err = b.step(s, sc)
+		}
 		if err == nil {
 			err = ch.link(s, sc, out, &built)
 		}
@@ -281,7 +286,8 @@ func (b *builder) one(s Step, sc scope) (proto.Step, error) {
 
 // own opens a module of the project.
 func (b *builder) own(s Step, sc scope, out *proto.Step) error {
-	m, err := b.project.module(s.Module)
+	dir, _ := OwnModule(s.Module)
+	m, err := b.project.module(dir)
 	if err != nil {
 		return err
 	}
@@ -321,7 +327,7 @@ func (b *builder) own(s Step, sc scope, out *proto.Step) error {
 		}
 	}
 	if out.Name == "" {
-		out.Name = m.Name
+		out.Name = s.Module
 	}
 	return b.program(m, in, out)
 }

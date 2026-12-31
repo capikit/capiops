@@ -289,7 +289,8 @@ func (c *checker) loose(p *Project, t *Task, called map[*Task]bool) {
 		}
 	}
 	_, _ = p.build(t, known, given, c.known, true, &watch{t.File, func(s Step, err error) {
-		if guess[s.Line] && !strings.Contains(err.Error(), "unknown ") && !strings.Contains(err.Error(), "missing variable") {
+		var name moduleError
+		if guess[s.Line] && !errors.As(err, &name) && !strings.Contains(err.Error(), "unknown ") && !strings.Contains(err.Error(), "missing variable") {
 			return
 		}
 		if s.Module == "task" && len(p.Hosts) == 0 && strings.Contains(err.Error(), "unknown variable $") {

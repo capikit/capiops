@@ -25,7 +25,7 @@ import (
 
 const mcpWords = `This is capiops, that looks after Linux servers over SSH, with tasks in YAML files. Here you can do what a person does in its terminal.
 
-Before you write the first task, read the guide "tasks", and get_module for each module that you use. The language is not the one of Ansible, even where it looks like it. After you save, correct what "problems" says.
+Before you write the first task, read the guide "tasks", and get_module for each module that you use. A built-in one is written by its name, like file, and one of the project always as module.NAME. The language is not the one of Ansible, even where it looks like it. After you save, correct what "problems" says.
 
 To change servers, use preview_task first, that says what would change, and then run_task. Do for real only what the person asked for. If they did not ask to run it, show the preview and ask.
 
@@ -157,7 +157,7 @@ func (t tools) write() {
 			err := d.In.Do(ctx, http.MethodGet, "/lint", nil, &all)
 			return Checked{Problems: all}, err
 		})
-	tool(t, "list_modules", "What a step can do: the modules, without their options.", looks,
+	tool(t, "list_modules", "What a step can do: the modules, without their options. A step writes the ones of the project as module.NAME.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {
 			all, err := modules(ctx, d.In)
 			for i := range all {
@@ -167,15 +167,13 @@ func (t tools) write() {
 		})
 	tool(t, "get_module", "The options of a module.", looks,
 		func(ctx context.Context, d Desk, in struct {
-			Name string `json:"name" jsonschema:"like package or service"`
+			Name string `json:"name" jsonschema:"like package, or module.NAME for one of this project"`
 		}) (any, error) {
 			all, err := modules(ctx, d.In)
-			for _, m := range all {
-				if m.Name == in.Name {
-					return m, nil
-				}
+			if err != nil {
+				return nil, err
 			}
-			return nil, errors.Join(err, fmt.Errorf("there is no module %q: see list_modules", in.Name))
+			return FindModule(all, in.Name)
 		})
 	tool(t, "list_templates", "The starts for a new task.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {
@@ -405,6 +403,20 @@ type Checked struct {
 
 func problems(ctx context.Context, c *Client, file, text string) (out Checked, err error) {
 	return out, c.Do(ctx, http.MethodPost, "/editor/problems", Open{File: file, Text: text}, &out.Problems)
+}
+
+// FindModule takes a name as a step can write it.
+func FindModule(all []Module, name string) (Module, error) {
+	var own []string
+	for _, m := range all {
+		if m.Name == project.ModuleName(name) {
+			return m, nil
+		}
+		if dir, ok := project.OwnModule(m.Name); ok {
+			own = append(own, dir)
+		}
+	}
+	return Module{}, project.UnknownModule(name, own)
 }
 
 func modules(ctx context.Context, c *Client) (all []Module, err error) {

@@ -232,7 +232,7 @@ func TestModule(t *testing.T) {
 		"tasks/ida.yaml":             "steps: [{task: volta}]\n",
 		"modules/errado/module.yaml": "module: outro\nrun: go\n",
 	}
-	b, err := build(t, "steps: [{site: {titulo: 'oi ${{ host.name }}'}}]", mod)
+	b, err := build(t, "steps: [{module.site: {titulo: 'oi ${{ host.name }}'}}]", mod)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,10 +240,10 @@ func TestModule(t *testing.T) {
 		t.Errorf("%+v", in)
 	}
 	for task, want := range map[string]string{
-		"steps: [{site: }]":                                      "missing option",
-		"steps: [{site: {titulo: a, x: b}}]":                     "has no option",
+		"steps: [{module.site: }]":                               "missing option",
+		"steps: [{module.site: {titulo: a, x: b}}]":              "has no option",
 		"steps: [{task: volta}]":                                 "calls itself",
-		"steps: [{errado: }]":                                    "must be the same",
+		"steps: [{module.errado: }]":                             "must be the same",
 		"steps: [{nginx: }]":                                     "unknown module",
 		"steps: [{'../x': }]":                                    "unknown module",
 		"steps: [{run: ls, copy: {}}]":                           "a single module",

@@ -54,7 +54,10 @@ Faltam aspas em volta de um `${{ ... }}` dentro de `{ }`. Escreva `{ to: "${{ di
 O erro está nessa linha ou logo depois dela. Quase sempre é um espaço a mais ou a menos no começo, ou um `:` no meio de um texto sem aspas.
 
 **unknown module "x"** (módulo desconhecido)
-O nome está escrito errado, ou falta a pasta `modules/x/` com o seu `module.yaml`.
+O nome está escrito errado. Se for `module.x`, falta a pasta `modules/x/` com o seu `module.yaml`.
+
+**"x" is a module of this project: write module.x** ("x" é um módulo deste projeto: escreva module.x)
+Os [módulos do projeto](tasks/modules.md) sempre se escrevem com `module.`, e os que vêm com o capiops, não.
 
 **unknown option "x"** (opção desconhecida)
 O nome está escrito errado, ou no lugar errado. Veja as de cada módulo com `cops module show copy`, ou em [Módulos prontos](tasks/builtin.md).

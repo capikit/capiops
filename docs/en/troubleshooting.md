@@ -54,7 +54,10 @@ There are quotes missing around a `${{ ... }}` inside `{ }`. Write `{ to: "${{ d
 The mistake is in that line or right after it. It is almost always one space too many or too few at the start, or a `:` in the middle of a text without quotes.
 
 **unknown module "x"**
-The name is misspelled, or the directory `modules/x/` with its `module.yaml` is missing.
+The name is misspelled. If it is `module.x`, the directory `modules/x/` with its `module.yaml` is missing.
+
+**"x" is a module of this project: write module.x**
+The [modules of the project](tasks/modules.md) are always written with `module.`, and the ones that come with capiops are not.
 
 **unknown option "x"**
 The name is misspelled, or in the wrong place. See the ones of each module with `cops module show copy`, or in [Built-in modules](tasks/builtin.md).

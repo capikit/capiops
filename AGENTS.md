@@ -41,6 +41,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **A change in the database is a new file** in `internal/store/migrations`, that keeps the data. Until the first release the old data does not need to be kept: change the schema from zero, with a new name for the file.
 - **Passwords never go in YAML**, in a log or in an answer. No route gives the value of a secret back.
 - **A step is written in one order**: `name`, the module, and then `if`, `for` and the others. The guides, the templates and what the editor and the web interface write follow it, and a test looks. Whoever writes another way is not refused.
+- **A module has one name inside of the program.** `core.file` is `file`, and one of the project is always `module.NAME`. `ModuleName` (`internal/project/names.go`) settles it when a step is read, so whoever compares names never sees the other form. Who reads the text itself, like the editor, has to call it.
 - **`${{ }}` is not a language.** It has the names of variables, the short list of functions in `internal/data/functions.go` and, only in the text of files, `for` and `if`. No calculations, no functions of the user, no parentheses. A new function has to be needed often and be hard to do in the shell.
 - **Every change has tests.** A fix has one that fails without it. What talks to servers is tried on real containers too.
 - **Every change is looked at for security**: who can call it, what somebody could put in it, and what it can read on this computer.

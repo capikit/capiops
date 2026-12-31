@@ -116,7 +116,7 @@ func find(lines []string, row, col int) (p place, ok bool) {
 	}
 	p.path = names(chain)
 	p.beside = beside(lines, row, p.indent)
-	if p.key != "" {
+	if p.key != "" || strings.HasPrefix(p.typed, "{") { // the item of a list can be { a: b }
 		p.flow()
 	}
 	return p, true
@@ -219,7 +219,9 @@ func (p *place) flow() {
 	if len(stack) == 0 {
 		return
 	}
-	p.path = append(p.path, p.key)
+	if p.key != "" {
+		p.path = append(p.path, p.key)
+	}
 	for _, l := range stack[:len(stack)-1] {
 		if l.list {
 			p.path = append(p.path, "-")
@@ -254,7 +256,7 @@ func under(s *project.Schema, path []string) *project.Schema {
 	return s
 }
 
-var flowKey = regexp.MustCompile(`[{,]\s*([a-z_][a-z0-9_]*):(?:\s+|$)`)
+var flowKey = regexp.MustCompile(`[{,]\s*([a-z_][A-Za-z0-9_.-]*):(?:\s+|$)`)
 
 // eachKey goes once through the file and says where each key is, with its value
 // when that is simple. It accepts a file that is half written, like find.

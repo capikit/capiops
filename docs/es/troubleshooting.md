@@ -54,7 +54,10 @@ Faltan comillas alrededor de un `${{ ... }}` dentro de `{ }`. Escribe `{ to: "${
 El error está en esa línea o justo después. Casi siempre es un espacio de más o de menos al principio, o un `:` en medio de un texto sin comillas.
 
 **unknown module "x"** (módulo desconocido)
-El nombre está mal escrito, o falta la carpeta `modules/x/` con su `module.yaml`.
+El nombre está mal escrito. Si es `module.x`, falta la carpeta `modules/x/` con su `module.yaml`.
+
+**"x" is a module of this project: write module.x** ("x" es un módulo de este proyecto: escribe module.x)
+Los [módulos del proyecto](tasks/modules.md) siempre se escriben con `module.`, y los que vienen con capiops, no.
 
 **unknown option "x"** (opción desconocida)
 El nombre está mal escrito, o en el lugar equivocado. Mira las de cada módulo con `cops module show copy`, o en [Módulos incluidos](tasks/builtin.md).

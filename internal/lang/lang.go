@@ -36,6 +36,7 @@ type Item struct {
 	Filter  string // what is compared with what was typed, if not the label
 	Label   string
 	Detail  string
+	Source  string // where a module comes from
 	Insert  string // $0 is where the cursor goes
 	Replace int
 	After   int // bytes after the cursor that it also replaces
@@ -170,25 +171,35 @@ func (f *File) keys(here *project.Schema, at place, row int) (out []Item) {
 	if here.Step && after != "" && strings.HasPrefix(strings.TrimSpace(f.Lines[row]), "-") && !slices.Contains(at.beside, "name") {
 		named = "name: $0" + after[:len(after)-2]
 	}
+	// With its prefix, a module is the only thing that can be there. It takes the
+	// place of the prefix too: for an editor a dot ends a word, and it would be
+	// written twice.
+	core := here.Step && strings.HasPrefix(at.typed, project.CorePrefix)
+	mine := here.Step && strings.HasPrefix(at.typed, project.OwnPrefix)
 	for _, k := range here.Fields {
-		if slices.Contains(at.beside, k.Name) || k.Module && hasModule {
+		_, own := project.OwnModule(k.Name)
+		if slices.Contains(at.beside, k.Name) || k.Module && hasModule || core && (!k.Module || own) || mine && (!k.Module || !own) {
 			continue
 		}
-		item := Item{Label: k.Name, Detail: k.Help, Insert: k.Name + ": $0", Replace: len(at.typed), Kind: Option}
+		name := k.Name
+		if core {
+			name = project.CorePrefix + name
+		}
+		item := Item{Label: name, Detail: k.Help, Insert: name + ": $0", Replace: len(at.typed), Kind: Option}
 		if k.Module {
-			item.Kind = Module
+			item.Kind, item.Source = Module, map[bool]string{true: "of this project", false: "built in"}[own]
 		}
 		s := k.Schema
 		switch {
 		case k.Name == "run" && here.Step && after != "":
-			item.Insert = "run: |" + after + "$0"
+			item.Insert = name + ": |" + after + "$0"
 		case after == "":
 		case s.Item != nil && len(s.Item.Fields) > 0:
-			item.Insert = k.Name + ":" + after + "- $0"
+			item.Insert = name + ":" + after + "- $0"
 		case s.Each != nil || len(s.Fields) > 0:
-			item.Insert = k.Name + ":" + after + "$0"
+			item.Insert = name + ":" + after + "$0"
 		case k.Module: // without options
-			item.Insert = k.Name + ":$0"
+			item.Insert = name + ":$0"
 		}
 		if named != "" && k.Module {
 			item.Insert = named + strings.Replace(item.Insert, "$0", "", 1)
@@ -406,7 +417,7 @@ func (f *File) kept(from, to int) map[string]string {
 		switch {
 		case len(path) == 2 && name == "save_as":
 			save = value
-		case len(path) == 2 && name == "task" && value != "", len(path) == 3 && path[2] == "task" && name == "name":
+		case len(path) == 2 && project.ModuleName(name) == "task" && value != "", len(path) == 3 && project.ModuleName(path[2]) == "task" && name == "name":
 			task = value
 		}
 	})
@@ -650,7 +661,11 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 	}
 	if at.key == "" {
 		if k := here.Field(name); k != nil && k.Module {
-			file := filepath.Join(f.Dir, "modules", name, "module.yaml")
+			dir, own := project.OwnModule(k.Name)
+			if !own { // one of the project can have the same name
+				return "", 0, false
+			}
+			file := filepath.Join(f.Dir, "modules", dir, "module.yaml")
 			_, err := os.Stat(file)
 			return file, 0, err == nil
 		}

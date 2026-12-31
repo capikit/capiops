@@ -37,10 +37,12 @@ answer true "new line"
   sudo: true
   steps:
     - name: name of the database
-      setting:
+      module.setting:
         file: /etc/hosts
         line: "10.0.0.5 db"
 ```
+
+Un paso lo usa con `module.` y el nombre de su carpeta: `module.setting:`. En `module.yaml` va solo el nombre, sin `module.`. Puede ser incluso el nombre de uno [que ya viene listo](builtin.md): `module.file:` es el tuyo, y `file:` es el de capiops.
 
 El programa se ejecuta **en el servidor** y desaparece de allí cuando termina.
 

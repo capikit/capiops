@@ -43,7 +43,7 @@ type Step struct {
 	SaveAs    string    `yaml:"save_as" help:"Saves the output of run or http, or what a task returns, in a variable for the next steps."`
 	Here      bool      `yaml:"here" values:"true,once" help:"Does this step on the computer where capiops is running, and not on the host. true: for each host. once: one time only."`
 	Once      bool      `yaml:"-"` // here: once
-	Module    string    `yaml:"-"`
+	Module    string    `yaml:"-"` // as ModuleName gives it
 	Args      yaml.Node `yaml:"-"`
 	Line      int       `yaml:"-"`
 	item      bool      // of a loop
@@ -54,6 +54,7 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: a step is written as `module: options`", n.Line)
 	}
 	s.Line = n.Line
+	wrote := ""
 	for i := 0; i < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]
 		var err error
@@ -85,9 +86,10 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 			err = v.Decode(&s.SaveAs)
 		default:
 			if s.Module != "" {
-				return fmt.Errorf("line %d: a step uses a single module, and here there are %q and %q", k.Line, s.Module, k.Value)
+				return fmt.Errorf("line %d: a step uses a single module, and here there are %q and %q", k.Line, wrote, k.Value)
 			}
-			s.Module, s.Args = k.Value, *v
+			wrote = k.Value
+			s.Module, s.Args = ModuleName(wrote), *v
 		}
 		if err != nil {
 			return fmt.Errorf("line %d: %s: %w", k.Line, k.Value, err)
@@ -244,7 +246,7 @@ func parseTasks(file string, text []byte) ([]*Task, error) {
 }
 
 // Module is a folder of modules/ with a module.yaml: a program, with a name and
-// parameters, used like a built-in one.
+// parameters, that a step uses as `module.NAME`.
 type Module struct {
 	Name        string           `yaml:"module" help:"The name, the same as the directory."`
 	Description string           `yaml:"description" help:"What it does."`
@@ -260,19 +262,13 @@ type Param struct {
 	Default     *Value `yaml:"default" help:"The value when none is given."`
 }
 
+// module opens the one of a directory of modules/.
 func (p *Project) module(name string) (*Module, error) {
-	unknown := fmt.Errorf("unknown module %q (known: %s)", name, strings.Join(append(BuiltIn(), p.Modules()...), ", "))
-	if name == "line" || name == "block" { // how they were before
-		unknown = fmt.Errorf("unknown module %q: one line or many, it is `lines: { path: /x, content: ..., state: present }`", name)
-	}
-	if !hostName.MatchString(name) {
-		return nil, unknown
+	if err := p.hasModule(OwnPrefix + name); err != nil {
+		return nil, err
 	}
 	m := &Module{Dir: filepath.Join(p.Dir, "modules", name)}
 	text, err := os.ReadFile(filepath.Join(m.Dir, "module.yaml"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, unknown
-	}
 	if err == nil {
 		err = decode("module.yaml", text, m)
 	}
@@ -290,9 +286,6 @@ func (m *Module) valid(name string) error {
 	if m.Name != name {
 		return fmt.Errorf("modules/%s/module.yaml says `module: %s`; the two names must be the same", name, m.Name)
 	}
-	if _, ok := builtIns[name]; ok {
-		return fmt.Errorf("modules/%s: capiops already has a module with this name, so choose another one", name)
-	}
 	if m.Run == "" {
 		return fmt.Errorf("modules/%s/module.yaml needs `run`, with the program. To reuse steps, use another task: `task: NAME`", name)
 	}
@@ -307,6 +300,7 @@ func (m *Module) valid(name string) error {
 	return nil
 }
 
+// Modules are the directories of modules/. A step writes them with OwnPrefix.
 func (p *Project) Modules() []string {
 	dir := filepath.Join(p.Dir, "modules")
 	return names(dir, func(e fs.DirEntry) string {

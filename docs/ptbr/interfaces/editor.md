@@ -19,6 +19,8 @@ cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 | Saber o que é uma opção, uma variável ou um servidor | `K` com o cursor em cima |
 | Ir para o módulo, o arquivo ou o servidor | `gd` |
 
+Digitar `core.` mostra só os módulos prontos, e `module.` só os do seu projeto.
+
 Ele conhece o seu projeto: servidores, grupos, módulos, arquivos em `files/`, variáveis e os nomes dos segredos. Os valores do cofre nunca são mostrados.
 
 Dentro de um projeto do capiops, essa configuração desliga o servidor de YAML geral, que confunde estas tarefas com as do Ansible, e os trechos prontos para Kubernetes. Fora dele, nada muda.
