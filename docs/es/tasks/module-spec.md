@@ -1,10 +1,10 @@
 # El protocolo de los módulos
 
-Todo lo que capiops y un [módulo](modules.md) se dicen. Con esta página, cualquiera puede escribir un módulo sin ayuda, o un SDK que lo haga más fácil en algún lenguaje. `pkg/sdk`, para Go, es el que mantiene capiops, y la referencia para los demás.
+Esta página describe todo lo que capiops y un [módulo](modules.md) se dicen. Con ella, cualquiera puede escribir un módulo sin ayuda, o un SDK que lo haga más fácil en algún lenguaje. `pkg/sdk`, para Go, es el que mantiene capiops, y la referencia para los demás.
 
-Esta es la **versión 1** del protocolo. Ningún mensaje lo dice: el `2.0` que hay en ellos es la versión de [JSON-RPC](https://www.jsonrpc.org/specification).
+Esta es la **versión 1** del protocolo. Los mensajes no llevan ese número: el `2.0` que aparece en ellos es la versión de [JSON-RPC](https://www.jsonrpc.org/specification).
 
-**DEBE** y **NO DEBE** son aquello con lo que cuenta el otro lado. **DEBERÍA** es lo que es mejor, salvo que haya un buen motivo. **PUEDE** es una elección.
+**DEBE** y **NO DEBE** marcan aquello con lo que cuenta el otro lado. **DEBERÍA** marca lo que es mejor, salvo que haya un buen motivo para hacer otra cosa. **PUEDE** marca una elección libre.
 
 ## Cómo se ejecuta
 
@@ -13,7 +13,7 @@ Esta es la **versión 1** del protocolo. Ningún mensaje lo dice: el `2.0` que h
 - Se ejecuta como el usuario de la tarea: el de SSH, o root con `sudo: true`.
 - Nada se guarda de una ejecución a otra. Un módulo DEBE mirar cómo está el servidor ahora, y DEBE responder `changed: false` cuando no hay nada que hacer.
 - NO DEBE contar con la carpeta en la que empieza, con el nombre de su propio archivo, ni con ningún otro archivo de su carpeta en el proyecto: solo el programa va al servidor.
-- No hay límite de tiempo. Cuando alguien detiene la tarea, o se pierde la conexión, el programa y todo lo que inició se cierran sin aviso. Así que la siguiente ejecución DEBE poder seguir desde un trabajo que quedó a medias.
+- No hay límite de tiempo. Cuando alguien detiene la tarea, o se pierde la conexión, el programa y todo lo que inició se cierran sin aviso. Así que la siguiente ejecución DEBE poder continuar un trabajo que quedó a medias.
 - NO DEBE preguntar nada: no hay nadie delante.
 
 ## La petición
@@ -37,7 +37,7 @@ Los campos pueden llegar en cualquier orden, y cualquier letra puede venir escri
 
 ## Las opciones
 
-Todas las opciones de `module.yaml` están siempre en la petición, y cada valor es **siempre un texto**. Una que no se indicó tiene su `default` o, sin él, está vacía: `""`. Para un módulo, vacía y no indicada son lo mismo.
+Todas las opciones de `module.yaml` están siempre en la petición, y cada valor es **siempre un texto**. Una opción que no se indicó llega con su `default` o, si no tiene, vacía: `""`. Para un módulo, vacía y no indicada son lo mismo.
 
 capiops revisa el `type` antes de ejecutar nada. Esto es lo que llega en el texto:
 
@@ -52,12 +52,12 @@ capiops revisa el `type` antes de ejecutar nada. Esto es lo que llega en el text
 
 - Dentro de una lista o de un grupo, un número queda como se escribió. Un SDK DEBERÍA entregarlo como el texto `1.10`, y no como el número 1.1, y NO DEBE perder dígitos de uno largo.
 - `null` ahí DEBERÍA ser lo mismo que un texto vacío.
-- Con `values`, solo llega uno de esos, o nada. En una lista, vale para cada elemento, y un texto con comas se rechaza.
-- Una opción que está mal por un motivo que solo conoce el módulo es un [error](#errores), antes de cambiar nada. DEBERÍA tener el nombre de la opción, y todas las que están mal a la vez.
+- Si la opción tiene `values`, lo que llega es uno de ellos, o nada. En una lista, esto vale para cada elemento, y un texto con comas se rechaza.
+- Si una opción está mal por un motivo que solo conoce el módulo, la respuesta es un [error](#errores), antes de cambiar nada. El error DEBERÍA tener el nombre de la opción, y todas las que están mal a la vez.
 
 ### En el entorno
 
-Para quien escribe un script, las mismas opciones son también variables de entorno, con los mismos nombres: `$name`. `$CAPIOPS_PART` es la parte. También están las [variables del servidor](../projects/hosts.md#variables) y lo que se [sabe de él](tasks.md#sobre-el-servidor), con `_` en lugar del punto, como `$host_os`. Una opción con el mismo nombre gana.
+Para facilitar los scripts, las mismas opciones son también variables de entorno, con los mismos nombres: `$name`. `$CAPIOPS_PART` es la parte. También están las [variables del servidor](../projects/hosts.md#variables) y lo que se [sabe de él](tasks.md#sobre-el-servidor), con `_` en lugar del punto, como `$host_os`. Si una opción tiene el mismo nombre que una de estas, vale el valor de la opción.
 
 Una variable del servidor que tiene un secreto, o más de 64 KB, no está. Un SDK DEBERÍA leer las opciones de la petición, y no de aquí. El resto del entorno cambia de un servidor a otro.
 
@@ -90,8 +90,8 @@ Una línea de JSON, en UTF-8:
 - `message` es lo que lee la persona. NO DEBE estar vacío, y DEBERÍA decir qué hacer.
 - `code` DEBE ser un número entero. Es `1` cuando no hay nada mejor: capiops no lo mira.
 - Después de un error, el programa DEBERÍA terminar con el código `1`. El paso falla con cualquier código, y un SDK NO DEBE terminar con `0`.
-- Un programa que termina con otro código y sin respuesta también falla, solo con el código en el mensaje. Uno que termina con `0` y sin respuesta falla con `the module ended without an answer`.
-- Un SDK DEBE convertir en un error lo que el módulo dice que salió mal, y también una petición que no puede leer. DEBERÍA hacer lo mismo con lo que nadie esperaba, como una excepción.
+- Si el programa termina con otro código y sin respuesta, el paso también falla, y el mensaje tiene solo el código. Si termina con `0` y sin respuesta, el paso falla con `the module ended without an answer`.
+- Un SDK DEBE responder con un error cuando el módulo dice que algo salió mal, y también cuando no puede leer la petición. DEBERÍA hacer lo mismo con lo que nadie esperaba, como una excepción.
 
 ### Todo el resto de la salida
 
@@ -107,7 +107,7 @@ Antes de la respuesta, un módulo PUEDE decir qué está haciendo ahora, tantas 
 {"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
 ```
 
-No tiene `id`, y no hay respuesta. `message` es un texto de una línea. `percent` es opcional, y DEBE ser un número entero de 0 a 100. Un SDK DEBE enviarlo en el momento, y no guardarlo hasta el final. Solo lo ve quien está mirando: nada importante puede estar solo ahí.
+Este mensaje no tiene `id`, y no hay respuesta para él. `message` es un texto de una línea. `percent` es opcional, y DEBE ser un número entero de 0 a 100. Un SDK DEBE enviarlo en el momento, y no guardarlo hasta el final. Solo lo ve quien está mirando, así que nada importante puede estar solo ahí.
 
 ## `--check`
 
@@ -117,11 +117,11 @@ Con `cops run --check`, alguien quiere saber qué cambiaría:
 - Con él, la petición tiene `check: true`, y el módulo NO DEBE cambiar nada en el servidor. Responde como si lo hubiera hecho: el mismo `changed`, y el mismo `message`.
 - Aun así, capiops PUEDE elegir no ejecutarlo. Un módulo NO DEBE contar con un `--check` anterior.
 
-Un SDK DEBERÍA tener un solo lugar donde las cosas cambian, que mira `check` por sí mismo.
+Un SDK DEBERÍA tener un solo lugar donde las cosas cambian, y ese lugar mira `check` por sí mismo, para que quien escribe un módulo no tenga que hacerlo.
 
 ## Devolver algo
 
-`data` tiene lo que un paso guarda con [`save_as`](tasks.md#save_as): nombres y, para cada uno, un texto, un número, `true` o `false`, una lista o un grupo. Cada nombre DEBE estar en `returns`, en `module.yaml`: un paso no puede usar `save_as` con un módulo que no tiene `returns`. Un módulo DEBERÍA dar los mismos nombres cuando nada cambió.
+`data` tiene lo que un paso guarda con [`save_as`](tasks.md#save_as). Tiene nombres, y el valor de cada uno es un texto, un número, `true` o `false`, una lista o un grupo. Cada nombre DEBE estar en `returns`, en `module.yaml`: un paso no puede usar `save_as` con un módulo que no tiene `returns`. Un módulo DEBERÍA dar los mismos nombres cuando nada cambió.
 
 Un número llega a los siguientes pasos como se escribió. Con `--check` y `changed: true`, `data` no se guarda, porque todavía no existe.
 
@@ -131,9 +131,9 @@ Un módulo que se ocupa de [más de una cosa](modules.md#partes) tiene `parts` e
 
 ## Secretos
 
-- Una opción puede tener una contraseña de la caja fuerte. Llega abierta, como cualquier otra, y nada en la petición dice que es un secreto.
+- Una opción puede tener una contraseña de la caja fuerte. Llega en texto plano, como cualquier otra, y nada en la petición dice que es un secreto.
 - Un módulo NO DEBE escribirla en ningún sitio: ni en una respuesta, un error, un progreso o la salida, ni en los argumentos de otro programa, que cualquier usuario del servidor puede ver.
-- capiops oculta los valores de la caja fuerte que encuentra, pero un módulo NO DEBE contar con ello. No puede reconocer uno que se modificó, ni uno que creó el módulo.
+- capiops oculta los valores de la caja fuerte que encuentra, pero un módulo NO DEBE contar con ello. No puede reconocer una contraseña que se modificó, ni una que creó el módulo.
 
 ## module.yaml
 
@@ -182,7 +182,7 @@ Hace falta una versión nueva para quitar un campo, darle otro significado u otr
 
 - **Lo que promete capiops:** un módulo que estaba bien para la versión 1 funciona en todo capiops más nuevo, sin volver a compilarlo. Si un día hay una versión 2, solo la recibe un módulo que la pida.
 - **Con lo que puede contar un módulo:** todo lo que está en esta página, y nada más. Lo que vio una vez y no está aquí puede cambiar.
-- **Con un capiops más antiguo:** ignora un campo de la respuesta que no conoce, pero rechaza un `module.yaml` que tiene uno.
+- **Con un capiops más antiguo:** ignora un campo que no conoce en la respuesta, pero rechaza un `module.yaml` que tenga un campo así.
 
 Lo que dice cada lado está escrito en `pkg/sdk/testdata`, y se prueba desde los dos lados. Lo que está ahí nunca cambia.
 

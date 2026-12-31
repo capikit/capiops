@@ -1,32 +1,69 @@
 # Ajustes
 
-Las opciones están en dos archivos llamados `config.yaml`, y capiops sabe a cuál va cada una:
+capiops funciona sin configurar nada. Cuando quieres algo distinto, como más servidores a la vez u otro puerto para el panel web, cambias un ajuste.
 
-- **En `~/.config/capiops`, para todos los proyectos:** dónde se abre el [panel web](../interfaces/web.md), el registro, y cuánto tiempo queda abierta la caja fuerte.
-- **En la carpeta de un proyecto, solo para él:** cuántos servidores a la vez, cuánto historial se guarda, qué servidores esperan una [aprobación](../server/approvals.md), los ajustes de SSH, lo que [se queda en los servidores](../internals.md#el-ayudante-que-se-queda), y más lugares con tareas.
+## Cambiar un ajuste
 
-Todas las opciones están en ellos, explicadas y comentadas: mientras estén así, se usan los valores por defecto. El primero se crea cuando cambias algo.
-
-Para cambiar una:
+En la terminal, indica el nombre del ajuste y el valor nuevo:
 
 ```bash
 cops config edit forks 20
 ```
 
+En el navegador, usa **Settings** (ajustes). Los de un proyecto están en el menú del proyecto. El valor nuevo vale **al momento**, también en un panel que ya está abierto, e incluso cuando cambias su dirección.
+
+Estos son los comandos:
+
 | Comando | Qué hace |
 |---|---|
-| `cops config list` | Muestra los ajustes en uso |
-| `cops config edit NAME VALUE` | Cambia una opción. El resto del archivo y los comentarios quedan como están |
-| `cops config edit` | Abre el archivo del proyecto en tu editor y solo lo guarda si está bien |
-| `cops config reset NAME` | Vuelve al valor por defecto |
+| `cops config list` | Muestra los ajustes y los valores en uso |
+| `cops config edit NAME VALUE` | Cambia un ajuste. El resto del archivo y los comentarios quedan como están |
+| `cops config edit` | Abre el archivo del proyecto en tu editor y solo lo guarda si no tiene errores |
+| `cops config reset NAME` | Devuelve un ajuste a su valor por defecto |
 
-También puedes cambiarlos en **Settings** (ajustes), en el panel web (los de un proyecto están en su menú), o editando el archivo directamente. Lo que está abierto usa el valor nuevo **al momento**, incluso cuando cambia la dirección. Si el archivo tiene un error, te avisa y mantiene los ajustes anteriores.
+## Dónde están los ajustes
 
-La terminal y el panel web pueden cambiar el archivo al mismo tiempo: uno espera al otro, y nadie lee medio archivo.
+Hay dos archivos llamados `config.yaml`. El comando sabe en cuál va cada ajuste, así que solo necesitas esto si quieres editarlos a mano.
 
-## Una lista
+**Para todos los proyectos**, en `~/.config/capiops`. Este archivo se crea la primera vez que cambias uno de sus ajustes:
 
-Tres opciones son listas de carpetas para compartir entre proyectos, además de las del proyecto: `task_dirs`, con [tareas](../tasks/tasks.md#tareas-de-otras-carpetas), `host_dirs`, con [servidores](hosts.md#más-archivos), y `module_dirs`, con [módulos](../tasks/modules.md#de-otras-carpetas). En el comando y en la variable de entorno, sepáralas con comas:
+| Ajuste | Qué controla |
+|---|---|
+| `listen` | Dónde se abre el [panel web](../interfaces/web.md) |
+| `log_level` | Cuánto aparece en [el registro](#el-registro) |
+| `vault_minutes` | Cuánto tiempo queda abierta la [caja fuerte](vault.md#cuánto-tiempo-queda-abierta) |
+| `audit_days` | Cuántos días guarda la [auditoría](../server/audit.md), como mínimo 30 |
+| `agents` | En un servidor, lo máximo que puede hacer un agente de IA |
+| `run_here` | En un servidor, si una tarea puede ejecutarse en el propio servidor, con `hosts: here` |
+
+**Para un solo proyecto**, en su carpeta:
+
+| Ajuste | Qué controla |
+|---|---|
+| `forks` | Cuántos servidores trabajan a la vez |
+| `keep_runs` | Cuántas ejecuciones quedan en el historial |
+| `approval` | Qué servidores esperan una [aprobación](../server/approvals.md) antes de que se ejecute algo en ellos |
+| `ssh_config` | Otro archivo para usar en lugar de `~/.ssh/config` |
+| `ssh_seconds` | Cuánto tiempo queda abierta una conexión para el próximo comando |
+| `keep_helper` | Si el [pequeño programa de capiops](../internals.md#el-ayudante-que-se-queda) se queda en los servidores, para que la próxima ejecución sea más rápida |
+| `lint_ignore` | Qué avisos no muestra `cops lint` |
+| `task_dirs`, `host_dirs`, `module_dirs` | [Carpetas compartidas](#compartir-carpetas-entre-proyectos) con otros proyectos |
+
+Cada archivo tiene todos sus ajustes, con una explicación y el valor por defecto. Empiezan como comentarios, con `#` delante, y un ajuste que está como comentario usa su valor por defecto.
+
+Si guardas un archivo con un error, capiops te avisa y sigue usando los ajustes anteriores. También puedes usar la terminal y el navegador al mismo tiempo, porque uno espera a que el otro termine de escribir.
+
+## Compartir carpetas entre proyectos
+
+Tres ajustes añaden carpetas a las que ya tiene el proyecto:
+
+| Ajuste | Qué hay en las carpetas |
+|---|---|
+| `task_dirs` | [Tareas](../tasks/tasks.md#tareas-de-otras-carpetas) |
+| `host_dirs` | [Servidores](hosts.md#más-archivos) |
+| `module_dirs` | [Módulos](../tasks/modules.md#de-otras-carpetas) |
+
+Si hay más de una carpeta, sepáralas con comas:
 
 ```bash
 cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"
@@ -34,21 +71,25 @@ cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"
 
 ## El registro
 
-El panel web cuenta en su terminal, y [un servidor](../server/server.md) en su registro, las ejecuciones que empiezan y lo que sale mal. Con `log_level` eliges cuánto: `debug` muestra también cada petición, y `warn` y `error` muestran menos. Ningún token ni contraseña va allí. Cada cambio de la [auditoría](../server/audit.md) está allí con cualquier nivel.
+El registro muestra las ejecuciones que empiezan y lo que sale mal. El panel web lo escribe en la terminal donde lo abriste, y [un servidor](../server/server.md) lo escribe en su propio registro.
+
+Si estás investigando un problema, `debug` muestra también cada petición:
 
 ```bash
 cops config edit log_level debug
 ```
 
-## Qué gana
+El valor por defecto es `info`. Para ver menos, usa `warn` o `error`. Los cambios que van a la auditoría aparecen en cualquier nivel, y los tokens y las contraseñas no aparecen nunca.
 
-De lo más fuerte a lo más débil:
+## Cuando un ajuste está en más de un lugar
+
+capiops usa el primer valor que encuentra, en este orden:
 
 1. La opción del comando, como `--listen` o `--forks`.
-2. La variable de entorno, como `CAPIOPS_FORKS`.
-3. `config.yaml`.
+2. La variable de entorno, que es el nombre del ajuste en mayúsculas después de `CAPIOPS_`, como `CAPIOPS_FORKS`. En una lista, separa los valores con comas.
+3. El archivo `config.yaml`.
 4. El valor por defecto.
 
-Los accesos a [servidores](../server/server.md) no están aquí: están en `ctl.yaml`, en `~/.config/capiops`.
+## Lo que no está en estos archivos
 
-Las contraseñas no van en `config.yaml`. Su lugar es la [caja fuerte](vault.md).
+Las contraseñas no van en `config.yaml`: guárdalas en la [caja fuerte](vault.md). Los accesos que hiciste a [servidores](../server/server.md) de capiops están en otro archivo, `~/.config/capiops/ctl.yaml`.

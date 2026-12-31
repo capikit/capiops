@@ -1,26 +1,33 @@
 # Backup
 
-Todos os seus projetos vão em um arquivo cifrado, e voltam neste computador ou em outro.
+Um backup salva todos os seus projetos em um arquivo criptografado. Com ele, você recupera tudo neste computador ou em outro.
 
-## Fazer um
+## Fazer um backup
 
 ```bash
 cops backup
 ```
 
-Ele pede a senha mestra (em [um servidor](#de-um-servidor), uma que você escolhe) e deixa um arquivo como `capiops-2026-01-31-0900.tar.gz.age` na pasta em que você está. Para colocar em outro lugar, diga a pasta ou o nome: `cops backup /mnt/disk/`. No navegador, fica em **Settings** (configurações), **Download a backup** (baixar um backup).
+O capiops pede a senha mestra e deixa um arquivo como `capiops-2026-01-31-0900.tar.gz.age` na pasta em que você está. Antes de dizer que o backup está pronto, ele abre o arquivo e lê até o fim, para ter certeza de que funciona. Enquanto isso, as execuções podem continuar.
 
-Só um projeto? `cops backup --project shop`, ou o botão nas configurações do projeto.
-
-Cada backup é aberto e lido até o fim antes de o capiops dizer que está pronto. Enquanto isso, as execuções podem continuar.
-
-| Ele tem | Ele não tem |
+| Para | Use |
 |---|---|
-| Tudo o que está na pasta de cada projeto, [onde quer que ela esteja](projects.md#onde-fica-cada-coisa): servidores, tarefas, arquivos, modelos e módulos | As suas chaves SSH e o `~/.ssh`, que não ficam nos projetos |
-| O histórico e as senhas guardadas | Aquilo para onde um link dentro de um projeto aponta: só o link vai |
-| As configurações, as identidades dos servidores que você confirmou, e o certificado do [painel web](../interfaces/web.md) | Backups antigos que estejam dentro de um projeto |
-| Os usuários e as chaves deles, que continuam funcionando. Não vão no backup de um projeto só | |
-| A [auditoria](../server/audit.md). Não vai no backup de um projeto só | |
+| Salvar em outro lugar | `cops backup /mnt/disk/`, com uma pasta ou o nome de um arquivo |
+| Salvar um projeto só | `cops backup --project shop`, ou o botão nas configurações do projeto |
+| Usar o navegador | **Settings** (configurações) e depois **Download a backup** (baixar um backup) |
+
+### O que vai nele
+
+| O que vai | Detalhes |
+|---|---|
+| Os projetos | Tudo o que está na pasta de cada um, [onde quer que ela esteja](projects.md#onde-fica-cada-coisa): servidores, tarefas, arquivos, modelos e módulos |
+| O histórico e as senhas guardadas | As senhas continuam criptografadas |
+| As configurações | Também as identidades dos servidores que você confirmou e o certificado do [painel web](../interfaces/web.md) |
+| Os usuários, as chaves deles e a [auditoria](../server/audit.md) | As chaves continuam funcionando. O backup de um projeto só não tem esta parte |
+
+**As suas chaves SSH não vão no backup**, nem o resto do `~/.ssh`, porque não ficam nos projetos. Tenha uma cópia delas em outro lugar, ou você pode não conseguir entrar nos servidores.
+
+Mais duas coisas ficam de fora. Se um projeto tem um link para um arquivo que está fora dele, só o link é salvo, e não o arquivo. Os backups antigos que estiverem dentro de um projeto também não são salvos.
 
 ## Trazer de volta
 
@@ -28,37 +35,56 @@ Cada backup é aberto e lido até o fim antes de o capiops dizer que está pront
 cops restore capiops-2026-01-31-0900.tar.gz.age
 ```
 
-No navegador, é **Restore a backup** (restaurar um backup), na página dos projetos. Use `--project shop` para trazer só um.
+O capiops pede a senha e coloca os projetos em `~/.local/share/capiops/projects`. Depois, você pode mover cada um para onde quiser e rodar `cops init` lá.
 
-**Ele nunca escreve por cima de um projeto.** Se já existe um com o mesmo nome, nada é restaurado: antes, mude o nome da pasta do antigo, ou traga só outro. Se algo der errado no meio do caminho, nada fica para trás. As configurações que um servidor novo já tem, como o endereço dele, ficam. Os projetos voltam para `~/.local/share/capiops/projects`: mova cada um para onde quiser, e rode `cops init` lá.
+Para trazer um projeto só, acrescente `--project shop`. No navegador, use **Restore a backup** (restaurar um backup), na página dos projetos.
 
-- **Em um computador onde o capiops ainda não foi usado,** os usuários, as configurações e a senha mestra vêm também. Fica tudo como era. Coloque a sua chave SSH de volta também.
-- **Onde ele já foi usado,** os projetos entram com a senha mestra que você usa ali. Os usuários e as configurações continuam sendo os que você tem. A auditoria também.
+### Em um computador novo
+
+Se o capiops ainda não foi usado ali, os usuários, as configurações e a senha mestra vêm também, e tudo fica como era. Se o computador novo for um servidor do capiops, ele mantém as configurações que já tem, como o endereço. Lembre-se de colocar a sua chave SSH de volta também.
+
+### Onde você já usa o capiops
+
+Os projetos entram e passam a usar a senha mestra que você tem ali. Os seus usuários, as suas configurações e a sua auditoria não mudam.
+
+**Um backup nunca substitui um projeto.** Se já existe um com o mesmo nome, nada é restaurado. Você pode trazer só outro projeto, com `--project`, ou abrir espaço para este:
+
+- Se o projeto está em uma pasta que você escolheu, use `cops project delete shop`. Ele sai da lista, e os arquivos continuam onde estão.
+- Se está em `~/.local/share/capiops/projects`, mude o nome da pasta dele ali.
+
+Se algo der errado no meio do caminho, o capiops desfaz o que começou, e não sobra nada pela metade.
 
 ## A senha
 
-- Um backup é aberto com a **senha mestra que você tinha naquele dia**. Se você trocar depois, os backups mais antigos continuam precisando da antiga.
-- Se você ainda não tem senha mestra, ele pede para você escolher uma para o arquivo.
-- Sem a senha, ninguém abre o backup, nem você. Guarde em um gerenciador de senhas, **e não ao lado do backup**.
+Um backup abre com a **senha mestra que você tinha no dia em que ele foi feito**. Se você trocar a senha depois, os backups mais velhos continuam precisando da antiga. Se você ainda não tem uma senha mestra, o capiops pede para você escolher uma para o arquivo.
+
+**Sem a senha, ninguém consegue abrir o backup, nem você.** Guarde a senha em um gerenciador de senhas, e não no mesmo lugar que o backup.
 
 ## Todo dia, sozinho
 
-Um agendamento não consegue responder perguntas, então ele lê a senha de [um arquivo](projects.md#sem-digitar). Uma linha para o `crontab -e`:
+Um comando agendado não consegue responder perguntas, então ele lê a senha de [um arquivo que só você pode ler](projects.md#sem-digitar). Rode `crontab -e` e acrescente esta linha, que faz um backup todo dia às 3 da manhã:
 
 ```
 0 3 * * * CAPIOPS_MASTER_PASSWORD_FILE=$HOME/.capiops-password $HOME/.local/bin/cops backup /mnt/disk/
 ```
 
-Copie os backups para outro computador: uma cópia no mesmo disco se perde junto com ele. E teste trazer um de volta de vez em quando, com `CAPIOPS_HOME` em uma pasta vazia.
+Copie os backups também para outro computador, porque uma cópia no mesmo disco se perde se o disco estragar.
+
+De vez em quando, teste se você consegue trazer um de volta. Para fazer isso sem mexer nos seus projetos, use `cops restore` com a variável `CAPIOPS_HOME` apontando para uma pasta vazia.
 
 ## De um servidor
 
-Com o [servidor do capiops](../server/server.md) em uso, valem os mesmos comandos: `cops backup` deixa o arquivo no seu computador, e `cops restore` envia o arquivo para lá. O navegador também faz isso.
+Se você usa um [servidor do capiops](../server/server.md), os comandos são os mesmos: `cops backup` salva o arquivo no seu computador, e `cops restore` envia o arquivo para o servidor. Também dá para usar o navegador.
 
-Um servidor não tem senha mestra, então **você escolhe uma para cada backup**, com pelo menos 10 caracteres. Ela abre aquele arquivo, e mais nada. Em outro servidor do capiops, as senhas passam a ficar com a chave dele. No seu computador, se o capiops ainda não foi usado ali, ela vira a sua senha mestra.
+O que muda é a senha. Um servidor não tem senha mestra, então **você escolhe uma para cada backup**, com pelo menos 10 caracteres. Ela abre só aquele arquivo.
 
-A chave do servidor e a chave SSH dele não estão no backup.
+O que acontece com as senhas guardadas depende de onde você restaura o backup:
+
+- **Em outro servidor do capiops,** elas ficam protegidas pela chave daquele servidor.
+- **No seu computador,** se o capiops ainda não foi usado ali, a senha do backup vira a sua senha mestra.
+
+O backup não tem a chave do servidor nem a chave SSH dele.
 
 ## Sem o capiops
 
-O arquivo é um `.tar.gz` comum dentro de um [age](https://age-encryption.org), um formato conhecido. Em uma emergência, `age -d FILE | tar xz` abre o arquivo.
+O backup é um arquivo `.tar.gz` comum, criptografado com o [age](https://age-encryption.org), que é um formato conhecido. Em uma emergência, você pode abrir sem o capiops: `age -d FILE | tar xz`.

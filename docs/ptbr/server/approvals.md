@@ -1,6 +1,8 @@
 # Aprovações
 
-Com as aprovações, o que mexe em um servidor importante, como os de produção, espera até **outra pessoa** olhar e aprovar. É para [um servidor do capiops](server.md) que mais de uma pessoa usa, ou uma pessoa e um [agente de IA](../interfaces/ai.md). Fica desligado até um admin ligar.
+Com as aprovações, uma tarefa que mexe em um servidor importante, como os de produção, espera até **outra pessoa** olhar e dizer sim. Elas são úteis quando mais de uma pessoa usa o mesmo [servidor do capiops](server.md), ou quando um [agente de IA](../interfaces/ai.md) trabalha para você. Ficam desligadas até um admin ligar.
+
+No seu próprio computador essa configuração não faz nada, porque não há mais ninguém para aprovar.
 
 ## Ligar
 
@@ -10,19 +12,26 @@ Diga quais servidores ou grupos do projeto são protegidos:
 cops config edit approval production
 ```
 
-Mais de um vai com vírgulas: `production, db1`. Para desligar: `cops config reset approval`. No navegador, fica em **Settings** (configurações), no menu do projeto.
+Se for mais de um, separe com vírgulas: `production, db1`. No navegador, fica em **Settings** (configurações), no menu do projeto. Para desligar as aprovações, rode `cops config reset approval`.
 
-No seu próprio computador não faz nada, porque não há mais ninguém para aprovar.
+Se um desses nomes sair do `hosts.yaml` mais tarde, todos os servidores do projeto passam a ser protegidos, porque o capiops não tem como saber quais você queria. Corrija a configuração e tudo volta ao normal.
 
 ## Pedir, olhar e aprovar
 
-João é operator, e Maria é admin. João roda a tarefa como sempre:
+Neste exemplo, João é operator e Maria é admin. João roda a tarefa como sempre, e pode dizer o motivo:
 
 ```bash
 cops run site --reason "The new prices"
 ```
 
-Nada roda ainda. A resposta tem o número do pedido, e Maria usa esse número:
+Como a tarefa mexe em um servidor protegido, nada roda ainda. João recebe o número do pedido:
+
+```
+warning: nothing ran yet: it waits for approval, as the request 7, because it reaches a protected host: web1
+An admin can approve it with `cops approval approve 7`, or in the browser. To follow it: `cops approval show 7`
+```
+
+Maria vê o que está esperando, olha o que mudaria nos servidores e aprova. A tarefa roda nesse momento:
 
 ```bash
 cops approval list
@@ -30,75 +39,80 @@ cops approval show 7 --check
 cops approval approve 7
 ```
 
-O primeiro mostra o que espera, o segundo o que mudaria nos servidores, sem mudar, e o terceiro roda. No navegador, é a página **Approvals** (aprovações), com um número no menu quando algo espera.
+No navegador, tudo isso fica na página **Approvals** (aprovações). O menu mostra um número quando há algo esperando.
 
 | Eu quero | Comando |
 |---|---|
-| Ver só o que espera | `cops approval list --state waiting` |
-| Recusar, e dizer por quê | `cops approval refuse 7 --reason "Not on a Friday"` |
-| Retirar o que eu pedi | `cops approval refuse 7` |
-| Pedir, e ficar ali até alguém responder | `cops run site --wait` |
+| Ver só o que está esperando | `cops approval list --state waiting` |
+| Recusar e dizer por quê | `cops approval refuse 7 --reason "Not on a Friday"` |
+| Desistir do que eu pedi | `cops approval refuse 7` |
+| Pedir e ficar ali até alguém responder | `cops run site --wait` |
 
-Em um script, um comando que espera termina com o código 3, e nada fica travado.
+Sem o `--wait`, o comando não prende o terminal: ele termina com o código 3, que um script pode conferir.
 
-O histórico diz quem pediu e quem aprovou, e a [auditoria](audit.md) tem o que foi pedido, aprovado, recusado e retirado.
+## Quem pode aprovar
 
-## O que espera
-
-- Uma tarefa, `cops exec` e `--failed`, pelo terminal, pelo navegador, pela [API](../internals.md) e por um agente de IA.
-- A execução inteira, se só um dos servidores dela for protegido.
-- Um [agendamento](schedules.md) que chega a um servidor protegido, quando alguém o cria ou muda.
-
-`--check` não espera. É para quem já pode rodar a tarefa.
-
-## Quem aprova
-
-Um admin do projeto, e nunca quem pediu. Há duas exceções:
+Qualquer admin do projeto, menos quem pediu. Há duas exceções:
 
 - **O dono do servidor do capiops** pode aprovar o próprio pedido, porque a máquina já é dele.
-- **O que um agente de IA pediu** pode ser aprovado pela pessoa que o deixou entrar, no navegador ou no terminal. Nenhum agente aprova nada.
+- **Quem deixou um agente de IA entrar** pode aprovar o que o agente pediu, no navegador ou no terminal. Um agente nunca aprova nada.
 
 ## Com um agente de IA
 
-Ana trabalha sozinha com um agente, e quer ver o que ele faz em produção. Ela liga as aprovações, e deixa o agente entrar [como operator](../interfaces/ai.md#o-quanto-um-agente-pode-fazer-lá):
+Imagine que Ana trabalha sozinha com um agente e quer ver o que ele faz em produção. Ela protege os servidores e limita os agentes ao papel de [operator](../interfaces/ai.md#o-quanto-um-agente-pode-fazer-lá):
 
 ```bash
 cops config edit approval production
 cops config edit agents operator
 ```
 
-O agente roda o que quiser nos outros servidores. Em produção ele recebe um número e o endereço do pedido, e para ali. Ana abre no celular, olha o que mudaria, e aprova.
+Nos outros servidores, o agente roda as tarefas que quiser. Em produção, ele recebe o número e o endereço do pedido, e para ali. Ana abre o endereço no celular, olha o que mudaria e aprova.
 
-Para um agente, `--check` em um servidor protegido não roda nada da tarefa: o que depende da resposta de um comando aparece como desconhecido.
+**Conecte o agente [direto ao servidor do capiops](../interfaces/ai.md#com-um-servidor), com uma chave só dele.** Se ele usar o seu terminal, onde você fez `cops login`, o servidor não tem como saber que não é você.
 
-Conecte o agente [direto no servidor do capiops](../interfaces/ai.md#com-um-servidor), com uma chave só dele. Um que usa o seu terminal, com o seu `cops login`, pode se passar por você.
+Quando um agente usa `--check` em um servidor protegido, o capiops não roda nada da tarefa ali. O que depende da resposta de um comando aparece como desconhecido.
 
-## O que é aprovado
+## O que precisa esperar
 
-Exatamente o que foi pedido: a tarefa, os servidores, as variáveis, `--sudo`, e a versão dos arquivos, do `hosts.yaml` para esses servidores, e dos módulos que não vêm prontos. Se algo muda antes de rodar, não roda, e é preciso pedir de novo. Instalar, atualizar, desativar ou ativar um [módulo](../tasks/official.md) que a tarefa usa encerra o pedido na hora.
+- Tarefas, `cops exec` e `--failed`, pelo terminal, pelo navegador, pela [API](../internals.md) ou por um agente de IA. Se só um dos servidores for protegido, a execução inteira espera.
+- Um [agendamento](schedules.md) que mexe em um servidor protegido, quando alguém cria ou muda esse agendamento.
 
-- Roda uma vez, e só se alguém aprovar em 24 horas.
-- Quem pediu ainda precisa poder rodar naquele momento. Se o usuário foi apagado, ou pode menos, não roda.
-- Se o servidor do capiops para no meio, não roda uma segunda vez.
-- Um pedido que veio em um [backup](../projects/backup.md) não vale mais.
+O `--check` não espera, porque é feito para não mudar nada. Só pode usar quem já pode rodar a tarefa.
 
-Um agendamento aprovado roda todas as vezes sem pedir. Se a tarefa ou os servidores dele mudam, ele para até alguém aprovar de novo. Os que já existiam antes de você ligar as aprovações também esperam: abra cada um e peça.
+### Agendamentos
+
+Depois de aprovado, um agendamento roda todas as vezes sem pedir de novo. Se a tarefa ou os servidores dele mudarem, ele para até alguém aprovar outra vez.
+
+**Os agendamentos que já mexiam nesses servidores antes de você ligar as aprovações também param.** Para pedir a aprovação de cada um, abra e salve o agendamento no navegador, ou rode `cops schedule edit nightly --resume`.
+
+## Até quando vale uma aprovação
+
+Alguém precisa responder em 24 horas, e a aprovação vale para uma execução. O que roda é exatamente o que foi pedido. Se alguma destas coisas mudar antes, nada roda e é preciso pedir de novo:
+
+- a tarefa, os servidores, as variáveis e o `--sudo`;
+- os arquivos da tarefa e o que o `hosts.yaml` diz desses servidores;
+- os [módulos](../tasks/official.md) que não vêm com o capiops. Instalar, atualizar, desativar ou ativar um módulo que a tarefa usa encerra o pedido na hora.
+
+O pedido também acaba se o usuário de quem pediu foi apagado ou não pode mais rodar aquela tarefa. Se o servidor do capiops parar no meio da execução, ela não roda uma segunda vez. Um pedido que veio em um [backup](../projects/backup.md) não vale.
+
+O histórico mostra quem pediu e quem aprovou. A [auditoria](audit.md) tem também o que foi recusado e as desistências.
 
 ## As senhas
 
-- **As variáveis** que você dá ficam cifradas com o [cofre](../projects/vault.md). Quem aprova vê os nomes, e não os valores.
-- **A senha do sudo** não é guardada, então `--ask-sudo` é recusado aqui. Guarde no cofre, e use `sudo_password` no `hosts.yaml`.
-- **Um comando** do `cops exec` fica guardado como você escreveu, e o motivo também. Não coloque uma senha ali.
+**Não escreva uma senha no `cops exec` nem no motivo**, porque os dois ficam guardados como você escreveu.
 
-Se o cofre está fechado quando alguém aprova, nada roda e o pedido continua esperando.
+- **As variáveis** ficam criptografadas no [cofre](../projects/vault.md). Quem aprova vê os nomes delas, mas não os valores.
+- **A senha do sudo** nunca é guardada, então `--ask-sudo` é recusado aqui. Guarde a senha no cofre e use `sudo_password` no `hosts.yaml`.
 
-## O que isso não impede
+Se o cofre estiver fechado quando alguém aprovar, nada roda e o pedido continua esperando.
 
-As aprovações evitam enganos e surpresas. Não seguram um admin que quer dar a volta nelas:
+## O que elas não impedem
 
-- **Um admin pode desligar,** ou tirar o servidor do grupo. Isso fica na auditoria, como `approval hosts`, com os servidores de antes e os de depois. Dê o papel de admin a poucas pessoas.
-- **Quem entra no servidor de outro jeito** não passa pelo capiops. É também quem pode usar SSH no servidor do capiops.
-- **Um passo com `here`** roda no servidor do capiops, e dali pode se conectar a qualquer coisa. Procure por ele antes de aprovar.
-- **`--check` de uma pessoa** roda o que a tarefa diz que só lê, como `if` e `read_only`. Quem escreve a tarefa pode dizer isso de algo que muda o servidor.
-- **Outro projeto** com o mesmo servidor tem a própria configuração. Proteja lá também.
-- **Um valor trocado no cofre,** e o que um passo baixa ou cria enquanto roda, não são comparados.
+As aprovações evitam enganos e surpresas. Elas não seguram um admin que queira passar por cima delas, então dê esse papel a poucas pessoas.
+
+- **Um admin pode desligar as aprovações** ou tirar um servidor do grupo. Isso fica na auditoria, como `approval hosts`, com os servidores protegidos de antes e de depois.
+- **Quem entra no servidor protegido por outro caminho** não passa pelo capiops. O mesmo vale para quem pode usar SSH no servidor do capiops.
+- **Um passo com `here`** roda no servidor do capiops e, de lá, pode se conectar a qualquer coisa. Veja se há algum antes de aprovar.
+- **O `--check` de uma pessoa** roda as partes que a tarefa diz que só leem, como `if` e `read_only`. Quem escreve a tarefa pode dizer isso, sem ser verdade, de algo que muda o servidor.
+- **Outro projeto com o mesmo servidor** tem a própria configuração. Proteja o servidor lá também.
+- **Algumas mudanças não são percebidas**: um valor trocado no cofre, e o que um passo baixa ou cria enquanto roda.

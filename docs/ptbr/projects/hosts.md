@@ -1,12 +1,39 @@
 # Servidores
 
-O jeito fácil é **Add a host** (adicionar um servidor), no [painel web](../interfaces/web.md), ou aqui:
+Aqui você diz ao capiops de quais servidores ele vai cuidar. Eles ficam em um arquivo do projeto, o `hosts.yaml`, e você pode adicionar cada um pelo terminal, pelo navegador ou à mão. Nos comandos e nos arquivos, um servidor se chama `host`.
+
+## Adicionar um servidor
+
+Na pasta do projeto, escolha um nome para o servidor e informe o endereço:
 
 ```bash
 cops host create web1 192.0.2.10 --user root --group web
 ```
 
-Ele mostra a identidade do servidor, para você confirmar, escreve o servidor em `hosts.yaml`, na pasta do projeto, e testa a conexão. O teste já deixa o servidor pronto, então os próximos comandos já são rápidos. Para ele não perguntar, use `--yes`: ele confia na identidade que o servidor mostrar, sem ninguém comparar, então deixe para um servidor que você acabou de criar ou uma rede em que você confia. Se você já sabe a identidade, `--trust FINGERPRINT` compara por você. Se o servidor está desligado agora, use `--no-check`. Se você entra com senha, use `--ask-password`: ela vai cifrada para o [cofre](vault.md). Você também pode escrever o arquivo à mão, e depois confirmar cada servidor com `cops host trust NAME`:
+O nome (`web1`) é o que aparece na tela e o que você usa nos outros comandos. O grupo é opcional, e ajuda quando você tem [vários servidores](#grupos).
+
+Na primeira vez, o capiops mostra a identidade do servidor e pergunta se ele é seu. A identidade é um código que só aquele servidor tem, e serve para você saber que não é outra máquina respondendo no lugar dele. Para comparar, abra o console do servidor, no painel do seu provedor, e rode `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+
+Depois que você confirma, o capiops escreve o servidor no `hosts.yaml` e testa a conexão. O teste também deixa o servidor preparado, então os próximos comandos são mais rápidos. Se o teste falhar, o servidor continua no arquivo, e você pode tentar de novo com `cops exec web1 -- uptime`.
+
+Se preferir clicar, use **Add a host** (adicionar um servidor) no [painel web](../interfaces/web.md).
+
+Alguns servidores precisam de mais uma opção no comando:
+
+| Quando | Acrescente |
+|---|---|
+| Você entra com senha, e não com uma chave SSH | `--ask-password`. O capiops pede a senha e guarda no [cofre](vault.md), criptografada |
+| O `sudo` pede senha nesse servidor | `--ask-sudo-password`. Essa senha também vai para o cofre |
+| O SSH não está na porta 22 | `--port 2222` |
+| O servidor está desligado agora | `--no-check`. Ele é adicionado sem teste, e você [confirma a identidade](#a-primeira-conexão) depois |
+| Você já sabe qual é a identidade | `--trust FINGERPRINT`. O capiops compara para você |
+| Você não quer que ele pergunte | `--yes` |
+
+**Cuidado com o `--yes`:** ele confia na identidade que o servidor mostrar, sem ninguém comparar. Use só em um servidor que você acabou de criar ou em uma rede em que você confia.
+
+## Escrever o arquivo à mão
+
+Você também pode abrir o `hosts.yaml` e escrever o servidor nele:
 
 ```yaml
 # hosts.yaml
@@ -16,11 +43,19 @@ hosts:
     user: root
 ```
 
-Você escolhe o nome (`web1`), e é ele que aparece na tela.
+### A primeira conexão
 
-## Se você já usa o ~/.ssh/config
+Os comandos `run` e `exec` só se conectam a servidores que o seu computador já conhece: os que você já acessou com o `ssh` e os que você confirmou ao adicionar. Por isso, quando você escreve um servidor no arquivo, precisa confirmar a identidade uma vez:
 
-Escreva só o nome. O endereço, o usuário e a chave vêm de lá:
+```bash
+cops host trust web1
+```
+
+Depois disso, os comandos se conectam sem perguntar. Também funciona entrar com `cops ssh web1` e confirmar ali.
+
+### Se você já usa o ~/.ssh/config
+
+Escreva só o nome que o servidor tem lá. O endereço, o usuário e a chave vêm daquele arquivo:
 
 ```yaml
 # hosts.yaml
@@ -29,21 +64,40 @@ hosts:
   db:
 ```
 
-## Opções de um servidor
+### Opções de um servidor
 
-| Opção | Para quê |
+| Opção | O que é |
 |---|---|
-| `address` | IP ou domínio. Sem ele, o nome é usado |
+| `address` | IP ou domínio. Sem essa opção, o capiops usa o nome |
 | `user` | Usuário do SSH |
-| `port` | Porta, se não for a 22 |
-| `key` | Arquivo da chave, a partir da pasta do projeto, ou `~/.ssh/my_key` |
-| `groups` | Grupos de que ele faz parte |
-| `vars` | Variáveis só deste servidor |
-| `password`, `key_password`, `sudo_password` | Senhas, sempre [do cofre](vault.md) |
+| `port` | Porta do SSH, se não for a 22 |
+| `key` | Arquivo da chave SSH: um caminho dentro do projeto, ou um como `~/.ssh/my_key` |
+| `groups` | Grupos em que o servidor está |
+| `vars` | [Variáveis](#variáveis) só deste servidor |
+| `password`, `key_password`, `sudo_password` | Senhas, que sempre [vêm do cofre](vault.md#senhas-para-entrar-nos-servidores) |
+
+## Entrar em um servidor
+
+```bash
+cops ssh web1
+```
+
+Isso abre um terminal no servidor, com o endereço, o usuário, a chave e a senha que já estão no projeto. Você não precisa escrever nada no `~/.ssh/config`. Se a senha estiver no [cofre](vault.md), o capiops pode pedir antes a senha mestra, e depois se lembra dela por 15 minutos após o último uso.
+
+Para rodar um comando sem entrar, use `cops exec web1 -- df -h`.
+
+Você também pode passar opções para o próprio `ssh`, depois de `--`. O primeiro exemplo abre a porta de um banco de dados no seu computador, e o segundo inicia um programa que precisa de um terminal:
+
+```bash
+cops ssh db -- -L 5432:localhost:5432
+cops ssh web1 -- -t htop
+```
+
+Se você estiver fora da pasta do projeto, informe o nome dele: `cops ssh web1 --project shop`. No [navegador](../interfaces/web.md#um-terminal-no-navegador), use o botão **Open terminal** (abrir terminal), na página do servidor.
 
 ## Grupos
 
-Com eles, você comanda vários servidores de uma vez e não precisa repetir opções:
+Com um grupo, você roda algo em vários servidores de uma vez e escreve uma vez só as opções que eles têm em comum:
 
 ```yaml
 # hosts.yaml
@@ -61,7 +115,7 @@ hosts:
   db: { address: 192.0.2.20, user: root }
 ```
 
-Onde se pede um servidor, também vale um grupo, uma lista ou `all`:
+Onde um comando pede um servidor, você pode usar um grupo, uma lista ou `all` (todos):
 
 ```bash
 cops exec web -- uptime
@@ -69,9 +123,13 @@ cops exec web1,db -- uptime
 cops exec all -- uptime
 ```
 
-A resposta fica abaixo do nome do servidor, com o resultado e o tempo no fim. Com mais de um servidor, uma resposta de uma linha fica ao lado do nome, para você comparar. Em um pipe ou em um arquivo, toda linha começa com o nome: `cops exec all -- cat /etc/os-release | grep web1`.
+Cada resposta aparece abaixo do nome do servidor, com o resultado e o tempo no fim. Quando são vários servidores e a resposta tem uma linha só, ela aparece ao lado do nome, o que facilita a comparação.
 
-Um servidor pode estar em vários grupos, e o grupo não precisa ser criado antes: escreva um nome em `groups` e ele passa a existir. Por isso, eles também servem de **etiquetas** (tags), como `production`, `brazil` ou `customer-a`:
+Quando você manda a saída para outro programa ou para um arquivo, toda linha começa com o nome do servidor. Assim, dá para filtrar: `cops exec all -- cat /etc/os-release | grep web1`.
+
+### Grupos como etiquetas
+
+Um servidor pode estar em vários grupos, e você não precisa criar o grupo antes: escreva o nome em `groups` e ele passa a existir. Por isso, os grupos também servem de etiquetas (tags), como `production`, `brazil` ou `customer-a`:
 
 ```yaml
 # hosts.yaml
@@ -81,7 +139,7 @@ hosts:
   db1: { address: 192.0.2.20, groups: [db, production] }
 ```
 
-Com vírgula, vale para quem está em **qualquer um** deles. Com `+`, só para quem está em **todos**:
+Use vírgula para os servidores que estão em **qualquer um** dos grupos, e `+` para os que estão em **todos** eles:
 
 ```bash
 cops exec web,production -- uptime   # web1, web2 and db1
@@ -89,35 +147,11 @@ cops exec web+production -- uptime   # only web1
 cops run site --on web+production
 ```
 
-O `hosts:` de uma tarefa também aceita o `+`.
-
-## Mais arquivos
-
-Um `hosts.yaml` basta para a maioria dos projetos. Quando ele fica longo, também pode haver uma pasta `hosts/`, com quantos arquivos você quiser:
-
-```
-hosts.yaml            # what you write: defaults, groups and hosts
-hosts/
-  customers.yaml      # more hosts, if you want to separate them
-  k3s-01.yaml         # one that a task created
-```
-
-- Cada um é escrito como o `hosts.yaml`, mas só com `hosts:`. O que vale para muitos servidores, como `defaults`, `vars` e `groups`, fica só no `hosts.yaml`, então você sempre sabe onde procurar.
-- O capiops junta todos. Um servidor em dois arquivos é um erro, e ele diz quais são: nenhum ganha em silêncio.
-- `cops host show NAME` diz em que arquivo um servidor está, e `cops host edit NAME` o abre.
-- O passo [`host`](../tasks/builtin.md#host) de uma tarefa escreve aqui os servidores que ela cria, cada um no seu arquivo.
-
-Para ter os mesmos servidores em muitos projetos, `host_dirs` tem mais pastas, como `task_dirs` faz com as tarefas:
-
-```yaml
-# config.yaml
-host_dirs:
-  - ~/shared/hosts
-```
-
-A `key` de um servidor delas é procurada ao lado da pasta: aqui, em `~/shared`. Se uma das pastas não está lá, nada roda, porque `all` seriam menos servidores do que você pensa.
+O `+` também funciona no `hosts:` de uma tarefa.
 
 ## Variáveis
+
+Uma variável guarda um valor que muda de um servidor para outro, como uma porta ou um domínio, para que a mesma tarefa sirva para todos. Você pode definir uma variável para todos os servidores, para um grupo ou para um servidor só:
 
 ```yaml
 # hosts.yaml
@@ -134,42 +168,44 @@ hosts:
     vars: { port: 8080 }           # of this one only
 ```
 
-Se a mesma variável está em mais de um lugar, vale a mais específica, nesta ordem:
+Para usar uma variável em uma tarefa, veja [Tarefas](../tasks/tasks.md#variáveis). Para ver as variáveis de um servidor, e o que a última execução leu dele, use `cops host show web1`.
+
+Se a mesma variável estiver em mais de um lugar, vale o valor mais específico. Nesta ordem, cada um substitui o anterior:
 
 `everyone` → `group` → `host` → `task` → `--var port=9090`
 
-- O nome usa letras minúsculas, números e `_`.
-- `host`, `saved` e `vault` não podem ser nomes seus: são a primeira palavra do [que vem de outros lugares](../tasks/tasks.md#variáveis).
-- Para ver o que um servidor tem, com o que a última execução leu dele: `cops host show web1`.
-- Como usar uma variável está em [Tarefas](../tasks/tasks.md#variáveis).
+No nome de uma variável, use letras minúsculas, números e `_`. Os nomes `host`, `saved` e `vault` já têm dono: o capiops usa esses três para os [valores que vêm de outros lugares](../tasks/tasks.md#variáveis).
 
-## Entrar em um servidor
+## Mais arquivos
 
-```bash
-cops ssh web1
+Um `hosts.yaml` basta para a maioria dos projetos. Se o seu ficar longo demais, crie uma pasta `hosts/` ao lado dele e separe os servidores em quantos arquivos quiser:
+
+```
+hosts.yaml            # what you write: defaults, groups and hosts
+hosts/
+  customers.yaml      # more hosts, if you want to separate them
+  k3s-01.yaml         # one that a task created
 ```
 
-Ele usa o endereço, o usuário, a chave e a senha que o projeto já tem. Não precisa escrever nada no `~/.ssh/config`. Se precisar do [cofre](vault.md), ele pede a senha mestra, e depois se lembra dela por 15 minutos desde o último uso.
+O capiops lê todos juntos. Esses arquivos são escritos como o `hosts.yaml`, com duas regras:
 
-Ele só entra. Para rodar um comando, use `cops exec web1 -- df -h`.
+- Eles só têm `hosts:`. O que vale para muitos servidores (`defaults`, `vars` e `groups`) fica no `hosts.yaml`, e assim você sempre sabe onde procurar.
+- Cada servidor fica em um arquivo só. Se estiver em dois, o capiops para e diz quais são, e você tira o servidor de um deles.
 
-O que vem depois de `--` vai para o `ssh` como está, por exemplo para abrir aqui uma porta do servidor ou iniciar um programa que precisa do terminal:
+Para saber em que arquivo está um servidor, use `cops host show NAME`. Para abrir esse arquivo no seu editor, use `cops host edit NAME`.
 
-```bash
-cops ssh db -- -L 5432:localhost:5432
-cops ssh web1 -- -t htop
+Uma tarefa também pode criar servidores, com o passo [`host`](../tasks/builtin.md#host). Ela escreve cada um em um arquivo próprio, em `hosts/`.
+
+### Os mesmos servidores em vários projetos
+
+Coloque os arquivos em uma pasta fora dos projetos e diga onde ela está no `config.yaml` de cada projeto:
+
+```yaml
+# config.yaml
+host_dirs:
+  - ~/shared/hosts
 ```
 
-Fora da pasta do projeto, diga qual é: `cops ssh web1 --project shop`.
+Se esses servidores tiverem uma `key`, o caminho dela começa na pasta de cima: neste exemplo, `~/shared`.
 
-No [navegador](../interfaces/web.md#um-terminal-no-navegador), é o botão **Open terminal** (abrir terminal), na página do servidor.
-
-## A primeira conexão
-
-`run` e `exec` só conectam em servidores que o seu computador já conhece: os do seu `ssh`, e os que você confirmou quando adicionou. Para um que você escreveu no arquivo, entre uma vez e confirme a identidade dele:
-
-```bash
-cops ssh web1
-```
-
-Depois disso, eles conectam sozinhos.
+Se uma das pastas não existir, nenhuma tarefa ou comando roda. Sem esse cuidado, `all` deixaria servidores de fora, e você poderia não perceber.

@@ -1,18 +1,20 @@
 # Caja fuerte
 
-Guarda las contraseñas cifradas, cada una en su proyecto. Una sola [**contraseña maestra**](projects.md#la-contraseña-maestra) abre las de todos los proyectos.
+La caja fuerte guarda las contraseñas que necesitan tus tareas y tus servidores, para que nunca escribas una en un archivo. Están cifradas en tu ordenador, y una sola [**contraseña maestra**](projects.md#la-contraseña-maestra) abre las de todos tus proyectos.
 
-En [un servidor](../server/server.md) no hay contraseña maestra: [el servidor la abre solo](#en-un-servidor).
+Esta página trata de capiops en tu propio ordenador. En [un servidor](../server/server.md) no hay contraseña maestra: [la caja fuerte se abre sola](#en-un-servidor).
 
-## Úsala
+## Guardar una contraseña y usarla
 
-**1. Guarda una contraseña.** La primera vez se crea la caja fuerte, y eliges la contraseña maestra:
+**1. Guarda la contraseña con un nombre.** La primera vez, capiops crea la caja fuerte y te pide que elijas la contraseña maestra:
 
 ```bash
 cops vault set db_password
 ```
 
-**2. Usa su nombre** en los archivos:
+**Guarda la contraseña maestra en un gestor de contraseñas.** Si la pierdes, pierdes lo que hay en la caja fuerte, porque nadie puede recuperarla.
+
+**2. Usa el nombre en tus archivos**, en lugar de la contraseña:
 
 ```yaml
 # tasks/example-vault.yaml
@@ -31,37 +33,19 @@ cops vault set db_password
       run: test -n "${{ password }}" && echo "the password is here"
 ```
 
-Funciona también dentro de `run`. La contraseña nunca se escribe en el script: va en una variable del shell, así que no aparece en la lista de programas del servidor, a no ser que el script se la pase a un programa como argumento.
-
-## Cuánto tiempo queda abierta
-
-La contraseña maestra se pide cuando hace falta. Después, la caja fuerte queda abierta durante 15 minutos desde el último uso, en todas tus terminales.
-
-```bash
-cops config edit vault_minutes 60     # one hour; 0 always asks
-cops vault open                       # for the next commands, and for an AI agent
-cops vault close                      # forget it now
-```
-
-Lo que recuerda es una clave, y no tu contraseña. Está solo en la memoria de Linux, y desaparece cuando se acaba el tiempo o se reinicia el ordenador. Mientras está abierta, cualquier programa de tu usuario puede usar las contraseñas, así que elige un tiempo que tenga sentido para tu ordenador. En otros sistemas, la pide cada vez.
-
-En un script, donde nadie puede responder, [usa una variable](projects.md#sin-teclearla).
-
-## En un servidor
-
-Un servidor trabaja cuando no hay nadie, también después de reiniciarse. Por eso su caja fuerte se abre sola, con una clave aleatoria que el servidor crea la primera vez. No tecleas nada ni tienes nada que guardar.
-
-| Dónde está el servidor | Dónde está la clave |
-|---|---|
-| `cops server install` | Cifrada por systemd, en `/etc/credstore.encrypted/capiops.server_key`. Solo funciona en ese ordenador |
-| Docker, o un ordenador donde systemd no puede hacerlo | En `.capiops/server.key`, junto a los datos, que solo el servidor puede leer |
-
-- **Quien es root en el servidor puede leer las contraseñas.** Con Docker, también quien copia su volumen entero. Cuida de los dos como de lo más importante.
-- **La clave no va en una copia de seguridad.** Eliges una contraseña para cada [copia de seguridad](backup.md#de-un-servidor), y con ella las contraseñas vuelven en otro servidor.
-- **Si se pierde la clave, se pierden las contraseñas.** Copiar la carpeta de los datos a otro servidor no se lleva la clave: usa una copia de seguridad.
-- Si los datos vinieron de un ordenador que tenía contraseña maestra, el servidor la pide una vez, y a partir de ahí abre solo.
+También funciona en un `run`. En ese caso, la contraseña va en una variable del shell y no queda escrita en el script. Pero si tu script se la pasa a un programa como argumento, los demás usuarios de ese servidor pueden verla en la lista de programas en ejecución.
 
 ## Contraseñas para entrar en los servidores
+
+Si entras en un servidor con contraseña, capiops puede guardarla en el momento de añadir el servidor:
+
+```bash
+cops host create web1 192.0.2.10 --ask-password
+```
+
+La contraseña va a la caja fuerte, y a `hosts.yaml` solo va su nombre. El formulario **Add a host** (añadir un servidor), en el navegador, hace lo mismo.
+
+También puedes escribir los nombres a mano:
 
 ```yaml
 # hosts.yaml
@@ -74,30 +58,60 @@ hosts:
     sudo_password: ${{ vault.sudo_web1 }}     # if sudo asks for a password
 ```
 
-El formulario de **Add a host** (añadir un servidor), y `cops host create web1 192.0.2.10 --ask-password`, hacen las dos cosas por ti: la contraseña va a la caja fuerte, y al archivo solo va su nombre.
+Si varios servidores tienen la misma contraseña, escribe su nombre una sola vez, en `defaults:` o en el grupo. capiops rechaza una contraseña escrita directamente en el archivo.
 
-Si varios servidores tienen la misma contraseña, ponla en `defaults:` o en el grupo. capiops rechaza una contraseña escrita directamente en el archivo.
+Para usar una contraseña de `sudo` solo esta vez, sin guardarla, añade `--ask-sudo` a `cops run` o a `cops exec`.
 
-¿Solo por esta vez, sin guardar nada? Usa `--ask-sudo`.
+## Cuánto tiempo queda abierta
+
+capiops pide la contraseña maestra cuando la necesita. Después, la caja fuerte queda abierta en todas tus terminales, hasta que pasan 15 minutos sin que nadie la use. Puedes cambiar ese tiempo, o abrirla y cerrarla cuando quieras:
+
+```bash
+cops config edit vault_minutes 60     # one hour; 0 always asks
+cops vault open                       # for the next commands, and for an AI agent
+cops vault close                      # forget it now
+```
+
+Mientras la caja fuerte está abierta, cualquier programa que se ejecuta con tu usuario puede usar las contraseñas. Por eso, elige un tiempo que tenga sentido para tu ordenador.
+
+capiops no guarda tu contraseña maestra durante ese tiempo. Guarda una clave, solo en la memoria de Linux, que desaparece cuando se acaba el tiempo o se reinicia el ordenador. En otros sistemas, pide la contraseña cada vez.
+
+Un script no puede responder a la pregunta. En ese caso, [usa una variable](projects.md#sin-teclearla).
 
 ## Otros comandos
 
-| Quiero | Comando |
+| Para | Usa |
 |---|---|
 | Ver los nombres guardados | `cops vault list` |
 | Guardar un archivo, como un certificado | `cops vault set certificate < cert.pem` |
-| Cambiar el valor | `cops vault set db_password`, otra vez |
-| Borrarla | `cops vault delete db_password` |
-| Abrir la caja fuerte por un tiempo | `cops vault open` |
-| Cerrarla ahora | `cops vault close` |
+| Cambiar una contraseña | `cops vault set db_password`, otra vez |
+| Borrar una contraseña | `cops vault delete db_password` |
 | Cambiar la contraseña maestra, de todos los proyectos | `cops vault password` |
 
-## Lo que necesitas saber
+## Quién puede ver una contraseña
 
-- **Si pierdes la contraseña maestra de tu ordenador, pierdes las contraseñas.** No hay forma de recuperarlas. Guárdala en un gestor de contraseñas.
-- **La caja fuerte está en `.capiops/`, fuera de Git.** Quien clona el proyecto no recibe las contraseñas. Si quieres una copia, [haz una copia de seguridad](backup.md).
-- **Ningún comando vuelve a mostrar un valor.**
-- **En la pantalla y en el historial, la contraseña se convierte en `***`.** Solo se escapa si tu script la transforma, por ejemplo a base64.
-- **Cada contraseña va solo a quien la usa:** el script que menciona su variable, o el archivo que la contiene.
-- **Cada proyecto tiene sus propias contraseñas.** Una tarea de uno no llega a las de otro.
-- Escribir la contraseña maestra en `.zshrc` funciona, pero entonces todos los programas que abras pueden leerla.
+- **Ningún comando muestra una contraseña guardada.** Solo puedes cambiarla o borrarla.
+- **En la pantalla y en el historial aparece como `***`.** Esto no funciona si tu script transforma la contraseña, por ejemplo a base64, así que evita mostrarla en la salida.
+- **Cada contraseña va solo a donde se usa:** el script que menciona su variable, o el archivo que la contiene.
+- **Cada proyecto tiene sus propias contraseñas.** Una tarea de un proyecto no puede usar las de otro.
+- **No van a Git.** La caja fuerte está en `.capiops/`, que queda fuera, así que quien clona el proyecto no recibe las contraseñas. Para tener una copia, [haz una copia de seguridad](backup.md).
+- **Evita escribir la contraseña maestra en `.zshrc`.** Funciona, pero entonces cualquier programa que abras puede leerla.
+
+## En un servidor
+
+Un servidor de capiops tiene que trabajar cuando no hay nadie, también después de reiniciarse. Por eso, su caja fuerte se abre sola, con una clave aleatoria que el servidor crea la primera vez. No tecleas nada, y no hay ninguna contraseña que guardar.
+
+El lugar de esa clave depende de cómo instalaste el servidor:
+
+| Instalado con | Dónde está la clave |
+|---|---|
+| `cops server install` | En `/etc/credstore.encrypted/capiops.server_key`, cifrada por systemd. Solo funciona en ese ordenador |
+| Docker, o un ordenador donde systemd no puede hacerlo | En `.capiops/server.key`, junto a los datos. Solo el servidor puede leerla |
+
+Qué significa esto para ti:
+
+- **Quien es root en el servidor puede leer las contraseñas.** Con Docker, también puede quien copia el volumen entero. Protege los dos como proteges tus contraseñas más importantes.
+- **Si se pierde la clave, se pierden las contraseñas.** Copiar la carpeta de los datos a otro servidor no se lleva la clave. Para cambiar de servidor, usa una [copia de seguridad](backup.md#de-un-servidor): eliges una contraseña para ella, y con ella vuelven las que tenías guardadas.
+- **La clave no va en la copia de seguridad**, así que la seguridad de la copia depende de la contraseña que elijas para ella.
+
+Si los datos vinieron de un ordenador que tenía contraseña maestra, el servidor pide esa contraseña una vez. Después, abre la caja fuerte solo.

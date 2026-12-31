@@ -18,21 +18,31 @@ Funciona en sistemas Linux actuales, en amd64 y arm64.
 
 ## El ayudante que se queda
 
-Es un archivo, no un servicio: nada está en marcha cuando capiops no está haciendo algo. Se queda en `/tmp/.capiops-UID` (o en `/var/tmp`, o en la carpeta personal, cuando no se pueden ejecutar programas en `/tmp`), unos 8 MB por cada usuario que entra, y unos 3 MB por cada [módulo oficial](tasks/official.md) usado en los últimos 7 días, hasta que el sistema limpia esa carpeta, cosa que muchos hacen al arrancar.
+El ayudante es un archivo, no un servicio: cuando capiops no está trabajando, no hay nada suyo en marcha en el servidor. El archivo se queda allí para no tener que enviarlo otra vez en la próxima ejecución.
 
-Antes de usarlo, el servidor calcula su SHA-256, y tiene que ser el que dice tu ordenador. La carpeta tiene que ser de quien lo ejecuta, estar cerrada para todos los demás y estar en un lugar donde nadie más pueda poner otra con el mismo nombre. Con `sudo`, root tiene el suyo, que el usuario no puede cambiar. Si algo de esto no está bien, el ayudante se envía otra vez, y cuando no hay un lugar seguro se usa una vez y se borra.
+Está en `/tmp/.capiops-UID`. Si no se pueden ejecutar programas en `/tmp`, va a `/var/tmp` o a la carpeta personal. Ocupa unos 8 MB por cada usuario que entra, y unos 3 MB más por cada [módulo oficial](tasks/official.md) usado en los últimos 7 días. Desaparece cuando el sistema limpia esa carpeta, cosa que muchos hacen al arrancar.
 
-El [ajuste](projects/settings.md) `keep_helper: false` lo borra al final de cada ejecución, y también el que ya estaba allí.
+Nadie puede poner otro programa en su lugar:
+
+- Antes de cada uso, el servidor calcula el SHA-256 del archivo y lo compara con el que envió tu ordenador.
+- La carpeta tiene que ser del usuario que ejecuta el ayudante, estar cerrada para todos los demás y estar donde nadie pueda crear otra con el mismo nombre.
+- Con `sudo`, root tiene su propio ayudante, que el usuario no puede cambiar.
+
+Si algo de esto no está bien, el ayudante se envía otra vez. Si el servidor no tiene un lugar seguro donde guardarlo, se usa una vez y se borra.
+
+Si prefieres no dejar nada en los servidores, cambia el [ajuste](projects/settings.md) `keep_helper` a `false`. El ayudante se borra entonces al final de cada ejecución, incluido el que ya estaba allí.
 
 ## La conexión que queda abierta
 
-Es el `ControlMaster` de `ssh`, durante un minuto desde el último comando (`ssh_seconds`, y 0 lo desactiva). Su socket está en una carpeta que solo abre tu usuario. Mientras está abierta, un programa que se ejecuta con tu usuario puede entrar en ese servidor sin la contraseña, igual que con un `ssh-agent`.
+Abrir una conexión SSH lleva tiempo, por eso capiops mantiene cada una abierta durante un minuto después del último comando. Es el `ControlMaster` de `ssh`. El ajuste `ssh_seconds` cambia ese tiempo, y `0` lo desactiva.
 
-Cada proyecto tiene sus propias conexiones, incluso al mismo servidor. Si tu `~/.ssh/config` tiene un `ControlPath` para el servidor, se usa el tuyo. Cuando una conexión abierta no responde en 10 segundos, se hace otra. `cops ssh` siempre abre la suya.
+Solo tu usuario tiene acceso a esa conexión. Pero, mientras está abierta, cualquier programa que se ejecuta con tu usuario puede entrar en ese servidor sin la contraseña, igual que con un `ssh-agent`.
+
+Cada proyecto tiene sus propias conexiones, incluso al mismo servidor. Si tu `~/.ssh/config` tiene un `ControlPath` para el servidor, se usa ese. Cuando una conexión abierta no responde en 10 segundos, capiops abre otra. `cops ssh` siempre abre una nueva.
 
 ## Qué hay en las carpetas
 
-En `~/.local/share/capiops` están `projects/`, con los [proyectos](projects/projects.md) y los enlaces a los que están en otro lugar, y `.capiops/`, con la clave cerrada y, en un servidor central, los usuarios (`home.db`), las identidades de los servidores que confirmaste (`known_hosts`) y el certificado. Los ajustes de todos los proyectos están en `~/.config/capiops/config.yaml`.
+En `~/.local/share/capiops` están `projects/`, con los [proyectos](projects/projects.md) y los enlaces a los que están en otro lugar, y `.capiops/`, con la clave cerrada y, en un servidor de capiops, los usuarios (`home.db`), las identidades de los servidores que confirmaste (`known_hosts`) y el certificado. Los ajustes de todos los proyectos están en `~/.config/capiops/config.yaml`.
 
 En la carpeta de un proyecto:
 
@@ -50,9 +60,15 @@ modules.yaml        the version of each installed module, and which are disabled
 
 ## La caja fuerte
 
-La contraseña maestra se convierte en una clave con Argon2id (64 MiB, tres pasadas). Esa clave abre otra, aleatoria, en `home.db`. Esta segunda abre la clave de cada proyecto, también aleatoria, que cierra cada valor con AES-256-GCM. Por eso cambiar la contraseña maestra no toca los proyectos. Cuando un proyecto va solo en una copia de seguridad, su clave se vuelve a cerrar en el lugar al que llega. La salida de los comandos se guarda de la misma forma.
+Hay tres claves, una dentro de otra:
 
-En [un servidor](projects/vault.md#en-un-servidor), la contraseña es una clave aleatoria de ese ordenador (`internal/vault/server.go`), y `params` en `home.db` lo indica. Una copia de `home.db` para una copia de seguridad se vuelve a cerrar con la contraseña de esa copia de seguridad.
+1. La contraseña maestra se convierte en una clave, con Argon2id (64 MiB, tres pasadas).
+2. Esa clave abre una segunda, que es aleatoria y está en `home.db`.
+3. La segunda abre la clave de cada proyecto, que también es aleatoria. Es la que cifra cada valor, con AES-256-GCM.
+
+Por eso puedes cambiar la contraseña maestra sin tocar los proyectos. La salida de los comandos se cifra de la misma forma. Cuando solo un proyecto va en una copia de seguridad, su clave se vuelve a cifrar en el ordenador al que llega.
+
+En [un servidor](projects/vault.md#en-un-servidor), nadie escribe una contraseña: en su lugar hay una clave aleatoria de ese ordenador (`internal/vault/server.go`), y `params` en `home.db` lo indica. La copia de `home.db` que va en una copia de seguridad se cifra con la contraseña de esa copia.
 
 ## La API
 
@@ -135,8 +151,8 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `cmd` | El inicio de cada programa, y nada más: `cmd/cops`, y `cmd/helper`, que capiops envía a los servidores |
 | `internal/api` | El punto de encuentro: las rutas, su lista en `reference.go`, y el cliente que las llama con red o sin ella |
 | `internal/cli` | La terminal: lee las opciones, llama a la API y muestra la respuesta. Todo comando nuevo va dentro de una de las partes de `tree.go` |
-| `internal/cli/server.go`, `internal/service` | El [servidor central](server/server.md): cómo se instala, y el servicio de systemd |
-| `internal/cli/{contexts,dial,login}.go` | Un servidor central, usado desde otro ordenador: los accesos guardados, el certificado que confirmó una persona, y la entrada por el navegador (`internal/api/terminal.go`) |
+| `internal/cli/server.go`, `internal/service` | El [servidor de capiops](server/server.md): cómo se instala, y el servicio de systemd |
+| `internal/cli/{contexts,dial,login}.go` | Un servidor de capiops, usado desde otro ordenador: los accesos guardados, el certificado que confirmó una persona, y la entrada por el navegador (`internal/api/terminal.go`) |
 | `internal/steps` | Un trabajo que tarda un rato: qué hace ahora, una barra cuando se sabe el tamaño, y una línea con lo que terminó. Lo usan todos los comandos que hacen esperar a una persona, y en una tubería es texto simple |
 | `internal/cli/{style,ask,live}.go` | Los colores, las preguntas y la vista en vivo, con las bibliotecas de [Charm](https://charm.land): Lip Gloss, Huh y Bubble Tea. Solo para una persona delante de una terminal |
 | `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |

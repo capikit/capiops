@@ -1,137 +1,172 @@
 # Web interface
 
-Everything that the terminal does, in the browser. It works on the computer and on the phone.
+The web interface does in the browser what the commands do in the terminal. It works on the computer and on the phone, and you do not need to install anything else:
 
 ```bash
 cops ui
 ```
 
-Run it from any directory: the browser opens, already signed in. It is only for you, and stays on until you press `Ctrl+C`. For something always open, or for more people, there is [a server](../server/server.md).
+You can run it from any directory. The browser opens, already signed in, and the page works until you press `Ctrl+C` in the terminal.
+
+It is only for you. If you want it always open, or for more people, install capiops on [a server](../server/server.md).
 
 ## The first time
 
-It takes you by the hand, in three steps:
+The first page helps you with three things:
 
 ![The first opening, with a strong password ready to keep.](../../images/start.png)
 
-1. **The master password.** It suggests a strong one. Keep it in a password manager before going on: [nobody can recover it](../projects/projects.md#the-master-password).
-2. **A project**, which is only a name, like `shop` or `home`.
-3. **A server:** a name, the address, and how you get in: with your SSH key, or with a password, which goes encrypted to the vault. It shows the identity of the server for you to confirm, and then tests it. If the user or the password is wrong, it says so, and you correct it there.
+1. **The master password**, which protects all the others. capiops suggests a strong one. Keep it in a password manager before you go on, because [nobody can recover it](../projects/projects.md#the-master-password).
+2. **A project**, which only needs a name, like `shop` or `home`.
+3. **A server.** Give it a name, the address, and how you get in: with your SSH key, or with a password, which is saved encrypted. capiops shows the identity of the server (a number that no other server has) for you to confirm, and then tests the connection. If the user or the password is wrong, you can correct it right there.
 
-If you come from another computer, choose **Restore a backup** instead.
+If you already use capiops on another computer, choose **Restore a backup** instead.
 
-## What you can do
+## Run a task
 
-With more than one [project](../projects/projects.md), choose it at the top of the menu, or in the page of the projects. Each one has its own address, so you can keep it in the favorites.
+1. Open **Tasks**, choose one and press **Run**.
+2. Choose the hosts, and press **See what would change**. Nothing is changed yet.
+3. If it is what you want, press **Apply**.
 
-| Screen | What for |
+**Apply** only shows up when there is something to change and nothing failed. If you do not need to look first, press **Run now** in step 2.
+
+You follow everything live, also what was started in the terminal. When something fails on some hosts, **Run again where it failed** tries [only those](../tasks/tasks.md#only-where-it-failed).
+
+To see what is done behind each step, mark **Show each command that runs on the hosts** before you run. It is the same as `-vv` in the terminal, and it is not kept in the history.
+
+### The colors of the steps
+
+| Color | What it means |
 |---|---|
-| Overview | What needs you first: what failed and where, what waits for approval and what is running. Then a card for each part of the project, with how it is, and the last executions |
-| Executions | Search what has run, see only one task or only what failed or changed, follow it live, stop it, run it again, on all its hosts or [only where it failed](../tasks/tasks.md#only-where-it-failed) |
+| Gray | It was already right, or the script ran well |
+| Strong (white in the dark theme, black in the light one) | It changed something, or would change |
+| Amber | It is running |
+| Red | It failed |
+| Faded | It has not run yet, or was skipped |
+
+Green is only for something that is well as a whole, like an execution that worked. An execution that you stopped is gray, because it did not fail.
+
+## Find what you need
+
+Press `Ctrl+K` to search for hosts, tasks and pages. You can also type `run site` to run a task, or `ssh web1` to open a terminal. On the phone, use the magnifying glass at the top.
+
+If you have more than one [project](../projects/projects.md), choose it at the top of the page. Each project has its own address, so you can keep it in the favorites of the browser.
+
+These are the screens of a project:
+
+| Screen | What it is for |
+|---|---|
+| Overview | See first what needs you: what failed, what waits for approval and what is running. Then come the parts of the project and the last executions |
+| Executions | Search what has run, by task or only what failed or changed. Follow, stop or run again |
+| Approvals | Approve or refuse what waits for [another person](../server/approvals.md). It shows what would run and where, what it would change, and what is different since the last time. Only on [a server](../server/server.md) |
+| Schedules | See and choose what [runs by itself](../server/schedules.md), and when. Only on [a server](../server/server.md) |
+| Hosts | Add a host, edit `hosts.yaml`, or run a command on all of them or on a group. The page of each host has its system, memory and disk, what ran there and its tasks |
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
-| Schedules | Only in [a server](../server/server.md): what [runs by itself](../server/schedules.md), and when |
-| Approvals | Only in [a server](../server/server.md): what waits for [another person](../server/approvals.md), to approve or refuse: what would run and where, what it would change, and what is different since the last time |
-| Modules | What each module does, with its options. An admin installs, updates, disables and deletes the [official ones](../tasks/official.md) there, or sends one in a file |
-| Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`, open one in a terminal. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
-| Vault | Create, open and close it, and save, change and delete passwords. The values are never shown |
-| Settings | The ones of the project, and its backup |
-| Projects | How each one ended the last time, and what waits for approval. Create one, take one out of the list without deleting its files, restore a backup |
-| General settings | The settings of all projects, and their backup |
-| Users, and your keys | Only in [a server](../server/server.md): who else can come in, and [in which projects](../server/users.md#in-which-projects) |
-| Audit | Only for an admin: [who changed what](../server/audit.md), when and from where |
+| Modules | See what each module does, with its options. An admin can install, update, disable and delete the [official ones](../tasks/official.md), or send one in a file |
+| Vault | Create, open and close the vault, and save, change or delete passwords. The values are never shown |
+| Settings | Change the settings of the project, and make its backup |
 
-`Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`, or `ssh web1` to open a terminal. On the phone, use the magnifying glass at the top. The menu of your account, beside it, changes between dark and light.
+And these are about all the projects:
 
-The little bars beside a host or a task are its last 12 executions, the newest at the right. The colors are the ones [of the steps](#the-colors-of-the-steps). What is said of a host is about the last time that something ran there: capiops does not watch the hosts in the meantime.
+| Screen | What it is for |
+|---|---|
+| Projects | See how each one ended the last time, and what waits for approval. Create a project, restore a backup, or take a project out of the list without deleting its files |
+| Settings | Change the settings of all projects, and make a backup of all of them. On [a server](../server/server.md), your keys are here too |
+| Users | Choose who else can come in, and [in which projects](../server/users.md#in-which-projects). Only on [a server](../server/server.md) |
+| Audit | See [who changed what](../server/audit.md), when and from where. Only for an admin |
 
-When you run a task, the main button shows first **what would change**, and then the **Apply** button shows up. **Run now** skips that.
+The menu of your account, at the top right, changes between the dark and the light theme.
 
-Mark **Show each command that runs on the hosts** to see what is done behind each step, like `-vv` in the terminal. It is not kept in the history.
+### The little bars
 
-## A terminal in the browser
+The bars beside a host or a task are its last 12 executions, with the newest one at the right. They use the same [colors as the steps](#the-colors-of-the-steps).
 
-**Open terminal**, in the list of hosts or in the page of one, gets into it as `cops ssh` does, with the user, the key and the password that the project already has.
-
-- Closing the window ends what runs in it. `Esc` and a click outside do not close it.
-- With a text selected, `Ctrl+C` copies it. `Ctrl+Shift+V` pastes.
-- After 30 minutes with nothing typed, it closes.
-- Only an admin can open one, and the [audit](../server/audit.md) keeps who opened it, when and where. What is typed is not kept: for that, run a command or a task.
-- A host that waits for [approval](../server/approvals.md) does not open, because nobody can approve what is typed.
+What you see about a host is from the last time that something ran there. capiops does not watch the hosts between one execution and the next.
 
 ## Write the files
 
-**Add a step**, inside a task, asks what the step should do and shows a field for each option. It only writes the YAML for you: look at it and save. To change a step, press it and the text opens at its line.
+The web interface edits the same YAML files that you have in the directory of the project.
 
-The editor helps as you type, with the same answers that your own [editor](editor.md) would get:
+If you do not know the YAML, start with **Add a step**, inside a task. It asks what the step should do, shows a field for each option and writes the text for you. Look at the result and save it. To change a step later, click on it, and the text opens at its line.
 
-- **Suggestions:** modules, options, hosts, files, variables and names of secrets. `Enter` accepts one, `Esc` closes the list and `Ctrl+Space` opens it.
-- **Mistakes:** underlined, and explained below the text. Click one to go to its line.
-- **Help:** stop the mouse over a name.
+When you write the YAML yourself, the page helps in the same way as [your own editor](editor.md):
 
-A new `-` goes by itself to the place of the next step. Select the lines and press **Comment lines** to comment or uncomment them. On the computer, `Ctrl+/` does the same.
+- **Suggestions** of modules, options, hosts, files, variables and names of secrets. `Enter` accepts one, `Esc` closes the list and `Ctrl+Space` opens it.
+- **Mistakes** are underlined, and explained below the text. Click on one to go to its line.
+- **Help** about a name shows up when you stop the mouse over it.
+- **Comment lines** turns the selected lines into comments, or back. On the computer, `Ctrl+/` does the same.
+- **A new `-`** goes by itself to the right place for the next step.
 
-It writes to the same YAML files. If you edit a file somewhere else while it is open on the screen, it does not write over it: it keeps your text and marks what is different, for you to choose in each part. What you typed also stays there when the session ends and you sign in again. It does not edit `files/` or `modules/`, and it does not delete tasks: that is still for your editor.
+You do not lose what you typed. If the file was changed somewhere else in the meantime, capiops does not write over it: it marks the differences, and you choose in each part. If your session ends, the text is still there when you sign in again.
 
-What runs in the terminal also shows up here live, and the other way around.
+Some things still need your own editor: the files in `files/` and `modules/`, and deleting a task.
 
-## The colors of the steps
+## A terminal in the browser
 
-| Color | It means |
-|---|---|
-| Gray | It was already right, or the script ran well |
-| Strong: white in the dark, black in the light | It changed, or would change |
-| Amber | It is running |
-| Red | It failed |
-| Faded | Still to come, or skipped |
+Press **Open terminal** in the list of hosts or in the page of one of them. You get in as with `cops ssh`, with the user, the key and the password that the project already has.
 
-Green is only for what is well as a whole, like an execution that worked. One that you stopped is gray, because it did not fail.
+**Closing the window ends what is running in it.** `Esc` and a click outside do not close it, but 30 minutes with nothing typed do.
+
+To copy, select the text and press `Ctrl+C`. To paste, press `Ctrl+Shift+V`.
+
+Only an admin can open a terminal. The [audit](../server/audit.md) keeps who opened it, when and on which host, but not what was typed. If you need that in the history, run a command or a task instead.
+
+A host that needs [approval](../server/approvals.md) cannot be opened in this way, because nobody can approve in advance what will be typed.
 
 ## Use it on your phone
 
-The phone has to be on the same network as the computer. Just once, say that the interface can listen on the network:
+The phone has to be on the same network as the computer.
+
+**1. Let the network reach the web interface.** You do this only once:
 
 ```bash
 cops config edit listen 0.0.0.0:7070
 ```
 
-Then, whenever you want to use it:
+**2. Open it**, whenever you want to use it:
 
 ```bash
 cops ui
 ```
 
-Point the camera of the phone at the QR code in the terminal. When you are done, `Ctrl+C` closes everything.
+**3. Point the camera of the phone at the QR code** in the terminal. The first time, the browser shows a warning, explained below.
 
-To listen only on this computer again: `cops config reset listen`.
+When you are done, `Ctrl+C` closes everything. To go back to using it only on this computer, run `cops config reset listen`.
 
 ### The warning the first time
 
-On the network, everything goes through HTTPS. capiops makes the certificate itself, so the browser warns that it does not know it. There are two ways to solve that:
+On the network, everything is encrypted with HTTPS. The certificate, which proves to the browser which computer it is talking to, was made by capiops itself. The browser does not know it, and warns you.
 
-- **Quick:** in the warning, open the details of the certificate, check that the SHA-256 is the same as in the terminal, and go on. The browser may ask again now and then.
-- **For good:** install the certificate on the phone. Download it from `https://IP:7070/ca.crt`, after checking it as above.
+First, check that you are talking to your own computer, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one in the terminal. This matters most on a network that is not yours. If they are the same, choose one of these:
+
+- **Only go on.** It is quick, but the browser may ask again now and then.
+- **Install the certificate on the phone**, and the warning does not come back. Download it from `https://IP:7070/ca.crt`, and then:
   - Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
   - iPhone: open the file, install it in Settings → General → VPN & Device Management, and turn it on in Settings → General → About → Certificate Trust Settings.
 
-Checking the SHA-256 matters on a network that is not yours: it is what tells you that you are talking to your computer, and not to somebody in the middle.
-
-This certificate only works for addresses of local networks. Even if somebody copies its key, they cannot pretend to be a site on the internet.
+It is safe to install, because it only works for addresses of local networks. Even if somebody copied its key, they could not use it to pretend to be a site on the internet.
 
 ### The phone does not open it
 
-It is almost always the firewall of the computer. On Ubuntu, with `ufw` on, allow only your own network (use your range):
+It is almost always the firewall of the computer. On Ubuntu with `ufw` on, allow your own network. Change the range to the one of your network:
 
 ```bash
 sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
 ```
 
-Guest networks usually stop one device from talking to another. In that case, use the main network.
+If you are on a guest network, use the main one. Guest networks usually stop one device from talking to another.
 
-## The token
+## Keep the link safe
 
-The link that `cops ui` shows has a token, and whoever has it commands your servers. Treat it like a password.
+The link that `cops ui` shows has a token, and **whoever has that link can command your servers**. Treat it like a password.
 
-- Each time that you open it there is a new one, and the one before does not work anymore.
-- The browser changes the token for a cookie, that no script of a page can read. It ends with `cops ui`, or when the browser closes. **Sign out**, in the menu of your account at the top, ends it before.
-- In [a server](../server/server.md), each [user](../server/users.md) has a token, and the browser stays signed in for 30 days. There, `cops ui` opens the page with a link that works only once.
-- A vault that you open on the screen stays open until you press **Close the vault**, in its page, or until `cops ui` ends. That button also closes it for your terminals.
+Each time that you run `cops ui`, there is a new token, and the old one stops working. The browser also signs out when `cops ui` ends or when you close the browser. To sign out before that, use **Sign out** in the menu of your account.
+
+A vault that you open in the page stays open until `cops ui` ends, or until you press **Close the vault** in its page. That button also closes it for your terminals.
+
+On [a server](../server/server.md) it is a little different:
+
+- Each [user](../server/users.md) has a token, and the browser stays signed in for 30 days.
+- `cops ui`, on your computer, opens the page of the server with a link that works only once.
+
+After you sign in, the browser keeps a cookie instead of the token, and no script of a page can read it.

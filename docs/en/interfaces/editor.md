@@ -1,67 +1,81 @@
 # Editor
 
-capiops helps your editor to write the files of the project: `hosts.yaml`, `config.yaml`, the tasks and the modules.
+capiops can help your editor while you write the files of a project: `hosts.yaml`, `config.yaml`, the tasks and the modules. The editor completes names, explains options and shows mistakes before you run anything.
 
-The answers come from the program itself, with the same code that runs the tasks. So the editor always knows exactly the version that you have installed.
+## Set up Neovim with LazyVim
 
-## Neovim with LazyVim
-
-Run this once and open Neovim again:
+Run this once, and open Neovim again:
 
 ```bash
 cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 ```
 
+Then open any file of a project:
+
 | I want to | How |
 |---|---|
-| See the errors | They show up in the line while you type |
-| Complete | It shows up by itself, or with `Ctrl+Space` |
-| Know what an option, a variable or a host is | `K` with the cursor on it |
-| Go to the module, the file or the host | `gd` |
+| See the mistakes | They show up in the line while you type |
+| Complete a name | The list opens by itself, or with `Ctrl+Space` |
+| Know what an option, a variable or a host is | Press `K` with the cursor on it |
+| Go to a module, a file or a host | Press `gd` with the cursor on it |
 
-Typing `core.` shows only the built-in modules, and `module.` only the ones of your project. One that is disabled, or an [official one](../tasks/official.md) that is not installed, is marked as a mistake, with the command that solves it. For that the editor uses the last list that `cops module` saw, and never the internet.
+If nothing happens, check that you are inside a project. Neovim recognizes one by the directory `.capiops`, or by having `hosts.yaml` and `config.yaml` together.
 
-It knows your project: hosts, groups, modules, files in `files/`, variables and the names of the secrets. The values in the vault are never shown.
+<details>
+<summary><b>What this changes in Neovim</b></summary>
 
-Inside a capiops project, this setup turns off the general YAML server, which takes these tasks for Ansible ones, and the ready snippets for Kubernetes. Outside of it, nothing changes.
+Inside a capiops project, it turns off the general YAML server, which takes the tasks for files of another tool, and the ready YAML snippets, which are not for these files. In all other places, nothing changes.
 
-Neovim recognizes a project by the directory `.capiops`, or by the pair `hosts.yaml` and `config.yaml`.
+</details>
 
-## Other editors
+## Set up another editor
 
-Any editor that speaks LSP will do. Set the command `cops lsp` for YAML files.
+Any editor that supports LSP (Language Server Protocol) will do. Set `cops lsp` as the command for YAML files. The editor starts it by itself.
 
-## Open it from the terminal
+## What it completes and checks
+
+It knows your hosts, groups, modules and variables, the files in `files/` and the names of the secrets. The values in the vault are never shown.
+
+To see only some of the modules, type the start of the name: `core.` shows the ones that come with capiops, and `module.` shows the ones of your project.
+
+A module that is disabled is marked as a mistake, and so is an [official one](../tasks/official.md) that is not installed. The message has the command that solves it. The editor never goes to the internet for this: it uses the last list that `cops module` got.
+
+The answers come from the same program that runs the tasks, so they are always right for the version that you have installed.
+
+## Open a file from the terminal
 
 ```bash
 cops task edit site
 ```
 
-It opens a copy in the editor of the variable `EDITOR`, and only replaces the file when you save and close. `task create`, `host edit` and `config edit` work the same way.
+This opens a copy of the file in the editor of the variable `EDITOR`. The real file only changes when you save and close. `cops task create`, `cops host edit` and `cops config edit` work in the same way.
 
-## Without an editor
-
-The same mistakes, in the terminal:
+## Look for mistakes without an editor
 
 ```bash
 cops lint
 ```
 
-It reads every file of the project, or only the ones that you say, as in `cops lint tasks/site.yaml`, without connecting to anything, and ends with an error if it finds a problem. It is also good to run before a commit: with `--strict`, a warning counts as an error too.
+It reads all the files of the project, without connecting to any host, and shows the same mistakes that the editor would. If it finds one, it ends with an error, so it is also useful in a script.
+
+| I want to | Command |
+|---|---|
+| Check only one file | `cops lint tasks/site.yaml` |
+| Fail on warnings too, for example before a commit | `cops lint --strict` |
 
 ### The rules
 
-Most mistakes would stop the task, and have no name. The ones below would run and still be a surprise. The name comes at the end of the message, and the editor and the web interface show the same:
+Most mistakes would stop the task. The rules below find something else: a task that would run, but with a result that you may not expect. The name of the rule is at the end of the message, in the terminal, in the editor and in the web interface.
 
 | Rule | What it finds |
 |---|---|
-| `script` | A `run` that the shell cannot read, like an `if` without its `fi`. It is an error, and the others are warnings |
-| `pipe` | A program before a `\|` whose failure nobody would see, as in `pg_dump app \| gzip > app.gz`. With `set -o pipefail` in the first line of the script, the step fails too. A script with `read_only` or `save_as` is left out |
+| `script` | A `run` that the shell cannot read, like an `if` without its `fi`. This one is an error, and the others are warnings |
+| `pipe` | A program before a `\|` that could fail without anybody noticing, as in `pg_dump app \| gzip > app.gz`. Put `set -o pipefail` in the first line of the script, and the step fails too. Scripts with `read_only` or `save_as` are not checked |
 | `secret-file` | A file with a password of the vault that every user of the host can read |
 | `writable` | A file or directory that every user of the host can change, like `mode: "0777"` |
-| `unused` | A variable of the task that nothing in it uses |
+| `unused` | A variable of the task that the task never uses |
 
-A project that does not want one of them says so in its `config.yaml`:
+If one of them does not make sense in your project, turn it off in `config.yaml`:
 
 ```yaml
 lint_ignore: [pipe, unused]

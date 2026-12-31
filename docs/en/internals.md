@@ -18,17 +18,27 @@ It works on current Linux systems, on amd64 and arm64.
 
 ## The helper that stays
 
-It is a file, not a service: nothing runs when capiops is not doing something. It stays in `/tmp/.capiops-UID` (or in `/var/tmp`, or in the home, when programs cannot run in `/tmp`), about 8 MB for each user that gets in, and some 3 MB for each [official module](tasks/official.md) that was used in the last 7 days, until the system cleans that directory, which many do when they start.
+The helper is a file, not a service: when capiops is not working, nothing of it runs on the host. The file stays there so that the next execution does not have to send it again.
 
-Before it is used, the host calculates its SHA-256, and it has to be the one that your computer says. The directory has to belong to who runs it, be closed to all others, and be in a place where nobody else can put another one with the same name. With `sudo`, root has its own, that the user cannot change. If any of this is not right, the helper is sent again, and when there is no safe place it is used once and deleted.
+It is in `/tmp/.capiops-UID`. If programs cannot run in `/tmp`, it goes in `/var/tmp` or in the home directory. It takes about 8 MB for each user that logs in, and some 3 MB for each [official module](tasks/official.md) used in the last 7 days. It is gone when the system cleans that directory, which many do when they start.
 
-The [setting](projects/settings.md) `keep_helper: false` deletes it at the end of every execution, and also the one that was there.
+Nobody else can put another program in its place:
+
+- Before each use, the host calculates the SHA-256 of the file, and compares it with the one that your computer sent.
+- The directory has to belong to the user that runs the helper, be closed to everybody else, and be where nobody can put another one with the same name.
+- With `sudo`, root has its own helper, that the user cannot change.
+
+If any of this is not right, the helper is sent again. If the host has no safe place for it, it is used once and deleted.
+
+If you prefer to leave nothing on the hosts, change the [setting](projects/settings.md) `keep_helper` to `false`. The helper is then deleted at the end of each execution, and so is the one that was already there.
 
 ## The connection that stays open
 
-It is the `ControlMaster` of `ssh`, for one minute since the last command (`ssh_seconds`, and 0 turns it off). Its socket is in a directory that only your user opens. While it is open, a program that runs as your user can get in that host without the password, as with an `ssh-agent`.
+Opening an SSH connection takes time, so capiops keeps each one open for a minute after the last command. This is the `ControlMaster` of `ssh`. The setting `ssh_seconds` changes the time, and `0` turns it off.
 
-Each project has its own connections, even to the same host. If your `~/.ssh/config` has a `ControlPath` for the host, yours is used. When an open connection does not answer in 10 seconds, another one is made. `cops ssh` always opens its own.
+Only your user can reach that connection. But while it is open, any program that runs as your user can get into that host without the password, as with an `ssh-agent`.
+
+Each project has its own connections, even to the same host. If your `~/.ssh/config` has a `ControlPath` for the host, that one is used. When an open connection does not answer in 10 seconds, capiops makes another. `cops ssh` always opens a new one.
 
 ## What is in the directories
 
@@ -50,9 +60,15 @@ modules.yaml        the version of each installed module, and which are disabled
 
 ## The vault
 
-The master password becomes a key with Argon2id (64 MiB, three passes). That key opens another one, random, in `home.db`. This second one opens the key of each project, also random, which closes each value with AES-256-GCM. That is why changing the master password does not touch the projects. A project that goes in a backup of its own gets its key closed again where it arrives. The output of the commands is saved in the same way.
+There are three keys, one inside the other:
 
-In [a server](projects/vault.md#on-a-server) the password is a random key of that computer (`internal/vault/server.go`), and `params` in `home.db` says so. A copy of `home.db` for a backup is closed again with the password of the backup.
+1. The master password becomes a key, with Argon2id (64 MiB, three passes).
+2. That key opens a second one, which is random and is in `home.db`.
+3. The second one opens the key of each project, which is also random. This is the key that encrypts each value, with AES-256-GCM.
+
+This is why you can change the master password without touching the projects. The output of the commands is encrypted in the same way. When only one project goes in a backup, its key is encrypted again on the computer where it arrives.
+
+On [a server](projects/vault.md#on-a-server), nobody types a password: in its place there is a random key of that computer (`internal/vault/server.go`), and `params` in `home.db` says so. The copy of `home.db` that goes in a backup is encrypted with the password of the backup.
 
 ## The API
 

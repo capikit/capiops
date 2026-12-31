@@ -1,8 +1,19 @@
 # Seus próprios módulos
 
-Para usar os mesmos passos em várias tarefas, você não precisa de um módulo: [uma tarefa pode usar outra](tasks.md#uma-tarefa-dentro-de-outra).
+Um módulo é o que um passo usa para fazer alguma coisa, como `file` ou `package`. Quando nenhum dos que existem faz o que você precisa, você pode escrever o seu, em qualquer linguagem.
 
-Um módulo seu é um programa, em qualquer linguagem. Ele serve para quando é preciso pensar em algo antes de mudar o servidor, e os [que já vêm prontos](builtin.md) não bastam. É uma pasta em `modules/`, com um `module.yaml` e o programa. Este garante que um arquivo tenha uma linha:
+Antes, veja se existe um caminho mais curto:
+
+- Para repetir os mesmos passos em várias tarefas, [use uma tarefa dentro de outra](tasks.md#uma-tarefa-dentro-de-outra).
+- Para algo comum, procure nos [módulos prontos](builtin.md) e nos [oficiais](official.md), que você instala quando precisa.
+
+Um módulo seu vale a pena quando é preciso conferir ou decidir alguma coisa no servidor antes de mudá-lo.
+
+## O seu primeiro módulo
+
+Este módulo garante que um arquivo tenha uma certa linha. Um módulo é uma pasta em `modules/`, com dois arquivos.
+
+**1. Descreva o módulo** no `module.yaml`: o nome, as opções e qual programa rodar.
 
 ```yaml
 # modules/setting/module.yaml
@@ -14,6 +25,8 @@ params:
 run: setting.sh
 check: true
 ```
+
+**2. Escreva o programa.** Este é um script de shell. Cada opção chega como uma variável, como `$file` e `$line`:
 
 ```bash
 #!/bin/bash
@@ -30,6 +43,10 @@ fi
 answer true "new line"
 ```
 
+Primeiro ele olha: se a linha já está lá, responde que nada mudou e termina. Se não está, ele escreve a linha e responde que mudou algo. Com `--check`, ele dá a mesma resposta sem escrever.
+
+**3. Use em uma tarefa**, com `module.` e o nome da pasta:
+
 ```yaml
 # tasks/example-setting.yaml
 - name: example-setting
@@ -42,78 +59,118 @@ answer true "new line"
         line: "10.0.0.5 db"
 ```
 
-Um passo o usa com `module.` e o nome da pasta: `module.setting:`. No `module.yaml` vai só o nome, sem `module.`. Pode até ser o nome de um [que já vem pronto](builtin.md): `module.file:` é o seu, e `file:` é o do capiops.
+Depois, veja o que ele faria com `cops run example-setting --check`.
 
-O programa roda **no servidor**. Ele some de lá quando termina, ou algum tempo depois quando é [compilado](module-spec.md#o-programa).
+No `module.yaml` vai só o nome, sem `module.`. Pode até ser igual ao de um módulo pronto, porque `module.file:` é o seu e `file:` é o do capiops.
 
-Este guia tem o que a maioria dos módulos precisa. [O protocolo](module-spec.md) tem cada detalhe, e como fazer um SDK para outra linguagem.
+O programa roda **no servidor**, e não no seu computador. Ele é apagado de lá quando termina. Um [compilado](module-spec.md#o-programa) pode ficar por algum tempo, para não precisar ser enviado de novo.
 
-### O que ele recebe
+Este guia tem o que a maioria dos módulos precisa. Para ver cada detalhe, ou para fazer um SDK para outra linguagem, veja [o protocolo](module-spec.md).
 
-- Cada parâmetro, como uma variável de ambiente (`$file`). As [variáveis do servidor](../projects/hosts.md#variáveis) também, e o que se [sabe sobre ele](tasks.md#sobre-o-servidor), com `_` no lugar do ponto: `$host_name`, `$host_os`. O que é da tarefa, como o `vars` dela e um `save_as`, precisa ser passado em um parâmetro: `file: ${{ path }}`.
-- Uma linha no stdin, em [JSON-RPC](https://www.jsonrpc.org/specification):
+## O que ele recebe
+
+O programa recebe as opções de duas formas. Use a que for mais fácil na sua linguagem.
+
+**Como variáveis de ambiente**, que é o jeito mais fácil em um script. Além das opções, há as [variáveis do servidor](../projects/hosts.md#variáveis) e o que se [sabe sobre ele](tasks.md#sobre-o-servidor), com `_` no lugar do ponto: `$host_name`, `$host_os`.
+
+**Como JSON**, em uma linha no stdin. O formato é o [JSON-RPC](https://www.jsonrpc.org/specification), um padrão simples para pedidos e respostas:
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"params":{"file":"/etc/hosts","line":"10.0.0.5 db"}}}
 ```
 
-Os valores dos parâmetros são texto. Uma lista ou um grupo chega como JSON.
+Nas duas formas, o valor de uma opção é sempre um texto. Uma lista ou um grupo chega como JSON.
 
-### O que ele responde
+O módulo não vê o que é da tarefa, como o `vars` dela ou o que um passo guardou com `save_as`. Passe isso em uma opção: `file: ${{ path }}`.
 
-Uma linha no stdout. `changed` diz se ele mudou algo; `message` aparece ao lado do passo:
+## O que ele responde
+
+Quando termina, o programa escreve uma linha no stdout. `changed` diz se ele mudou algo, e `message` aparece ao lado do passo:
 
 ```json
 {"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"new line"}}
 ```
 
-Se deu errado:
+Se algo deu errado, ele responde com um erro:
 
 ```json
 {"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"the file does not exist"}}
 ```
 
-Tudo o que não é uma mensagem como essas vira a saída do passo, então use `echo` e `print` à vontade. Um código de saída diferente de zero também é uma falha.
+O passo também falha se o programa terminar com um código de saída diferente de zero.
 
-### `--check`
+Use `echo` e `print` à vontade, porque tudo o que não é uma mensagem como essas vira a saída do passo.
 
-Sem `check: true` no `module.yaml`, o programa nem roda com `--check`. Só escreva `check: true` se ele olha o `check` que recebe e, quando é `true`, **não muda nada**.
+## `--check`
 
-### O tipo de cada opção
+Com `cops run --check`, nada pode mudar no servidor. Por isso, o capiops só roda o seu programa se você escrever `check: true` no `module.yaml`.
 
-Em `params`, cada opção pode dizer mais, e o capiops recusa o que está errado antes de rodar qualquer coisa. O editor e a interface web também a oferecem.
+Escreva isso só se o programa olha o `check` que chega no pedido e, quando ele é `true`, **não muda nada**. Se você escrever e o programa não olhar, um `--check` vai mudar os seus servidores.
+
+## O tipo de cada opção
+
+Em `params`, você pode dizer mais sobre cada opção. Assim, o capiops recusa um valor errado antes de rodar qualquer coisa, e o editor e o painel web oferecem a opção a quem escreve uma tarefa.
 
 | Na opção | O que faz |
 |---|---|
-| `description` | Para que serve |
+| `description` | Diz para que ela serve |
 | `required: true` | Quem usa o módulo precisa informar |
 | `default` | O valor quando nada é informado |
-| `type` | `text`, que é o normal, `number`, `bool` (`true` ou `false`), `size` (como `4GB`), `list` ou `map` |
-| `values` | Os únicos que ela aceita, como `[present, absent]` |
+| `type` | O tipo do valor: `text`, se você não escrever nada, `number`, `bool` (`true` ou `false`), `size` (como `4GB`), `list` ou `map` |
+| `values` | Os únicos valores que ela aceita, como `[present, absent]` |
 
-O programa continua recebendo texto: `4GB` chega como `4GB`.
+O tipo serve só para conferir. O programa continua recebendo um texto: `4GB` chega como `4GB`.
 
-### Devolver algo
+## Devolver algo
 
-Um módulo pode dar valores para os próximos passos, com [`save_as`](tasks.md#save_as). No `module.yaml`, `returns` tem o nome de cada um e o que ele é. Na resposta, eles vão em `data`:
+Um módulo pode entregar valores para os próximos passos, como o caminho de um arquivo que ele criou. No `module.yaml`, coloque em `returns` o nome de cada valor e o que ele é. Na resposta, os valores vão em `data`:
 
 ```json
 {"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
 ```
 
-Com `save_as: page`, os próximos passos têm `${{ saved.page.path }}`. Um valor também pode ser um número, uma lista ou um grupo. Com `--check`, o que o módulo mudaria ainda não é conhecido, e os passos que precisam disso avisam.
+A tarefa guarda esses valores com [`save_as`](tasks.md#save_as). Com `save_as: page`, os próximos passos usam `${{ saved.page.path }}`. Um valor também pode ser um número, uma lista ou um grupo.
 
-### Dizer o que está fazendo
+Com `--check`, se o módulo fosse mudar algo, os valores ainda não existem. Os passos que precisam deles avisam.
 
-Para algo que demora, escreva uma linha como esta antes da resposta, quantas vezes quiser. Quem está acompanhando a vê ao lado do passo, e ela não fica guardada. O `percent` é opcional:
+## Dizer o que está fazendo
+
+Se o módulo demora, ele pode dizer em que ponto está. Escreva uma linha como esta antes da resposta, quantas vezes quiser:
 
 ```json
 {"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
 ```
 
-### Partes
+Quem está acompanhando vê isso ao lado do passo, mas não fica guardado no histórico. O `percent` é opcional.
 
-Um módulo pode cuidar de mais de uma coisa, com um programa só. Cada coisa é uma parte, em `parts`, e um passo a usa com `module.`, o módulo e a parte: `module.site.page:`. Os `params` de fora das partes valem para todas. Este é para um site de arquivos simples:
+## Em Python
+
+```python
+#!/usr/bin/env python3
+import json, sys
+
+request = json.load(sys.stdin)
+params = request["params"]["params"]
+
+print("this shows up in the output of the step")
+print(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"changed": False, "message": "all good"}}))
+```
+
+O servidor precisa ter Python, e muitos não têm. Confira com `cops exec all -- python3 --version`.
+
+## Em Go, Rust e outras linguagens compiladas
+
+Um programa compilado não precisa de nada instalado no servidor. Faça um arquivo para cada tipo de processador. Com `run: mine`, eles são `mine-amd64` e `mine-arm64`. Em Go:
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modules/x/mine-amd64 .
+```
+
+## Partes
+
+A maioria dos módulos faz uma coisa só e não precisa disto. Mas um módulo pode cuidar de várias coisas que andam juntas, como a pasta e as páginas de um site. Cada uma é uma **parte**, e o programa é o mesmo para todas.
+
+As partes ficam em `parts`, cada uma com as suas opções. Os `params` de fora das partes valem para todas:
 
 ```yaml
 # modules/site/module.yaml
@@ -136,6 +193,8 @@ parts:
 run: site.sh
 check: true
 ```
+
+O programa sabe qual parte foi pedida pelo `$CAPIOPS_PART`. No JSON, ela está em `part`, ao lado do `check`:
 
 ```bash
 #!/bin/bash
@@ -161,6 +220,8 @@ page)
 esac
 ```
 
+Na tarefa, escreva `module.`, o módulo e a parte:
+
 ```yaml
 # tasks/example-site.yaml
 - name: example-site
@@ -179,37 +240,13 @@ esac
       run: ls -l ${{ saved.page.path }}
 ```
 
-- A parte chega em `$CAPIOPS_PART` e, no pedido, em `part`, ao lado do `check`.
-- Só existe um nível: `module.site.page:`, e nada depois.
-- Elas são instaladas, atualizadas e desativadas juntas, porque são um módulo só. `cops module show site` lista as partes, e `cops module show site.page` tem as opções de uma.
-- A maioria dos módulos não precisa de partes. Sem `parts`, nada muda.
+- Só existe um nível: nada pode vir depois de `module.site.page:`.
+- As partes são instaladas, atualizadas e desativadas juntas, porque são um módulo só.
+- `cops module show site` lista as partes, e `cops module show site.page` mostra as opções de uma.
 
-### Em Python
+## De outras pastas
 
-```python
-#!/usr/bin/env python3
-import json, sys
-
-request = json.load(sys.stdin)
-params = request["params"]["params"]
-
-print("this shows up in the output of the step")
-print(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"changed": False, "message": "all good"}}))
-```
-
-O servidor precisa ter Python. Muitos não têm: confira com `cops exec all -- python3 --version`.
-
-### Em Go, Rust e outras linguagens compiladas
-
-Elas não precisam de nada no servidor. Com `run: mine`, coloque um arquivo para cada tipo de processador: `mine-amd64` e `mine-arm64`. Em Go:
-
-```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modules/x/mine-amd64 .
-```
-
-### De outras pastas
-
-Para usar o mesmo módulo em muitos projetos, sem copiá-lo, `module_dirs` tem mais pastas, além de `modules/`:
+Para usar o mesmo módulo em vários projetos sem copiá-lo, guarde o módulo em uma pasta e acrescente essa pasta em `module_dirs`:
 
 ```yaml
 # config.yaml
@@ -217,4 +254,6 @@ module_dirs:
   - ~/shared/modules
 ```
 
-Um passo os usa pelo nome, como os outros. Se um nome está em dois lugares, é um erro e o capiops diz onde estão. `cops module disable` vale só para este projeto, e `cops module delete` não os apaga, porque outro projeto pode estar usando.
+Os passos usam esses módulos pelo nome, como os que estão em `modules/`. Se dois têm o mesmo nome, aparece um erro que diz onde eles estão.
+
+O `cops module disable` desativa um módulo só neste projeto. O `cops module delete` não apaga os dessas pastas, porque outro projeto pode estar usando.

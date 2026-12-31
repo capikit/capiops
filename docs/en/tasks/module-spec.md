@@ -1,10 +1,10 @@
 # The protocol of the modules
 
-All that capiops and a [module](modules.md) say to each other. With this page, anybody can write a module without help, or an SDK that makes it easier in some language. `pkg/sdk`, for Go, is the one that capiops maintains, and the reference for the others.
+This page describes everything that capiops and a [module](modules.md) say to each other. With it, anybody can write a module without help, or an SDK that makes it easier in some language. `pkg/sdk`, for Go, is the one that capiops maintains, and the reference for the others.
 
-This is **version 1** of the protocol. No message says it: the `2.0` in them is the version of [JSON-RPC](https://www.jsonrpc.org/specification).
+This is **version 1** of the protocol. The messages do not say this number: the `2.0` in them is the version of [JSON-RPC](https://www.jsonrpc.org/specification).
 
-**MUST** and **MUST NOT** are what the other side counts on. **SHOULD** is what is better, unless there is a good reason. **MAY** is a choice.
+**MUST** and **MUST NOT** mark what the other side counts on. **SHOULD** marks what is better, unless there is a good reason to do something else. **MAY** marks a free choice.
 
 ## How it runs
 
@@ -13,7 +13,7 @@ This is **version 1** of the protocol. No message says it: the `2.0` in them is 
 - It runs as the user of the task: the one of SSH, or root with `sudo: true`.
 - Nothing is kept from one run to the next. A module MUST look at how the host is now, and MUST answer `changed: false` when there is nothing to do.
 - It MUST NOT count on the directory where it starts, on the name of its own file, or on any other file of its directory in the project: only the program goes to the host.
-- There is no time limit. When a person stops the task, or the connection is lost, the program and all that it started are killed without notice. So the next run MUST be able to go on from a work that was left in the middle.
+- There is no time limit. When a person stops the task, or the connection is lost, the program and all that it started are killed without notice. So the next run MUST be able to go on with work that was left in the middle.
 - It MUST NOT ask anything: there is nobody in front of it.
 
 ## The request
@@ -37,7 +37,7 @@ The fields can come in any order, and any letter can be written as an escape, li
 
 ## The options
 
-Every option of `module.yaml` is always in the request, and each value is **always a text**. One that was not given has its `default` or, without one, is empty: `""`. For a module, empty and not given are the same.
+Every option of `module.yaml` is always in the request, and each value is **always a text**. An option that was not given arrives with its `default` or, if it has none, empty: `""`. For a module, empty and not given are the same.
 
 capiops looks at the `type` before anything runs. This is what arrives in the text:
 
@@ -52,12 +52,12 @@ capiops looks at the `type` before anything runs. This is what arrives in the te
 
 - Inside of a list or a map, a number stays as it was written. An SDK SHOULD give it as the text `1.10`, and not as the number 1.1, and MUST NOT lose digits of a long one.
 - `null` there SHOULD be the same as an empty text.
-- With `values`, only one of those arrives, or nothing. In a list, it is about each one, and a text with commas is refused.
-- An option that is wrong for a reason that only the module knows is an [error](#errors), before anything changes. It SHOULD have the name of the option, and all the wrong ones at once.
+- If the option has `values`, what arrives is one of them, or nothing. In a list, this is for each item, and a text with commas is refused.
+- If an option is wrong for a reason that only the module knows, the answer is an [error](#errors), before anything changes. The error SHOULD have the name of the option, and all the wrong ones at once.
 
 ### In the environment
 
-For who writes a script, the same options are also environment variables, with the same names: `$name`. `$CAPIOPS_PART` is the part. There are also the [variables of the host](../projects/hosts.md#variables) and what is [known about it](tasks.md#about-the-host), with `_` in place of the dot, like `$host_os`. An option with the same name wins.
+To make scripts easier, the same options are also environment variables, with the same names: `$name`. `$CAPIOPS_PART` is the part. There are also the [variables of the host](../projects/hosts.md#variables) and what is [known about it](tasks.md#about-the-host), with `_` in place of the dot, like `$host_os`. If an option has the same name as one of these, the value is the one of the option.
 
 A variable of the host that has a secret, or more than 64 KB, is not there. An SDK SHOULD read the options from the request, and not from here. The rest of the environment changes from host to host.
 
@@ -90,8 +90,8 @@ One line of JSON, in UTF-8:
 - `message` is what the person reads. It MUST NOT be empty, and SHOULD say what to do.
 - `code` MUST be a whole number. It is `1` when there is nothing better: capiops does not look at it.
 - After an error, the program SHOULD end with the code `1`. The step fails with any code, and an SDK MUST NOT end with `0`.
-- A program that ends with another code and without an answer fails too, only with the code in the message. One that ends with `0` and without an answer fails with `the module ended without an answer`.
-- An SDK MUST turn what the module says that went wrong into an error, and also a request that it cannot read. It SHOULD do the same with what nobody expected, like an exception.
+- If the program ends with another code and without an answer, the step fails too, and the message has only the code. If it ends with `0` and without an answer, the step fails with `the module ended without an answer`.
+- An SDK MUST answer with an error when the module says that something went wrong, and also when it cannot read the request. It SHOULD do the same with what nobody expected, like an exception.
 
 ### All the other output
 
@@ -107,7 +107,7 @@ Before the answer, a module MAY say what it is doing now, as many times as it wa
 {"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
 ```
 
-It has no `id`, and there is no answer to it. `message` is a text of one line. `percent` is optional, and MUST be a whole number from 0 to 100. An SDK MUST send it at once, and not keep it until the end. Only who is watching sees it: nothing important can be only there.
+This message has no `id`, and there is no answer to it. `message` is a text of one line. `percent` is optional, and MUST be a whole number from 0 to 100. An SDK MUST send it at once, and not keep it until the end. Only who is watching sees it, so nothing important can be only there.
 
 ## `--check`
 
@@ -117,11 +117,11 @@ With `cops run --check`, a person wants to know what would change:
 - With it, the request has `check: true`, and the module MUST NOT change anything on the host. It answers as if it had: the same `changed`, and the same `message`.
 - Even so, capiops MAY choose not to run it. A module MUST NOT count on a `--check` that came before.
 
-An SDK SHOULD have only one place where things change, that looks at `check` by itself.
+An SDK SHOULD have only one place where things change, and this place looks at `check` by itself, so that who writes a module does not have to.
 
 ## Give something back
 
-`data` has what a step keeps with [`save_as`](tasks.md#save_as): names, and for each one a text, a number, `true` or `false`, a list or a group. Each name MUST be in `returns`, in `module.yaml`: a step cannot use `save_as` with a module that has no `returns`. A module SHOULD give the same names when nothing changed.
+`data` has what a step keeps with [`save_as`](tasks.md#save_as). It has names, and the value of each one is a text, a number, `true` or `false`, a list or a group. Each name MUST be in `returns`, in `module.yaml`: a step cannot use `save_as` with a module that has no `returns`. A module SHOULD give the same names when nothing changed.
 
 A number arrives in the next steps as it was written. In `--check`, with `changed: true`, `data` is not kept, because it does not exist yet.
 
@@ -131,9 +131,9 @@ A module that looks after [more than one thing](modules.md#parts) has `parts` in
 
 ## Secrets
 
-- An option can have a password of the vault. It arrives open, as any other, and nothing in the request says that it is a secret.
+- An option can have a password of the vault. It arrives in plain text, as any other, and nothing in the request says that it is a secret.
 - A module MUST NOT write it anywhere: not in an answer, an error, a progress or the output, nor in the arguments of another program, that every user of the host can see.
-- capiops hides the values of the vault that it finds, but a module MUST NOT count on it. It cannot know one that was changed, or one that the module made.
+- capiops hides the values of the vault that it finds, but a module MUST NOT count on it. It cannot recognize a password that was changed, or one that the module made.
 
 ## module.yaml
 
@@ -182,7 +182,7 @@ A new version is needed to take out a field, to give it another meaning or anoth
 
 - **What capiops promises:** a module that was right for version 1 works in every newer capiops, without being built again. If there is a version 2 one day, only a module that asks for it gets it.
 - **What a module may count on:** all that is in this page, and nothing else. What it saw once and is not here can change.
-- **With an older capiops:** it ignores a field of the answer that it does not know, but refuses a `module.yaml` that has one.
+- **With an older capiops:** it ignores a field that it does not know in the answer, but refuses a `module.yaml` that has a field like that.
 
 What each side says is written in `pkg/sdk/testdata`, and tested from the two sides. What is there never changes.
 
