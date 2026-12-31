@@ -20,6 +20,8 @@ export function endOf(run: Run, host: string, events: Event[], at?: Began): End 
 	if (!end && run.state === 'running' && (at || events.length < run.steps))
 		return at || events.length ? 'running' : 'waiting';
 	const changed = (s: Status) => s === 'changed' || (run.check && s === 'unknown');
+	// Without the events, what a check would run is only in the numbers.
+	if (run.check && !events.length && end?.ran) return 'changed';
 	return end?.changed || events.some((e) => changed(statusOf(e))) ? 'changed' : 'ok';
 }
 

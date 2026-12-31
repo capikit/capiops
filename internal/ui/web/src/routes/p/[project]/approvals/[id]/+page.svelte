@@ -15,7 +15,9 @@
 		lastTime,
 		stateOf,
 		taskFiles,
-		whatOf
+		whatOf,
+		wouldDo,
+		wouldDoAll
 	} from '#lib/approval.js';
 	import { cut } from '#lib/audit.js';
 	import { fleet, readRuns } from '#lib/fleet.svelte.js';
@@ -138,18 +140,7 @@
 		>
 	);
 	const changes = (h?: HostSummary) =>
-		!check
-			? ''
-			: checking
-				? 'checking'
-				: !h || h.failed
-					? 'the check failed'
-					: h.not_run
-						? 'not checked'
-						: h.changed
-							? `would change ${many(h.changed, 'step')}`
-							: 'already right';
-	const would = $derived(Object.values(ends).filter((h) => h.changed && !h.failed).length);
+		!check ? '' : checking ? 'checking' : h ? wouldDo(h) : 'the check failed';
 	const FEW = 10;
 	let every = $state(false);
 	let everyFile = $state(false);
@@ -424,11 +415,7 @@
 						{:else if checking}
 							Looking at the hosts, without changing them.
 						{:else if check}
-							{would
-								? `It would change ${would === a.hosts.length ? (would === 1 ? 'this host' : 'all of them') : `${would} of ${a.hosts.length}`}.`
-								: Object.values(ends).some((h) => h.failed)
-									? 'The check did not end well.'
-									: 'There is nothing to change now.'}
+							{check.summary ? wouldDoAll(check.summary.hosts) : 'The check did not end well.'}
 							<span class="text-muted-foreground">You looked {ago(check.started)}.</span>
 						{:else if isAdmin()}
 							You have not looked yet at what it would change.

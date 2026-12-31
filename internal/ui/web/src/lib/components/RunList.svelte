@@ -31,10 +31,11 @@
 		if (now === 'running' || now === 'missed' || now === 'stopped' || r.state === 'lost')
 			return all.text;
 		if (now === 'failed') return host ? 'failed' : all.text;
-		const n = (r.summary?.hosts ?? [])
-			.filter((h) => !host || h.host === host)
-			.reduce((sum, h) => sum + h.changed, 0);
-		return n ? `${n} ${r.check ? 'would change' : 'changed'}` : 'ok';
+		const of = (r.summary?.hosts ?? []).filter((h) => !host || h.host === host);
+		const n = of.reduce((sum, h) => sum + h.changed, 0);
+		if (n) return `${n} ${r.check ? 'would change' : 'changed'}`;
+		const ran = r.check ? of.reduce((sum, h) => sum + h.ran, 0) : 0;
+		return ran ? `${ran} would run` : 'ok';
 	}
 </script>
 
