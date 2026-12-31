@@ -9,6 +9,8 @@ export type Host = {
 	groups: string[];
 	facts?: Record<string, string>;
 	read?: string;
+	/** What runs on it waits for another person. */
+	protected?: boolean;
 };
 export type Task = {
 	/** Empty when the file does not say it. */
@@ -143,6 +145,34 @@ export type Run = {
 	/** The tasks and modules that it was made of, with the fingerprint of each one. */
 	files?: { file: string; mark: string }[];
 	summary?: { took_ns: number; hosts: HostSummary[] };
+	/** The request that it waited for, and who said yes: nobody when it was the owner. */
+	approval?: number;
+	approved_by?: string;
+};
+/** What was asked to run on protected hosts. */
+export type Approval = {
+	id: number;
+	state: 'waiting' | 'approved' | 'refused' | 'withdrawn' | 'expired' | 'outdated';
+	asked: string;
+	until: string;
+	/** The user, or nobody when it was the owner. */
+	by?: string;
+	agent?: boolean;
+	reason?: string;
+	task: string;
+	command?: string;
+	/** The one that runs it by itself, when the request is about one. */
+	schedule?: string;
+	hosts: string[];
+	protected: string[];
+	/** Only the names. */
+	vars?: string[];
+	sudo?: boolean;
+	files: { file: string; mark: string }[];
+	decided?: string;
+	decided_by?: string;
+	note?: string;
+	run?: number;
 };
 /** One line of the audit. */
 export type Change = {
@@ -174,6 +204,8 @@ export type Schedule = {
 	next?: string;
 	/** The last execution, or the time that was missed. */
 	last?: Run;
+	/** The last request to let it run on protected hosts. */
+	approval?: Approval;
 };
 export type RunRequest = {
 	task?: string;
@@ -184,6 +216,8 @@ export type RunRequest = {
 	trace?: boolean;
 	sudo?: boolean;
 	sudo_password?: string;
+	/** For who approves it, on protected hosts. */
+	reason?: string;
 };
 export type Role = 'viewer' | 'operator' | 'admin';
 /** What somebody can do in a project, or in all of them. */
@@ -207,6 +241,8 @@ export type Project = {
 	dir?: string;
 	/** Its files have a mistake. */
 	error?: string;
+	/** How many requests have no answer yet. */
+	waiting?: number;
 	last?: Run;
 };
 /** Where things are in the computer of capiops. */

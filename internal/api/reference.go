@@ -64,6 +64,7 @@ var (
 		"agent":         "Whether an AI agent asks for it, for the history to say so.",
 		"forks":         "How many hosts at the same time.",
 		"ssh_config":    "Another file instead of ~/.ssh/config.",
+		"reason":        "Why, for who approves it, when it reaches protected hosts.",
 	}
 	openFields = map[string]string{
 		"file":   "Its name in the project.",
@@ -78,6 +79,7 @@ var (
 		"hosts":  "Hosts, groups or all, instead of the ones of the task.",
 		"vars":   "Variables of the task, for this schedule. They are not secret: for a password, use the vault.",
 		"paused": "It does not run until this is false.",
+		"reason": "Why, for who approves it, when it reaches protected hosts.",
 	}
 	userFields = map[string]string{
 		"name":   "Lowercase letters, numbers and _. It does not change.",
@@ -115,7 +117,7 @@ var endpoints = []Endpoint{
 	{Group: "Projects", Method: "POST", Path: "/restore", Summary: "Brings the projects of a backup, as a form (multipart/form-data) with the file at the end. It never replaces a project that exists. In a capiops that nobody used yet, the users and the master password come too.",
 		Fields: map[string]string{"password": "The one that opens the file.", "project": "Only this one.", "file": "The backup."}},
 
-	{Group: "Executions", Method: "POST", Path: inProject + "/runs", Access: app.Operator, Summary: "Runs a task or a command, and answers with the id of the execution at once.",
+	{Group: "Executions", Method: "POST", Path: inProject + "/runs", Access: app.Operator, Summary: "Runs a task or a command, and answers with the id of the execution at once. When it reaches protected hosts, nothing runs: the error is waits_for_approval, with the number of the request in approval.",
 		Fields: runFields, Body: app.RunRequest{Command: "uptime", Hosts: []string{"all"}}},
 	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}/events", Access: app.Viewer, Summary: "Follows an execution (server-sent events): began when a host starts a step, step for each result, and end with the summary.",
 		Query: map[string]string{"after": "Only the events after this id."}},
@@ -123,15 +125,23 @@ var endpoints = []Endpoint{
 	{Group: "Executions", Method: "GET", Path: inProject + "/runs", Access: app.Viewer, Summary: "The last executions, the newest first.",
 		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "task": "Only of this task, or exec for the commands.", "failed": "With true, only the ones that failed on some host, or stopped without notice."}},
 	{Group: "Executions", Method: "POST", Path: inProject + "/runs/{id}/cancel", Access: app.Operator, Summary: "Stops an execution. An operator stops only their own."},
-	{Group: "Executions", Method: "POST", Path: inProject + "/plan", Access: app.Operator, Summary: "Checks a request to run and says which hosts it would reach, without connecting to them.",
+	{Group: "Executions", Method: "POST", Path: inProject + "/plan", Access: app.Operator, Summary: "Checks a request to run and says which hosts it would reach, without connecting to them. In waits, the protected ones, that make it wait for approval.",
 		Fields: runFields, Body: app.RunRequest{Task: "site", Hosts: []string{"web1"}}},
 
 	{Group: "Schedules", Method: "GET", Path: inProject + "/schedules", Access: app.Viewer, Summary: "The schedules, with the next time and the last execution of each one. Only in a server, as the other routes of this group."},
-	{Group: "Schedules", Method: "POST", Path: inProject + "/schedules", Summary: "Makes a schedule, that runs a task by itself.",
+	{Group: "Schedules", Method: "POST", Path: inProject + "/schedules", Summary: "Makes a schedule, that runs a task by itself. On protected hosts it answers with approval, the number of the request, and does not run before somebody approves it. The same when it changes.",
 		Fields: scheduleFields, Body: Schedule{Name: "nightly-backup", Task: "backup", When: "every day at 03:00"}},
 	{Group: "Schedules", Method: "PUT", Path: inProject + "/schedules/{name}", Summary: "Changes a schedule. What is not said is taken out.",
 		Fields: scheduleFields, Body: Schedule{Task: "backup", When: "every day at 03:00", Paused: true}},
 	{Group: "Schedules", Method: "DELETE", Path: inProject + "/schedules/{name}", Summary: "Deletes a schedule. What it ran stays in the history."},
+
+	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals", Access: app.Viewer, Summary: "What was asked to run on protected hosts, the newest first. Only in a server, as the other routes of this group.",
+		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "state": "Only waiting, approved, refused, withdrawn, expired or outdated."}},
+	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals/{id}", Access: app.Viewer, Summary: "A request: who asked, what, where, and its answer. Of the variables, only the names."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/check", Summary: "Looks at what a request would change, with the id of an execution that changes nothing."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/approve", Summary: "Approves a request, which runs now, once, and answers with the id of the execution. Who asked cannot, and an AI agent never can. If something changed after it was asked, nothing runs and the error is outdated."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/refuse", Access: app.Operator, Summary: "Refuses a request, or takes back your own.",
+		Fields: map[string]string{"reason": "Why, for who asked."}, Body: Reason{Reason: "Not on a Friday."}},
 
 	{Group: "Project", Method: "GET", Path: inProject + "/hosts", Access: app.Viewer, Summary: "The hosts, with what the last execution read from each one."},
 	{Group: "Project", Method: "POST", Path: inProject + "/hosts", Summary: "Adds a host to hosts.yaml. Its passwords go to the vault.",

@@ -121,6 +121,7 @@ The ones of a project, in `/api/v1/projects/{project}`:
 | `GET /runs`, `/runs/{id}` | The executions |
 | `GET /runs/{id}/events` | The steps, live (server-sent events) |
 | `POST /runs/{id}/cancel` | Stops it |
+| `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | What waits for [another person](server/approvals.md). To run it, `POST /runs` answers 409 with the code `waits_for_approval` and the number, in `approval` |
 | `GET /secrets`, `PUT` and `DELETE /secrets/{name}` | The secrets, without the values |
 | `GET /settings`, `PUT /settings/{name}` | The settings of the project |
 
@@ -143,6 +144,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `pkg/sdk` | What a module in Go imports, also in another repository. Only what others may import is in `pkg` |
 | `internal/app` | The home with all projects, an open project and its executions |
 | `internal/app/schedules.go`, `internal/when` | What a server runs by itself, and the sentences that say the time. `internal/store/schedules.go` keeps them in the database of the project |
+| `internal/app/approvals.go` | What waits for another person. Everything that runs goes through `begin` in `runs.go`, that looks there. `internal/store/approvals.go` keeps the requests in the database of the project |
 | `internal/app/audit.go` | The audit. What changes something goes through `changing` or `changed`, and a test tries every route. `internal/store/audit.go` keeps it in the database of the home |
 | `internal/config` | `config.yaml` and who tells when it changes |
 | `internal/files` | The lock and the writing of files |

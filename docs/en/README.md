@@ -30,6 +30,7 @@ To start, follow [the first five minutes](../../README.md#the-first-five-minutes
 - [On a server](server/server.md): install it, and use it from any terminal.
 - [Users](server/users.md): who else can come in, and what each one can do.
 - [Schedules](server/schedules.md): tasks that it runs by itself.
+- [Approvals](server/approvals.md): another person looks before it runs in production.
 - [Audit](server/audit.md): who changed what, when and from where.
 - [With Docker](server/docker.md): the server in a container.
 

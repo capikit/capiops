@@ -14,6 +14,8 @@ It says at once when the next time is. In the browser, it is the page **Schedule
 
 The task is checked when you make the schedule: one that does not exist, or that needs a variable that you did not give, is refused.
 
+On a protected host, it does not run before somebody [approves it](approvals.md).
+
 | I want to | Command |
 |---|---|
 | See them, with the next time and how the last one ended | `cops schedule list` |

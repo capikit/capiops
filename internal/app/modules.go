@@ -277,7 +277,7 @@ func (a *App) recordModule(ctx context.Context, before, after, name, detail stri
 	if before != "" && before != after {
 		c.Action, c.Before = "module update", before
 	}
-	return a.changed(ctx, c)
+	return a.moduleChanged(ctx, c)
 }
 
 // choose says which version somebody wants, and whether it has to be written, or
@@ -530,7 +530,7 @@ func (a *App) DisableModule(ctx context.Context, name string, disabled bool) err
 	if disabled {
 		action = "module disable"
 	}
-	return a.changed(ctx, store.Change{Action: action, Target: name})
+	return a.moduleChanged(ctx, store.Change{Action: action, Target: name})
 }
 
 // DeleteModule takes it out of modules/, for good.
@@ -548,5 +548,27 @@ func (a *App) DeleteModule(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	return a.changed(ctx, store.Change{Action: "module delete", Target: name, Before: was.Version})
+	return a.moduleChanged(ctx, store.Change{Action: "module delete", Target: name, Before: was.Version})
+}
+
+// moduleChanged ends the requests that wait for approval and use this module,
+// also when what it does is the same, and writes the change in the audit. What
+// somebody changes by hand is seen when the request is approved.
+func (a *App) moduleChanged(ctx context.Context, c store.Change) error {
+	err := a.changed(ctx, c)
+	all, e := a.Approvals(ctx, store.Waiting, 0)
+	if e != nil {
+		return errors.Join(err, e)
+	}
+	for _, x := range all {
+		uses := func(f project.Used) bool { return strings.HasPrefix(f.File, "modules/"+c.Target+"/") }
+		if !slices.ContainsFunc(x.Files, uses) {
+			continue
+		}
+		e := a.outdate(ctx, Caller{Name: askerOf(ctx).Name}, &x, "changed after the request: the module "+project.OwnPrefix+c.Target)
+		if !errors.Is(e, ErrOutdated) && !errors.Is(e, store.ErrDecided) || errors.Is(e, ErrUnrecorded) {
+			err = errors.Join(err, e)
+		}
+	}
+	return err
 }

@@ -14,6 +14,8 @@ Dice al momento cuándo es la próxima vez. En el navegador, es la página **Sch
 
 La tarea se comprueba cuando creas la programación: si no existe, o si necesita una variable que no diste, se rechaza.
 
+En un servidor protegido, no se ejecuta antes de que alguien la [apruebe](approvals.md).
+
 | Quiero | Comando |
 |---|---|
 | Verlas, con la próxima vez y cómo terminó la última | `cops schedule list` |

@@ -37,6 +37,9 @@ type Home struct {
 	Version string
 	// Log gets each change too. Nobody, until a server says where.
 	Log *slog.Logger
+	// Central is the one of a server, where there are other people to approve
+	// something.
+	Central bool
 
 	ctx  context.Context // of the runs: they outlive the request that started them
 	stop context.CancelFunc

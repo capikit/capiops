@@ -190,6 +190,19 @@ func move(ctx context.Context, db string, from, to *vault.Vault) error {
 	return errors.Join(from.Of(s).MoveTo(ctx, to), s.Close())
 }
 
+// void ends what waited for approval when the backup was made: it was asked in
+// another moment, and maybe to other people.
+func void(ctx context.Context, db string) error {
+	if _, err := os.Stat(db); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	s, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	return errors.Join(s.VoidApprovals(ctx, "it came in a backup"), s.Close())
+}
+
 // Restored says what came from a backup.
 type Restored struct {
 	Projects []string `json:"projects"`
@@ -248,6 +261,11 @@ func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) 
 		return out, fmt.Errorf("%w: %s. A backup never replaces one: rename its directory first, or say which project to bring", ErrProjectTaken, strings.Join(taken, ", "))
 	}
 
+	for _, name := range all {
+		if err := void(ctx, filepath.Join(theirHome.at(name), files.Private, files.Database)); err != nil {
+			return out, err
+		}
+	}
 	theirs, err := vault.OpenWith(ctx, from, password)
 	switch {
 	case errors.Is(err, vault.ErrNoVault): // so the projects have no secrets

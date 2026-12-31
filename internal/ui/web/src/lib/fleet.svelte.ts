@@ -2,7 +2,7 @@ import { get, message } from './api';
 import { reach } from './format';
 import { here, project } from './here';
 import { checks, commands, isAdmin, isOperator, places, session } from './session.svelte';
-import type { Host, HostSummary, Me, Problem, Run, Task } from './types';
+import type { Approval, Host, HostSummary, Me, Problem, Run, Task } from './types';
 
 /** What the project has and what has run, kept up to date for every page. */
 export const fleet = $state({
@@ -11,6 +11,8 @@ export const fleet = $state({
 	hosts: undefined as Host[] | undefined,
 	tasks: undefined as Task[] | undefined,
 	runs: undefined as Run[] | undefined,
+	/** What waits for approval. */
+	waiting: [] as Approval[],
 	problems: [] as Problem[],
 	error: ''
 });
@@ -27,6 +29,7 @@ export function enter(name: string) {
 		hosts: undefined,
 		tasks: undefined,
 		runs: undefined,
+		waiting: [],
 		problems: [],
 		error: ''
 	});
@@ -40,6 +43,7 @@ export async function readProject() {
 		session.me = await get<Me>('/auth/me'); // first: the files can have a mistake
 		fleet.error = '';
 		if (!name || late()) return;
+		readWaiting(late); // it had to know first whether this is a server
 		const [hosts, tasks] = await Promise.all([
 			get<Host[]>(here('/hosts')),
 			get<Task[]>(here('/tasks'))
@@ -59,6 +63,7 @@ export async function readRuns() {
 	const name = project();
 	if (!name) return;
 	const late = () => project() !== name;
+	readWaiting(late);
 	try {
 		const before = fleet.runs;
 		const news = await get<Run[]>(here(`/runs?limit=${before ? 20 : KEEP}`));
@@ -76,6 +81,13 @@ export async function readRuns() {
 	} catch (e) {
 		if (!late()) fleet.error = message(e);
 	}
+}
+
+async function readWaiting(late: () => boolean) {
+	if (!session.me?.central) return;
+	const all = await get<Approval[]>(here('/approvals?state=waiting&limit=100')).catch(() => null);
+	const ids = (list: Approval[]) => list.map((a) => a.id).join();
+	if (all && !late() && ids(all) !== ids(fleet.waiting)) fleet.waiting = all;
 }
 
 /** Missed is a time of a schedule when nothing ran: neither good nor bad. */

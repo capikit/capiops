@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, get, message } from '#lib/api.js';
 	import { fleet } from '#lib/fleet.svelte.js';
+	import { reach } from '#lib/format.js';
 	import { here } from '#lib/here.js';
 	import { session } from '#lib/session.svelte.js';
 	import { days, kinds, nameFor, read, usual, waits, write, zoneOf } from '#lib/times.js';
@@ -34,11 +35,15 @@
 	let times = $state(usual());
 	let hosts = $state<string[]>([]);
 	let vars = $state<Record<string, string>>({});
+	let reason = $state('');
 	let error = $state('');
 	let busy = $state(false);
 
 	const tasks = $derived((fleet.tasks ?? []).filter((t) => t.name && !t.error));
 	const chosen = $derived(tasks.find((t) => t.name === task));
+	const guarded = $derived(
+		reach(fleet.hosts ?? [], hosts.length ? hosts : (chosen?.hosts ?? [])).some((h) => h.protected)
+	);
 	// The ones that it needs come first.
 	const asked = $derived(
 		Object.entries(chosen?.vars ?? {}).sort(
@@ -57,7 +62,7 @@
 		times = old ? read(old.when) : usual();
 		hosts = [...(old?.hosts ?? [])];
 		vars = { ...old?.vars };
-		error = '';
+		reason = error = '';
 		if (old) return;
 		name = nameFor(first, []);
 		get<Schedule[]>(here('/schedules')).then(
@@ -90,7 +95,8 @@
 				Object.entries(vars).filter(([k, v]) => v !== '' && (!chosen || k in (chosen.vars ?? {})))
 			),
 			when: write(times),
-			paused: old?.paused ?? false
+			paused: old?.paused ?? false,
+			reason: guarded ? reason : ''
 		};
 		busy = true;
 		error = '';
@@ -260,6 +266,15 @@
 				</div>
 			{/each}
 		</fieldset>
+	{/if}
+	{#if guarded}
+		<div class="space-y-2">
+			<p class="text-sm">
+				It reaches a protected host, so it does not run before another person approves it.
+			</p>
+			<Label for="schedule-reason">Why, for who approves it</Label>
+			<Input id="schedule-reason" bind:value={reason} maxlength={500} autocomplete="off" />
+		</div>
 	{/if}
 	{#snippet footer()}
 		<Button type="submit" disabled={busy}>{old ? 'Save' : 'Create'}</Button>

@@ -33,9 +33,21 @@ type RunRequest struct {
 	SudoPassword string            `json:"sudo_password,omitempty"`
 	Forks        int               `json:"forks,omitempty"`
 	SSHConfig    string            `json:"ssh_config,omitempty"`
-	Agent        bool              `json:"agent,omitempty"` // an AI agent asks, for the history to say so
-	By           Caller            `json:"-"`               // the API says it, and never the request
+	Agent        bool              `json:"agent,omitempty"`  // an AI agent asks, for the history to say so
+	Reason       string            `json:"reason,omitempty"` // for who approves it, on a protected host
+	By           Caller            `json:"-"`                // the API says it, and never the request
 	schedule     string            // that started it
+	when         string            // of the schedule
+	blind        bool              // runs no program of the project, as for an agent
+}
+
+// Planned is a run that is ready.
+type Planned struct {
+	*core.Job
+	// Waits are the protected hosts that it reaches. With one, another person
+	// has to approve it, if it is not a --check.
+	Waits []string
+	marks []project.Used // what an approval is about
 }
 
 // Event is what happened, with its place in the run.
@@ -102,7 +114,7 @@ func (a *App) lastFailed(ctx context.Context, p *project.Project, r RunRequest) 
 }
 
 // Plan checks a request without connecting to anything.
-func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
+func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 	p, err := a.Project()
 	if err != nil {
 		return nil, Invalid(err)
@@ -138,6 +150,12 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
 		return nil, err
 	}
 	p.Confined = !r.By.Role.Includes(Admin)
+	waits, err := a.waitsFor(ctx, p, t, r)
+	if err != nil {
+		return nil, err
+	}
+	// An agent that writes a task could run anything by saying that it only looks.
+	p.Blind = len(waits) > 0 && !p.Confined && (r.Agent || r.blind || askerOf(ctx).Agent)
 	with, err := a.sshOptions()
 	if err != nil {
 		return nil, err
@@ -159,15 +177,46 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*core.Job, error) {
 	if err != nil {
 		return nil, Invalid(err)
 	}
-	return job, nil
+	out := &Planned{Job: job, Waits: waits}
+	out.marks = a.marks(r, with.SSHConfig, out)
+	return out, nil
 }
 
-// Start begins a run and returns its number. It goes on after this returns.
+// waitsFor are the protected hosts that a request reaches.
+func (a *App) waitsFor(ctx context.Context, p *project.Project, t *project.Task, r RunRequest) ([]string, error) {
+	g, err := a.guardOf(ctx, p)
+	if err != nil || !g.all && len(g.hosts) == 0 {
+		return nil, err
+	}
+	targets := r.Hosts
+	if len(targets) == 0 {
+		targets = t.Hosts
+	}
+	if len(targets) == 0 {
+		return nil, nil // Prepare says what is missing
+	}
+	hosts, err := p.Select(targets)
+	if err != nil {
+		return nil, Invalid(err)
+	}
+	return g.of(hosts), nil
+}
+
+// Start begins a run and returns its number. It goes on after this returns. On
+// a protected host, it is a WaitsError instead.
 func (a *App) Start(ctx context.Context, r RunRequest) (int64, error) {
 	job, err := a.Plan(ctx, r)
 	if err != nil {
 		return 0, err
 	}
+	if len(job.Waits) > 0 && !r.Check {
+		return 0, a.ask(ctx, r, job)
+	}
+	return a.begin(ctx, job, store.Run{By: r.By.Name, Agent: r.Agent}, r)
+}
+
+// begin runs what was planned. When who has to approve it did, x says so.
+func (a *App) begin(ctx context.Context, job *Planned, x store.Run, r RunRequest) (int64, error) {
 	sealed, err := a.canSeal(ctx)
 	if err != nil {
 		return 0, err
@@ -177,14 +226,20 @@ func (a *App) Start(ctx context.Context, r RunRequest) (int64, error) {
 		return 0, Invalid(err)
 	}
 	made := job.Files()
-	id, err := a.Store.StartRun(ctx, store.Run{By: r.By.Name, Agent: r.Agent, Schedule: r.schedule, Task: job.Task, Check: job.Check, Hosts: job.Hosts, Steps: job.Steps, Files: made}, conf.GetInt(config.KeepRuns))
+	x.Schedule, x.Task, x.Check, x.Hosts, x.Steps, x.Files = r.schedule, job.Task, job.Check, job.Hosts, job.Steps, made
+	var id int64
+	if keep := conf.GetInt(config.KeepRuns); x.Approval != 0 && x.Schedule == "" {
+		id, err = a.Store.StartApproved(ctx, x.Approval, x, keep)
+	} else {
+		id, err = a.Store.StartRun(ctx, x, keep)
+	}
 	if err != nil {
 		return 0, err
 	}
 	a.home.going.Add(1)
 	a.runs.Go(func() {
 		defer a.home.going.Add(-1)
-		a.run(id, job, len(made), sealed)
+		a.run(id, job.Job, len(made), sealed)
 	})
 	return id, nil
 }

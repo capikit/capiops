@@ -68,7 +68,7 @@ func tree(o *options) *cobra.Command {
 	add(groupAct, runCmd(o), execCmd(o), sshCmd(o))
 	add(groupThings, projectCmd(o), hostCmd(o), taskCmd(o), templateCmd(o), moduleCmd(o), executionCmd(o), auditCmd(o), vaultCmd(o), configCmd(o))
 	add(groupProject, initCmd(o), statusCmd(o), lintCmd(o), versionCmd(o), updateCmd(o), uiCmd(o), backupCmd(o), restoreCmd(o))
-	add(groupServer, loginCmd(), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), serverCmd())
+	add(groupServer, loginCmd(), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), approvalCmd(o), serverCmd())
 	add(groupTools, completionCmd(), lspCmd(), mcpCmd(o))
 	c.SetHelpCommandGroupID(groupTools)
 	c.SetHelpCommand(helpCmd())

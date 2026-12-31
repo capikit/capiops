@@ -14,6 +14,8 @@ Ele diz na hora quando será a próxima vez. No navegador, é a página **Schedu
 
 A tarefa é conferida quando você cria o agendamento: uma que não existe, ou que precisa de uma variável que você não deu, é recusada.
 
+Em um servidor protegido, ele não roda antes de alguém [aprovar](approvals.md).
+
 | Eu quero | Comando |
 |---|---|
 | Ver todos, com a próxima vez e como terminou a última | `cops schedule list` |

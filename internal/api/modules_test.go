@@ -11,6 +11,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/official/officialtest"
+	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -136,4 +137,64 @@ func TestAgentAndModules(t *testing.T) {
 	if out, ok := ask("enable_module", map[string]any{"name": "file", "enabled": false}); ok {
 		t.Error("a built-in one:", out)
 	}
+}
+
+// A request to run on a protected host is about the module as it was.
+func TestApprovalAndModules(t *testing.T) {
+	hub := officialtest.New(t)
+	hub.Add("wall", "1.0.0", "", "one")
+	hub.Add("other", "1.0.0", "", "one")
+	hub.Publish(1)
+	g := newGuarded(t)
+	must := func(method, path string, in any) {
+		t.Helper()
+		if err := g.do(g.maria, method, path, in, nil); err != nil {
+			t.Fatal(method, path, err)
+		}
+	}
+	must(http.MethodPost, "/modules", ModuleNames{[]string{"wall"}})
+	g.write("tasks/wall.yaml", "- {name: wall, hosts: production, steps: [{name: x, module.wall: {}}]}")
+	run := app.RunRequest{Task: "wall"}
+
+	id := g.ask(g.joao, run)
+	must(http.MethodPost, "/modules", ModuleNames{[]string{"other"}})
+	if x := g.approval(id); x.State != store.Waiting {
+		t.Error("another module ended it:", x.State)
+	}
+	ended := func(what string) {
+		t.Helper()
+		if x := g.approval(id); x.State != store.Outdated {
+			t.Errorf("after %s it is %s", what, x.State)
+		}
+		if _, err := g.approve(g.maria, id); err == nil {
+			t.Errorf("after %s it was approved", what)
+		}
+	}
+	hub.Add("wall", "1.1.0", "", "two")
+	hub.Publish(2)
+	must(http.MethodPost, "/modules/update", ModuleNames{[]string{"wall"}})
+	ended("an update")
+
+	id = g.ask(g.joao, run)
+	must(http.MethodPut, "/modules/wall", map[string]bool{"disabled": true})
+	ended("it was disabled")
+	must(http.MethodPut, "/modules/wall", map[string]bool{"disabled": false})
+	ended("it was enabled again")
+
+	// Somebody wrote in modules.yaml by hand, and the files are the same.
+	id = g.ask(g.joao, run)
+	at := filepath.Join(g.a.Dir, project.ModulesFile)
+	was, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.write(project.ModulesFile, "modules: {wall: {disabled: true}}")
+	g.refused(id, "disabled")
+	g.write(project.ModulesFile, string(was))
+
+	// Installed again, after somebody took it out.
+	id = g.ask(g.joao, run)
+	must(http.MethodDelete, "/modules/wall", nil)
+	must(http.MethodPost, "/modules", ModuleNames{[]string{"wall"}})
+	ended("it was installed again")
 }

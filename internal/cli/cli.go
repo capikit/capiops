@@ -41,6 +41,9 @@ func Main() int {
 	if err == nil {
 		return 0
 	}
+	if errors.Is(err, errWaits) { // it was said already
+		return codeWaits
+	}
 	if !errors.Is(err, errFailed) {
 		fmt.Fprintln(os.Stderr, paint(os.Stderr, bad.Bold(true), "error:"), err)
 	}
@@ -60,6 +63,8 @@ type options struct {
 	output  output // -o
 	forks   int
 	sshConf string
+	reason  string // for who approves it
+	wait    bool   // for that person
 
 	quiet        bool   // completing with Tab: nobody can answer
 	said         bool   // where the change goes
@@ -403,6 +408,8 @@ func (o *options) runFlags(c *cobra.Command) {
 	c.Flags().IntVar(&o.forks, "forks", 0, "how `many` hosts at the same time (default: the forks setting)")
 	c.Flags().StringVar(&o.sshConf, "ssh-config", "", "another `file` instead of ~/.ssh/config")
 	_ = c.MarkFlagFilename("ssh-config")
+	c.Flags().StringVar(&o.reason, "reason", "", "why, for who approves it, as a `text`: only on protected hosts (see cops approval)")
+	c.Flags().BoolVar(&o.wait, "wait", false, "if it has to be approved, stay until somebody answers. Without it, the exit code is 3")
 }
 
 func runCmd(o *options) *cobra.Command {
@@ -518,10 +525,12 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 			return nil, err
 		}
 	}
-	r.SudoPassword, r.Trace = o.sudoPassword, o.verbose > 1
+	r.SudoPassword, r.Trace, r.Reason = o.sudoPassword, o.verbose > 1, o.reason
 	var started api.Started
 	if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/runs", r, &started) }); err != nil {
-		return nil, err
+		if started.ID, err = o.waits(ctx, c, err); err != nil {
+			return nil, err
+		}
 	}
 	run, err := follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
 	if run != nil && r.Command == "" && o.pretty() && fancy(os.Stdout) {

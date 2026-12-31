@@ -56,6 +56,8 @@ cops config edit agents operator
 
 It counts at once, also for the agents that are already in. The limit is of `/api/v1/mcp`: who signed in with `cops login` has a key of a person, and an agent that uses that terminal does what the person can.
 
+To let it run what it wants, but look yourself before it touches production, use [approvals](../server/approvals.md).
+
 ## What it can do
 
 | It can | With |
@@ -67,6 +69,7 @@ It counts at once, also for the agents that are already in. The limit is of `/ap
 | See what a task would change | `preview_task` |
 | Run a task or a command | `run_task`, `run_command`, `stop_execution` |
 | See why something failed | `list_executions`, `get_execution` |
+| See what waits for a person, without approving it | `list_approvals`, `get_approval` |
 | Run a task by itself, in a server | `list_schedules`, `save_schedule`, `delete_schedule` |
 | See the servers, and add one | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Use the vault, without seeing the values | `list_secrets`, `set_secret`, `delete_secret` |

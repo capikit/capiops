@@ -3,7 +3,7 @@
 Las opciones están en dos archivos llamados `config.yaml`, y capiops sabe a cuál va cada una:
 
 - **En `~/.config/capiops`, para todos los proyectos:** dónde se abre el [panel web](../interfaces/web.md), el registro, y cuánto tiempo queda abierta la caja fuerte.
-- **En la carpeta de un proyecto, solo para él:** cuántos servidores a la vez, cuánto historial se guarda, los ajustes de SSH, lo que [se queda en los servidores](../internals.md#el-ayudante-que-se-queda), y más lugares con tareas.
+- **En la carpeta de un proyecto, solo para él:** cuántos servidores a la vez, cuánto historial se guarda, qué servidores esperan una [aprobación](../server/approvals.md), los ajustes de SSH, lo que [se queda en los servidores](../internals.md#el-ayudante-que-se-queda), y más lugares con tareas.
 
 Todas las opciones están en ellos, explicadas y comentadas: mientras estén así, se usan los valores por defecto. El primero se crea cuando cambias algo.
 

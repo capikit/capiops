@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -446,7 +447,14 @@ func (p *Project) publicKeys(sc scope, list List) (out []string, err error) {
 				return nil, err
 			}
 			from = text
-			b, err := p.readFile(sc.dir, text)
+			path, err := p.find(sc.dir, text)
+			if err != nil {
+				return nil, err
+			}
+			b, err := os.ReadFile(path)
+			if err == nil {
+				err = p.send(path, markOf(b))
+			}
 			if err != nil {
 				return nil, err
 			}

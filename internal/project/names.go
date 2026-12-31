@@ -1,6 +1,7 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -37,6 +38,13 @@ func OwnModule(name string) (dir string, ok bool) { return strings.CutPrefix(nam
 type moduleError string
 
 func (e moduleError) Error() string { return string(e) }
+
+// NoModule says if an error is that a step cannot use its module: it is
+// disabled, or it is not here.
+func NoModule(err error) bool {
+	var name moduleError
+	return errors.As(err, &name)
+}
 
 // UnknownModule says how to write the module that a name could be about. own are
 // the directories in modules/.

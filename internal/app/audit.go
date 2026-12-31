@@ -65,7 +65,7 @@ func (a *App) changed(ctx context.Context, c store.Change) error {
 }
 
 func signed(ctx context.Context, c store.Change) store.Change {
-	who, _ := ctx.Value(askerKey{}).(Asker)
+	who := askerOf(ctx)
 	c.By, c.Agent, c.Address = who.Name, who.Agent, who.Address
 	for _, s := range []*string{&c.Target, &c.Before, &c.After, &c.Detail} {
 		*s = oneLine(*s)
@@ -190,16 +190,22 @@ func (a *App) DeleteSecret(ctx context.Context, name string) error {
 
 // WriteFile writes a text of the project, when mark is still its version.
 func (a *App) WriteFile(ctx context.Context, name, text, mark string) (newMark, warning string, err error) {
-	newMark, warning, err = project.WriteText(a.Dir, name, text, mark)
-	if errors.Is(err, project.ErrConflict) {
-		return newMark, warning, err
+	if err := a.agentGuard(ctx, name, text); err != nil {
+		return "", "", err
 	}
-	if err != nil {
-		return "", "", Invalid(err)
-	}
-	if newMark != mark {
-		err = a.changed(ctx, store.Change{Action: "file edit", Target: name, Before: mark, After: newMark})
-	}
+	err = a.guarding(ctx, func() (err error) {
+		newMark, warning, err = project.WriteText(a.Dir, name, text, mark)
+		if errors.Is(err, project.ErrConflict) {
+			return err
+		}
+		if err != nil {
+			return Invalid(err)
+		}
+		if newMark != mark {
+			err = a.changed(ctx, store.Change{Action: "file edit", Target: name, Before: mark, After: newMark})
+		}
+		return err
+	})
 	return newMark, warning, err
 }
 

@@ -285,8 +285,7 @@ func (p *Project) look(name string) (*Module, error) {
 	if err := m.valid(name); err != nil {
 		return nil, err
 	}
-	p.used.add(m.file("module.yaml"), text)
-	return m, nil
+	return m, p.used.add(m.file("module.yaml"), text)
 }
 
 func (m *Module) valid(name string) error {

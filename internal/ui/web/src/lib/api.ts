@@ -5,13 +5,18 @@ import type { Began, Event, Run } from './types';
 export class ApiError extends Error {
 	constructor(
 		message: string,
-		readonly code: string
+		readonly code: string,
+		/** The request that was made, when nothing ran because it waits. */
+		readonly approval?: number
 	) {
 		super(message);
 	}
 }
 
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The number of the request, when nothing ran because it waits for somebody. */
+export const waitsAs = (e: unknown) => (e instanceof ApiError ? e.approval : undefined);
 
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal) {
 	let res: Response;
@@ -39,7 +44,11 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 	if (res.ok) return res;
 	if (res.status === 401) signedOut();
 	const { error } = await res.json().catch(() => ({}));
-	throw new ApiError(error?.message ?? `The API answered ${res.status}`, error?.code ?? '');
+	throw new ApiError(
+		error?.message ?? `The API answered ${res.status}`,
+		error?.code ?? '',
+		error?.approval
+	);
 }
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {

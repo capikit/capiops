@@ -121,6 +121,7 @@ As de um projeto, em `/api/v1/projects/{project}`:
 | `GET /runs`, `/runs/{id}` | As execuções |
 | `GET /runs/{id}/events` | Os passos, ao vivo (server-sent events) |
 | `POST /runs/{id}/cancel` | Para a execução |
+| `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | O que espera [outra pessoa](server/approvals.md). Ao rodar, `POST /runs` responde 409 com o código `waits_for_approval` e o número, em `approval` |
 | `GET /secrets`, `PUT` e `DELETE /secrets/{name}` | Os segredos, sem os valores |
 | `GET /settings`, `PUT /settings/{name}` | As configurações do projeto |
 
@@ -143,6 +144,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `pkg/sdk` | O que um módulo em Go importa, também em outro repositório. Só fica em `pkg` o que os outros podem importar |
 | `internal/app` | O lugar com todos os projetos, um projeto aberto e as execuções dele |
 | `internal/app/schedules.go`, `internal/when` | O que um servidor do capiops roda sozinho, e as frases que dizem a hora. `internal/store/schedules.go` guarda tudo no banco de dados do projeto |
+| `internal/app/approvals.go` | O que espera outra pessoa. Tudo o que roda passa por `begin` em `runs.go`, que olha ali. `internal/store/approvals.go` guarda os pedidos no banco de dados do projeto |
 | `internal/app/audit.go` | A auditoria. O que muda algo passa por `changing` ou `changed`, e um teste experimenta todas as rotas. `internal/store/audit.go` guarda tudo no banco de dados de todos os projetos |
 | `internal/config` | O `config.yaml` e quem avisa quando ele muda |
 | `internal/files` | A trava e a escrita dos arquivos |
