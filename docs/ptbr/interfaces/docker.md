@@ -36,6 +36,7 @@ cops ui
 | `--network host` | Ele alcança os mesmos servidores que o seu computador |
 | `tty` | Ele pode fazer perguntas no terminal, e também funciona em um pipe, como em `cops host list \| grep web` |
 | `-e TERM -e COLORTERM` | Ele sabe quais cores o seu terminal tem |
+| `--entrypoint cops` | Ele roda só o comando que você digitou. Sozinha, a imagem inicia um servidor |
 
 ## O que é diferente
 

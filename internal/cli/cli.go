@@ -196,6 +196,12 @@ func (o *options) choose(h *app.Home) (string, error) {
 	if name, err := h.Around(here); err != nil || name != "" {
 		return name, err
 	}
+	for _, name := range all {
+		var gone *app.GoneError
+		if _, err := h.Where(name); errors.As(err, &gone) && same(gone.Dir, here) {
+			return "", fmt.Errorf("the files of the project %q are not here anymore. To make it again, run `cops init --name %s` in this directory", name, name)
+		}
+	}
 	if dir, err := project.Find(here); err == nil {
 		// Another project would be a surprise: it can have other servers.
 		return "", notInList(dir)

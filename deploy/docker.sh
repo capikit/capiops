@@ -13,7 +13,8 @@ cops() {
 	if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
 	if [ -d "$HOME/.ssh" ]; then ssh=(--mount "type=bind,src=$HOME/.ssh,dst=/data/.ssh,readonly"); fi
 	# TERM and COLORTERM say which colors this terminal has.
-	docker run --rm "${tty[@]}" -e TERM -e COLORTERM --network host \
+	# Without the entrypoint said here, cops alone would start a server.
+	docker run --rm --entrypoint cops "${tty[@]}" -e TERM -e COLORTERM --network host \
 		-v capiops-cli:/data "${ssh[@]}" \
 		-v "$PWD:$PWD" -w "$PWD" \
 		ghcr.io/capikit/capiops:latest "$@"
