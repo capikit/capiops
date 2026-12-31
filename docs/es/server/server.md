@@ -76,16 +76,24 @@ cops init shop
 cops use shop
 ```
 
-**3. Deja que el servidor de capiops entre en los demás.** Se conecta con una clave SSH propia, y no con la tuya. En cada servidor del que vaya a cuidar, pega la línea que empieza por `ssh-ed25519`, la que mostró la instalación, al final del archivo `~/.ssh/authorized_keys` del usuario que capiops va a usar allí. `cops status` vuelve a mostrar esa línea.
+**3. Crea la clave que entra en las máquinas de las que va a cuidar.** La clave se queda en la caja fuerte del servidor de capiops, y una sola sirve para todas. El último comando pone su parte pública en la máquina, de la forma que ya usas para entrar allí:
 
-Si el servidor acepta contraseña, puedes saltarte este paso y añadir `--ask-password` al siguiente comando.
+```bash
+cops vault set production --kind ssh_key --user root --generate
+cops vault show production -o jsonpath='$.fields.public_key' > production.pub
+ssh-copy-id -f -i production.pub root@192.0.2.20
+```
+
+La página [Caja fuerte](../projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh) lo explica, y también cómo escribir la clave una sola vez para todas. Si la máquina solo acepta contraseña, sáltate este paso y, en el siguiente, usa `--user root --ask-password` en lugar de `--access production`.
 
 **4. Añade el servidor y mira si responde:**
 
 ```bash
-cops host create web1 192.0.2.20 --user root
+cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
+
+La instalación también mostró una clave del propio servidor de capiops. Una máquina sin `access` usa esa clave, que es la misma para todos los proyectos y no va en la copia de seguridad. Si usas la caja fuerte, puedes ignorarla.
 
 A partir de aquí trabajas igual que si no hubiera un servidor en medio. Los proyectos se quedan allí, y no se crea ninguna carpeta en tu ordenador. Antes de cambiar algo, cada comando dice dónde va a hacerlo:
 
@@ -172,7 +180,7 @@ No hay ningún ajuste para esto. Si falta algo, la página dice que la direcció
 
 `cops backup` se ejecuta en tu ordenador y guarda el archivo ahí. `cops restore` envía el archivo al servidor. La [copia de seguridad](../projects/backup.md) lo tiene todo, también los usuarios.
 
-- **Para cambiar de servidor**, instala capiops en el nuevo, registra al administrador y restaura la copia. Los usuarios vienen con sus contraseñas. Si el propietario del servidor anterior tenía otro nombre, viene como admin de todos los proyectos. La clave SSH no va en la copia, así que pon la clave del servidor nuevo en cada máquina de la que cuida.
+- **Para cambiar de servidor**, instala capiops en el nuevo, registra al administrador y restaura la copia. Los usuarios vienen con sus contraseñas. Si el propietario del servidor anterior tenía otro nombre, viene como admin de todos los proyectos. Las credenciales de la caja fuerte también vienen, así que las máquinas con `access` funcionan al momento. La clave del propio servidor no va en la copia: en las máquinas que la usan, pon la del servidor nuevo.
 - **Para llevar los proyectos que tienes en tu ordenador**, haz una copia de ellos con `cops backup shop.age --context local` y envíala con `cops restore shop.age`.
 
 ### Quítalo
@@ -228,7 +236,7 @@ Si el ordenador no conoce el certificado del servidor, inicia sesión en él una
 | Bueno para | Una persona, desde un solo ordenador | Más personas, más ordenadores o tareas que se ejecutan solas |
 | Para empezar | `cops init shop` | `sudo cops server install` en el servidor y `cops login` en tu ordenador |
 | Dónde están los proyectos, las contraseñas y el historial | En tu ordenador | En el servidor. Nada llega a tu ordenador |
-| Quién se conecta a las máquinas | Tu ordenador, con tu clave SSH | El servidor de capiops, con una clave propia |
+| Quién se conecta a las máquinas | Tu ordenador, con una credencial de la caja fuerte o tu clave SSH | El servidor de capiops, con una credencial de la caja fuerte o una clave propia |
 | Usuarios y permisos | No hay: solo estás tú | [Sí](users.md) |
 
 En el servidor, capiops es un servicio de systemd que arranca junto con la máquina. Se ejecuta con un usuario propio, `capiops`, que no puede cambiar el sistema, y lo guarda todo en `/var/lib/capiops`.

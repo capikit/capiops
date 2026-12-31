@@ -76,16 +76,24 @@ cops init shop
 cops use shop
 ```
 
-**3. Deixe o servidor do capiops entrar nos outros.** Ele se conecta com uma chave SSH própria, e não com a sua. Em cada servidor de que ele vai cuidar, cole a linha que começa com `ssh-ed25519`, que a instalação mostrou, no fim do arquivo `~/.ssh/authorized_keys` do usuário que o capiops vai usar ali. O `cops status` mostra essa linha de novo.
+**3. Crie a chave que entra nas máquinas de que ele vai cuidar.** A chave fica no cofre do servidor do capiops, e uma só serve para todas. O último comando coloca a parte pública dela na máquina, do jeito que você já usa para entrar lá:
 
-Se o servidor aceita senha, você pode pular este passo e acrescentar `--ask-password` ao próximo comando.
+```bash
+cops vault set production --kind ssh_key --user root --generate
+cops vault show production -o jsonpath='$.fields.public_key' > production.pub
+ssh-copy-id -f -i production.pub root@192.0.2.20
+```
+
+A página [Cofre](../projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh) explica isso, e como escrever a chave uma vez só para todas. Se a máquina só aceita senha, pule este passo e, no próximo, use `--user root --ask-password` no lugar de `--access production`.
 
 **4. Adicione o servidor e veja se ele responde:**
 
 ```bash
-cops host create web1 192.0.2.20 --user root
+cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
+
+A instalação também mostrou uma chave do próprio servidor do capiops. Uma máquina sem `access` usa essa chave, que é a mesma para todos os projetos e não vai no backup. Se você usa o cofre, pode ignorar.
 
 Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os projetos ficam lá, e nenhuma pasta é criada no seu computador. Antes de mudar alguma coisa, cada comando diz onde vai mexer:
 
@@ -172,7 +180,7 @@ Não há nenhuma configuração para isso. Se faltar algo, a página diz que o e
 
 O `cops backup` roda no seu computador e salva o arquivo nele. O `cops restore` envia o arquivo para o servidor. O [backup](../projects/backup.md) tem tudo, inclusive os usuários.
 
-- **Para mudar de servidor**, instale o capiops no novo, cadastre o administrador e restaure o backup. Os usuários vêm com as senhas deles. Se o dono do servidor antigo tinha outro nome, ele vem como admin de todos os projetos. A chave SSH não vai no backup, então coloque a chave do servidor novo em cada máquina de que ele cuida.
+- **Para mudar de servidor**, instale o capiops no novo, cadastre o administrador e restaure o backup. Os usuários vêm com as senhas deles. Se o dono do servidor antigo tinha outro nome, ele vem como admin de todos os projetos. As credenciais do cofre também vêm, então as máquinas com `access` funcionam na hora. A chave do próprio servidor não vai no backup: nas máquinas que usam essa chave, coloque a do servidor novo.
 - **Para levar os projetos que estão no seu computador**, faça um backup deles com `cops backup shop.age --context local` e envie com `cops restore shop.age`.
 
 ### Remover
@@ -228,7 +236,7 @@ Se o computador não conhece o certificado do servidor, faça login nele uma vez
 | Bom para | Uma pessoa, em um computador só | Mais pessoas, mais computadores ou tarefas que rodam sozinhas |
 | Para começar | `cops init shop` | `sudo cops server install` no servidor e `cops login` no seu computador |
 | Onde ficam os projetos, as senhas e o histórico | No seu computador | No servidor. Nada vem para o seu computador |
-| Quem se conecta às máquinas | O seu computador, com a sua chave SSH | O servidor do capiops, com uma chave própria |
+| Quem se conecta às máquinas | O seu computador, com uma credencial do cofre ou a sua chave SSH | O servidor do capiops, com uma credencial do cofre ou uma chave própria |
 | Usuários e permissões | Não há: só existe você | [Sim](users.md) |
 
 No servidor, o capiops é um serviço do systemd que inicia junto com a máquina. Ele roda com um usuário próprio, `capiops`, que não pode mudar o sistema, e guarda tudo em `/var/lib/capiops`.

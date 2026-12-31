@@ -30,7 +30,8 @@ In the web interface, all of this is in **Users**. The commands of this page are
 | Run the tasks that exist, on the hosts of `--on`: all, or [only some](#only-some-tasks) | | yes | yes |
 | Stop an execution | | only their own | yes |
 | Run any command with `exec`, change files and settings | | | yes |
-| Save passwords in the vault, and add hosts | | | yes |
+| Save, replace and delete what is in the vault | [if you say so](#look-after-the-vault) | [if you say so](#look-after-the-vault) | yes |
+| Add hosts | | | yes |
 
 A viewer sees the output of everything that ran, on all the hosts of the project. Remember this if a task shows something private.
 
@@ -73,11 +74,32 @@ The person still sees the other tasks, but cannot run them in any way: in the te
 
 If you want somebody to look before a task runs on some hosts, use [approvals](approvals.md).
 
+## Look after the vault
+
+Somebody can look after the SSH keys, passwords and tokens of a project without being an admin. Give the mark `vault` to a viewer or an operator. The second command takes it back:
+
+```bash
+cops user edit maria --project shop --vault
+cops user edit maria --project shop --vault=false
+```
+
+It also works in `cops user create`. An admin does not need it, because they already look after the vault.
+
+| With the mark, they can | They cannot |
+|---|---|
+| Create a secret of any [kind](../projects/vault.md#what-you-can-save), also with `--generate` | See a value, not even of what they saved |
+| Replace, describe and delete one, and choose when it expires | Add a host, change `hosts.yaml` or try a credential on a server: only an admin does |
+| See where each one is used, and the public keys | [Open to the tasks](../projects/vault.md#the-private-key-and-the-tasks) a private key that is already in the vault. They can only do it with a key that they are saving now, from a file of theirs |
+
+**Whoever replaces or deletes the key of the hosts can leave capiops out of all of them.** Give the mark to somebody who knows that. The [audit](audit.md) says who changed what.
+
+An operator without the mark uses the secrets through the tasks, and sees only the names that are in the files.
+
 ## What an operator can change in a task
 
 An operator runs a task as it was written, and can only fill in the variables that have no value. The ones that already have a value cannot be changed. An operator also cannot ask for `sudo` if the task does not have it, or take a file of the server that is outside of the project.
 
-A task can use passwords of the vault without the operator seeing them. If the vault is closed, an admin of all projects has to open it first.
+A task can use what is in the vault without the operator seeing it.
 
 **If you write tasks for operators, think about the variables without a value**, because the operator chooses what goes there. In `run` and in `cron`, a value never becomes a command. But be careful when the task uses it:
 
@@ -92,6 +114,7 @@ A task can use passwords of the vault without the operator seeing them. If the v
 | See who there is, and when they last came in | `cops user list` |
 | Change where somebody can run tasks | `cops user edit maria --project shop --on web,db` |
 | Change which tasks somebody can run | `cops user edit maria --project shop --tasks check-disk` |
+| Let somebody [look after the vault](#look-after-the-vault) | `cops user edit maria --project shop --vault` |
 | Change the role | `cops user edit maria --project shop --role viewer` |
 | Take a project away from somebody | `cops user edit maria --project shop --no-access` |
 | Invite again who lost the password or the code | `cops user invite maria` |
@@ -99,7 +122,7 @@ A task can use passwords of the vault without the operator seeing them. If the v
 
 It all counts at once.
 
-To see who ran each thing, use `cops execution list`. When it names nobody, it was done in the terminal of the server itself, or by the owner before they had a name. Who changed what is in the [audit](audit.md). Do not look for this in the logs of each host: there, everything comes in with the SSH key of the server.
+To see who ran each thing, use `cops execution list`. When it names nobody, it was done in the terminal of the server itself, or by the owner before they had a name. Who changed what is in the [audit](audit.md). Do not look for this in the logs of each host: there, everybody comes in with the same SSH key.
 
 These users are only of capiops. To create a Linux user inside the hosts, use the module [`user`](../tasks/builtin.md) in a task.
 

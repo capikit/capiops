@@ -37,13 +37,14 @@ A good start is to allow the tools that only read, and also `preview_task`, whic
 
 If you close the agent in the middle of an execution, the execution stops, as with `Ctrl+C` in the terminal. The history marks what an agent ran with `by an AI agent`.
 
-## The passwords
+## Passwords and SSH keys
 
-The agent never gets the value of a password from the vault, and never asks for the master password. To write a task, it only needs the name of the password.
+The agent never gets the value of a secret from the [vault](../projects/vault.md), and never asks for the master password. To write a task or add a host, it only needs the name.
 
 - **When a task needs the vault,** open it in your terminal with `cops vault open`. It closes after 15 minutes without use, unless you changed that [setting](../projects/vault.md#how-long-it-stays-open), or when you run `cops vault close`. On a capiops server it is always open.
-- **To make a new password,** ask the agent. It can save a strong one that nobody sees, not even the agent.
-- **To save a password that you already have,** use `cops vault set db_password` yourself, and do not write it in the conversation.
+- **To make a new password or a new SSH key,** ask the agent. Nobody sees what is saved, not even the agent. Of an SSH key, it gets the public part, which goes to the hosts.
+- **To save one that you already have,** use `cops vault set db_password` yourself, and do not write it in the conversation. If an agent tries to send a private key, capiops refuses it.
+- **To let the tasks use a private key,** do it yourself too. An agent cannot.
 
 ### What the agent can see
 
@@ -100,6 +101,8 @@ cops config edit agents operator
 
 The limit takes effect at once, also for the agents that are already connected.
 
+With the limit `operator` or `viewer`, no agent changes the vault, not even the one of a person who [looks after it](../server/users.md#look-after-the-vault).
+
 **It does not cover an agent that uses your terminal.** Somebody who signed in with `cops login` has the key of a person, so an agent in that terminal can do everything that the person can. The limit is only for agents that connect to `/api/v1/mcp`.
 
 If you want the agent to work freely, but to look yourself before it changes production, use [approvals](../server/approvals.md).
@@ -117,7 +120,7 @@ These are the tools that the agent gets. You do not need to know their names to 
 | Run a task or a command, and stop it | `run_task`, `run_command`, `stop_execution` |
 | See why something failed | `list_executions`, `get_execution` |
 | See the servers, and add one | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
-| Use the vault, without seeing the values | `list_secrets`, `set_secret`, `delete_secret` |
+| Use the vault, without seeing the values | `list_secrets`, `get_secret`, `set_secret`, `delete_secret` |
 | See the [official modules](../tasks/official.md), install, update, disable and delete them | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
 | See and change the settings | `list_settings`, `change_setting` |
 | See the projects, and create one | `list_projects`, `create_project` |

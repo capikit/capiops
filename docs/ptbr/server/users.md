@@ -30,7 +30,8 @@ No painel web, tudo isto fica em **Users** (usuários). Os comandos desta págin
 | Rodar as tarefas que existem, nos servidores de `--on`: todas ou [só algumas](#só-algumas-tarefas) | | sim | sim |
 | Parar uma execução | | só as próprias | sim |
 | Rodar qualquer comando com `exec`, mudar arquivos e configurações | | | sim |
-| Guardar senhas no cofre e adicionar servidores | | | sim |
+| Guardar, trocar e apagar o que está no cofre | [se você deixar](#cuidar-do-cofre) | [se você deixar](#cuidar-do-cofre) | sim |
+| Adicionar servidores | | | sim |
 
 Um viewer vê a saída de tudo o que rodou, em todos os servidores do projeto. Lembre-se disso se alguma tarefa mostra algo privado.
 
@@ -73,11 +74,32 @@ A pessoa continua vendo as outras tarefas, mas não consegue rodar nenhuma delas
 
 Se você quer que alguém olhe antes de uma tarefa rodar em certos servidores, use as [aprovações](approvals.md).
 
+## Cuidar do cofre
+
+Uma pessoa pode cuidar das chaves SSH, das senhas e dos tokens de um projeto sem ser admin. Dê a marca `vault` a um viewer ou a um operator. O segundo comando tira:
+
+```bash
+cops user edit maria --project shop --vault
+cops user edit maria --project shop --vault=false
+```
+
+Também funciona no `cops user create`. Um admin não precisa dela, porque já cuida do cofre.
+
+| Com a marca, a pessoa pode | Não pode |
+|---|---|
+| Criar um segredo de qualquer [tipo](../projects/vault.md#o-que-dá-para-guardar), também com `--generate` | Ver um valor, nem o que ela mesma guardou |
+| Trocar, descrever e apagar, e escolher quando vence | Adicionar um servidor, mudar o `hosts.yaml` ou testar uma credencial em um servidor: só um admin faz isso |
+| Ver onde cada um é usado, e as chaves públicas | [Liberar para as tarefas](../projects/vault.md#a-chave-privada-e-as-tarefas) uma chave privada que já está no cofre. Só consegue com uma chave que está guardando agora, de um arquivo dela |
+
+**Quem troca ou apaga a chave dos servidores pode deixar o capiops do lado de fora de todos.** Dê a marca a alguém que sabe disso. A [auditoria](audit.md) diz quem mudou o quê.
+
+Um operator sem a marca usa os segredos por meio das tarefas, e vê só os nomes que estão nos arquivos.
+
 ## O que um operator pode mudar em uma tarefa
 
 Um operator roda a tarefa como ela foi escrita e só preenche as variáveis que estão sem valor. As que já têm um valor não podem ser mudadas. Ele também não pode pedir `sudo` se a tarefa não tiver, nem pegar um arquivo do servidor do capiops que esteja fora do projeto.
 
-Uma tarefa pode usar senhas do cofre sem que o operator veja quais são. Se o cofre estiver fechado, um admin de todos os projetos precisa abrir antes.
+Uma tarefa pode usar o que está no cofre sem que o operator veja.
 
 **Se você escreve tarefas para operators, pense nas variáveis sem valor**, porque quem escolhe o que vai nelas é o operator. Em `run` e em `cron`, um valor nunca vira um comando. Mas tenha cuidado quando a tarefa usa o valor:
 
@@ -92,6 +114,7 @@ Uma tarefa pode usar senhas do cofre sem que o operator veja quais são. Se o co
 | Ver quem tem acesso e quando entrou pela última vez | `cops user list` |
 | Mudar onde alguém pode rodar tarefas | `cops user edit maria --project shop --on web,db` |
 | Mudar quais tarefas alguém pode rodar | `cops user edit maria --project shop --tasks check-disk` |
+| Deixar alguém [cuidar do cofre](#cuidar-do-cofre) | `cops user edit maria --project shop --vault` |
 | Mudar o papel | `cops user edit maria --project shop --role viewer` |
 | Tirar um projeto de alguém | `cops user edit maria --project shop --no-access` |
 | Convidar de novo quem perdeu a senha ou o código | `cops user invite maria` |
@@ -99,7 +122,7 @@ Uma tarefa pode usar senhas do cofre sem que o operator veja quais são. Se o co
 
 Tudo passa a valer na hora.
 
-Para ver quem rodou cada coisa, use `cops execution list`. Quando não aparece nenhum nome, foi no terminal do próprio servidor, ou foi o dono antes de ter um nome. Quem mudou o quê está na [auditoria](audit.md). Não procure isso nos logs de cada servidor: lá, tudo entra com a chave SSH do servidor do capiops.
+Para ver quem rodou cada coisa, use `cops execution list`. Quando não aparece nenhum nome, foi no terminal do próprio servidor, ou foi o dono antes de ter um nome. Quem mudou o quê está na [auditoria](audit.md). Não procure isso nos logs de cada servidor: lá, todos entram com a mesma chave SSH.
 
 Estes usuários são só do capiops. Para criar um usuário do Linux dentro dos servidores, use o módulo [`user`](../tasks/builtin.md) em uma tarefa.
 

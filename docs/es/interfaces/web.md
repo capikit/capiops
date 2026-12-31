@@ -8,7 +8,7 @@ Entras con tu nombre y tu contraseña. Si solo usas capiops en tu propio ordenad
 
 1. **Registra al administrador.** La página pide un código, que [solo muestra la terminal del servidor](../server/server.md), y el nombre y la contraseña que quieres usar.
 2. **Crea un proyecto**, que solo necesita un nombre, como `shop` o `home`.
-3. **Añade un servidor.** capiops muestra su identidad (un número que no tiene ningún otro servidor) para que la confirmes, y después prueba la conexión. Si algo está mal, lo corriges allí mismo.
+3. **Añade un servidor.** Elige cómo entra capiops: con una credencial de la [caja fuerte](../projects/vault.md), que puedes crear allí mismo, o con la clave del propio servidor de capiops. Después muestra la identidad de la máquina (un número que no tiene ningún otro servidor) para que la confirmes, y prueba la conexión. Si algo está mal, lo corriges allí mismo.
 
 Si ya usas capiops en otro ordenador, elige **Restore a backup** (restaurar una copia de seguridad) en lugar de crear un proyecto.
 
@@ -53,7 +53,7 @@ Estas son las pantallas de un proyecto:
 | Hosts (servidores) | Añadir un servidor, editar `hosts.yaml`, o ejecutar un comando en todos o en un grupo. La página de cada servidor tiene su sistema, su memoria y su disco, lo que se ejecutó allí y sus tareas |
 | Tasks (tareas) | Crear, editar y ejecutar. Cada tarea tiene sus pasos, su YAML y su historial. Los errores de todo el proyecto aparecen arriba, como en `cops lint` |
 | Modules (módulos) | Ver qué hace cada módulo, con sus opciones. Un admin puede instalar, actualizar, desactivar y borrar los [oficiales](../tasks/official.md), o enviar uno en un archivo |
-| Vault (caja fuerte) | Crear, abrir y cerrar la caja fuerte, y guardar, cambiar o borrar contraseñas. Los valores nunca se muestran |
+| Vault (caja fuerte) | Guardar claves SSH, contraseñas y otros [secretos](../projects/vault.md), ver dónde se usa cada uno y hasta cuándo vale, y cambiarlos o borrarlos. Los valores nunca se muestran. Solo para un admin, o para quien [cuida de la caja fuerte](../server/users.md#cuidar-de-la-caja-fuerte) |
 | Settings (ajustes) | Cambiar los ajustes del proyecto, y hacer su copia de seguridad |
 
 Y estas son para todos los proyectos:

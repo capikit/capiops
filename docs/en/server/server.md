@@ -76,16 +76,24 @@ cops init shop
 cops use shop
 ```
 
-**3. Let the server into a host.** A host is each machine that capiops looks after. The server connects with an SSH key of its own, and not with yours. Copy the line that starts with `ssh-ed25519`, which the installation showed, to the end of `~/.ssh/authorized_keys` in the host, for the user that capiops will use there. `cops status` shows that line again.
+**3. Make the key that gets into the hosts.** A host is each machine that capiops looks after. The key stays in the vault of the server, and one is enough for all the hosts. The last command puts its public part on the host, in the way that you already use to get in there:
 
-If the host takes a password, you can skip this step and add `--ask-password` to the next command.
+```bash
+cops vault set production --kind ssh_key --user root --generate
+cops vault show production -o jsonpath='$.fields.public_key' > production.pub
+ssh-copy-id -f -i production.pub root@192.0.2.20
+```
+
+[Vault](../projects/vault.md#get-into-the-hosts-with-an-ssh-key) explains it, and how to write the key only once for all the hosts. If the host only takes a password, skip this step and, in the next one, use `--user root --ask-password` instead of `--access production`.
 
 **4. Add the host, and see if it answers:**
 
 ```bash
-cops host create web1 192.0.2.20 --user root
+cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
+
+The installation also showed a key of the server itself. A host without `access` uses that one, which is the same for all the projects and does not go in the backup. You can ignore it if you use the vault.
 
 From here on, you work as you would without a server. The projects stay there and no directory is made in your computer. Before a command changes something, it says where:
 
@@ -172,7 +180,7 @@ There is no setting for this. If something is missing, the page says that the ad
 
 `cops backup` runs in your computer and saves the file there. `cops restore` sends the file to the server. The [backup](../projects/backup.md) has everything, also the users.
 
-- **To move to another server**, install capiops there, register the administrator and restore the backup. The users come with their passwords. If the owner of the old server had another name, they come as an admin of all projects. The SSH key does not go in the backup, so put the key of the new server in each host.
+- **To move to another server**, install capiops there, register the administrator and restore the backup. The users come with their passwords. If the owner of the old server had another name, they come as an admin of all projects. The credentials of the vault come too, so the hosts with `access` work at once. The key of the server itself does not go in the backup: on the hosts that use it, put the one of the new server.
 - **To bring the projects that you have on your computer**, make a backup of them with `cops backup shop.age --context local`, and send it with `cops restore shop.age`.
 
 ### Remove it
@@ -228,7 +236,7 @@ If the computer does not know the certificate of the server, sign in there once 
 | Good for | One person, from one computer | More people, more computers, or tasks that run by themselves |
 | To start | `cops init shop` | `sudo cops server install` in the server, and `cops login` in your computer |
 | Where the projects, the passwords and the history are | In your computer | In the server. Nothing comes to your computer |
-| Who connects to the hosts | Your computer, with your SSH key | The server, with a key of its own |
+| Who connects to the hosts | Your computer, with a credential of the vault or your SSH key | The server, with a credential of the vault or a key of its own |
 | Users and permissions | None: there is only you | [Yes](users.md) |
 
 In the server, capiops is a systemd service that starts together with the machine. It runs with a user of its own, `capiops`, which cannot change the system, and keeps everything in `/var/lib/capiops`.

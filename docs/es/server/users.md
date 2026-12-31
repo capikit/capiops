@@ -30,7 +30,8 @@ En el panel web, todo esto está en **Users** (usuarios). Los comandos de esta p
 | Ejecutar las tareas que existen, en los servidores de `--on`: todas o [solo algunas](#solo-algunas-tareas) | | sí | sí |
 | Parar una ejecución | | solo las suyas | sí |
 | Ejecutar cualquier comando con `exec`, cambiar archivos y ajustes | | | sí |
-| Guardar contraseñas en la caja fuerte y añadir servidores | | | sí |
+| Guardar, cambiar y borrar lo que hay en la caja fuerte | [si lo permites](#cuidar-de-la-caja-fuerte) | [si lo permites](#cuidar-de-la-caja-fuerte) | sí |
+| Añadir servidores | | | sí |
 
 Un viewer ve la salida de todo lo que se ejecutó, en todos los servidores del proyecto. Tenlo en cuenta si alguna tarea muestra algo privado.
 
@@ -73,11 +74,32 @@ La persona sigue viendo las demás tareas, pero no puede ejecutarlas de ninguna 
 
 Si quieres que alguien mire antes de que una tarea se ejecute en ciertos servidores, usa las [aprobaciones](approvals.md).
 
+## Cuidar de la caja fuerte
+
+Una persona puede cuidar de las claves SSH, las contraseñas y los tokens de un proyecto sin ser admin. Dale la marca `vault` a un viewer o a un operator. El segundo comando la quita:
+
+```bash
+cops user edit maria --project shop --vault
+cops user edit maria --project shop --vault=false
+```
+
+También funciona en `cops user create`. Un admin no la necesita, porque ya cuida de la caja fuerte.
+
+| Con la marca, puede | No puede |
+|---|---|
+| Crear un secreto de cualquier [tipo](../projects/vault.md#qué-puedes-guardar), también con `--generate` | Ver un valor, ni siquiera de lo que guardó |
+| Cambiar, describir y borrar uno, y elegir cuándo caduca | Añadir un servidor, cambiar `hosts.yaml` o probar una credencial en un servidor: solo lo hace un admin |
+| Ver dónde se usa cada uno, y las claves públicas | [Abrir a las tareas](../projects/vault.md#la-clave-privada-y-las-tareas) una clave privada que ya está en la caja fuerte. Solo puede con una clave que guarda en ese momento, desde un archivo suyo |
+
+**Quien cambia o borra la clave de los servidores puede dejar a capiops fuera de todos.** Da la marca a alguien que lo sepa. La [auditoría](audit.md) dice quién cambió qué.
+
+Un operator sin la marca usa los secretos a través de las tareas, y solo ve los nombres que están en los archivos.
+
 ## Qué puede cambiar un operator en una tarea
 
 Un operator ejecuta la tarea tal como está escrita y solo rellena las variables que no tienen valor. Las que ya tienen uno no se pueden cambiar. Tampoco puede pedir `sudo` si la tarea no lo tiene, ni tomar un archivo del servidor de capiops que esté fuera del proyecto.
 
-Una tarea puede usar contraseñas de la caja fuerte sin que el operator las vea. Si la caja fuerte está cerrada, antes tiene que abrirla un admin de todos los proyectos.
+Una tarea puede usar lo que hay en la caja fuerte sin que el operator lo vea.
 
 **Si escribes tareas para operators, piensa en las variables sin valor**, porque es el operator quien elige lo que va en ellas. En `run` y en `cron`, un valor nunca se convierte en un comando. Pero ten cuidado cuando la tarea usa el valor:
 
@@ -92,6 +114,7 @@ Una tarea puede usar contraseñas de la caja fuerte sin que el operator las vea.
 | Ver quién tiene acceso y cuándo entró por última vez | `cops user list` |
 | Cambiar dónde puede ejecutar tareas alguien | `cops user edit maria --project shop --on web,db` |
 | Cambiar qué tareas puede ejecutar alguien | `cops user edit maria --project shop --tasks check-disk` |
+| Dejar que alguien [cuide de la caja fuerte](#cuidar-de-la-caja-fuerte) | `cops user edit maria --project shop --vault` |
 | Cambiar el rol | `cops user edit maria --project shop --role viewer` |
 | Quitarle un proyecto a alguien | `cops user edit maria --project shop --no-access` |
 | Invitar otra vez a quien perdió la contraseña o el código | `cops user invite maria` |
@@ -99,7 +122,7 @@ Una tarea puede usar contraseñas de la caja fuerte sin que el operator las vea.
 
 Todo se aplica al momento.
 
-Para ver quién ejecutó cada cosa, usa `cops execution list`. Si no aparece ningún nombre, fue en la terminal del propio servidor, o fue el propietario antes de tener un nombre. Quién cambió qué está en la [auditoría](audit.md). No lo busques en los registros de cada servidor: allí, todo entra con la clave SSH del servidor de capiops.
+Para ver quién ejecutó cada cosa, usa `cops execution list`. Si no aparece ningún nombre, fue en la terminal del propio servidor, o fue el propietario antes de tener un nombre. Quién cambió qué está en la [auditoría](audit.md). No lo busques en los registros de cada servidor: allí, todos entran con la misma clave SSH.
 
 Estos usuarios son solo de capiops. Para crear un usuario de Linux dentro de los servidores, usa el módulo [`user`](../tasks/builtin.md) en una tarea.
 

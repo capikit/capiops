@@ -37,13 +37,14 @@ Un buen comienzo es permitir las herramientas que solo leen, y también `preview
 
 Si cierras el agente en medio de una ejecución, la ejecución se para, como con `Ctrl+C` en la terminal. En el historial, lo que ejecutó un agente aparece con `by an AI agent` (por un agente de IA).
 
-## Las contraseñas
+## Contraseñas y claves SSH
 
-El agente nunca recibe el valor de una contraseña de la caja fuerte, y nunca pide la contraseña maestra. Para escribir una tarea, le basta con el nombre de la contraseña.
+El agente nunca recibe el valor de un secreto de la [caja fuerte](../projects/vault.md), y nunca pide la contraseña maestra. Para escribir una tarea o añadir un servidor, le basta con el nombre.
 
 - **Cuando una tarea necesite la caja fuerte,** ábrela en tu terminal con `cops vault open`. Se cierra después de 15 minutos sin uso, salvo que hayas cambiado ese [ajuste](../projects/vault.md#cuánto-tiempo-queda-abierta), o cuando ejecutas `cops vault close`. En un servidor de capiops siempre está abierta.
-- **Para crear una contraseña nueva,** pídesela al agente. Puede guardar una contraseña fuerte que no ve nadie, ni siquiera él.
-- **Para guardar una contraseña que ya tienes,** ejecuta tú `cops vault set db_password`, y no la escribas en la conversación.
+- **Para crear una contraseña o una clave SSH nueva,** pídesela al agente. Nadie ve lo que se guarda, ni siquiera él. De una clave SSH recibe la parte pública, que va a los servidores.
+- **Para guardar una que ya tienes,** ejecuta tú `cops vault set db_password`, y no la escribas en la conversación. Si un agente intenta enviar una clave privada, capiops la rechaza.
+- **Para dejar que las tareas usen una clave privada,** hazlo tú también. Un agente no puede.
 
 ### Qué puede ver el agente
 
@@ -100,6 +101,8 @@ cops config edit agents operator
 
 El límite vale al momento, también para los agentes que ya están conectados.
 
+Con el límite `operator` o `viewer`, ningún agente cambia la caja fuerte, ni siquiera el de una persona que [cuida de ella](../server/users.md#cuidar-de-la-caja-fuerte).
+
 **No vale para un agente que usa tu terminal.** Quien entró con `cops login` tiene una clave de persona, así que un agente en esa terminal puede hacer todo lo que puede la persona. El límite es solo para los agentes que se conectan a `/api/v1/mcp`.
 
 Si quieres que el agente trabaje con libertad, pero prefieres mirar tú antes de que cambie algo en producción, usa las [aprobaciones](../server/approvals.md).
@@ -117,7 +120,7 @@ Estas son las herramientas que recibe el agente. No necesitas saber sus nombres 
 | Ejecutar una tarea o un comando, y pararlo | `run_task`, `run_command`, `stop_execution` |
 | Ver por qué falló algo | `list_executions`, `get_execution` |
 | Ver los servidores, y añadir uno | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
-| Usar la caja fuerte, sin ver los valores | `list_secrets`, `set_secret`, `delete_secret` |
+| Usar la caja fuerte, sin ver los valores | `list_secrets`, `get_secret`, `set_secret`, `delete_secret` |
 | Ver los [módulos oficiales](../tasks/official.md), instalarlos, actualizarlos, desactivarlos y borrarlos | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
 | Ver y cambiar los ajustes | `list_settings`, `change_setting` |
 | Ver los proyectos, y crear uno | `list_projects`, `create_project` |
