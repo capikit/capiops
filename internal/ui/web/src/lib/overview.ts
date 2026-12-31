@@ -1,4 +1,4 @@
-import type { Host, HostSummary, Run, Task } from './types';
+import type { Host, HostSummary, Run } from './types';
 import { diskUse, many, runName, silent } from './format';
 
 /** Something that somebody should look at. */
@@ -106,17 +106,6 @@ export function troubles(hosts: Host[], runs: Run[], now = Date.now()): Trouble[
 			});
 	}
 	return out;
-}
-
-/** The tasks that ran most in the history, and then the others. */
-export function habits(tasks: Task[], runs: Run[]) {
-	return tasks
-		.filter((t) => t.name && !t.error)
-		.map((task) => {
-			const mine = runs.filter((r) => r.task === task.name && !r.check && r.state !== 'missed');
-			return { task, times: mine.length, last: mine[0] };
-		})
-		.sort((a, b) => b.times - a.times || (b.last?.id ?? 0) - (a.last?.id ?? 0));
 }
 
 /** in 5 min., in 2 hr., tomorrow */
