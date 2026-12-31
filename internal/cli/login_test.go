@@ -276,7 +276,7 @@ func TestBackupFar(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(vault.EnvPassword, master)
-	if out, err := typed(t, "", "restore", "b.age"); err != nil || !strings.Contains(out, "Restored: shop") || !strings.Contains(out, "See if office") {
+	if out, err := typed(t, "", "restore", "b.age"); err != nil || !strings.Contains(out, "Restored: shop") || !strings.Contains(out, "See if office") || !strings.Contains(out, "The credentials of the vault come in a backup") {
 		t.Fatal(out, err)
 	}
 	if _, err := os.Stat(filepath.Join(h.Dir, "projects", "shop", project.HostsFile)); err != nil {

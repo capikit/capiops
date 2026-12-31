@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,5 +134,77 @@ func TestTryAccess(t *testing.T) {
 	}
 	if _, err := os.Stat(none); err == nil {
 		t.Error("something was written in the known hosts of the person")
+	}
+}
+
+// Another key in the place of the one that opens the hosts would lock capiops out
+// of all of them, so nobody does it without knowing.
+func TestReplaceTheKeyOfTheHosts(t *testing.T) {
+	a, set := withVault(t)
+	text, err := secret.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := secret.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bring := func(key string) SecretEdit {
+		return SecretEdit{Fields: map[string]string{secret.PrivateKey: key}}
+	}
+	key := bring(text)
+	key.Kind, key.Tasks = secret.SSHKey, new(true)
+	set("production", key)
+	set("production", SecretEdit{Generate: true}) // nothing uses it yet
+	set("production", key)
+	set("site", SecretEdit{Kind: secret.Login, Fields: map[string]string{"user": "robot", "password": "one"}})
+	set("wrong", SecretEdit{Value: new("x")})
+	save(t, filepath.Join(a.Dir, "hosts.yaml"), "defaults: {access: production}\nhosts:\n  a:\n  b: {access: site}\n  c: {access: wrong}\n")
+	save(t, filepath.Join(a.Dir, "tasks", "t.yaml"), "- name: t\n  hosts: a\n  steps:\n    - run: echo ${{ vault.production.public_key }}\n")
+
+	was, _, err := a.Store.Secret(t.Context(), "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind := SecretEdit{Kind: secret.Login, Fields: map[string]string{"user": "x", "password": "y"}}
+	agent := Asking(t.Context(), Asker{Name: "ana", Agent: true})
+	refused := func(ctx context.Context, name string, e SecretEdit) {
+		t.Helper()
+		_, err := a.SaveSecret(ctx, Owner.In("shop"), name, e)
+		var used *UsedError
+		if !errors.As(err, &used) || len(used.Uses) != 1 || used.Uses[0].As != "access" || !strings.Contains(err.Error(), "make another one with another name") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	refused(t.Context(), "production", SecretEdit{Generate: true})
+	refused(t.Context(), "production", bring(other))
+	refused(t.Context(), "production", kind)
+	refused(t.Context(), "site", SecretEdit{Kind: secret.SSHKey, Generate: true})
+	refused(agent, "production", SecretEdit{Generate: true, Force: true})
+	if now, _, err := a.Store.Secret(t.Context(), "production"); err != nil || now.Fields[secret.Fingerprint] != was.Fields[secret.Fingerprint] || !now.Tasks {
+		t.Errorf("%+v %v", now, err)
+	}
+
+	// The same key, what is only said of it, another password of a login, and a
+	// credential that opened nothing.
+	set("production", bring(text))
+	if now, _, err := a.Store.Secret(t.Context(), "production"); err != nil || !now.Tasks {
+		t.Errorf("the same key is not another: %+v %v", now, err)
+	}
+	set("production", SecretEdit{Description: new("the shop")})
+	set("site", SecretEdit{Fields: map[string]string{"password": "two"}})
+	set("wrong", SecretEdit{Kind: secret.SSHKey, Generate: true})
+
+	set("production", SecretEdit{Generate: true, Force: true})
+	now, _, err := a.Store.Secret(t.Context(), "production")
+	if err != nil || now.Fields[secret.Fingerprint] == was.Fields[secret.Fingerprint] || now.Tasks {
+		t.Errorf("%+v %v", now, err)
+	}
+	all, err := a.home.Store.Changes(t.Context(), store.WhichChanges{}, 50)
+	if err != nil || !strings.Contains(fmt.Sprint(all), "even with it in use: defaults (hosts.yaml)") {
+		t.Errorf("%+v %v", all, err)
+	}
+	if _, err := a.credential(t.Context(), &opened{})("nope"); err == nil || !strings.Contains(err.Error(), "--kind ssh_key --generate") {
+		t.Error(err)
 	}
 }

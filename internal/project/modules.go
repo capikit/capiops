@@ -442,6 +442,9 @@ func (p *Project) publicKeys(sc scope, list List) (out []string, err error) {
 			return nil, err
 		}
 		from := "ssh_keys"
+		if text == notKnown && sc.secretive(raw) { // only a run knows it
+			continue
+		}
 		if !publicKey.MatchString(text) {
 			if err := sc.local(&raw); err != nil {
 				return nil, err

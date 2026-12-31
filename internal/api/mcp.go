@@ -450,6 +450,10 @@ func (t tools) manage() {
 			}
 			var one app.SecretView
 			err := d.In.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(in.Name), e, &one)
+			var used *Error
+			if errors.As(err, &used) && used.Code == CodeUsed {
+				return nil, fmt.Errorf("%w. You cannot force it: if it really has to be so, a person does it, with `cops vault set %s` in a terminal", err, in.Name)
+			}
 			if err != nil {
 				return nil, err
 			}

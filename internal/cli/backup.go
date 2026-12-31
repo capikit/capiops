@@ -147,7 +147,7 @@ func restoreCmd(o *options) *cobra.Command {
 					s.text("The users, their keys and the master password came too.")
 				}
 				s.print("\n")
-				s.text("Your SSH keys do not come in a backup. See if %s reaches the hosts with `cops exec all -- uptime`.", c.computer())
+				s.text("The credentials of the vault come in a backup. The SSH keys of `~/.ssh`, and the one of a server itself, do\nnot. See if %s reaches the hosts with `cops exec all -- uptime`.", c.computer())
 				return o.result(out)
 			})(cmd, nil)
 		},

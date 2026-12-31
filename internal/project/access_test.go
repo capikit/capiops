@@ -10,7 +10,7 @@ import (
 )
 
 var credentials = []secret.About{
-	{Name: "production", Kind: secret.SSHKey, Public: map[string]string{"public_key": "ssh-ed25519 A"}, Has: []string{"private_key"}},
+	{Name: "production", Kind: secret.SSHKey, Public: map[string]string{"public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHj"}, Has: []string{"private_key"}},
 	{Name: "database", Kind: secret.Login, Public: map[string]string{"user": "ana"}, Has: []string{"password"}},
 	{Name: "s", Kind: secret.Text, Has: []string{"value"}},
 }
@@ -55,7 +55,7 @@ func TestAccessProblems(t *testing.T) {
 		want       string
 	}{
 		{HostsFile, "defaults:\n  access: production\nhosts:\n  a:\n  b: {access: database}\n", 0, ""},
-		{HostsFile, "defaults:\n  user: x\n  access: nope\nhosts:\n  a:\n", 3, `"nope" is not in the vault`},
+		{HostsFile, "defaults:\n  user: x\n  access: nope\nhosts:\n  a:\n", 3, "`cops vault set nope --kind ssh_key --generate`"},
 		{HostsFile, "hosts:\n  a:\n    access: s\n", 3, "of the kind text"},
 		{HostsFile, "hosts:\n  a:\n    access: production\n    key: ~/.ssh/x\n", 0, "leave only `access`"},
 		{HostsFile, "groups:\n  web:\n    access: production\n    password: ${{ vault.s }}\nhosts:\n  a:\n", 0, "leave only `access`"},
@@ -63,10 +63,12 @@ func TestAccessProblems(t *testing.T) {
 		{HostsFile, "hosts:\n  a:\n    sudo_password: ${{ vault.database }}\n", 3, "${{ vault.database.password }}"},
 		{HostsFile, "hosts:\n  a:\n    sudo_password: ${{ vault.database.password }}\n", 0, ""},
 		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - run: echo ${{ vault.database.user }} ${{ vault.production.public_key }}\n", 0, ""},
+		{"tasks/t.yaml", "- name: t\n  hosts: a\n  vars: {k: '${{ vault.s }}'}\n  steps:\n    - user:\n        name: ana\n        state: present\n        ssh_keys:\n          - ${{ vault.production.public_key }}\n          - ${{ vault.s }}\n          - ${{ k }}\n", 0, ""},
+		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - user: {name: ana, state: present, ssh_keys: x}\n", 4, "file x not found"},
 		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - run: echo ${{ vault.production.private_key }}\n", 4, "not for tasks"},
 		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - run: echo ${{ vault.database.token }}\n", 4, "${{ vault.database.password }}"},
 		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - host: {name: b, address: x, access: production, key: k, state: present}\n", 4, "not both"},
-		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - host: {name: b, address: x, access: nope, state: present}\n", 4, `"nope" is not in the vault`},
+		{"tasks/t.yaml", "- name: t\n  hosts: a\n  steps:\n    - host: {name: b, address: x, access: nope, state: present}\n", 4, "`cops vault set nope --kind ssh_key --generate`"},
 	} {
 		got := Problems(dir, x.name, x.text, credentials)
 		switch {

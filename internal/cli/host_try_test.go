@@ -113,7 +113,25 @@ func TestHostCreateTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	public := remote.PublicKey()
-	if out := refused("theirs"); public == "" || !strings.Contains(out, "authorized_keys of theirs:\n\n  "+public) || !strings.Contains(out, "`cops status`") || strings.Contains(out, "ssh-copy-id") {
+	if out := refused("theirs"); public == "" || !strings.Contains(out, "Open a terminal on theirs as ana, the way you always do. Paste this there, and press Enter:\n\n  "+letIn(public)) || !strings.Contains(out, "--kind ssh_key --generate") || !strings.Contains(out, "`cops status`") || strings.Contains(out, "ssh-copy-id") {
+		t.Error(out)
+	}
+	// With a credential in the vault, no other is made: the hosts know that one.
+	if out, err := typed(t, "", "vault", "set", "production", "--kind", "ssh_key", "--user", "deploy", "--generate", "-o", "json"); err != nil || strings.Contains(out, "Paste this") {
+		t.Fatal(out, err)
+	}
+	if out := refused("fourth"); strings.Contains(out, "--generate") || !strings.Contains(out, "`access: production`") {
+		t.Error(out)
+	}
+	if b, err := os.ReadFile(project.HostsFile); err != nil || os.WriteFile(project.HostsFile, append([]byte("defaults:\n  access: production\n"), b...), 0o600) != nil {
+		t.Fatal(err)
+	}
+	shown, err := typed(t, "", "vault", "show", "production", "-o", "jsonpath=$.fields.public_key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := refused("fifth"); strings.Contains(out, "--generate") || strings.Contains(out, "`cops status`") ||
+		!strings.Contains(out, "Open a terminal on fifth as ana, the way you always do. Paste this there, and press Enter:\n\n  "+letIn(shown)) {
 		t.Error(out)
 	}
 	for _, line := range []string{"status", "status -o json"} {
@@ -140,6 +158,37 @@ func TestCopyKey(t *testing.T) {
 	} {
 		if got := copyKey(h); got != want {
 			t.Errorf("%q, and not %q", got, want)
+		}
+	}
+}
+
+// The command works in a new home and in an old one, and twice is the same as once.
+func TestLetIn(t *testing.T) {
+	const key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHj it's mine"
+	for name, before := range map[string]string{"new": "", "old": "ssh-rsa BBBB of-before"} { // with no end of line
+		home := t.TempDir()
+		dir := filepath.Join(home, ".ssh")
+		file := filepath.Join(dir, "authorized_keys")
+		if before != "" {
+			if err := errors.Join(os.Mkdir(dir, 0o777), os.Chmod(dir, 0o777), os.WriteFile(file, []byte(before), 0o666)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 2 {
+			cmd := exec.Command("sh", "-c", letIn(key))
+			cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH")}
+			if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
+				t.Fatal(name, err, string(out))
+			}
+		}
+		b, err := os.ReadFile(file)
+		if err != nil || strings.Count("\n"+string(b), "\n"+key+"\n") != 1 || !strings.HasPrefix(string(b), before) {
+			t.Errorf("%s: %q %v", name, b, err)
+		}
+		for path, want := range map[string]os.FileMode{dir: 0o700, file: 0o600} {
+			if info, err := os.Stat(path); err != nil || info.Mode().Perm() != want {
+				t.Errorf("%s: %v %v", name, info, err)
+			}
 		}
 	}
 }

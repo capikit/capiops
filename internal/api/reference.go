@@ -113,6 +113,7 @@ var (
 		"expires":     "The last day that it is good, like 2030-01-31, or empty for never. A certificate says it by itself.",
 		"tasks":       "Of an ssh_key: whether the tasks can use the private key too. Without it they cannot, and another key is closed again. For a key that is already in the vault, only an admin opens it.",
 		"new":         "With true, one that exists is not changed: it is an error.",
+		"force":       "With true, puts another private key, or another kind, in the place of one that a host names in access, and locks capiops out of those hosts until they know the new one. Without it, the error is used, with the places in uses. The same key again, or another password of a login, does not need it. An AI agent cannot.",
 	}
 	tryFields = map[string]string{
 		"address": hostFields["address"], "port": hostFields["port"], "user": "Instead of the one of the credential.",

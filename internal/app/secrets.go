@@ -49,15 +49,20 @@ type SecretEdit struct {
 	Tasks *bool `json:"tasks,omitempty"`
 	// New refuses to change one that exists.
 	New bool `json:"new,omitempty"`
+	// Force puts another private key, or another kind, in the place of a credential
+	// that opens hosts. They only know the one of before.
+	Force bool `json:"force,omitempty"`
 }
 
 // UsedError is for a secret that cannot go, because something needs it.
 type UsedError struct {
 	Name string
 	Uses []project.Use
+	// Another is that it would not go, but open nothing anymore.
+	Another bool
 }
 
-func (e *UsedError) Error() string {
+func (e *UsedError) places() string {
 	places := []string{}
 	for _, u := range e.Uses {
 		if p := u.String(); !slices.Contains(places, p) {
@@ -68,7 +73,15 @@ func (e *UsedError) Error() string {
 	if n := len(places); n > most {
 		places = append(places[:most], fmt.Sprintf("and %d more", n-most))
 	}
-	return fmt.Sprintf("the secret %s is used, and what uses it would stop working: %s", e.Name, strings.Join(places, ", "))
+	return strings.Join(places, ", ")
+}
+
+func (e *UsedError) Error() string {
+	where := e.places()
+	if e.Another {
+		return fmt.Sprintf("%s opens hosts, that only know the key of now, and capiops would be locked out of all of them at once: %s. The safe way: make another one with another name, put it on the hosts, change `access` to it, and then delete this one", e.Name, where)
+	}
+	return fmt.Sprintf("the secret %s is used, and what uses it would stop working: %s", e.Name, where)
 }
 
 // uses are all the places that need a secret, by its name.
@@ -200,9 +213,7 @@ func (a *App) SaveSecret(ctx context.Context, by Caller, name string, e SecretEd
 		}
 	}
 	if next.Kind == secret.SSHKey && given[secret.PrivateKey] != "" {
-		// Another key: the password and the permission were for the one before.
-		delete(all, secret.Password)
-		next.Tasks = false
+		delete(all, secret.Password) // it was of the one before
 	}
 	for f, v := range given {
 		if v == "" {
@@ -219,6 +230,25 @@ func (a *App) SaveSecret(ctx context.Context, by Caller, name string, e SecretEd
 		return nil, Invalid(err)
 	}
 	next.Fields = content.Public
+	same := was != nil && was.Kind == next.Kind && was.Fields[secret.Fingerprint] == next.Fields[secret.Fingerprint]
+	if !same {
+		next.Tasks = false // that was for another key
+	}
+	forced := ""
+	if was != nil && !same && was.About().ForAccess() == nil {
+		uses, err := a.uses(ctx)
+		if err != nil {
+			return nil, err
+		}
+		opens := slices.DeleteFunc(uses[name], func(u project.Use) bool { return u.As != project.AsAccess })
+		if len(opens) > 0 {
+			used := &UsedError{Name: name, Uses: opens, Another: true}
+			if !e.Force || agent { // a person sees where before
+				return nil, used
+			}
+			forced = ", even with it in use: " + used.places()
+		}
+	}
 	if err := describe(&next, e, content.Expires); err != nil {
 		return nil, Invalid(err)
 	}
@@ -230,7 +260,7 @@ func (a *App) SaveSecret(ctx context.Context, by Caller, name string, e SecretEd
 		// could. Of a key that they bring now, they know it already.
 		brings := !e.Generate && given[secret.PrivateKey] != ""
 		if *e.Tasks && !next.Tasks && (agent || !by.Role.Includes(Admin) && !brings) {
-			return nil, denied("only an admin, and not an AI agent, lets the tasks use a private key that is already in the vault")
+			return nil, denied("only an admin, and not an AI agent, lets the tasks use a private key that they did not bring themselves")
 		}
 		next.Tasks = *e.Tasks
 	}
@@ -243,7 +273,7 @@ func (a *App) SaveSecret(ctx context.Context, by Caller, name string, e SecretEd
 	}
 	c := store.Change{Action: "vault set", Target: name, Detail: "new, " + string(next.Kind)}
 	if was != nil {
-		c.Detail = "changed: " + cmp.Or(changedIn(*was, next, given, e.Generate), "nothing")
+		c.Detail = "changed: " + cmp.Or(changedIn(*was, next, given, e.Generate), "nothing") + forced
 	}
 	lost := a.changed(ctx, c)
 	if had := was != nil && was.Tasks; had != next.Tasks {
@@ -418,6 +448,9 @@ func (a *App) revise(ctx context.Context) func(ref string) string {
 // credential opens what a host names in `access`.
 func (a *App) credential(ctx context.Context, used *opened) core.Credentials {
 	return func(name string) (out core.Credential, err error) {
+		if _, _, err := a.Store.Secret(ctx, name); errors.Is(err, store.ErrNotFound) {
+			return out, project.NoCredentialError(name)
+		}
 		s, hidden, sealed, err := a.Vault.Reveal(ctx, name)
 		if err != nil {
 			return out, err
@@ -449,7 +482,7 @@ func (a *App) credential(ctx context.Context, used *opened) core.Credentials {
 func (a *App) forAccess(ctx context.Context, name string) error {
 	s, _, err := a.Store.Secret(ctx, name)
 	if errors.Is(err, store.ErrNotFound) {
-		return Invalid(fmt.Errorf("the vault has no credential called %s: make one with `cops vault set %[1]s --kind ssh_key --generate`", name))
+		return Invalid(project.NoCredentialError(name))
 	}
 	if err != nil {
 		return err

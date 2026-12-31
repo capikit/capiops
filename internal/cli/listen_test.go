@@ -54,6 +54,7 @@ func TestServerSetup(t *testing.T) {
 		}
 		return found[1]
 	}
+	give("cops vault set production --kind ssh_key --user root --generate")
 	const password = "a good password"
 	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || !strings.Contains(out, "no administrator yet") || code.MatchString(out) {
 		t.Error(out, err)

@@ -257,8 +257,10 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 	if where != nil {
 		tell.value("Then, to use it from the terminal of your computer:", "cops login "+net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
 	}
+	tell.value("To get in the hosts, make a key in the vault of the project. One is enough for all of them:", "cops vault set production --kind ssh_key --user root --generate")
 	if key := remote.PublicKey(); key != "" {
-		tell.value("The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:", key)
+		tell.text("A host without `access` is entered with the key of this server itself. Only for those:\n")
+		tell.letIn("each one", "", key)
 	}
 	return nil
 }

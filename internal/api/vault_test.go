@@ -103,7 +103,7 @@ func TestWhoLooksAfterTheVault(t *testing.T) {
 		for what, e := range map[string]app.SecretEdit{
 			"one that is there": {Tasks: yes}, "a new one": {Kind: "ssh_key", Generate: true, Tasks: yes},
 		} {
-			if err := put(c, "closed", e); code(err) != "forbidden" {
+			if err := put(c, "closed", e); code(err) != "forbidden" || strings.Contains(err.Error(), "already in the vault") {
 				t.Errorf("%s opened %s to the tasks: %v", name, what, err)
 			}
 		}
@@ -286,6 +286,10 @@ func TestSecretsByKind(t *testing.T) {
 		t.Errorf("%+v", err)
 	}
 	send(200, "GET", "/secrets/key", nil)
+	if err := c.Do(ctx, http.MethodPut, "/secrets/key", app.SecretEdit{Generate: true}, nil); !errors.As(err, &gone) || gone.Status != http.StatusConflict || gone.Code != CodeUsed || len(gone.Uses) != 1 || gone.Uses[0].As != "access" {
+		t.Errorf("%+v", err)
+	}
+	send(200, "PUT", "/secrets/key", app.SecretEdit{Generate: true, Force: true})
 	send(200, "DELETE", "/secrets/key?force=true", nil)
 	send(404, "GET", "/secrets/key", nil)
 	send(404, "DELETE", "/secrets/key", nil)
@@ -294,7 +298,7 @@ func TestSecretsByKind(t *testing.T) {
 		t.Error(text)
 	}
 	var problems []struct{ Message string }
-	if err := c.Do(ctx, http.MethodGet, "/lint", nil, &problems); err != nil || !strings.Contains(fmt.Sprint(problems), `"key" is not in the vault`) {
+	if err := c.Do(ctx, http.MethodGet, "/lint", nil, &problems); err != nil || !strings.Contains(fmt.Sprint(problems), "cops vault set key --kind ssh_key --generate") {
 		t.Errorf("%+v %v", problems, err)
 	}
 

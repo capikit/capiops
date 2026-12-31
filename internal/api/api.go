@@ -33,7 +33,7 @@ type Error struct {
 	Field string
 	// Approval is the request that was made, when nothing ran because it waits.
 	Approval int64
-	// Uses are the places that need what somebody wanted to delete.
+	// Uses are the places that need what somebody wanted to delete or replace.
 	Uses []project.Use
 }
 

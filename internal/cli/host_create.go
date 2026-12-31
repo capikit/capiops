@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/capikit/capiops/internal/api"
@@ -71,25 +72,8 @@ func hostCreateCmd(o *options) *cobra.Command {
 					return o.result(added)
 				}
 			}
-			if in.Access != "" {
-				if failed != nil {
-					c.teach(ctx, in)
-				}
-			} else if !password {
-				var st app.Status
-				err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st)
-				switch {
-				case err == nil && st.SSHKey != "":
-					who := "This server"
-					if c.at != nil {
-						who = c.at.Name
-					}
-					s.text("A credential of the vault is one way for all the hosts, and does not depend on this server:\n`cops vault set production --kind ssh_key --generate`, and then --access production\n")
-					s.value(who+" gets in with its own SSH key, which `cops status` shows. If it is not there yet, put this line\nin the ~/.ssh/authorized_keys of "+in.Name+":", st.SSHKey)
-				case failed != nil && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key"):
-					s.print("\n")
-					s.value("To get in with your SSH key, "+in.Name+" has to know it. If it takes a password, this puts it there:", copyKey(in))
-				}
+			if err := c.howToLetIn(ctx, in, failed); err != nil {
+				return err
 			}
 			if failed != nil {
 				return errors.Join(o.result(added), fmt.Errorf("the host was added, but the test did not work: %w. Test it again with `cops exec %s -- uptime`", failed, in.Name))
@@ -114,14 +98,66 @@ func hostCreateCmd(o *options) *cobra.Command {
 	return c
 }
 
-// teach shows the public key of a credential that a host did not take.
-func (c *client) teach(ctx context.Context, in app.NewHost) {
-	x, err := c.secret(ctx, in.Access)
-	if err != nil || x.Kind != secret.SSHKey {
-		return
+// howToLetIn says how a new host learns the key that capiops gets in with, which
+// can be of its group or of the defaults, and not only its own. One that is there
+// already is never made again: the other hosts would not know it.
+func (c *client) howToLetIn(ctx context.Context, in app.NewHost, failed error) error {
+	s := c.say()
+	var all []api.Host
+	if err := c.Do(ctx, http.MethodGet, "/hosts", nil, &all); err != nil {
+		return err
 	}
-	c.say().print("\n")
-	c.say().value("If the key of "+in.Access+" is not there yet, put this line in the ~/.ssh/authorized_keys of "+cmp.Or(in.User, x.Fields[secret.User], "the user")+", in "+in.Name+":", x.Fields[secret.PublicKey])
+	i := slices.IndexFunc(all, func(h api.Host) bool { return h.Name == in.Name })
+	if i < 0 {
+		return nil
+	}
+	h := all[i]
+	if h.Credential != "" {
+		if failed == nil {
+			return nil
+		}
+		x, err := c.secret(ctx, string(h.Credential))
+		if err != nil || x.Kind != secret.SSHKey {
+			return nil // the reason of the failure is enough
+		}
+		s.text("\n%s may not have the key of %s yet.", in.Name, x.Name)
+		s.letIn(in.Name, cmp.Or(h.User, x.Fields[secret.User]), x.Fields[secret.PublicKey])
+		return nil
+	}
+	if h.Access.Password != "" {
+		return nil
+	}
+	var st app.Status
+	err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st)
+	switch {
+	case err == nil && st.SSHKey != "":
+		who := "This server"
+		if c.at != nil {
+			who = c.at.Name
+		}
+		how := "`cops vault set production --kind ssh_key --generate`, and then --access production"
+		if have := c.toAccess(ctx); len(have) > 0 {
+			how = "write in it `access: " + strings.Join(have, "`, or `access: ") + "`"
+		}
+		s.text("A credential of the vault is one way for all the hosts, and does not depend on this server:\n%s\n", how)
+		s.text("%s gets in with its own SSH key, which `cops status` shows. %s may not have it yet.", who, in.Name)
+		s.letIn(in.Name, h.User, st.SSHKey)
+	case failed != nil && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key"):
+		s.print("\n")
+		s.value("To get in with your SSH key, "+in.Name+" has to know it. If it takes a password, this puts it there:", copyKey(in))
+	}
+	return nil
+}
+
+// toAccess are the names of the credentials that the vault has for hosts.
+func (c *client) toAccess(ctx context.Context) (out []string) {
+	all, _ := c.allSecrets(ctx) // without the right to see them, there is nothing to say
+	for _, x := range all {
+		if x.About().ForAccess() == nil {
+			out = append(out, x.Name)
+		}
+	}
+	return out[:min(len(out), 3)]
 }
 
 // copyKey is the command of ssh that teaches the key of a person to a host.
