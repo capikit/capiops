@@ -19,10 +19,13 @@
 	<ul class="min-w-0 flex-1 space-y-1 bg-(--rail) py-1 dark:bg-background">
 		{#each hosts as h (h.name)}
 			{const now = $derived(condition(h.name))}
-			<li class="relative flex items-center gap-3 bg-card px-3 py-3 hover:bg-accent md:px-4">
+			<!-- The columns follow the width of this list, which shares some pages with others. -->
+			<li
+				class="@container relative flex items-center gap-3 bg-card px-3 py-3 hover:bg-accent md:px-4"
+			>
 				<Lamp light={now.light} />
 				<div
-					class="grid min-w-0 flex-1 items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto_8.5rem]"
+					class="grid min-w-0 flex-1 items-center gap-x-4 gap-y-1.5 @min-[34rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto_8.5rem]"
 				>
 					<div class="min-w-0">
 						<p class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -45,11 +48,13 @@
 							{now.text}
 						{:else}
 							{[h.facts.os, h.facts.os_version].filter(Boolean).join(' ')}
-							{#if h.read}<span class="block text-xs max-md:inline">read {ago(h.read)}</span>{/if}
+							{#if h.read}<span class="block text-xs @max-[34rem]:inline">
+									read {ago(h.read)}
+								</span>{/if}
 						{/if}
 					</p>
 					<Lights runs={runsOf(h.name)} host={h.name} />
-					<span class="max-md:hidden"><Disk use={diskUse(h)} /></span>
+					<span class="@max-[34rem]:hidden"><Disk use={diskUse(h)} /></span>
 				</div>
 				{#if isAdmin()}<Button
 						variant="ghost"
