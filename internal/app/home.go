@@ -174,7 +174,7 @@ func (h *Home) Where(name string) (string, error) {
 		_, err = os.Stat(filepath.Join(dir, project.HostsFile))
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list, delete the link %s", name, to, name, at)
+		return "", fmt.Errorf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list: cops project delete %s", name, to, name, name)
 	}
 	return dir, err
 }

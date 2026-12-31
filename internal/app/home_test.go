@@ -105,7 +105,7 @@ func TestProjectThatIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := h.Project("mine")
-	if all, _ := h.Projects(); len(all) != 1 || err == nil || !strings.Contains(err.Error(), "delete the link "+h.at("mine")) {
+	if all, _ := h.Projects(); len(all) != 1 || err == nil || !strings.Contains(err.Error(), "cops project delete mine") {
 		t.Error(all, err)
 	}
 	// Another project does not take its name, and what it had.
@@ -116,6 +116,41 @@ func TestProjectThatIsGone(t *testing.T) {
 	// A backup without it would be a surprise on the day that it is needed.
 	if _, err := h.Backup(t.Context(), "a long password", ""); err == nil {
 		t.Error("a backup without a project")
+	}
+	if dir, err := h.DeleteProject(t.Context(), "mine"); dir != "" || err != nil {
+		t.Error(dir, err)
+	}
+	if all, _ := h.Projects(); len(all) != 0 {
+		t.Error(all)
+	}
+}
+
+// Only the link goes away. What capiops keeps itself has no other copy.
+func TestDeleteProject(t *testing.T) {
+	h, user := newHome(t)
+	mine := filepath.Join(user, "mine")
+	if err := errors.Join(h.Create("mine", mine), h.Create("kept", "")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Project("mine"); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := h.DeleteProject(t.Context(), "mine"); dir != mine || err != nil {
+		t.Error(dir, err)
+	}
+	if _, err := os.Stat(filepath.Join(mine, files.Private, files.Database)); err != nil {
+		t.Error(err)
+	}
+	for _, name := range []string{"mine", "../mine", "kept"} {
+		if _, err := h.DeleteProject(t.Context(), name); err == nil {
+			t.Errorf("%s was deleted", name)
+		}
+	}
+	if err := h.Create("mine", mine); err != nil {
+		t.Error(err)
+	}
+	if all, _ := h.Projects(); strings.Join(all, " ") != "kept mine" {
+		t.Error(all)
 	}
 }
 

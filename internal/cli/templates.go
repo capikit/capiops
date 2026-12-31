@@ -17,7 +17,7 @@ func templateCmd(o *options) *cobra.Command {
 	return thing("template", "Ready tasks, to start new ones from", nil,
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List the templates, yours and the ones of capiops", Args: takes(),
-			RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
+			RunE: o.perhaps(func(ctx context.Context, c *client, _ []string) error {
 				all, err := c.templates(ctx)
 				if err != nil {
 					return err
@@ -39,7 +39,7 @@ func templateCmd(o *options) *cobra.Command {
 		&cobra.Command{
 			Use: "show NAME", Short: "Print a template", Args: takes("NAME"), ValidArgsFunction: o.templateNames(),
 			Example: "  cops template show nginx\n  cops template show nginx > templates/nginx.yaml   # to have your own",
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
+			RunE: o.perhaps(func(ctx context.Context, c *client, args []string) error {
 				text, err := c.template(ctx, args[0], "")
 				fmt.Print(text)
 				return err
@@ -90,17 +90,17 @@ directory is not part of the name.`,
 }
 
 func (c *client) templates(ctx context.Context) (all []project.Template, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/templates", nil, &all)
+	return all, c.near().Do(ctx, http.MethodGet, "/templates", nil, &all)
 }
 
 func (c *client) template(ctx context.Context, name, as string) (string, error) {
 	var f api.File
-	err := c.Do(ctx, http.MethodGet, "/templates/"+url.PathEscape(name)+"?as="+url.QueryEscape(as), nil, &f)
+	err := c.near().Do(ctx, http.MethodGet, "/templates/"+url.PathEscape(name)+"?as="+url.QueryEscape(as), nil, &f)
 	return f.Text, err
 }
 
 func (o *options) templateNames() complete {
-	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+	return first(o.offer(o.anywhere, func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
 		all, _ := c.templates(ctx)
 		for _, t := range all {
 			if t.Name != project.EmptyTemplate {

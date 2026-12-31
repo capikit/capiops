@@ -78,7 +78,7 @@ Os comandos valem para o projeto da pasta em que você está. Entre nela, ou dig
 Você está em um projeto que o capiops não conhece, como um que veio do Git. Rode `cops init`.
 
 **is not in ... anymore** (não está mais em ...)
-A pasta desse projeto foi movida ou apagada. Se você a moveu, rode `cops init` no lugar novo. Se a apagou, apague também o link que a mensagem diz.
+A pasta desse projeto foi movida ou apagada. Se você a moveu, rode `cops init` no lugar novo. Se a apagou, tire-o da lista: `cops project delete shop`.
 
 **Um comando mostra servidores diferentes dos que eu esperava**
 Na pasta de um projeto, os comandos valem para ele. Fora dela, valem para o [servidor do capiops](server/server.md) em que você entrou. `cops status` diz qual é agora.

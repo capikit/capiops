@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 
 	"github.com/capikit/capiops/internal/api"
@@ -37,6 +38,22 @@ func projectCmd(o *options) *cobra.Command {
 				showTable(os.Stdout, o.pretty(), rows)
 				for _, b := range broken {
 					fmt.Fprintln(os.Stderr, "\n"+b)
+				}
+				return nil
+			}),
+		},
+		&cobra.Command{
+			Use: "delete NAME", Aliases: []string{"rm", "remove"}, Short: "Take a project out of the list, without deleting its files", Args: takes("NAME"),
+			Long:              "Take a project out of the list, also when its directory is not there anymore. No file is deleted:\nto bring it back, run `cops init` in its directory. One that capiops keeps itself, as all in a\nserver, does not have another directory, and stays.",
+			ValidArgsFunction: first(o.projectNames()),
+			RunE: o.above(func(ctx context.Context, c *client, args []string) error {
+				var old api.OldProject
+				if err := c.home.Do(ctx, http.MethodDelete, "/projects/"+url.PathEscape(args[0]), nil, &old); err != nil {
+					return err
+				}
+				fmt.Printf("%s is not in the list anymore.\n", args[0])
+				if old.Dir != "" {
+					fmt.Printf("Its files were not changed, in %s. To bring it back, run `cops init --name %s` there.\n", tilde(old.Dir), args[0])
 				}
 				return nil
 			}),

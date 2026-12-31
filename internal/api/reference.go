@@ -112,6 +112,7 @@ var endpoints = []Endpoint{
 	{Group: "Projects", Method: "GET", Path: "/projects", Access: anyone, Summary: "The projects that you can see, with what you can do in each one."},
 	{Group: "Projects", Method: "POST", Path: "/projects", Summary: "Creates a project, empty.",
 		Fields: map[string]string{"name": "Lowercase letters, numbers, - and _.", "dir": "Another directory for it, with the whole path. If there is a project there, it comes in as it is. Without this, it stays with the others."}, Body: NewProject{Name: "web-shop"}},
+	{Group: "Projects", Method: "DELETE", Path: inProject, Summary: "Takes a project out of the list. Its directory stays as it is, and dir says where, if it is still there. One without a directory of its own, as all in a server, is refused: its files are only here."},
 	{Group: "Projects", Method: "POST", Path: "/backup", Summary: "All the projects in one encrypted file: files, history, users and vault.",
 		Fields: map[string]string{"password": "The master password. In a server, or without a vault, any with at least 10 characters. It is the one that opens the file.", "project": "Only this one, without the users."}, Body: NewBackup{Password: "MASTER PASSWORD"}},
 	{Group: "Projects", Method: "POST", Path: "/restore", Summary: "Brings the projects of a backup, as a form (multipart/form-data) with the file at the end. It never replaces a project that exists. In a capiops that nobody used yet, the users and the master password come too.",
@@ -177,6 +178,10 @@ var endpoints = []Endpoint{
 	{Group: "Editor", Method: "POST", Path: inProject + "/editor/complete", Summary: "Suggestions for where the cursor is.", Fields: openFields, Body: anOpen},
 	{Group: "Editor", Method: "POST", Path: inProject + "/editor/help", Summary: "What is under the cursor.", Fields: openFields, Body: Open{File: anOpen.File, Text: anOpen.Text, Line: 1, Column: 3}},
 
+	{Group: "System", Method: "GET", Path: "/modules", Access: anyone, Summary: "The modules that are the same in every project: the built-in ones, with their options.",
+		Query: map[string]string{"available": "With true, also the official ones that can be installed in a project. Capiops asks GitHub, and without it the error is modules_offline."}},
+	{Group: "System", Method: "GET", Path: "/templates", Access: anyone, Summary: "The starts for new tasks that come with capiops."},
+	{Group: "System", Method: "GET", Path: "/templates/{name}", Access: anyone, Summary: "The text of one of them."},
 	{Group: "Vault", Method: "GET", Path: "/vault", Access: anyone, Summary: "Whether the vault exists and is open, and whether it opens alone, as in a server. There is one, for all projects."},
 	{Group: "Vault", Method: "GET", Path: "/vault/suggestion", Summary: "A good master password, that is not kept anywhere: six words."},
 	{Group: "Vault", Method: "POST", Path: "/vault", Summary: "Creates the vault.", Fields: passFields, Body: aPassword},
@@ -244,7 +249,7 @@ func (s *server) only(route string) func(http.Handler) http.Handler {
 					return
 				}
 				a, err := s.home.Project(name)
-				if err != nil {
+				if err != nil && route != "DELETE "+inProject { // one that is gone can leave the list
 					s.fail(w, r, err)
 					return
 				}

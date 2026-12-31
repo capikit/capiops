@@ -14,6 +14,11 @@ import (
 
 type projectKey struct{}
 
+// OldProject is one that is not in the list anymore.
+type OldProject struct {
+	Dir string `json:"dir,omitempty"` // where its files still are
+}
+
 // at is the project of the address, that only already opened.
 func at(r *http.Request) *app.App {
 	a, _ := r.Context().Value(projectKey{}).(*app.App)
@@ -80,6 +85,10 @@ func (s *server) projects() {
 			return nil, err
 		}
 		return nil, h.CreateProject(r.Context(), in.Name, in.Dir)
+	})
+	on("DELETE /projects/{project}", func(r *http.Request) (any, error) {
+		dir, err := h.DeleteProject(r.Context(), param(r, "project"))
+		return OldProject{Dir: dir}, err
 	})
 	on("GET /status", func(r *http.Request) (any, error) {
 		st, err := h.Status(r.Context())

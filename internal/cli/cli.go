@@ -299,6 +299,20 @@ func (o *options) filled(do action, open func(action) func(*cobra.Command, []str
 	}
 }
 
+// perhaps is with, for what also makes sense without a project, and before the
+// first one.
+func (o *options) perhaps(do action) func(*cobra.Command, []string) error {
+	return o.filled(do, func(do action) func(*cobra.Command, []string) error { return o.maybe(true, true, do) })
+}
+
+// near is the API of the project or, without one, the one of all of them.
+func (c *client) near() *api.Client {
+	if c.Client != nil {
+		return c.Client
+	}
+	return c.home
+}
+
 // outside gives the API of the home, inside this same program.
 func (o *options) outside(do action) func(*cobra.Command, []string) error {
 	return o.opening(false, do)
@@ -325,16 +339,16 @@ func (o *options) opening(create bool, do action) func(*cobra.Command, []string)
 
 // inside also gives the one of the project.
 func (o *options) inside(do action) func(*cobra.Command, []string) error {
-	return o.maybe(false, do)
+	return o.maybe(false, false, do)
 }
 
 // anywhere also works without a project: then the client has only the home.
 func (o *options) anywhere(do action) func(*cobra.Command, []string) error {
-	return o.maybe(true, do)
+	return o.maybe(true, false, do)
 }
 
-func (o *options) maybe(without bool, do action) func(*cobra.Command, []string) error {
-	return o.outside(func(ctx context.Context, c *client, args []string) error {
+func (o *options) maybe(without, create bool, do action) func(*cobra.Command, []string) error {
+	return o.opening(create, func(ctx context.Context, c *client, args []string) error {
 		name, err := o.pick(ctx, c)
 		if without && (errors.Is(err, errWhich) || errors.Is(err, project.ErrNoProject) || errors.Is(err, errNoHome)) {
 			return do(ctx, c, args)

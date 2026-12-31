@@ -133,6 +133,8 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(a.owner, "POST /vault", "/vault", Password{master}, nil, "vault init")
 	a.do(a.owner, "PUT /vault/password", "/vault/password", Password{second}, nil, "vault password")
 	a.do(a.owner, "POST /projects", "/projects", NewProject{Name: "other"}, nil, "project create other")
+	a.do(a.owner, "POST /projects", "/projects", NewProject{Name: "away", Dir: filepath.Join(t.TempDir(), "away")}, nil, "project create away")
+	a.do(a.owner, "DELETE "+inProject, "/projects/away", nil, nil, "project delete away")
 
 	var token Token
 	got := a.do(a.owner, "POST /users", "/users", User{Name: "ana", Access: can(app.Operator, "a")}, &token, "user create ana")

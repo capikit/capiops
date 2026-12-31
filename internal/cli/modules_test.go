@@ -117,3 +117,45 @@ func put(t *testing.T, path, text string) {
 		t.Fatal(err)
 	}
 }
+
+// What comes with capiops, and what it can install, is the same everywhere.
+func TestListsWithoutAProject(t *testing.T) {
+	g := officialtest.New(t)
+	g.Add("wall", "1.0.0", "", "one")
+	g.Publish(1)
+	t.Setenv(envHome, t.TempDir())
+	t.Chdir(t.TempDir())
+	// A folder with these names is not a project.
+	if err := os.MkdirAll("modules/mine", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("templates", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, "modules/mine/module.yaml", "module: mine\nrun: x.sh\n")
+	put(t, "templates/mine.yaml", "- {name: mine, hosts: all, steps: [{run: id}]}\n")
+	check := func(line string, want ...string) {
+		t.Helper()
+		out, err := typed(t, "", strings.Fields(line)...)
+		if err != nil {
+			t.Errorf("%s: %v", line, err)
+		}
+		for _, w := range want {
+			if no, wrong := strings.CutPrefix(w, "!"); strings.Contains(out, no) == wrong {
+				t.Errorf("%s: %q in\n%s", line, w, out)
+			}
+		}
+	}
+	for range 2 { // with no project at all, and outside of the one that there is
+		check("module list", "file", "module.wall", "not installed", "!mine")
+		check("module list --installed", "file", "!wall")
+		check("module list --available", "module.wall", "!built in")
+		check("module show file", "content")
+		check("module show wall", "official 1.0.0", "cops module install wall")
+		check("template list", "nginx", "!mine")
+		check("template show nginx", "nginx")
+		if _, err := os.Stat("shop"); err != nil {
+			check("init shop")
+		}
+	}
+}
