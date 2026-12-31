@@ -1,26 +1,16 @@
 # Panel web
 
-El panel web hace en el navegador lo que los comandos hacen en la terminal. Funciona en el ordenador y en el móvil, y no necesitas instalar nada más:
+El panel web hace en el navegador lo que los comandos hacen en la terminal. Funciona en el ordenador y en el móvil, y viene con [un servidor de capiops](../server/server.md): la instalación muestra su dirección.
 
-```bash
-cops ui
-```
-
-Puedes ejecutarlo desde cualquier carpeta. Se abre el navegador, con la sesión ya iniciada, y la página funciona hasta que pulsas `Ctrl+C` en la terminal.
-
-El panel es solo para ti. Si quieres que esté siempre abierto, o que lo usen más personas, instala capiops en [un servidor](../server/server.md).
+Entras con tu nombre y tu contraseña. Si solo usas capiops en tu propio ordenador, tienes [la terminal](terminal.md) y [tu editor](editor.md), y no necesitas un servidor.
 
 ## La primera vez
 
-La primera página te ayuda con tres cosas:
+1. **Registra al administrador.** La página pide un código, que [solo muestra la terminal del servidor](../server/server.md), y el nombre y la contraseña que quieres usar.
+2. **Crea un proyecto**, que solo necesita un nombre, como `shop` o `home`.
+3. **Añade un servidor.** capiops muestra su identidad (un número que no tiene ningún otro servidor) para que la confirmes, y después prueba la conexión. Si algo está mal, lo corriges allí mismo.
 
-![La primera vez que se abre, con una contraseña fuerte lista para guardar.](../../images/start.png)
-
-1. **La contraseña maestra**, que protege todas las demás. capiops sugiere una fuerte. Guárdala en un gestor de contraseñas antes de seguir, porque [nadie puede recuperarla](../projects/projects.md#la-contraseña-maestra).
-2. **Un proyecto**, que solo necesita un nombre, como `shop` o `home`.
-3. **Un servidor.** Escribe su nombre, su dirección y cómo entras: con tu clave SSH, o con una contraseña, que se guarda cifrada. capiops muestra la identidad del servidor (un número que no tiene ningún otro servidor) para que la confirmes, y después prueba la conexión. Si el usuario o la contraseña están mal, los corriges allí mismo.
-
-Si ya usas capiops en otro ordenador, elige **Restore a backup** (restaurar una copia de seguridad).
+Si ya usas capiops en otro ordenador, elige **Restore a backup** (restaurar una copia de seguridad) en lugar de crear un proyecto.
 
 ## Ejecutar una tarea
 
@@ -115,29 +105,13 @@ Un servidor que necesita [aprobación](../server/approvals.md) no se puede abrir
 
 ## Úsalo en el móvil
 
-El móvil tiene que estar en la misma red que el ordenador.
-
-**1. Deja que la red llegue al panel.** Esto lo haces una sola vez:
-
-```bash
-cops config edit listen 0.0.0.0:7070
-```
-
-**2. Abre el panel**, siempre que quieras usarlo:
-
-```bash
-cops ui
-```
-
-**3. Apunta la cámara del móvil al código QR** de la terminal. La primera vez, el navegador muestra un aviso, que se explica abajo.
-
-Cuando termines, `Ctrl+C` lo cierra todo. Para volver a usarlo solo en este ordenador, ejecuta `cops config reset listen`.
+El móvil tiene que llegar al servidor: estar en la misma red, o en la misma VPN. Abre la misma dirección que usas en el ordenador y entra con tu contraseña. La primera vez, el navegador muestra un aviso, que se explica abajo.
 
 ### El aviso de la primera vez
 
-En la red, todo va cifrado con HTTPS. El certificado, que le demuestra al navegador con qué ordenador está hablando, lo creó el propio capiops. El navegador no lo conoce, y por eso avisa.
+En la red, todo va cifrado con HTTPS. El certificado, que le demuestra al navegador con qué servidor está hablando, lo creó el propio capiops. El navegador no lo conoce, y por eso avisa.
 
-Primero, comprueba que estás hablando con tu ordenador, y no con alguien en el medio. En el aviso, abre los detalles del certificado y compara el SHA-256 con el de la terminal. Esto importa todavía más en una red que no es tuya. Si son iguales, elige uno de estos caminos:
+Primero, comprueba que estás hablando con tu servidor, y no con alguien en el medio. En el aviso, abre los detalles del certificado y compara el SHA-256 con el que mostró la instalación. Para verlo otra vez, ejecuta `sudo cops server setup` en el servidor. Esto importa todavía más en una red que no es tuya. Si son iguales, elige uno de estos caminos:
 
 - **Solo seguir.** Es rápido, pero el navegador puede volver a preguntar de vez en cuando.
 - **Instalar el certificado en el móvil**, y el aviso no vuelve. Descárgalo de `https://IP:7070/ca.crt` y después:
@@ -148,7 +122,7 @@ Es seguro instalarlo, porque solo funciona para direcciones de redes locales. Au
 
 ### El móvil no lo abre
 
-Casi siempre es el firewall del ordenador. En Ubuntu con `ufw` activado, permite tu propia red. Cambia el rango por el de tu red:
+Casi siempre es el firewall del servidor. En Ubuntu con `ufw` activado, permite tu propia red. Cambia el rango por el de tu red:
 
 ```bash
 sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
@@ -156,17 +130,8 @@ sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
 
 Si estás en una red de invitados, usa la principal. Las redes de invitados suelen impedir que un dispositivo hable con otro.
 
-## Protege el enlace
+## Tu sesión
 
-El enlace que muestra `cops ui` tiene un token, y **quien tenga ese enlace puede mandar en tus servidores**. Trátalo como una contraseña.
+La sesión del navegador dura 30 días. Para salir antes, usa **Sign out** (cerrar sesión), en el menú de tu cuenta. Para cerrar las sesiones de tus otros navegadores, cambia tu contraseña en **Settings** (ajustes).
 
-Cada vez que ejecutas `cops ui` hay un token nuevo, y el anterior deja de funcionar. La sesión del navegador también termina cuando se cierra `cops ui` o el propio navegador. Para salir antes, usa **Sign out** (cerrar sesión), en el menú de tu cuenta.
-
-Una caja fuerte que abres en la página sigue abierta hasta que termina `cops ui`, o hasta que haces clic en **Close the vault** (cerrar la caja fuerte), en su página. Ese botón también la cierra para tus terminales.
-
-En [un servidor](../server/server.md) es un poco diferente:
-
-- No hay enlace. Cada [usuario](../server/users.md) entra con un nombre y una contraseña, y la sesión del navegador dura 30 días.
-- En tu ordenador, `cops ui` abre la página del servidor en uso, y allí entras con tu contraseña.
-
-Después de entrar, el navegador guarda una cookie, y no la contraseña ni el token, y ningún script de una página puede leerla.
+Después de entrar, el navegador guarda una cookie, y no la contraseña, y ningún script de una página puede leerla.

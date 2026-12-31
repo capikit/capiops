@@ -12,7 +12,7 @@ func TestRemember(t *testing.T) {
 	if err := v.Create(ctx, "a long password"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set(ctx, "x", "1"); err != nil {
+	if err := v.Set(ctx, "x", "1", ""); err != nil {
 		t.Fatal(err)
 	}
 	opens := func(minutes int) bool {

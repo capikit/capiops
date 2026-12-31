@@ -42,7 +42,6 @@ var unaudited = map[string]string{
 	"POST /vault/open":                            "only who has the password does it, and nothing else changes",
 	"POST /vault/close":                           "nothing is lost: who has the password opens it again",
 	"POST /auth/logout":                           "only ends what was opened",
-	"POST /auth/link":                             "a browser in the computer of a person, who has the token of capiops",
 	"POST /cli-auth":                              "only asks: what counts is the answer of a person",
 	"POST /cli-auth/poll":                         "takes what a person already allowed",
 	"POST /oauth/register":                        "only asks: what counts is the answer of a person",
@@ -64,7 +63,7 @@ type auditCase struct {
 func newAuditCase(t *testing.T) *auditCase {
 	t.Helper()
 	a := &auditCase{t: t, h: openHome(t, newProject(t), ""), log: &bytes.Buffer{}, done: map[string]bool{}}
-	srv := httptest.NewServer(Serve(a.h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.NewTextHandler(a.log, &slog.HandlerOptions{Level: slog.LevelError}))}))
+	srv := httptest.NewServer(Serve(withOwner(t, a.h), Network{Log: slog.New(slog.NewTextHandler(a.log, &slog.HandlerOptions{Level: slog.LevelError}))}))
 	t.Cleanup(srv.Close)
 	a.owner, a.v = as(srv.URL, "the-owner"), visitor{t: t, base: srv.URL}
 	return a
@@ -237,6 +236,15 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/x", Value{value}, nil, "vault set x")
 	a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", File{Text: "hosts:\n  a:\n", Mark: mark(t, p)}, nil, "file edit hosts.yaml")
 	port, fingerprint := sshServer(t)
+	a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/key", app.SecretEdit{Kind: "ssh_key", Generate: true}, nil, "vault set key")
+	got = a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/key", app.SecretEdit{Tasks: new(true), Fields: map[string]string{"user": "deploy"}}, nil, "vault set key", "vault allow key")
+	if got[0].Detail != "changed: user" || got[1].Before != "the tasks cannot use the private key" || got[1].After != "the tasks can use the private key" {
+		t.Errorf("%+v", got)
+	}
+	got = a.do(p, "POST "+inProject+"/hosts/try", "/hosts/try", app.Try{Address: "127.0.0.1", Port: port, Access: "key", Trust: fingerprint}, nil, "vault try key")
+	if want := fmt.Sprintf("on 127.0.0.1:%d", port); got[0].Detail != want && got[0].Detail != fmt.Sprintf("on [127.0.0.1]:%d", port) {
+		t.Errorf("%+v", got)
+	}
 	host := app.NewHost{Name: "web", Address: "127.0.0.1", Port: port, Password: ssh, SudoPassword: sudo, Trust: fingerprint}
 	got = a.do(p, "POST "+inProject+"/hosts", "/hosts", app.NewHost{Name: "db", Address: "192.0.2.1"}, nil, "host create db")
 	if c := got[0]; c.After != mark(t, p) || c.Before == "" || c.Detail != "192.0.2.1, in hosts.yaml" {
@@ -317,7 +325,10 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	}
 	a.do(p, "PUT "+inProject+"/settings/{name}", "/settings/approval", Value{}, nil, "config edit approval", "approval hosts")
 
-	a.do(p, "DELETE "+inProject+"/secrets/{name}", "/secrets/x", nil, nil, "vault delete x")
+	got = a.do(p, "DELETE "+inProject+"/secrets/{name}", "/secrets/x?force=true", nil, nil, "vault delete x")
+	if !strings.Contains(got[0].Detail, "task senha") { // what stopped working
+		t.Errorf("%+v", got)
+	}
 
 	g := officialtest.New(t)
 	g.Add("wall", "1.0.0", "", "one")
@@ -441,7 +452,7 @@ func changing(t *testing.T, h *app.Home) (out []string) {
 	for _, e := range endpoints {
 		add(e.Method, e.Path)
 	}
-	err := chi.Walk(Serve(h, Network{Central: true, Log: h.Log}).(chi.Router), func(method, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+	err := chi.Walk(Serve(h, Network{Log: h.Log}).(chi.Router), func(method, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		if path != mcpPath || method == http.MethodPost { // the only one that it takes
 			add(method, path)
 		}
@@ -629,7 +640,7 @@ func TestAuditThatFails(t *testing.T) {
 
 // What a user can do is written whole. A new field of it has to be in the text.
 func TestAccessInTheAudit(t *testing.T) {
-	if n := reflect.TypeFor[store.Access]().NumField(); n != 4 {
+	if n := reflect.TypeFor[store.Access]().NumField(); n != 5 {
 		t.Errorf("store.Access has %d fields: write the new one in accessText, of app/audit.go, and here", n)
 	}
 }

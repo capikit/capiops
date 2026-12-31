@@ -197,7 +197,7 @@
 				{:else}
 					<p class="text-sm text-pretty text-muted-foreground">
 						{reachesHere(fleet.hosts ?? [], task?.hosts ?? [])
-							? `On ${session.me?.central ? 'the server of capiops' : 'this computer'}, without SSH.`
+							? 'On the server of capiops, without SSH.'
 							: task?.hosts?.length
 								? `No host is in ${task.hosts.join(', ')} now.`
 								: 'It does not say. Other tasks use it, or you choose the hosts when it runs.'}
@@ -206,7 +206,7 @@
 				{#if task?.sudo}
 					<p class="mt-2 text-xs text-muted-foreground">As root, with sudo.</p>
 				{/if}
-				{#if task?.name && isAdmin() && session.me?.central}
+				{#if task?.name && isAdmin()}
 					<Button variant="outline" class="mt-3" onclick={() => (scheduling = true)}>
 						<CalendarClock data-icon="inline-start" /> Schedule
 					</Button>

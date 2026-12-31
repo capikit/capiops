@@ -599,6 +599,7 @@ type hostArgs struct {
 	User    string `yaml:"user" help:"SSH user."`
 	Port    string `yaml:"port" help:"SSH port, if it is not 22."`
 	Key     string `yaml:"key" help:"SSH key file, relative to the project or with ~/."`
+	Access  string `yaml:"access" ref:"access" help:"The credential of the vault to get in with, by its name."`
 	Groups  List   `yaml:"groups" ref:"group" help:"Groups that it belongs to."`
 	Trust   bool   `yaml:"trust" values:"true" help:"Trusts the identity that it shows the first time, without a person looking at it. Only for a host that was created just now, in a network that is yours."`
 	State   string `yaml:"state" values:"present,absent" help:"Whether the project has it. Required."`
@@ -612,7 +613,7 @@ func buildHost(b *builder, n yaml.Node, sc scope, out *proto.Step) error {
 	if b.project.Confined {
 		return errors.New("only an admin puts hosts in the project, or takes them out")
 	}
-	if err := expandAll(sc, &a.Name, &a.Address, &a.User, &a.Port, &a.Key, &a.State); err != nil {
+	if err := expandAll(sc, &a.Name, &a.Address, &a.User, &a.Port, &a.Key, &a.Access, &a.State); err != nil {
 		return err
 	}
 	for i := range a.Groups {
@@ -642,12 +643,18 @@ func buildHost(b *builder, n yaml.Node, sc scope, out *proto.Step) error {
 	if err := CheckAddress(a.Address, a.User); err != nil {
 		return err
 	}
+	if a.Access != "" && !varName.MatchString(a.Access) {
+		return fmt.Errorf("access: %q is not the name of a credential of the vault", a.Access)
+	}
+	if a.Access != "" && a.Key != "" {
+		return errors.New("give `access` or `key`, and not both")
+	}
 	for _, g := range a.Groups {
 		if !hostName.MatchString(g) || g == "all" {
 			return fmt.Errorf("%q is not a valid name of a group", g)
 		}
 	}
-	out.Host.Address, out.Host.User, out.Host.Port, out.Host.Key, out.Host.Groups, out.Host.Trust = a.Address, a.User, port, a.Key, a.Groups, a.Trust
+	out.Host.Address, out.Host.User, out.Host.Port, out.Host.Key, out.Host.Access, out.Host.Groups, out.Host.Trust = a.Address, a.User, port, a.Key, a.Access, a.Groups, a.Trust
 	return nil
 }
 

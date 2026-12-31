@@ -149,9 +149,7 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 
 ### The first five minutes
 
-Would you rather click? Run `cops ui`. The web interface opens in your browser and helps you to create your first project and add your first server.
-
-In the terminal, there are four steps:
+There are four steps:
 
 **1. Create a project.** A project is an ordinary folder, with your servers and your tasks:
 
@@ -200,7 +198,6 @@ From here, you can copy one of the [recipes](docs/en/tasks/recipes.md) or learn 
 | Look at the last execution again | `cops execution show` |
 | Keep a password in the vault | `cops vault set db_password` |
 | Look for mistakes in the files | `cops lint` |
-| Open the web interface | `cops ui` |
 
 Forgot a name? Type only `cops run` and choose from a list. Every command explains what it does with `--help`. Here are [all the commands](docs/en/interfaces/terminal.md#all-the-commands).
 
@@ -351,9 +348,7 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 
 ### Os primeiros cinco minutos
 
-Prefere clicar? Rode `cops ui`. O painel abre no navegador e ajuda você a criar o primeiro projeto e a adicionar o primeiro servidor.
-
-No terminal, são quatro passos:
+São quatro passos:
 
 **1. Crie um projeto.** Um projeto é uma pasta comum, com os servidores e as tarefas:
 
@@ -402,7 +397,6 @@ Daqui, você pode copiar uma das [receitas](docs/ptbr/tasks/recipes.md) ou apren
 | Rever a última execução | `cops execution show` |
 | Guardar uma senha no cofre | `cops vault set db_password` |
 | Procurar erros nos arquivos | `cops lint` |
-| Abrir o painel web | `cops ui` |
 
 Esqueceu um nome? Digite só `cops run` e escolha em uma lista. Todos os comandos explicam o que fazem com `--help`. Aqui estão [todos os comandos](docs/ptbr/interfaces/terminal.md#todos-os-comandos).
 
@@ -553,9 +547,7 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 
 ### Los primeros cinco minutos
 
-¿Prefieres hacer clic? Ejecuta `cops ui`. El panel se abre en el navegador y te ayuda a crear el primer proyecto y a añadir el primer servidor.
-
-En la terminal, son cuatro pasos:
+Son cuatro pasos:
 
 **1. Crea un proyecto.** Un proyecto es una carpeta normal, con tus servidores y tus tareas:
 
@@ -604,7 +596,6 @@ A partir de aquí, puedes copiar una de las [recetas](docs/es/tasks/recipes.md) 
 | Volver a ver la última ejecución | `cops execution show` |
 | Guardar una contraseña en la caja fuerte | `cops vault set db_password` |
 | Buscar errores en los archivos | `cops lint` |
-| Abrir el panel web | `cops ui` |
 
 ¿Olvidaste un nombre? Escribe solo `cops run` y elige de una lista. Todos los comandos explican lo que hacen con `--help`. Aquí están [todos los comandos](docs/es/interfaces/terminal.md#todos-los-comandos).
 

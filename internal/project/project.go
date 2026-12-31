@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,28 +72,61 @@ func CheckVar(name string) error {
 // Access is how to enter a server. The passwords are names of the vault, never
 // the passwords themselves.
 type Access struct {
-	User         string    `yaml:"user" help:"SSH user." json:"user,omitempty"`
-	Port         int       `yaml:"port" help:"SSH port, if it is not 22." json:"port,omitempty"`
-	Key          string    `yaml:"key" help:"SSH key file, relative to the project or with ~/." json:"key,omitempty"`
-	Password     SecretRef `yaml:"password" help:"SSH password, always from the vault." json:"-"`
-	KeyPassword  SecretRef `yaml:"key_password" help:"Password of the SSH key, always from the vault." json:"-"`
-	SudoPassword SecretRef `yaml:"sudo_password" help:"Sudo password, always from the vault." json:"-"`
+	// Credential is a secret with all that it takes, instead of the key and the
+	// passwords one by one.
+	Credential   Credential `yaml:"access" help:"The credential of the vault to get in with: an ssh_key or a login, by its name." json:"access,omitempty"`
+	User         string     `yaml:"user" help:"SSH user." json:"user,omitempty"`
+	Port         int        `yaml:"port" help:"SSH port, if it is not 22." json:"port,omitempty"`
+	Key          string     `yaml:"key" help:"SSH key file, relative to the project or with ~/." json:"key,omitempty"`
+	Password     SecretRef  `yaml:"password" help:"SSH password, always from the vault." json:"-"`
+	KeyPassword  SecretRef  `yaml:"key_password" help:"Password of the SSH key, always from the vault." json:"-"`
+	SudoPassword SecretRef  `yaml:"sudo_password" help:"Sudo password, always from the vault." json:"-"`
 }
 
-// or fills what a has not set with what b says.
+// or fills what a has not set with what b says. A credential and the key with its
+// passwords are two ways to get in, and the nearest one is the one: they never
+// mix.
 func (a Access) or(b Access) Access {
+	if a.Credential != "" {
+		b.Key, b.Password, b.KeyPassword = "", "", ""
+	} else if a.byHand() {
+		b.Credential = ""
+	}
 	return Access{
-		User: cmp.Or(a.User, b.User), Port: cmp.Or(a.Port, b.Port), Key: cmp.Or(a.Key, b.Key),
+		Credential: cmp.Or(a.Credential, b.Credential),
+		User:       cmp.Or(a.User, b.User), Port: cmp.Or(a.Port, b.Port), Key: cmp.Or(a.Key, b.Key),
 		Password:     cmp.Or(a.Password, b.Password),
 		KeyPassword:  cmp.Or(a.KeyPassword, b.KeyPassword),
 		SudoPassword: cmp.Or(a.SudoPassword, b.SudoPassword),
 	}
 }
 
-// SecretRef is written ${{ vault.name }} and holds the name.
+func (a Access) byHand() bool { return a.Key != "" || a.Password != "" || a.KeyPassword != "" }
+
+// check refuses two ways to get in, together. where is a word to find the place.
+func (a Access) check(file, where string) error {
+	if a.Credential != "" && a.byHand() {
+		return fmt.Errorf("%s: %q has `access` together with `key`, `password` or `key_password`: leave only `access`, which has all of that in the vault, or take it out", file, where)
+	}
+	return nil
+}
+
+// Credential is the name of a secret, as it is.
+type Credential string
+
+func (c *Credential) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.ScalarNode || !varName.MatchString(n.Value) {
+		return fmt.Errorf("line %d: `access` takes only the name of a credential of the vault, as in access: production", n.Line)
+	}
+	*c = Credential(n.Value)
+	return nil
+}
+
+// SecretRef is written ${{ vault.name }}, or with a field, and holds what goes
+// after the vault.
 type SecretRef string
 
-var secretRef = regexp.MustCompile(`^\$\{\{\s*vault\.([a-z_][a-z0-9_]*)\s*\}\}$`)
+var secretRef = regexp.MustCompile(`^\$\{\{\s*vault\.([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)\s*\}\}$`)
 
 func (s *SecretRef) UnmarshalYAML(n *yaml.Node) error {
 	m := secretRef.FindStringSubmatch(n.Value)
@@ -223,7 +257,18 @@ func parse(dir string, all []hostsText) (*Project, error) {
 	if p.Groups == nil {
 		p.Groups = map[string]Group{}
 	}
+	if err := raw.Defaults.check(HostsFile, "defaults"); err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(p.Groups)) {
+		if err := p.Groups[name].check(HostsFile, name); err != nil {
+			return nil, err
+		}
+	}
 	for name, h := range p.Hosts {
+		if err := h.check(h.File, name); err != nil {
+			return nil, err
+		}
 		if name == "all" || !hostName.MatchString(name) {
 			return nil, fmt.Errorf("%s: %q is not a valid host name", h.File, name)
 		}

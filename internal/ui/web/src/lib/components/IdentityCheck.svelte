@@ -1,6 +1,5 @@
 <script lang="ts">
 	import ShieldQuestion from '@lucide/svelte/icons/shield-question-mark';
-	import { session } from '#lib/session.svelte.js';
 	import type { Identity } from '#lib/types.js';
 	import CommandLine from './CommandLine.svelte';
 	import Problem from './Problem.svelte';
@@ -14,9 +13,8 @@
 		text="This server has another identity than the one that was known. It can have been installed again, or somebody can be in the middle. Nothing was sent to it."
 	/>
 	<p class="text-sm text-muted-foreground">
-		If you installed it again, forget the old identity in the terminal{session.me?.central
-			? ' of the capiops server'
-			: ''}, and try once more:
+		If you installed it again, forget the old identity in the terminal of the capiops server, and
+		try once more:
 	</p>
 	{#each identity.forget ?? [] as command (command)}
 		<CommandLine {command} />
@@ -27,8 +25,7 @@
 		<div class="space-y-1">
 			<h2 class="text-[15px] font-semibold">Is this your server?</h2>
 			<p class="text-sm text-muted-foreground">
-				It is the first time that {session.me?.central ? 'the capiops server' : 'this computer'} talks
-				to
+				It is the first time that the capiops server talks to
 				{name}. Every server has a number of its own, like a fingerprint. If you confirm it, capiops
 				warns you when another one answers in its place.
 			</p>

@@ -12,6 +12,7 @@ import (
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -218,13 +219,25 @@ func (o *options) taskVars() complete {
 
 func (o *options) secretNames() complete {
 	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-		var secrets []store.Secret
-		_ = c.Do(ctx, http.MethodGet, "/secrets", nil, &secrets)
+		secrets, _ := c.allSecrets(ctx)
 		for _, s := range secrets {
-			out = append(out, s.Name)
+			out = append(out, item(s.Name, cmp.Or(s.Description, string(s.Kind))))
 		}
 		return out
 	}))
+}
+
+// credentials are the secrets that open a host.
+func (o *options) credentials() complete {
+	return o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		secrets, _ := c.allSecrets(ctx)
+		for _, s := range secrets {
+			if s.About().ForAccess() == nil {
+				out = append(out, item(s.Name, strings.TrimSpace(string(s.Kind)+" "+s.Fields[secret.User])))
+			}
+		}
+		return out
+	})
 }
 
 func (o *options) runNumbers(running bool) complete {

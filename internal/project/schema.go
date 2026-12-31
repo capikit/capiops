@@ -17,7 +17,7 @@ type Schema struct {
 	Each   *Schema  // what is under each key, when the names are free
 	Item   *Schema  // what is in a list
 	Values []string // the simple values that make sense
-	Ref    string   // "target", "group", "file" or "secret": names of the project
+	Ref    string   // "target", "group", "file", "secret" or "access": names of the project
 	Step   bool     // the fields are options and modules, of which there is only one
 }
 
@@ -85,6 +85,8 @@ func (p *Project) schema(t reflect.Type, tag reflect.StructTag) *Schema {
 		return &Schema{Ref: "loop"}
 	case reflect.TypeFor[SecretRef]():
 		return &Schema{Ref: "secret"}
+	case reflect.TypeFor[Credential]():
+		return &Schema{Ref: "access"}
 	case reflect.TypeFor[List]():
 		s.Item = &Schema{Ref: s.Ref, Values: s.Values}
 		return s

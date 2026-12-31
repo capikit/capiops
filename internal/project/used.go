@@ -65,7 +65,7 @@ func (p *Project) Exactly(hosts []*Host) []Used {
 	out := append(slices.Clone(p.used.all), p.used.sent...)
 	for _, h := range hosts {
 		// The passwords are only their names in the vault.
-		text, _ := json.Marshal([]any{h.Address, h.User, h.Port, h.Key, h.Password, h.KeyPassword, h.SudoPassword, p.VarsFor(h)})
+		text, _ := json.Marshal([]any{h.Address, h.User, h.Port, h.Key, h.Password, h.KeyPassword, h.SudoPassword, p.VarsFor(h), h.Credential})
 		out = append(out, Used{cmp.Or(h.File, HostsFile) + " (" + h.Name + ")", markOf(text)})
 	}
 	return inOrder(out)

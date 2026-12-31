@@ -290,10 +290,6 @@
 							Read {ago(host.read)}. Each execution reads it again.
 						</p>
 					{/if}
-					{#if !session.me?.central}
-						<p class="mt-7 mb-2 text-[13px] text-muted-foreground">Get into it from a terminal:</p>
-						<CommandLine command="cops ssh {name}" />
-					{/if}
 				</Tabs.Content>
 			</Tabs.Root>
 		</div>

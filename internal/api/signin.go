@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -17,13 +16,11 @@ import (
 	"github.com/capikit/capiops/internal/store"
 )
 
-// How a browser comes in. In a server: with a name and a password, that each one
-// chooses with a code. In the computer of a person: with the link of `cops ui`.
+// How a browser comes in: with a name and a password, that each one chooses with a
+// code.
 
 // SetupState is what the first screen needs to know, before anybody signs in.
 type SetupState struct {
-	// Central is a server. Without it, there are no passwords here.
-	Central bool `json:"central"`
 	// Needed is while nobody registered as the administrator.
 	Needed bool `json:"needed"`
 	// Secure is false when a password would come to capiops without encryption.
@@ -39,9 +36,8 @@ type Setup struct {
 
 // SignIn is changed for a cookie that the scripts of a page cannot read.
 type SignIn struct {
-	Name     string `json:"name,omitempty"`
-	Password string `json:"password,omitempty"`
-	Token    string `json:"token,omitempty"`
+	Name     string `json:"name"`
+	Password string `json:"password"`
 }
 
 // Accept is for who was invited.
@@ -63,14 +59,13 @@ type Code struct {
 	Expires time.Time `json:"expires"`
 }
 
-// sessionKey is the hash of the session of a browser, in a server.
+// sessionKey is the hash of the session of a browser.
 type sessionKey struct{}
 
 var (
 	errPage     = Error{Message: "missing the X-Requested-With header", Code: "csrf", Status: http.StatusForbidden}
 	errSite     = Error{Message: "this did not come from a page of this capiops", Code: "csrf", Status: http.StatusForbidden}
 	errInsecure = Error{Message: "a password only goes through an encrypted connection: open this page with https://", Code: "insecure", Status: http.StatusForbidden}
-	errCentral  = Error{Message: "in a server, people sign in with a name and a password", Code: "central", Status: http.StatusConflict}
 	errTooMany  = Error{Message: "too many tries: wait a minute before another one", Code: "rate_limited", Status: http.StatusTooManyRequests}
 	errBrowser  = Error{Message: "a password only changes in the web interface, by who is signed in there", Code: "forbidden", Status: http.StatusForbidden}
 )
@@ -186,7 +181,7 @@ func (s *server) enter(w http.ResponseWriter, r *http.Request, name, password st
 	known := cookieOf(r, s.knownValue(r, name))
 	known.Name, known.Path, known.Expires = knownCookie(r), root+"/auth", time.Now().Add(knownTime)
 	http.SetCookie(w, known)
-	reply(w, http.StatusOK, me(c, s.central))
+	reply(w, http.StatusOK, me(c))
 	return nil
 }
 
@@ -233,22 +228,16 @@ func (s *server) open(do func(w http.ResponseWriter, r *http.Request) error) htt
 }
 
 func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
-	out := SetupState{Central: s.central, Secure: private(r)}
-	if s.central {
-		var err error
-		if out.Needed, err = s.home.NeedsOwner(r.Context()); err != nil {
-			return err
-		}
+	needed, err := s.home.NeedsOwner(r.Context())
+	if err != nil {
+		return err
 	}
-	reply(w, http.StatusOK, out)
+	reply(w, http.StatusOK, SetupState{Needed: needed, Secure: private(r)})
 	return nil
 }
 
 func (s *server) registerOwner(w http.ResponseWriter, r *http.Request) error {
 	var in Setup
-	if !s.central {
-		return &errNotCentral
-	}
 	if err := forPassword(r); err != nil {
 		return err
 	}
@@ -274,9 +263,6 @@ func (s *server) registerOwner(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) accept(w http.ResponseWriter, r *http.Request) error {
 	var in Accept
-	if !s.central {
-		return &errNotCentral
-	}
 	if err := forPassword(r); err != nil {
 		return err
 	}
@@ -298,59 +284,23 @@ func (s *server) accept(w http.ResponseWriter, r *http.Request) error {
 	return s.enter(w, r, name, in.Password)
 }
 
-// signIn is /auth/login. own is the hash of the token of a person's own computer.
-func (s *server) signIn(own []byte) func(w http.ResponseWriter, r *http.Request) error {
-	return func(w http.ResponseWriter, r *http.Request) error {
-		if !s.central {
-			return s.signInHere(w, r, own)
-		}
-		if err := forPassword(r); err != nil {
-			return err
-		}
-		var in SignIn
-		if err := read(r, &in); err != nil {
-			return err
-		}
-		if in.Token != "" {
-			return &errCentral
-		}
-		name := app.TypedName(in.Name)
-		if !s.signs.allow(r, name, s.isKnown(r, name)) {
-			return &errTooMany
-		}
-		err := s.enter(w, r, name, in.Password)
-		if errors.Is(err, app.ErrSignIn) {
-			s.refused(r, "sign in failed", name)
-		}
-		return err
-	}
-}
-
-// signInHere takes the token of the link of `cops ui`, or the one of its terminal.
-func (s *server) signInHere(w http.ResponseWriter, r *http.Request, own []byte) error {
+func (s *server) signIn(w http.ResponseWriter, r *http.Request) error {
 	var in SignIn
-	if !fromPage(r) {
-		return &errPage
+	if err := forPassword(r); err != nil {
+		return err
 	}
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	key := app.Hash(strings.TrimSpace(in.Token))
-	if real := s.links.take(key); real != nil {
-		key = real
+	name := app.TypedName(in.Name)
+	if !s.signs.allow(r, name, s.isKnown(r, name)) {
+		return &errTooMany
 	}
-	if !bytes.Equal(key, own) {
-		s.wrongKey(w, r)
-		return nil
+	err := s.enter(w, r, name, in.Password)
+	if errors.Is(err, app.ErrSignIn) {
+		s.refused(r, "sign in failed", name)
 	}
-	s.leave(r)
-	session, err := s.home.OpenSession(r.Context(), key)
-	if err != nil {
-		return err
-	}
-	http.SetCookie(w, cookieOf(r, session)) // it ends with the browser
-	reply(w, http.StatusOK, me(app.Owner, false))
-	return nil
+	return err
 }
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request) error {

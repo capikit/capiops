@@ -84,7 +84,6 @@ export async function readRuns() {
 }
 
 async function readWaiting(late: () => boolean) {
-	if (!session.me?.central) return;
 	const all = await get<Approval[]>(here('/approvals?state=waiting&limit=100')).catch(() => null);
 	const ids = (list: Approval[]) => list.map((a) => a.id).join();
 	if (all && !late() && ids(all) !== ids(fleet.waiting)) fleet.waiting = all;

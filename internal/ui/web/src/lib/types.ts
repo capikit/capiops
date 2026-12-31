@@ -242,13 +242,19 @@ export type RunRequest = {
 };
 export type Role = 'viewer' | 'operator' | 'admin';
 /** What somebody can do in a project, or in all of them. */
-export type Access = { project: string; role: Role; on?: string[]; tasks?: string[] };
-/** Who the token is. The owner has no name, and does everything. */
+export type Access = {
+	project: string;
+	role: Role;
+	on?: string[];
+	tasks?: string[];
+	/** Not an admin, but looks after the secrets, without ever seeing a value. */
+	vault?: boolean;
+};
+/** Who signed in. The owner does everything. */
 export type Me = {
 	name: string;
 	owner: boolean;
 	access: Access[];
-	central: boolean;
 	/** Of the clock of capiops, like -03:00. */
 	zone: string;
 };
@@ -316,7 +322,16 @@ export type User = {
 	/** Until when their invitation is good, if there is one. */
 	invited?: string;
 };
-export type Secret = { name: string; updated: string };
+/** What can be known of one. What is secret in it never comes. */
+export type Secret = {
+	name: string;
+	kind: 'text' | 'token' | 'login' | 'ssh_key' | 'certificate' | 'fields';
+	/** The names of the secret fields. */
+	hidden: string[];
+	/** How a task writes it, without the `vault.` of the start. */
+	refs: string[];
+	updated: string;
+};
 /** One that is alone is of a server, and has no master password. */
 export type Vault = { exists: boolean; open: boolean; alone: boolean };
 export type Setting = {

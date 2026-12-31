@@ -13,36 +13,35 @@ import (
 	"github.com/capikit/capiops/internal/store"
 )
 
-// SSH is the command that opens a host in this terminal. It has the passwords,
-// so it is only for this same program: the API never gives it.
-func (a *App) SSH(ctx context.Context, name, sshConfig string, more []string) (args, env []string, err error) {
+// SSH is the command that opens a host in this terminal. It gives the
+// passwords to ssh, so it is only for this same program: the API never gives it.
+func (a *App) SSH(ctx context.Context, name, sshConfig string, more []string) (*remote.Session, error) {
 	_, h, err := a.oneHost(name)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	o, err := a.into(ctx, h, sshConfig)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	args, env = remote.Terminal(ctx, h, o, more)
-	return args, env, nil
+	return remote.Terminal(ctx, h, o, more)
 }
 
 // Shell is a host opened in a browser, ready to start. Who opens it does what
 // they want there, so it is in the audit before it opens.
-func (a *App) Shell(ctx context.Context, name string) (*exec.Cmd, error) {
+func (a *App) Shell(ctx context.Context, name string) (*exec.Cmd, *remote.Session, error) {
 	h, err := a.MayOpen(ctx, name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	o, err := a.into(ctx, h, "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := a.changed(ctx, store.Change{Action: "terminal open", Target: name}); err != nil {
-		return nil, errors.New("the terminal was not opened, because that could not be written in the audit: who runs capiops can see why in its log")
+		return nil, nil, errors.New("the terminal was not opened, because that could not be written in the audit: who runs capiops can see why in its log")
 	}
-	return remote.Shell(ctx, h, o), nil
+	return remote.Shell(ctx, h, o)
 }
 
 // MayOpen refuses a protected host: what is typed in a terminal cannot be
@@ -84,5 +83,9 @@ func (a *App) into(ctx context.Context, h *project.Host, sshConfig string) (remo
 		return with, err
 	}
 	with.SSHConfig = cmp.Or(sshConfig, with.SSHConfig)
-	return core.Access(h, with, project.Secrets(a.secret(ctx)))
+	used := &opened{}
+	if with, err = core.Access(h, with, a.secret(ctx, used), a.credential(ctx, used)); err == nil {
+		complain(a.Store.UseSecrets(ctx, used.all()))
+	}
+	return with, err
 }

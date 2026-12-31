@@ -46,7 +46,6 @@ You do not need to remember the names. If you leave one out, as in `cops run`, a
 | Save all projects in one file | `cops backup` |
 | Change a setting | `cops config edit forks 20` |
 | Give an answer to another program | `cops host list -o json` |
-| Use the browser | `cops ui` |
 | Connect an AI agent | `cops mcp`, which [the agent starts](ai.md) |
 | Use the capiops of [a server](../server/server.md) | `cops login 192.0.2.10:7070` |
 
@@ -125,7 +124,7 @@ In the first example, `--yes` trusts the server without anybody comparing its id
 <details>
 <summary><b>The commands that do not take <code>-o</code></b></summary>
 
-- The ones that stay open or talk to another program: `cops ui`, `cops ssh`, `cops mcp`, `cops lsp` and `cops completion`.
+- The ones that stay open or talk to another program: `cops ssh`, `cops mcp`, `cops lsp` and `cops completion`.
 - The ones used in the computer of the server itself: `cops server`.
 - The ones that show a new key or code: `cops key create`, `cops user create` and `cops user invite`.
 - `cops approval approve`, because only a person can approve.

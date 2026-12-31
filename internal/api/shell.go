@@ -82,10 +82,11 @@ func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host st
 	if err != nil || kind != websocket.MessageText || json.Unmarshal(text, &size) != nil {
 		return failed(app.Invalid(errors.New("the first message is the size of the terminal")))
 	}
-	cmd, err := a.Shell(ctx, host)
+	cmd, way, err := a.Shell(ctx, host)
 	if err != nil {
 		return failed(err)
 	}
+	defer way.Close()
 	tty, err := pty.StartWithSize(cmd, size.size())
 	if errors.Is(err, exec.ErrNotFound) {
 		err = app.Invalid(errors.New("the computer of capiops does not have the ssh program"))
@@ -94,6 +95,7 @@ func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host st
 		return failed(err)
 	}
 	defer tty.Close()
+	way.Started(cmd.Process)
 
 	forgotten := shellIdle
 	idle := time.AfterFunc(forgotten, func() { stop(errors.New("closed, because nothing was typed for a long time")) })

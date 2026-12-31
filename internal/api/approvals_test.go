@@ -50,7 +50,7 @@ hosts:
 func newGuarded(t *testing.T) *guarded {
 	t.Helper()
 	fakeSSH(t)
-	h, owner, v := agentServer(t, true)
+	h, owner, v := agentServer(t)
 	if err := h.Vault.Serve(t.Context()); err != nil {
 		t.Fatal(err)
 	}

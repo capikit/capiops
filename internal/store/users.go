@@ -30,6 +30,7 @@ type accessRow struct {
 	Role          string   `bun:",notnull"`
 	Places        []string `bun:",notnull,type:text"`
 	Tasks         []string `bun:",notnull,type:text"`
+	Vault         bool     `bun:",notnull"`
 }
 
 // Access is what a user can do in a project.
@@ -40,7 +41,13 @@ type Access struct {
 	// Tasks are the ones that an operator can run, or all. In a request, nil is
 	// that nobody said it, and an empty list is a mistake: one is not the other.
 	Tasks []string `json:"tasks,omitzero"`
+	// Vault is for who is not an admin: they look after the secrets of the project,
+	// and never see a value. In a request, nil is that nobody said it.
+	Vault *bool `json:"vault,omitempty"`
 }
+
+// KeepsVault says whether they look after the secrets without being an admin.
+func (a Access) KeepsVault() bool { return a.Vault != nil && *a.Vault }
 
 // User is somebody, or a device, that uses the capiops of a server.
 type User struct {
@@ -109,6 +116,9 @@ func accessOf(all []accessRow, user string) []Access {
 			if len(a.Tasks) > 0 {
 				one.Tasks = a.Tasks
 			}
+			if a.Vault {
+				one.Vault = &a.Vault
+			}
 			out = append(out, one)
 		}
 	}
@@ -127,7 +137,7 @@ func setAccess(ctx context.Context, tx bun.Tx, u User) error {
 		return err
 	}
 	for _, a := range u.Access {
-		if _, err := tx.NewInsert().Model(&accessRow{User: u.Name, Project: a.Project, Role: a.Role, Places: append([]string{}, a.On...), Tasks: append([]string{}, a.Tasks...)}).Exec(ctx); err != nil {
+		if _, err := tx.NewInsert().Model(&accessRow{User: u.Name, Project: a.Project, Role: a.Role, Places: append([]string{}, a.On...), Tasks: append([]string{}, a.Tasks...), Vault: a.KeepsVault()}).Exec(ctx); err != nil {
 			return err
 		}
 	}

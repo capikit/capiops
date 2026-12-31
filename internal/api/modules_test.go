@@ -81,7 +81,7 @@ func TestWhoChangesModules(t *testing.T) {
 	g.Add("wall", "1.0.0", "", "one")
 	g.Publish(1)
 	h := openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: h.Log}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: h.Log}))
 	defer srv.Close()
 	owner := as(srv.URL, "the-owner")
 	ctx := t.Context()

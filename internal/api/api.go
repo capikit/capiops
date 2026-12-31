@@ -33,28 +33,31 @@ type Error struct {
 	Field string
 	// Approval is the request that was made, when nothing ran because it waits.
 	Approval int64
+	// Uses are the places that need what somebody wanted to delete.
+	Uses []project.Use
 }
 
 // In JSON it is {"error": {"code", "message"}}, as in capibox and capiflow.
 type envelope struct {
 	Error struct {
-		Code     string `json:"code"`
-		Message  string `json:"message"`
-		Field    string `json:"field,omitempty"`
-		Approval int64  `json:"approval,omitempty"`
+		Code     string        `json:"code"`
+		Message  string        `json:"message"`
+		Field    string        `json:"field,omitempty"`
+		Approval int64         `json:"approval,omitempty"`
+		Uses     []project.Use `json:"uses,omitempty"`
 	} `json:"error"`
 }
 
 func (e Error) MarshalJSON() ([]byte, error) {
 	var out envelope
-	out.Error.Code, out.Error.Message, out.Error.Field, out.Error.Approval = e.Code, e.Message, e.Field, e.Approval
+	out.Error.Code, out.Error.Message, out.Error.Field, out.Error.Approval, out.Error.Uses = e.Code, e.Message, e.Field, e.Approval, e.Uses
 	return json.Marshal(out)
 }
 
 func (e *Error) UnmarshalJSON(b []byte) error {
 	var in envelope
 	err := json.Unmarshal(b, &in)
-	e.Code, e.Message, e.Field, e.Approval = in.Error.Code, in.Error.Message, in.Error.Field, in.Error.Approval
+	e.Code, e.Message, e.Field, e.Approval, e.Uses = in.Error.Code, in.Error.Message, in.Error.Field, in.Error.Approval, in.Error.Uses
 	return err
 }
 
@@ -71,6 +74,8 @@ const (
 	CodeWaits      = "waits_for_approval"
 	// The official modules could not be downloaded. All the rest works.
 	CodeOffline = "modules_offline"
+	// Something needs the secret, and uses says what.
+	CodeUsed = "used"
 )
 
 type Task struct {
@@ -95,6 +100,11 @@ type Project struct {
 	Role app.Role `json:"role,omitempty"`
 	On   []string `json:"on,omitempty"`
 	Runs []string `json:"runs,omitempty"`
+	// Vault is whether they look after its secrets, as an admin always does.
+	Vault bool `json:"vault,omitempty"`
+	// Expiring are the secrets that expired, or are going to in some days, for who
+	// looks after them.
+	Expiring []Expiring `json:"expiring,omitempty"`
 	// Hosts is how many there are, and Error is of files that cannot be read.
 	Hosts int    `json:"hosts"`
 	Tasks int    `json:"tasks"`
@@ -108,6 +118,13 @@ type Project struct {
 	Waiting int64 `json:"waiting,omitempty"`
 	// Last is the last execution.
 	Last *store.Run `json:"last,omitempty"`
+}
+
+// Expiring is a secret that asks for attention.
+type Expiring struct {
+	Name    string    `json:"name"`
+	Expires time.Time `json:"expires"`
+	Warning string    `json:"warning"`
 }
 
 // Host is one of hosts.yaml, with what the last run read from it.
@@ -151,10 +168,9 @@ type server struct {
 	log       *slog.Logger
 	router    chi.Router
 	terminals terminals // that wait for an answer
-	links     links
-	agents    *agents // that come in
-	wrong     pace    // the keys that are not good
-	signs     signs   // who tries to sign in
+	agents    *agents   // that come in
+	wrong     pace      // the keys that are not good
+	signs     signs     // who tries to sign in
 	central   bool
 }
 
@@ -340,26 +356,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	})
 	s.handle("GET /projects/{project}/runs/{id}/events", s.follow)
 
-	on("GET /projects/{project}/secrets", func(r *http.Request) (any, error) { return at(r).Store.Secrets(r.Context()) })
-	on("PUT /projects/{project}/secrets/{name}", func(r *http.Request) (any, error) {
-		a := at(r)
-		var in Value
-		if err := read(r, &in); err != nil {
-			return nil, err
-		}
-		name := param(r, "name")
-		if err := project.CheckVar(name); err != nil {
-			return nil, app.Invalid(err)
-		}
-		if in.Value == "" {
-			return nil, app.Invalid(errors.New("the value is empty"))
-		}
-		return nil, a.SetSecret(r.Context(), name, in.Value)
-	})
-	on("DELETE /projects/{project}/secrets/{name}", func(r *http.Request) (any, error) {
-		return nil, at(r).DeleteSecret(r.Context(), param(r, "name"))
-	})
-
+	s.secrets()
 	on("GET /projects/{project}/settings", func(r *http.Request) (any, error) { return at(r).Settings() })
 	on("PUT /projects/{project}/settings/{name}", func(r *http.Request) (any, error) {
 		a := at(r)
@@ -516,6 +513,7 @@ func errorOf(err error) Error {
 	var waits app.WaitsError
 	var field app.FieldError
 	var known *Error
+	var used *app.UsedError
 	if errors.As(err, &field) {
 		e.Field = field.Field
 	}
@@ -548,7 +546,9 @@ func errorOf(err error) Error {
 		e.Code, e.Status = CodeOffline, http.StatusBadGateway
 	case errors.Is(err, official.ErrUntrusted):
 		e.Code, e.Status = "untrusted", http.StatusConflict
-	case errors.Is(err, project.ErrConflict):
+	case errors.As(err, &used):
+		e.Code, e.Status, e.Uses = CodeUsed, http.StatusConflict, used.Uses
+	case errors.Is(err, project.ErrConflict), errors.Is(err, store.ErrSecretChanged):
 		e.Code, e.Status = "conflict", http.StatusConflict
 	case errors.As(err, &waits):
 		e.Code, e.Status, e.Approval = CodeWaits, http.StatusConflict, waits.ID

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,8 +26,9 @@ var roleHelp = []string{
 
 func userCmd(o *options) *cobra.Command {
 	var (
-		role string
-		all  bool
+		role  string
+		all   bool
+		vault *bool // nil when nobody said it
 	)
 	var on, tasks []string
 	flags := func(c *cobra.Command) *cobra.Command {
@@ -34,6 +36,8 @@ func userCmd(o *options) *cobra.Command {
 		c.Flags().Var(hostList{&on}, "on", "where an operator can run: `hosts`, groups or all, with commas")
 		c.Flags().Var(taskList{&tasks}, "tasks", "which `tasks` an operator can run, with commas, or all (default: all)")
 		c.Flags().BoolVar(&all, "all-projects", false, "in every project, also in the ones that you create later")
+		c.Flags().Var(perhaps{&vault}, "vault", "a viewer or an operator also looks after the secrets, without seeing a value. --vault=false takes it back")
+		c.Flags().Lookup("vault").NoOptDefVal = "true"
 		_ = c.RegisterFlagCompletionFunc("role", cobra.FixedCompletions(roleHelp, noFiles))
 		_ = c.RegisterFlagCompletionFunc("on", o.targets())
 		_ = c.RegisterFlagCompletionFunc("tasks", o.taskLists())
@@ -59,15 +63,15 @@ func userCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "PASSWORD", "LAST USED"}}
+				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "VAULT", "PASSWORD", "LAST USED"}}
 				for _, u := range users {
 					if u.Owner {
-						rows = append(rows, []string{u.Name, "all", "owner", "all", "all", hasPassword(u), lastUsed(u.Used)})
+						rows = append(rows, []string{u.Name, "all", "owner", "all", "all", "yes", hasPassword(u), lastUsed(u.Used)})
 						continue
 					}
 					name, password, used := u.Name, hasPassword(u), lastUsed(u.Used)
 					for _, a := range u.Access {
-						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), password, used})
+						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), looksAfter(a), password, used})
 						name, password, used = "", "", ""
 					}
 				}
@@ -77,7 +81,7 @@ func userCmd(o *options) *cobra.Command {
 		flags(&cobra.Command{
 			Use: "create NAME", Short: "Create a user, and show the code of their invitation", Args: takes("NAME"),
 			Long:    "Create a user, and show an invitation for them: an address and a code. They open the address,\nchoose \"I have a code\", and choose a password that only they know. The code is good for 3 days, and\nonly once. For another one: `cops user invite NAME`\n\nFor a program, make a key: `cops key create NAME`",
-			Example: "  cops user create ana --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk",
+			Example: "  cops user create ana --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk\n  cops user create rita --project web-shop --role viewer --vault",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
 				in, err := where(ctx, c)
 				if err != nil {
@@ -92,7 +96,7 @@ func userCmd(o *options) *cobra.Command {
 					}
 				}
 				var out api.Code
-				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks}}}, &out); err != nil {
+				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks, Vault: vault}}}, &out); err != nil {
 					return err
 				}
 				return c.showCode("User "+args[0]+" created", args[0], out)
@@ -101,10 +105,10 @@ func userCmd(o *options) *cobra.Command {
 		editFlags(&cobra.Command{
 			Use: "edit NAME", Short: "Change what a user can do in a project", Args: takes("NAME"),
 			ValidArgsFunction: o.userNames(),
-			Example:           "  cops user edit maria --on web,db\n  cops user edit maria --tasks restart-nginx,check-disk\n  cops user edit maria --tasks all\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
+			Example:           "  cops user edit maria --on web,db\n  cops user edit maria --tasks restart-nginx,check-disk\n  cops user edit maria --tasks all\n  cops user edit maria --vault\n  cops user edit maria --vault=false\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				if role == "" && len(on) == 0 && len(tasks) == 0 && !remove {
-					return fmt.Errorf("say what changes: --role, --on, --tasks or --no-access")
+				if role == "" && len(on) == 0 && len(tasks) == 0 && !remove && vault == nil {
+					return fmt.Errorf("say what changes: --role, --on, --tasks, --vault or --no-access")
 				}
 				in, err := where(ctx, c)
 				if err != nil {
@@ -142,6 +146,11 @@ func userCmd(o *options) *cobra.Command {
 					}
 					if len(tasks) > 0 || app.Role(now.Role) != app.Operator {
 						now.Tasks = tasks
+					}
+					if vault != nil {
+						now.Vault = vault
+					} else if app.Role(now.Role) == app.Admin {
+						now.Vault = nil
 					}
 					access = append(access, now)
 				}
@@ -217,6 +226,31 @@ func given(a store.Access) string {
 		return strings.Join(a.Tasks, ", ")
 	}
 	return "-"
+}
+
+func looksAfter(a store.Access) string {
+	if app.Role(a.Role) == app.Admin || a.KeepsVault() {
+		return "yes"
+	}
+	return "-"
+}
+
+// perhaps is a yes or no that can also not be said.
+type perhaps struct{ to **bool }
+
+func (p perhaps) Type() string { return "bool" }
+
+func (p perhaps) String() string {
+	if p.to == nil || *p.to == nil {
+		return ""
+	}
+	return strconv.FormatBool(**p.to)
+}
+
+func (p perhaps) Set(s string) error {
+	v, err := strconv.ParseBool(s)
+	*p.to = &v
+	return err
 }
 
 func (c *client) users(ctx context.Context) (out []store.User, err error) {

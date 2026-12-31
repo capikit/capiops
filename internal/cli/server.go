@@ -99,7 +99,7 @@ func serverCmd() *cobra.Command {
 				if err := remote.MakeKey("capiops@" + hostname()); err != nil {
 					aside().warn("could not make an SSH key, so the hosts need a password: %v", err)
 				}
-				return (&server{central: true}).open(cmd.Context())
+				return (&server{}).open(cmd.Context())
 			},
 		},
 		&cobra.Command{
@@ -243,7 +243,7 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 	} else {
 		tell.text("The administrator here is %s. If you lost the password, open the address in your browser, choose\n\"I have a code\", and type the name and the code there. The current password works until then.\n", owner)
 	}
-	if err := s.links(tell, at, "", false); err != nil {
+	if err := s.links(tell, at); err != nil {
 		return err
 	}
 	tell.value("The code, good for one hour and only once:", code)

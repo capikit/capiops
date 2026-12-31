@@ -43,6 +43,9 @@ type Identity struct {
 // Of says whether it was asked for with this address.
 func (i Identity) Of(address string, port int) bool { return i.host == address && i.port == port }
 
+// Address is where it was seen.
+func (i Identity) Address() string { return i.at.address() }
+
 // place is where ssh would go, after reading its settings.
 type place struct {
 	name, port string

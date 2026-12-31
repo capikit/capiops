@@ -18,7 +18,7 @@ func network(t *testing.T) (*httptest.Server, string) {
 	t.Helper()
 	dir := newProject(t)
 	h := openHome(t, dir, "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	t.Cleanup(func() { srv.Close() })
 	return srv, h.Dir
 }
@@ -112,7 +112,7 @@ func TestKeys(t *testing.T) {
 		t.Errorf("%+v", have)
 	}
 	mine := keys(owner)
-	if len(mine) != 2 {
+	if len(mine) != 3 { // with the one that opened this test
 		t.Errorf("%+v", mine)
 	}
 	if err := joao.Do(ctx, http.MethodDelete, "/api-keys/1", nil, nil); code(err) != "not_found" {
@@ -133,7 +133,7 @@ func TestKeys(t *testing.T) {
 	if err := owner.Do(ctx, http.MethodPost, "/users/nobody/invitation", nil, nil); code(err) != "not_found" {
 		t.Error(err)
 	}
-	if err := owner.Do(ctx, http.MethodDelete, "/api-keys/2", nil, nil); err != nil {
+	if err := owner.Do(ctx, http.MethodDelete, "/api-keys/3", nil, nil); err != nil {
 		t.Error(err)
 	}
 	if err := does.Do(ctx, http.MethodGet, "/auth/me", nil, nil); code(err) != "unauthorized" {

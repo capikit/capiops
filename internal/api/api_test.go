@@ -190,9 +190,12 @@ func TestVaultAndRuns(t *testing.T) {
 	if _, e := watch(t, other, "2"); e[0].Way != nil || e[0].Trace != nil {
 		t.Errorf("nobody asked: %+v", e)
 	}
-	var secrets []map[string]any
-	if err := c.Do(ctx, http.MethodGet, "/secrets", nil, &secrets); err != nil || len(secrets) != 1 || len(secrets[0]) != 2 {
-		t.Errorf("only the name and the date may come: %v, %v", secrets, err)
+	var secrets []app.SecretView
+	if err := c.Do(ctx, http.MethodGet, "/secrets", nil, &secrets); err != nil || len(secrets) != 1 || secrets[0].Used == nil || len(secrets[0].Uses) != 1 {
+		t.Errorf("%+v, %v", secrets, err)
+	}
+	if !slices.Equal(runs[1].Secrets, []string{"x"}) || len(runs[3].Secrets) != 0 {
+		t.Errorf("the history does not say which secrets a run used: %+v", runs)
 	}
 }
 

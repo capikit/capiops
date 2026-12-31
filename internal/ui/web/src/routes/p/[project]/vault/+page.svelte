@@ -8,7 +8,7 @@
 	import { api, get, message, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
 	import { ago, when } from '#lib/format.js';
-	import { isAdmin, session } from '#lib/session.svelte.js';
+	import { isAdmin, keepsVault, session } from '#lib/session.svelte.js';
 	import type { Secret, Vault } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -53,7 +53,7 @@
 			failed = message(e);
 		}
 	}
-	if (isAdmin()) load();
+	if (keepsVault()) load();
 
 	/** Runs a form: one at a time, with its mistake shown in it. */
 	async function submit(what: () => Promise<unknown>) {
@@ -116,7 +116,14 @@
 		}
 		await load();
 	}
-	const inTask = (name: string) => `\${{ vault.${name} }}`;
+	/** How it is used: a key opens the hosts, and of the others a task takes what is secret. */
+	function inTask(s: Secret) {
+		if (s.kind === 'ssh_key') return `access: ${s.name}`;
+		const ref = s.refs.find((r) => r === s.name || s.hidden.includes(r.split('.')[1]));
+		return `\${{ vault.${ref ?? s.name} }}`;
+	}
+	/** This page only writes the ones with one value. */
+	const single = (s: Secret) => s.kind === 'text' || s.kind === 'token';
 	/** Saved already, so it would get another value. */
 	const taken = $derived(!old && secrets.some((s) => s.name === name));
 </script>
@@ -163,8 +170,8 @@
 	tools={vault?.exists ? tools : undefined}
 >
 	<LoadFailed text={failed} retry={load} class="mb-6" />
-	{#if !isAdmin()}
-		<Nothing title="Only an admin of the project uses the vault" />
+	{#if !keepsVault()}
+		<Nothing title="Only an admin, or who looks after the vault, comes in here" />
 	{:else if vault && !vault.exists && !isAdmin('all')}
 		<Nothing title="There is no vault yet" text="Who looks after all projects creates it." />
 	{:else if vault && !vault.exists}
@@ -188,8 +195,8 @@
 					<Table.Cell class="{first} text-sm font-medium wrap-anywhere">{s.name}</Table.Cell>
 					<Table.Cell class={small}>
 						<span class="flex items-center gap-1 max-md:justify-between">
-							<code class="text-xs wrap-anywhere">{inTask(s.name)}</code>
-							<CopyButton value={inTask(s.name)} label="Copy how a task uses {s.name}" />
+							<code class="text-xs wrap-anywhere">{inTask(s)}</code>
+							<CopyButton value={inTask(s)} label="Copy how a task uses {s.name}" />
 						</span>
 					</Table.Cell>
 					<Table.Cell class={small}>
@@ -202,12 +209,16 @@
 						<RowActions
 							of={s.name}
 							actions={[
-								{
-									label: 'Change',
-									icon: Pencil,
-									tip: 'Change: write another value',
-									run: () => start(s.name)
-								},
+								...(single(s)
+									? [
+											{
+												label: 'Change',
+												icon: Pencil,
+												tip: 'Change: write another value',
+												run: () => start(s.name)
+											}
+										]
+									: []),
 								{
 									label: 'Delete',
 									icon: Trash2,

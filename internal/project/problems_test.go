@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/project/tasktest"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 func TestProblems(t *testing.T) {
@@ -63,7 +64,7 @@ func TestProblems(t *testing.T) {
 		{"tasks/t.yaml", "steps: [{run: id}]\n---\nname: a\nsteps: [{run: id}]\n---\nname: a\nsteps: [{run: id}]\n", 6, "two tasks with the name"},
 		{"modules/m/module.yaml", "module: outro\nrun: prog\n", 1, "must be the same"},
 	} {
-		got := Problems(dir, x.name, tasktest.List(x.name, x.text), []string{"s"})
+		got := Problems(dir, x.name, tasktest.List(x.name, x.text), []secret.About{{Name: "s", Kind: secret.Text, Has: []string{"value"}}})
 		switch {
 		case x.want == "" && len(got) == 0:
 		case x.want != "" && len(got) == 1 && got[0].Line == x.line && strings.Contains(got[0].Message, x.want) &&

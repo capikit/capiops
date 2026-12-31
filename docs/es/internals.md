@@ -72,13 +72,7 @@ En [un servidor](projects/vault.md#en-un-servidor), nadie escribe una contraseñ
 
 ## La API
 
-Todas las interfaces pasan por las mismas rutas. La terminal las llama dentro del programa, sin abrir un puerto. Para usarla desde fuera:
-
-```bash
-cops ui
-```
-
-Escucha en `127.0.0.1:7070` y siempre pide un token, porque ejecuta comandos en servidores. Usa el del enlace que muestra, que cambia cada vez. En [un servidor](server/server.md), usa una [clave](server/users.md#claves-para-programas). La dirección es el [ajuste](projects/settings.md) `listen`.
+Todas las interfaces pasan por las mismas rutas. La terminal las llama dentro del programa, sin abrir un puerto. Desde fuera, es la de [un servidor](server/server.md), y siempre pide una [clave](server/users.md#claves-para-programas). La dirección es el [ajuste](projects/settings.md) `listen`.
 
 En el mismo puerto, este ordenador puede usar HTTP. A quien viene de fuera solo se le atiende por HTTPS.
 
@@ -183,7 +177,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/update`, `internal/cli/update.go` | `cops update`: busca una versión, comprueba quién la firmó y la pone en su lugar |
 | `internal/vault` | La caja fuerte |
 
-Los colores del panel web están al principio de `internal/ui/web/src/routes/layout.css`. Ninguna pantalla tiene un color propio, y `test/colours.test.ts` lo revisa. El menú está en `src/lib/places.ts`, y lo que dicen Overview y la página de una ejecución está en `src/lib/overview.ts` y `src/lib/execution.ts`, aparte de la pantalla, con pruebas. Para ver en vivo los cambios que le hagas, deja un `cops ui` abierto y ejecuta `bun --bun run dev` en `internal/ui/web`.
+Los colores del panel web están al principio de `internal/ui/web/src/routes/layout.css`. Ninguna pantalla tiene un color propio, y `test/colours.test.ts` lo revisa. El menú está en `src/lib/places.ts`, y lo que dicen Overview y la página de una ejecución está en `src/lib/overview.ts` y `src/lib/execution.ts`, aparte de la pantalla, con pruebas. Para ver en vivo los cambios que le hagas, deja un `cops server run` abierto y ejecuta `bun --bun run dev` en `internal/ui/web`.
 
 `make check` ejecuta las pruebas, vet, la comprobación del formato y los tipos del panel web. Los ejemplos YAML de estas guías también se prueban.
 

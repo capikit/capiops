@@ -6,7 +6,7 @@
 	import { api, follow, get, message, withVault } from '#lib/api.js';
 	import { fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { here, link } from '#lib/here.js';
-	import { isAdmin, session } from '#lib/session.svelte.js';
+	import { isAdmin } from '#lib/session.svelte.js';
 	import type { Identity, NewHost, Places, Vault } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -28,7 +28,7 @@
 	let port = $state('22');
 	let groups = $state('');
 	/** A server has a key of its own, so that is the way there. */
-	let way = $state<'password' | 'key'>(session.me?.central ? 'key' : 'password');
+	let way = $state<'password' | 'key'>('key');
 	let password = $state('');
 	let sudo = $state('');
 	/** The test uses sudo too, when there is a password for it. */
@@ -43,7 +43,7 @@
 	let test = $state<{ ok: boolean; text: string; run: number }>();
 	/** The public one of a server: who runs it has no other. */
 	let serverKey = $state('');
-	if (session.me?.central && isAdmin('all'))
+	if (isAdmin('all'))
 		get<Places>('/status').then(
 			(s) => (serverKey = s.ssh_key ?? ''),
 			() => {}
@@ -59,18 +59,14 @@
 	const refused = (text: string) => /permission denied|did not accept|password/i.test(text);
 
 	/** What to do about it is on the page, so its error says nothing more. */
-	const notIn = $derived(
-		way === 'key' && !!session.me?.central && !!test && !test.ok && refused(test.text)
-	);
+	const notIn = $derived(way === 'key' && !!test && !test.ok && refused(test.text));
 
 	/** What comes in the error of an SSH that did not get in, said for a person. */
 	function hint(text: string) {
 		if (refused(text))
 			return way === 'password'
 				? 'The host answered, but did not take this user and password.'
-				: session.me?.central
-					? `The host answered, but the key of capiops is not there yet, for the user ${user}.`
-					: 'The host answered, but did not take your SSH key.';
+				: `The host answered, but the key of capiops is not there yet, for the user ${user}.`;
 		if (/sudo/i.test(text)) return 'It got in, but could not run as root.';
 		return 'It did not work.';
 	}
@@ -206,9 +202,7 @@
 
 <Page
 	title={step === 'test' ? name : 'Add a host'}
-	about={step === 'form'
-		? `A machine that ${session.me?.central ? 'the server' : 'this computer'} reaches. Nothing is installed on it.`
-		: ''}
+	about={step === 'form' ? 'A machine that the server reaches. Nothing is installed on it.' : ''}
 	back={link('/hosts')}
 >
 	{#if !isAdmin()}
@@ -285,7 +279,7 @@
 						<legend class="mb-2 text-sm font-medium">How does capiops get in?</legend>
 						<div class="grid grid-cols-2 gap-2">
 							<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
-								{session.me?.central ? 'With its own key' : 'With my SSH key'}
+								With its own key
 							</Button>
 							<Button
 								variant="outline"
@@ -310,16 +304,11 @@
 								It is saved encrypted, in the vault, and never shown again.
 							</p>
 						</div>
-					{:else if session.me?.central}
+					{:else}
 						<div class="space-y-3">
 							<p class="text-sm">You do not give any private key. You only let capiops in, once:</p>
 							{@render allow('Continue')}
 						</div>
-					{:else}
-						<p class="text-sm text-muted-foreground">
-							The one that <code>ssh</code> already uses on this computer. There is nothing to paste,
-							and capiops does not keep it.
-						</p>
 					{/if}
 					{#if user !== 'root'}
 						<div class="space-y-2">

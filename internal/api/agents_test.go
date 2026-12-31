@@ -123,21 +123,19 @@ func (v visitor) use(key string) (*mcp.ClientSession, error) {
 		&mcp.StreamableClientTransport{Endpoint: v.base + mcpPath, HTTPClient: &http.Client{Transport: carries{key}}, DisableStandaloneSSE: true}, nil)
 }
 
-func agentServer(t *testing.T, central bool) (h *app.Home, owner *Client, v visitor) {
+func agentServer(t *testing.T) (h *app.Home, owner *Client, v visitor) {
 	t.Helper()
 	h = openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Version: "v9", Central: central, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Version: "v9", Log: slog.New(slog.DiscardHandler)}))
 	t.Cleanup(srv.Close)
 	v = visitor{t: t, base: srv.URL}
-	if central {
-		code, _, out := v.send(http.MethodPost, "/oauth/register", "application/json", `{"client_name":"Claude \u001b[31mCode","redirect_uris":["http://127.0.0.1/callback"],"grant_types":["authorization_code"]}`)
-		if code != http.StatusCreated {
-			t.Fatalf("register: %d %v", code, out)
-		}
-		v.client = out["client_id"].(string)
-		// The port of the browser is another one each time.
-		v.t = t
+	code, _, out := v.send(http.MethodPost, "/oauth/register", "application/json", `{"client_name":"Claude \u001b[31mCode","redirect_uris":["http://127.0.0.1/callback"],"grant_types":["authorization_code"]}`)
+	if code != http.StatusCreated {
+		t.Fatalf("register: %d %v", code, out)
 	}
+	v.client = out["client_id"].(string)
+	// The port of the browser is another one each time.
+	v.t = t
 	return h, as(srv.URL, "the-owner"), v
 }
 
@@ -168,7 +166,7 @@ func names(t *testing.T, s *mcp.ClientSession) (out []string) {
 }
 
 func TestAgentFindsTheWay(t *testing.T) {
-	_, _, v := agentServer(t, true)
+	_, _, v := agentServer(t)
 	code, h, _ := v.send(http.MethodPost, mcpPath, "application/json", `{}`)
 	if code != http.StatusUnauthorized || !strings.Contains(h.Get("WWW-Authenticate"), v.base+resourceAt+mcpPath) {
 		t.Errorf("%d %s", code, h.Get("WWW-Authenticate"))
@@ -188,7 +186,7 @@ func TestAgentFindsTheWay(t *testing.T) {
 
 // The client of the official library does the whole way alone.
 func TestAgentOfficialClient(t *testing.T) {
-	_, owner, v := agentServer(t, true)
+	_, owner, v := agentServer(t)
 	way, err := auth.NewAuthorizationCodeHandler(&auth.AuthorizationCodeHandlerConfig{
 		RedirectURL: back,
 		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{Metadata: &oauthex.ClientRegistrationMetadata{
@@ -232,7 +230,7 @@ func TestAgentToolBreaks(t *testing.T) {
 }
 
 func TestAgentComesIn(t *testing.T) {
-	h, owner, v := agentServer(t, true)
+	h, owner, v := agentServer(t)
 	maria := person(t, owner, "maria", app.Admin)
 
 	id := v.authorize().Query().Get("request")
@@ -267,7 +265,7 @@ func TestAgentComesIn(t *testing.T) {
 		if err := as(v.base, one).Do(t.Context(), http.MethodGet, "/projects", nil, nil); err == nil {
 			t.Error("the key of an agent opened the API")
 		}
-		if err := as(v.base, one).Do(t.Context(), http.MethodPost, "/auth/login", SignIn{Token: one}, nil); err == nil {
+		if err := as(v.base, one).Do(t.Context(), http.MethodPost, "/auth/login", SignIn{Name: "maria", Password: one}, nil); err == nil {
 			t.Error("the key of an agent opened a browser")
 		}
 	}
@@ -295,7 +293,7 @@ func TestAgentComesIn(t *testing.T) {
 }
 
 func TestAgentSaysWhichProject(t *testing.T) {
-	_, owner, v := agentServer(t, true)
+	_, owner, v := agentServer(t)
 	key, _ := v.enter(owner, AgentAnswer{Approve: true})
 	s, err := v.use(key)
 	if err != nil {
@@ -314,7 +312,7 @@ func TestAgentSaysWhichProject(t *testing.T) {
 }
 
 func TestAgentCodeOnce(t *testing.T) {
-	_, owner, v := agentServer(t, true)
+	_, owner, v := agentServer(t)
 	take := func(code string, more ...string) (int, map[string]any) {
 		return v.token(append([]string{"grant_type", "authorization_code", "code", code, "code_verifier", verifier, "redirect_uri", back}, more...)...)
 	}
@@ -343,7 +341,7 @@ func TestAgentCodeOnce(t *testing.T) {
 }
 
 func TestAgentRenews(t *testing.T) {
-	_, owner, v := agentServer(t, true)
+	_, owner, v := agentServer(t)
 	key, renew := v.enter(owner, AgentAnswer{Approve: true, ReadOnly: true})
 	if code, _ := v.token("grant_type", "refresh_token", "refresh_token", renew, "client_id", "x"); code != http.StatusBadRequest {
 		t.Errorf("another agent: %d", code)
@@ -373,7 +371,7 @@ func TestAgentRenews(t *testing.T) {
 }
 
 func TestAgentGoesNoFurther(t *testing.T) {
-	h, owner, v := agentServer(t, true)
+	h, owner, v := agentServer(t)
 	write := map[string]any{"file": "tasks/x.yaml", "text": "- name: x\n  hosts: a\n  steps:\n    - name: say\n      run: echo hi\n"}
 	run := map[string]any{"command": "id", "hosts": []string{"a"}}
 	denied := func(who string, s *mcp.ClientSession) {
@@ -421,7 +419,7 @@ func TestAgentGoesNoFurther(t *testing.T) {
 }
 
 func TestAgentAsksWrong(t *testing.T) {
-	_, owner, v := agentServer(t, true)
+	_, owner, v := agentServer(t)
 	// What is wrong is never sent to an address that nobody said before.
 	for _, change := range [][]string{{"client_id", "x"}, {"redirect_uri", "https://evil.example.com/callback"}, {"redirect_uri", "http://127.0.0.1:1/other"}, {"redirect_uri", "http://localhost/callback"}} {
 		if to := v.authorize(change...); to.Host != "" || to.Path != "/oauth-consent" || to.Query().Get("error") == "" {
@@ -450,7 +448,7 @@ func TestAgentAsksWrong(t *testing.T) {
 }
 
 func TestAgentTooFast(t *testing.T) {
-	_, _, v := agentServer(t, true)
+	_, _, v := agentServer(t)
 	for range 40 {
 		if code, _ := v.token("grant_type", "refresh_token", "refresh_token", "x"); code == http.StatusTooManyRequests {
 			return
@@ -459,17 +457,8 @@ func TestAgentTooFast(t *testing.T) {
 	t.Error("nothing stops who tries again and again")
 }
 
-func TestAgentOnlyInServer(t *testing.T) {
-	_, _, v := agentServer(t, false)
-	for _, path := range []string{mcpPath, "/oauth/register", "/oauth/token"} {
-		if code, _, _ := v.send(http.MethodPost, path, "application/json", `{}`, "Authorization", "Bearer the-owner"); code != http.StatusConflict {
-			t.Errorf("%s: %d", path, code)
-		}
-	}
-}
-
 func TestForgetAgents(t *testing.T) {
-	h, owner, v := agentServer(t, true)
+	h, owner, v := agentServer(t)
 	v.enter(owner, AgentAnswer{Approve: true})
 	if err := h.Store.ForgetAgents(context.Background()); err != nil {
 		t.Fatal(err)

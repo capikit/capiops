@@ -1,6 +1,6 @@
 # O servidor com Docker
 
-Use esta página para ter o capiops [em um servidor](server.md) dentro de um contêiner, se você prefere Docker ou se a máquina não tem systemd. No seu próprio computador você não precisa de um servidor: use o [`cops ui`](../interfaces/web.md), ou [o comando com Docker](../interfaces/docker.md) se não quiser instalar nada.
+Use esta página para ter o capiops [em um servidor](server.md) dentro de um contêiner, se você prefere Docker ou se a máquina não tem systemd. No seu próprio computador você não precisa de um servidor: use [o terminal](../interfaces/terminal.md), ou [o comando com Docker](../interfaces/docker.md) se não quiser instalar nada.
 
 É preciso ter Linux, em amd64 ou arm64. O Docker no Mac e no Windows não entrega a rede do computador ao contêiner do mesmo jeito.
 

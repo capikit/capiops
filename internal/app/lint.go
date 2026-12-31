@@ -7,11 +7,12 @@ import (
 	"slices"
 
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 // Lint reads the files of the project as a run would: all of them, or only some.
 func (a *App) Lint(ctx context.Context, only []string) ([]project.Problem, error) {
-	secrets, err := a.SecretNames(ctx)
+	secrets, err := a.SecretsKnown(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -35,12 +36,12 @@ func (a *App) Lint(ctx context.Context, only []string) ([]project.Problem, error
 	return out, nil
 }
 
-// SecretNames works with the vault closed: only the values are sealed.
-func (a *App) SecretNames(ctx context.Context) ([]string, error) {
+// SecretsKnown works with the vault closed: only the values are sealed.
+func (a *App) SecretsKnown(ctx context.Context) ([]secret.About, error) {
 	all, err := a.Store.Secrets(ctx)
-	out := make([]string, 0, len(all))
+	out := make([]secret.About, 0, len(all))
 	for _, s := range all {
-		out = append(out, s.Name)
+		out = append(out, s.About())
 	}
 	return out, err
 }

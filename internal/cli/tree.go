@@ -28,7 +28,6 @@ var (
 	firstSteps = [][2]string{
 		{"cops init shop", "make a project, which is a directory"},
 		{"cops host create web1 192.0.2.10", "add a server to it"},
-		{"cops ui", "do everything in the browser"},
 	}
 	nextSteps = [][2]string{
 		{"cops exec web1 -- uptime", "run a command there"},
@@ -77,7 +76,7 @@ func tree(o *options) *cobra.Command {
 	}
 	add(groupAct, runCmd(o), execCmd(o), sshCmd(o))
 	add(groupThings, projectCmd(o), hostCmd(o), taskCmd(o), templateCmd(o), moduleCmd(o), executionCmd(o), auditCmd(o), vaultCmd(o), configCmd(o))
-	add(groupProject, initCmd(o), statusCmd(o), lintCmd(o), versionCmd(o), updateCmd(o), uiCmd(o), backupCmd(o), restoreCmd(o))
+	add(groupProject, initCmd(o), statusCmd(o), lintCmd(o), versionCmd(o), updateCmd(o), backupCmd(o), restoreCmd(o))
 	add(groupServer, loginCmd(o), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), approvalCmd(o), serverCmd())
 	add(groupTools, completionCmd(), lspCmd(), mcpCmd(o))
 	c.SetHelpCommandGroupID(groupTools)

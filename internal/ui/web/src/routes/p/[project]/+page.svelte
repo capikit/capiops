@@ -14,7 +14,7 @@
 	import { groupsOf } from '#lib/places.js';
 	import { names, troubles, until } from '#lib/overview.js';
 	import { placeOfProblem } from '#lib/problems.js';
-	import { ask, commands, isAdmin, session } from '#lib/session.svelte.js';
+	import { ask, commands, isAdmin, keepsVault, session } from '#lib/session.svelte.js';
 	import type { Schedule } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -118,7 +118,7 @@
 			(m) => (modules = m.length),
 			() => {}
 		);
-		if (isAdmin())
+		if (keepsVault())
 			get<unknown[]>(here('/secrets')).then(
 				(x) => (secrets = x.length),
 				() => (secrets = 0)
@@ -128,7 +128,6 @@
 	let schedules = $state<Schedule[]>();
 	$effect(() => {
 		void fleet.runs; // each execution can be of a schedule, and then its next time is another
-		if (!session.me?.central) return;
 		get<Schedule[]>(here('/schedules')).then(
 			(s) => (schedules = s),
 			() => {}
@@ -277,27 +276,23 @@
 						states={runStates}
 						none="in the last 24 hours"
 					/>
-					{#if session.me?.central}
-						<PlaceCard
-							{...of('/approvals')}
-							count={fleet.waiting.length}
-							states={[{ tone: 'busy', label: 'waiting' }]}
-							none="waiting"
-						/>
-						<PlaceCard
-							{...of('/schedules')}
-							count={schedules?.length}
-							states={next[0]
-								? [{ tone: 'off', label: `next ${until(next[0].next!, clock)}` }]
-								: []}
-						/>
-					{/if}
+					<PlaceCard
+						{...of('/approvals')}
+						count={fleet.waiting.length}
+						states={[{ tone: 'busy', label: 'waiting' }]}
+						none="waiting"
+					/>
+					<PlaceCard
+						{...of('/schedules')}
+						count={schedules?.length}
+						states={next[0] ? [{ tone: 'off', label: `next ${until(next[0].next!, clock)}` }] : []}
+					/>
 				</div>
 			</Section>
 			<Section title="What they use">
 				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 					<PlaceCard {...of('/modules')} brief count={modules} />
-					{#if isAdmin()}<PlaceCard {...of('/vault')} brief count={secrets} />{/if}
+					{#if keepsVault()}<PlaceCard {...of('/vault')} brief count={secrets} />{/if}
 				</div>
 			</Section>
 			{#if runs.length}

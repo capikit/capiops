@@ -48,6 +48,7 @@ type Planned struct {
 	// has to approve it, if it is not a --check.
 	Waits []string
 	marks []project.Used // what an approval is about
+	used  *opened        // the secrets
 }
 
 // Event is what happened, with its place in the run.
@@ -164,6 +165,7 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 	with.SSHConfig = cmp.Or(r.SSHConfig, with.SSHConfig)
 	with.Sudo, with.SudoPassword = r.Sudo || r.SudoPassword != "", r.SudoPassword
 	keep := context.WithoutCancel(ctx) // a step can need a secret much later
+	used := &opened{}
 	job, err := core.Prepare(p, core.Request{
 		Debts: func(host string) ([]string, error) { return a.Store.Debts(ctx, t.Name, host) },
 		OnDebt: func(host string, d proto.Debt) {
@@ -177,7 +179,7 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 		},
 		Task: t, Hosts: r.Hosts, Vars: r.Vars, Check: r.Check, Trace: r.Trace,
 		Forks:  cmp.Or(r.Forks, conf.GetInt(config.Forks)),
-		Secret: a.secret(keep),
+		Secret: a.secret(keep, used), Shown: a.shown(keep), Credential: a.credential(keep, used),
 		Remote: with,
 	})
 	if err != nil {
@@ -188,7 +190,7 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 			return nil, err
 		}
 	}
-	out := &Planned{Job: job, Waits: waits}
+	out := &Planned{Job: job, Waits: waits, used: used}
 	out.marks = a.marks(r, with.SSHConfig, out)
 	return out, nil
 }
@@ -238,6 +240,7 @@ func (a *App) begin(ctx context.Context, job *Planned, x store.Run, r RunRequest
 	}
 	made := job.Files()
 	x.Schedule, x.Task, x.Check, x.Hosts, x.Steps, x.Files = r.schedule, job.Task, job.Check, job.Hosts, job.Steps, made
+	x.Secrets = job.used.all()
 	var id int64
 	if keep := conf.GetInt(config.KeepRuns); x.Approval != 0 && x.Schedule == "" {
 		id, err = a.Store.StartApproved(ctx, x.Approval, x, keep)
@@ -250,12 +253,12 @@ func (a *App) begin(ctx context.Context, job *Planned, x store.Run, r RunRequest
 	a.home.going.Add(1)
 	a.runs.Go(func() {
 		defer a.home.going.Add(-1)
-		a.run(id, job.Job, len(made), sealed)
+		a.run(id, job, len(made), sealed)
 	})
 	return id, nil
 }
 
-func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
+func (a *App) run(id int64, job *Planned, made int, sealed bool) {
 	ctx, cancel := context.WithCancel(a.ctx)
 	defer cancel()
 	a.mu.Lock()
@@ -316,7 +319,14 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
 		}
 	}
+	secrets := job.used.all()
+	complain(a.Store.UseSecrets(keep, secrets))
 	a.end(func() error {
+		if len(secrets) > 0 {
+			if err := a.Store.SetRunSecrets(keep, id, secrets); err != nil {
+				return err
+			}
+		}
 		if now := job.Files(); len(now) != made {
 			if err := a.Store.SetRunFiles(keep, id, now); err != nil {
 				return err

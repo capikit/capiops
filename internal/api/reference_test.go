@@ -66,7 +66,7 @@ func TestListOfRoutes(t *testing.T) {
 		h.ServeHTTP(w, httptest.NewRequest(method, path, nil))
 		return w
 	}
-	if text := ask(http.MethodGet, "/api/v1/reference?format=markdown&q=secret").Body.String(); !strings.Contains(text, "| DELETE | `/projects/{project}/secrets/{name}` | admin |") || strings.Contains(text, "/health") {
+	if text := ask(http.MethodGet, "/api/v1/reference?format=markdown&q=secret").Body.String(); !strings.Contains(text, "| DELETE | `/projects/{project}/secrets/{name}` | vault |") || strings.Contains(text, "/health") {
 		t.Error(text)
 	}
 	if w := ask(http.MethodDelete, "/api/v1/projects/p/hosts"); w.Code != 405 || !strings.Contains(w.Body.String(), `"code":"method_not_allowed"`) {
@@ -83,7 +83,7 @@ func TestListOfRoutes(t *testing.T) {
 func TestServe(t *testing.T) {
 	a := openHome(t, newProject(t), "")
 	var log bytes.Buffer
-	h := Serve(a, Network{Token: "the-owner", Version: "v9", Log: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))})
+	h := Serve(withOwner(t, a), Network{Version: "v9", Log: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))})
 	for _, c := range []struct {
 		method, path, token string
 		status              int

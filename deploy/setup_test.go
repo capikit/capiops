@@ -129,7 +129,7 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, err := run(filepath.Dir(bin)+":", "--binary", build)
-		if err != nil || !strings.Contains(out, c.says) || strings.Contains(out, "PATH") || !strings.Contains(out, "  cops ui") {
+		if err != nil || !strings.Contains(out, c.says) || strings.Contains(out, "PATH") || !strings.Contains(out, "  cops init") {
 			t.Fatalf("%s: %v\n%s", c.version, err, out)
 		}
 		if out, err := exec.Command(bin, "version").Output(); err != nil || string(out) != "capiops "+c.version+"\n" {
@@ -137,7 +137,7 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 		}
 	}
 	// Who does not have the folder in the PATH is told how to run it.
-	if out, err := run("", "--binary", filepath.Join(builds, "v1.2.4")); err != nil || !strings.Contains(out, "is not on your PATH") || !strings.Contains(out, "  ~/.local/bin/cops ui") {
+	if out, err := run("", "--binary", filepath.Join(builds, "v1.2.4")); err != nil || !strings.Contains(out, "is not on your PATH") || !strings.Contains(out, "  ~/.local/bin/cops init") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if out, err := run("", "--binary", "/etc/hostname"); err == nil || !strings.Contains(out, "does not run") {

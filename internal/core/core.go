@@ -17,6 +17,7 @@ import (
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/proto"
 	"github.com/capikit/capiops/internal/remote"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -30,7 +31,12 @@ type Request struct {
 	Trace  bool // tell what is done behind each step
 	Forks  int
 	Secret project.Secrets
-	Remote remote.Options
+	// Shown says whether what a secret gave can be seen, as a user or a public key.
+	// Nil is that nothing can.
+	Shown func(ref string) bool
+	// Credential opens the one that a host names in `access`.
+	Credential Credentials
+	Remote     remote.Options
 
 	// A step that changed something, in a run that stopped before the steps that
 	// wait for it, leaves a debt for the next run. Both can be nil.
@@ -159,7 +165,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 		return nil, err
 	}
 	hide := &hidden{}
-	secret := hide.watch(r.Secret)
+	secret, credential := hide.watch(r.Secret, r.Shown), hide.credentials(r.Credential)
 	access := make([]remote.Options, len(hosts))
 	plans := make([]*project.Built, len(hosts))
 	for i, h := range hosts {
@@ -182,7 +188,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 	r.Remote.Dir = p.Dir
 	hide.add(r.Remote.SudoPassword)
 	for i, h := range hosts {
-		if access[i], err = open(h, r.Remote, secret); err != nil {
+		if access[i], err = Access(h, r.Remote, secret, credential); err != nil {
 			return nil, fmt.Errorf("host %s: %w", h.Name, err)
 		}
 	}
@@ -352,18 +358,28 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 	return sum
 }
 
-// Access is how to get into one host, with its passwords open.
-func Access(h *project.Host, o remote.Options, secret project.Secrets) (remote.Options, error) {
-	return open(h, o, secret)
+// Credential is what `access` names: an SSH key, or a password, with its user.
+type Credential struct {
+	User     string
+	Password string
+	Key      *secret.Key
+	// Revision is another after what is secret in it was replaced.
+	Revision string
+	// Hide are the texts that are never shown.
+	Hide []string
 }
 
-// open joins what the run asks with the passwords of the server.
-func open(h *project.Host, o remote.Options, secret project.Secrets) (remote.Options, error) {
+// Credentials opens one by its name.
+type Credentials func(name string) (Credential, error)
+
+// Access is how to get into one host: what the run asks, with the passwords or
+// the credential of the host open.
+func Access(h *project.Host, o remote.Options, secret project.Secrets, credential Credentials) (remote.Options, error) {
 	get := func(ref project.SecretRef, into *string) error {
 		if ref == "" || *into != "" {
 			return nil
 		}
-		v, err := secret(string(ref))
+		v, err := secret.Get(string(ref))
 		*into = v
 		return err
 	}
@@ -374,6 +390,18 @@ func open(h *project.Host, o remote.Options, secret project.Secrets) (remote.Opt
 		if err := get(h.SudoPassword, &o.SudoPassword); err != nil {
 			return o, err
 		}
+	}
+	if h.Credential != "" {
+		if credential == nil {
+			return o, errors.New("the vault cannot be used here")
+		}
+		c, err := credential(string(h.Credential))
+		if err != nil {
+			return o, err
+		}
+		o.User, o.Key, o.Revision, o.Only = c.User, c.Key, c.Revision, true
+		o.Password = c.Password
+		return o, nil
 	}
 	return o, errors.Join(get(h.Access.Password, &o.Password), get(h.KeyPassword, &o.KeyPassword))
 }

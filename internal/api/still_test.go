@@ -37,7 +37,7 @@ func newStillCase(t *testing.T) stillCase {
 	recheck, retry = 50*time.Millisecond, 0
 	dir := newProject(t)
 	h := openHome(t, dir, "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	t.Cleanup(func() { srv.Close(); recheck, retry = before, wait })
 	return stillCase{h, dir, srv.URL, as(srv.URL, "the-owner")}
 }
@@ -187,7 +187,7 @@ func TestBackupChecksAgain(t *testing.T) {
 				}
 			}
 		}
-		Serve(c.h, Network{Central: true, Log: slog.New(slog.DiscardHandler)}).ServeHTTP(w, r)
+		Serve(c.h, Network{Log: slog.New(slog.DiscardHandler)}).ServeHTTP(w, r)
 		if size := w.Header().Get("Content-Length"); w.Code != http.StatusOK || (strconv.Itoa(w.Body.Len()) == size) != whole {
 			t.Errorf("%s: %d, %d of %s", name, w.Code, w.Body.Len(), size)
 		}

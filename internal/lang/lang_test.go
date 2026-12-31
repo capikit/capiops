@@ -9,6 +9,7 @@ import (
 
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/project/tasktest"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 func folder(t *testing.T) string {
@@ -35,7 +36,11 @@ func folder(t *testing.T) string {
 func at(dir, name, text string) (f *File, row, col int) {
 	before, after, _ := strings.Cut(tasktest.List(name, text), "‸")
 	row = strings.Count(before, "\n")
-	return Open(dir, name, before+after, []string{"senha"}), row, len(before) - strings.LastIndex(before, "\n") - 1
+	return Open(dir, name, before+after, []secret.About{
+		{Name: "senha", Kind: secret.Text, Has: []string{"value"}},
+		{Name: "site", Kind: secret.Login, Public: map[string]string{"user": "robot"}, Has: []string{"password"}},
+		{Name: "chave", Kind: secret.SSHKey, Public: map[string]string{"public_key": "ssh-ed25519 AAAA", "fingerprint": "SHA256:x"}, Has: []string{"private_key"}},
+	}), row, len(before) - strings.LastIndex(before, "\n") - 1
 }
 
 func TestComplete(t *testing.T) {
@@ -73,6 +78,11 @@ func TestComplete(t *testing.T) {
 		{"hosts.yaml", "hosts:\n  web1:\n    ‸", "address user port groups vars password", "hosts"},
 		{"hosts.yaml", "hosts:\n  web1: { groups: [‸", "web", "web1"},
 		{"hosts.yaml", "hosts:\n  web1:\n    password: ‸", "${{vault.senha}}", ""},
+		{"hosts.yaml", "defaults:\n  access: ‸\nhosts:\n  web1:", "site chave", "senha"},
+		{"hosts.yaml", "hosts:\n  web1:\n    ‸", "access", ""},
+		{"hosts.yaml", "hosts:\n  web1:\n    sudo_password: ‸", "${{vault.senha}} ${{vault.site.password}}", "${{vault.site.user}} ${{vault.chave.private_key}}"},
+		{"tasks/t.yaml", "steps:\n  - run: echo ${{ ‸", "${{vault.site.user}} ${{vault.site.password}} ${{vault.chave.public_key}}", "${{vault.site}} ${{vault.chave.private_key}} ${{vault.chave}}"},
+		{"tasks/t.yaml", "steps:\n  - host:\n      name: a\n      access: ‸", "site chave", "senha"},
 		{"config.yaml", "‸", "forks ssh_config", "listen"},
 		{"config.yaml", "forks: ‸", "50", ""},
 		{"modules/x/module.yaml", "params:\n  a:\n    ‸", "required default", "steps"},
@@ -277,6 +287,11 @@ func TestHoverAndDefinition(t *testing.T) {
 		{"steps:\n  - copy: {to: \"/${por‸ta}\"}", "", "", 0},
 		{"vars:\n  cor: azul\nsteps:\n  - copy: {to: \"/${{ co‸r }}\"}", "azul", "tasks/t.yaml", 1},
 		{"steps:\n  - copy: {to: \"/${{vault.se‸nha}}\"}", "Secret from the vault", "", 0},
+		{"steps:\n  - run: echo ${{ vault.site.us‸er }}", "robot", "", 0},
+		{"steps:\n  - run: echo ${{ vault.site.pass‸word }}", "The value is not shown", "", 0},
+		{"steps:\n  - run: echo ${{ vault.si‸te }}", "say which one", "", 0},
+		{"steps:\n  - run: echo ${{ vault.site.to‸ken }}", "has no field", "", 0},
+		{"steps:\n  - run: echo ${{ vault.chave.private_‸key }}", "not for tasks", "", 0},
 	} {
 		f, row, col := at(dir, "tasks/t.yaml", x.text)
 		if got, _, _ := f.Hover(row, col); !strings.Contains(got, x.hover) || x.hover == "" && got != "" {

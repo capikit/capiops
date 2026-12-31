@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/project/tasktest"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 // own has a module of the project with the name of each built-in one, that does
@@ -79,7 +80,7 @@ func TestCoreIsTheSame(t *testing.T) {
 						plan = b.Plan
 					}
 				}
-				out, err := json.Marshal([]any{said, outline, plan, Problems(dir, "tasks/t.yaml", text, []string{"senha"})})
+				out, err := json.Marshal([]any{said, outline, plan, Problems(dir, "tasks/t.yaml", text, []secret.About{{Name: "senha", Kind: secret.Text, Has: []string{"value"}}})})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +103,7 @@ func TestCoreIsTheSame(t *testing.T) {
 			if st.Exec == nil || st.Module != OwnPrefix+name || st.Name != OwnPrefix+name || st.Run != nil || st.Copy != nil || st.Group != nil {
 				t.Errorf("%s: %+v", name, st)
 			}
-			if got := Problems(dir, "tasks/t.yaml", text, []string{"senha"}); len(got) != 0 {
+			if got := Problems(dir, "tasks/t.yaml", text, []secret.About{{Name: "senha", Kind: secret.Text, Has: []string{"value"}}}); len(got) != 0 {
 				t.Errorf("module.%s: %+v", name, got)
 			}
 		}

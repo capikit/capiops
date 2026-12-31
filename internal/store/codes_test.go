@@ -151,7 +151,7 @@ func TestOneOwner(t *testing.T) {
 // A session is only opened with the password that is there now.
 func TestSessionAndPassword(t *testing.T) {
 	s, ctx := owned(t, "one"), t.Context()
-	open := func(hash, password string) error { return s.AddUserSession(ctx, []byte(hash), "ana", password, soon()) }
+	open := func(hash, password string) error { return s.AddSession(ctx, []byte(hash), "ana", password, soon()) }
 	if err := errors.Join(open("here", "one"), open("there", "one")); err != nil {
 		t.Fatal(err)
 	}
@@ -169,9 +169,6 @@ func TestSessionAndPassword(t *testing.T) {
 	}
 	if _, err := s.SessionUser(ctx, []byte("there")); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
-	}
-	if _, err := s.SessionKey(ctx, []byte("here")); !errors.Is(err, ErrNotFound) {
-		t.Error("a session of a user is not of a key")
 	}
 }
 

@@ -13,8 +13,8 @@ import (
 func TestSchedules(t *testing.T) {
 	ctx := t.Context()
 	h := openHome(t, newProject(t), "")
-	open := func(central bool) *Client {
-		srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: central, Log: slog.New(slog.DiscardHandler)}))
+	open := func() *Client {
+		srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 		t.Cleanup(srv.Close)
 		return as(srv.URL, "the-owner")
 	}
@@ -24,10 +24,10 @@ func TestSchedules(t *testing.T) {
 	}
 	const night = "every day at 03:00"
 	path := "/projects/" + all[0] + "/schedules"
-	if err := open(false).Do(ctx, http.MethodGet, path, nil, nil); code(err) != "not_central" {
+	if err := Local(New(h)).Do(ctx, http.MethodGet, path, nil, nil); code(err) != "not_central" {
 		t.Error(err)
 	}
-	c := open(true)
+	c := open()
 	in := Schedule{Name: "nightly", Task: "lento", When: "Every  day at 3:00"}
 	if err := c.Do(ctx, http.MethodPost, path, in, nil); err != nil {
 		t.Fatal(err)

@@ -93,7 +93,7 @@ From here on, you work as you would without a server. The projects stay there an
 → office, project shop
 ```
 
-To open the web interface of the server, run `cops ui`.
+To open the web interface of the server, use the same address in the browser.
 
 ## What to do next
 

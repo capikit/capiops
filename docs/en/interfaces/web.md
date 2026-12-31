@@ -1,26 +1,16 @@
 # Web interface
 
-The web interface does in the browser what the commands do in the terminal. It works on the computer and on the phone, and you do not need to install anything else:
+The web interface does in the browser what the commands do in the terminal. It works on the computer and on the phone, and comes with [a capiops server](../server/server.md): the installation shows its address.
 
-```bash
-cops ui
-```
-
-You can run it from any directory. The browser opens, already signed in, and the page works until you press `Ctrl+C` in the terminal.
-
-It is only for you. If you want it always open, or for more people, install capiops on [a server](../server/server.md).
+You sign in with your name and your password. If you only use capiops on your own computer, you have [the terminal](terminal.md) and [your editor](editor.md), and need no server.
 
 ## The first time
 
-The first page helps you with three things:
+1. **Register the administrator.** The page asks for a code, that [only the terminal of the server shows](../server/server.md), and for the name and the password that you want.
+2. **Create a project**, which only needs a name, like `shop` or `home`.
+3. **Add a server.** capiops shows its identity (a number that no other server has) for you to confirm, and then tests the connection. If something is wrong, you can correct it right there.
 
-![The first opening, with a strong password ready to keep.](../../images/start.png)
-
-1. **The master password**, which protects all the others. capiops suggests a strong one. Keep it in a password manager before you go on, because [nobody can recover it](../projects/projects.md#the-master-password).
-2. **A project**, which only needs a name, like `shop` or `home`.
-3. **A server.** Give it a name, the address, and how you get in: with your SSH key, or with a password, which is saved encrypted. capiops shows the identity of the server (a number that no other server has) for you to confirm, and then tests the connection. If the user or the password is wrong, you can correct it right there.
-
-If you already use capiops on another computer, choose **Restore a backup** instead.
+If you already use capiops on another computer, choose **Restore a backup** instead of creating a project.
 
 ## Run a task
 
@@ -115,29 +105,13 @@ A host that needs [approval](../server/approvals.md) cannot be opened in this wa
 
 ## Use it on your phone
 
-The phone has to be on the same network as the computer.
-
-**1. Let the network reach the web interface.** You do this only once:
-
-```bash
-cops config edit listen 0.0.0.0:7070
-```
-
-**2. Open it**, whenever you want to use it:
-
-```bash
-cops ui
-```
-
-**3. Point the camera of the phone at the QR code** in the terminal. The first time, the browser shows a warning, explained below.
-
-When you are done, `Ctrl+C` closes everything. To go back to using it only on this computer, run `cops config reset listen`.
+The phone has to reach the server: be on the same network, or on the same VPN. Open the same address that you use on the computer, and sign in. The first time, the browser shows a warning, explained below.
 
 ### The warning the first time
 
-On the network, everything is encrypted with HTTPS. The certificate, which proves to the browser which computer it is talking to, was made by capiops itself. The browser does not know it, and warns you.
+On the network, everything is encrypted with HTTPS. The certificate, which proves to the browser which server it is talking to, was made by capiops itself. The browser does not know it, and warns you.
 
-First, check that you are talking to your own computer, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one in the terminal. This matters most on a network that is not yours. If they are the same, choose one of these:
+First, check that you are talking to your own server, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one that the installation showed. To see it again, run `sudo cops server setup` in the server. This matters most on a network that is not yours. If they are the same, choose one of these:
 
 - **Only go on.** It is quick, but the browser may ask again now and then.
 - **Install the certificate on the phone**, and the warning does not come back. Download it from `https://IP:7070/ca.crt`, and then:
@@ -148,7 +122,7 @@ It is safe to install, because it only works for addresses of local networks. Ev
 
 ### The phone does not open it
 
-It is almost always the firewall of the computer. On Ubuntu with `ufw` on, allow your own network. Change the range to the one of your network:
+It is almost always the firewall of the server. On Ubuntu with `ufw` on, allow your own network. Change the range to the one of your network:
 
 ```bash
 sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
@@ -156,17 +130,8 @@ sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
 
 If you are on a guest network, use the main one. Guest networks usually stop one device from talking to another.
 
-## Keep the link safe
+## Your session
 
-The link that `cops ui` shows has a token, and **whoever has that link can command your servers**. Treat it like a password.
+The browser stays signed in for 30 days. To sign out before that, use **Sign out** in the menu of your account. To end the sessions of your other browsers, change your password in **Settings**.
 
-Each time that you run `cops ui`, there is a new token, and the old one stops working. The browser also signs out when `cops ui` ends or when you close the browser. To sign out before that, use **Sign out** in the menu of your account.
-
-A vault that you open in the page stays open until `cops ui` ends, or until you press **Close the vault** in its page. That button also closes it for your terminals.
-
-On [a server](../server/server.md) it is a little different:
-
-- There is no link. Each [user](../server/users.md) signs in with a name and a password, and the browser stays signed in for 30 days.
-- `cops ui`, on your computer, opens the page of the server in use, where you sign in.
-
-After you sign in, the browser keeps a cookie, and not the password or the token, and no script of a page can read it.
+After you sign in, the browser keeps a cookie, and not the password, and no script of a page can read it.

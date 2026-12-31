@@ -1,74 +1,28 @@
 package cli
 
 import (
-	"context"
 	"errors"
-	"io"
 	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
-	"time"
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/lan"
 )
 
-// The browser comes in by itself, once, and nobody else does. A port in use is
-// not a problem.
-func TestUI(t *testing.T) {
+// Two servers never run the same schedules: the second one does not open.
+func TestAddressTaken(t *testing.T) {
 	onlyHome(t)
-	busy, err := net.Listen("tcp", "127.0.0.1:7070")
-	if err == nil {
-		defer busy.Close()
-	}
-	opened := make(chan string, 1)
-	old := openBrowser
-	defer func() { openBrowser = old }()
-	openBrowser = func(link string) bool { opened <- link; return true }
-	ctx, stop := context.WithCancel(t.Context())
-	ended := make(chan error, 1)
-	go func() { ended <- (&server{token: app.NewToken(), page: http.NotFoundHandler()}).open(ctx) }()
-	var link string
-	select {
-	case link = <-opened:
-	case err := <-ended:
-		t.Fatal(err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("it did not open")
-	}
-	at, token, _ := strings.Cut(link, "/#token=")
-	if strings.HasSuffix(at, ":7070") {
-		t.Error("that port was busy", at)
-	}
-	jar, _ := cookiejar.New(nil)
-	c := &http.Client{Jar: jar}
-	enter := func() int {
-		r, _ := http.NewRequest(http.MethodPost, at+"/api/v1/auth/login", strings.NewReader(`{"token":"`+token+`"}`))
-		r.Header.Set("X-Requested-With", "capiops")
-		res, err := c.Do(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		return res.StatusCode
-	}
-	if first, again := enter(), enter(); first != http.StatusOK || again != http.StatusUnauthorized {
-		t.Error(first, again)
-	}
-	res, err := c.Get(at + "/api/v1/auth/me")
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := io.ReadAll(res.Body)
-	_ = res.Body.Close()
-	if !strings.Contains(string(b), `"owner":true`) || !strings.Contains(string(b), `"central":false`) {
-		t.Error(string(b))
-	}
-	stop()
-	if err := <-ended; err != nil {
+	defer busy.Close()
+	t.Setenv("CAPIOPS_LISTEN", busy.Addr().String())
+	if err := (&server{page: http.NotFoundHandler()}).open(t.Context()); !errors.Is(err, syscall.EADDRINUSE) {
 		t.Error(err)
 	}
 }

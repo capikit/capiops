@@ -37,9 +37,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 	} catch (e) {
 		if (signal?.aborted) throw e;
 		throw new ApiError(
-			session.me?.central
-				? 'No answer from the server. Is it on, and are you on its network?'
-				: 'No answer from capiops. Is `cops ui` still open in the terminal?',
+			'No answer from the server. Is it on, and are you on its network?',
 			'offline'
 		);
 	}

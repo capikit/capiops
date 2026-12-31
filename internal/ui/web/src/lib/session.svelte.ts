@@ -3,8 +3,8 @@ import type { Access, Me, RunRequest, Task } from './types';
 
 /** What this tab knows. What opens the door is in a cookie, that no script reads. */
 export const session = $state({
-	/** Undefined while nobody has asked the API yet. */
-	open: undefined as boolean | undefined,
+	/** Whether they are in. The first answer of the API says when they are not. */
+	open: true,
 	/** Whose session it is, once the API has said so. */
 	me: undefined as Me | undefined,
 	/** Somebody waits for the vault to open; call it with whether it did. */
@@ -49,6 +49,9 @@ function access(where: string): Access | undefined {
  */
 export const isAdmin = (where = project() || 'all') => access(where)?.role === 'admin';
 
+/** Whether they look after the secrets of this project, as an admin always does. */
+export const keepsVault = () => isAdmin() || !!access(project())?.vault;
+
 /** Whether there is something for them in the audit. */
 export const seesAudit = (where = '') =>
 	!!session.me?.owner ||
@@ -60,19 +63,6 @@ export const isOperator = () => access(project())?.role === 'operator';
 /** The hosts and groups where an operator can run. */
 export const places = () => access(project())?.on ?? [];
 
-/** Changes the token of `cops ui` for the cookie, and says what went wrong when it did. */
-export async function signIn(token: string): Promise<string> {
-	const res = await fetch('/api/v1/auth/login', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'capiops' },
-		body: JSON.stringify({ token: token.trim() })
-	}).catch(() => null);
-	session.me = undefined;
-	session.open = !!res?.ok;
-	if (!res) return 'No answer from capiops.';
-	return res.ok ? '' : 'This token is not valid. Run `cops ui` again for another one.';
-}
-
 /** They signed in, and this is who they are. */
 export function cameIn(me: Me) {
 	session.me = me;
@@ -83,17 +73,6 @@ export function cameIn(me: Me) {
 export function signedOut() {
 	session.open = false;
 	session.me = undefined;
-}
-
-/** Takes the token of the link that the terminal shows. The layout hides it. */
-export async function start() {
-	const given = new URLSearchParams(location.hash.slice(1)).get('token');
-	if (!given) {
-		session.open ??= true; // the first answer of the API says if it is
-		return;
-	}
-	await signIn(given);
-	session.open = true; // it can be an old link, in a browser that is already in
 }
 
 /**

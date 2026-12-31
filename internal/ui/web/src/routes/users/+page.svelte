@@ -224,7 +224,7 @@
 									<span class="text-muted-foreground">
 										{a.project === 'all' ? 'of all projects' : `of ${a.project}`}{limits(a)
 											? `, ${limits(a)}`
-											: ''}
+											: ''}{a.vault ? ', looks after the vault' : ''}
 									</span>
 								</li>
 							{/each}

@@ -248,7 +248,7 @@ func TestBackupOfAnotherPlace(t *testing.T) {
 	}
 	a, err := h.Project("mine")
 	if err == nil {
-		err = a.Vault.Set(ctx, "s", "secret")
+		err = a.Vault.Set(ctx, "s", "secret", "")
 	}
 	if err != nil {
 		t.Fatal(err)

@@ -1,7 +1,5 @@
 /** What the API says before anybody comes in. */
 export type SetupState = {
-	/** A server, where people have a name and a password. */
-	central: boolean;
 	/** Nobody registered as the administrator yet. */
 	needed: boolean;
 	/** A password can come to capiops in this connection. */

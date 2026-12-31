@@ -130,8 +130,6 @@ func (c *client) status(ctx context.Context, o *options) error {
 	}
 	if on {
 		rows = append(rows, []string{"Interface", "open at " + at})
-	} else {
-		rows = append(rows, []string{"Interface", "closed", "open it with `cops ui`"})
 	}
 	if l, err := readLogins(); err == nil && l.find(l.Current) != nil {
 		rows = append(rows, []string{"Server", l.Current, "for the commands outside of the directory of a project"})
@@ -172,6 +170,11 @@ func (c *client) showProjects(o *options, all []api.Project, now, note string) e
 	showTable(os.Stdout, o.pretty(), rows)
 	if marked {
 		s.text("%s", note)
+	}
+	for _, p := range all {
+		for _, e := range p.Expiring {
+			aside().warn("%s: the secret %s %s", p.Name, e.Name, e.Warning)
+		}
 	}
 	for _, b := range broken {
 		aside().warn("%s", b)

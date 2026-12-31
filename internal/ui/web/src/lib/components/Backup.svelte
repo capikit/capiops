@@ -64,7 +64,7 @@
 		<p class="min-w-0 flex-1 basis-60 text-sm text-pretty text-muted-foreground">
 			{project
 				? 'The files, the history and the passwords of this project, in one encrypted file.'
-				: `All projects, with their files, history and passwords${session.me?.central ? ', and the users' : ''}, in one encrypted file.`}
+				: 'All projects, with their files, history and passwords, and the users, in one encrypted file.'}
 			To bring it back, use Restore a backup in the page of the projects.
 		</p>
 		<Button variant="outline" onclick={start}>

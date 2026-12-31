@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -186,7 +187,29 @@ func TestAgentManages(t *testing.T) {
 	}
 	must("set_secret", map[string]any{"name": "x"}, "${{ vault.x }}")
 	must("list_secrets", nil, `"name":"x"`)
-	must("delete_secret", map[string]any{"name": "x"}, "Deleted")
+	if out, ok := ask("delete_secret", map[string]any{"name": "x"}); ok || !strings.Contains(out, "task senha") {
+		t.Errorf("a secret that is used: %v %s", ok, out)
+	}
+	must("delete_secret", map[string]any{"name": "x", "force": true}, "Deleted")
+	must("set_secret", map[string]any{"name": "key", "kind": "ssh_key", "generate": true, "user": "deploy"}, "ssh-ed25519 ")
+	must("get_secret", map[string]any{"name": "key"}, `"user":"deploy"`)
+	if err := os.WriteFile(filepath.Join(dir, "hosts.yaml"), []byte("hosts:\n  a:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	must("add_host", map[string]any{"name": "b", "address": "192.0.2.7", "access": "key"}, "Added")
+	must("get_secret", map[string]any{"name": "key"}, `"as":"access"`)
+	private, err := secret.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, in := range map[string]map[string]any{
+		"as a value": {"name": "k", "value": private}, "as a field": {"name": "k", "kind": "fields", "fields": map[string]string{"a": private}},
+		"as a key": {"name": "key", "kind": "ssh_key", "fields": map[string]string{"private_key": "x"}},
+	} {
+		if out, ok := ask("set_secret", in); ok || !strings.Contains(out, "does not send a private key") || strings.Contains(out, "BEGIN") {
+			t.Errorf("a private key %s: %v %s", name, ok, out)
+		}
+	}
 	must("change_setting", map[string]any{"name": "forks", "value": "7"}, "Changed")
 	must("change_setting", map[string]any{"name": "log_level", "value": "warn"}, "Changed")
 	must("list_settings", nil, `"value":"7"`)

@@ -32,9 +32,7 @@
 	// What was already chosen comes first, and nothing moves while it is used.
 	const early = untrack(() => new Set(value));
 	// On a server it is off at first, so it is offered only where it is used already.
-	const local = $derived(
-		reachesHere(hosts, ['here']) && (early.has('here') || (!session.me?.central && like('here')))
-	);
+	const local = $derived(reachesHere(hosts, ['here']) && early.has('here'));
 	const rows = $derived(
 		[
 			...(only.length === hosts.length && hosts.length && like('all')
@@ -44,7 +42,7 @@
 				? [
 						{
 							name: 'here',
-							label: session.me?.central ? 'The server of capiops' : 'This computer',
+							label: 'The server of capiops',
 							about: 'here, without SSH'
 						}
 					]

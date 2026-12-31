@@ -3,10 +3,14 @@ package vault
 import (
 	"context"
 	"crypto/cipher"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -94,22 +98,98 @@ func (p *Project) Unseal(ctx context.Context, sealed []byte, about string) ([]by
 	return unseal(c, sealed, about)
 }
 
-func (p *Project) Set(ctx context.Context, name, value string) error {
-	b, err := p.Seal(ctx, []byte(value), "secret:"+name)
+// about binds a secret to its row: its name and, for all but a text, what is
+// written of it in the clear. Changed in the database, or put in the place of
+// another, it does not open.
+func about(s store.Secret) (string, error) {
+	if s.Kind == secret.Text { // as it was before there were kinds
+		return "secret:" + s.Name, nil
+	}
+	open, err := json.Marshal([]any{s.Kind, s.Fields, s.Hidden, s.Tasks}) // a map goes in order
+	return "secret:" + s.Name + "\x00" + string(open), err
+}
+
+// Save keeps a secret, whole. before is what Reveal gave, or nil for a new one.
+func (p *Project) Save(ctx context.Context, s store.Secret, hidden map[string]string, before []byte) error {
+	s.Hidden = slices.Sorted(maps.Keys(hidden))
+	text := []byte(hidden[secret.Value])
+	if s.Kind != secret.Text {
+		var err error
+		if text, err = json.Marshal(hidden); err != nil {
+			return err
+		}
+	}
+	bound, err := about(s)
 	if err != nil {
 		return err
 	}
-	return p.store.SetSecret(ctx, name, b)
+	sealed, err := p.Seal(ctx, text, bound)
+	if err != nil {
+		return err
+	}
+	return p.store.SetSecret(ctx, s, sealed, before)
 }
 
-func (p *Project) Get(ctx context.Context, name string) (string, error) {
-	b, err := p.store.Secret(ctx, name)
+// Reveal gives one with its secret fields. sealed is for Save, and also changes
+// each time that a field does.
+func (p *Project) Reveal(ctx context.Context, name string) (s *store.Secret, hidden map[string]string, sealed []byte, err error) {
+	s, sealed, err = p.store.Secret(ctx, name)
 	if errors.Is(err, store.ErrNotFound) {
-		return "", fmt.Errorf("the secret %q is not in the vault: save it with `cops vault set %s`", name, name)
+		return nil, nil, nil, missing(name)
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	bound, err := about(*s)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	text, err := p.Unseal(ctx, sealed, bound)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if s.Kind == secret.Text {
+		return s, map[string]string{secret.Value: string(text)}, sealed, nil
+	}
+	if err := json.Unmarshal(text, &hidden); err != nil {
+		return nil, nil, nil, fmt.Errorf("the secret %q is damaged", name) // and not what it has
+	}
+	return s, hidden, sealed, nil
+}
+
+func missing(name string) error {
+	return fmt.Errorf("the secret %q is not in the vault: save it with `cops vault set %s`", name, name)
+}
+
+// Set keeps one text, new or in the place of another secret.
+func (p *Project) Set(ctx context.Context, name, value, by string) error {
+	_, sealed, err := p.store.Secret(ctx, name)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return p.Save(ctx, store.Secret{Name: name, Kind: secret.Text, UpdatedBy: by}, map[string]string{secret.Value: value}, sealed)
+}
+
+// Get gives what a task asked for: a name and, for some kinds, a field.
+func (p *Project) Get(ctx context.Context, ref string) (string, error) {
+	name, field := secret.Split(ref)
+	s, _, err := p.store.Secret(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", missing(name)
 	}
 	if err != nil {
 		return "", err
 	}
-	value, err := p.Unseal(ctx, b, "secret:"+name)
-	return string(value), err
+	// What is wrong with the words is known without opening it.
+	if field, err = s.About().Refer(field); err != nil {
+		return "", err
+	}
+	s, hidden, _, err := p.Reveal(ctx, name) // also for what is not secret: only then is it sure
+	if err != nil {
+		return "", err
+	}
+	if v, ok := hidden[field]; ok {
+		return v, nil
+	}
+	return s.Fields[field], nil
 }

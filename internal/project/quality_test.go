@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/project/tasktest"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 func TestRules(t *testing.T) {
@@ -47,7 +48,7 @@ func TestRules(t *testing.T) {
 		"vars: {one: 1}\nreturns: {a: '${{ one }}'}\nsteps:\n  - run: id\n":                                          "",
 	} {
 		text = "hosts: a\n" + text
-		got := Problems(dir, "tasks/t.yaml", tasktest.List("tasks/t.yaml", text), []string{"s"})
+		got := Problems(dir, "tasks/t.yaml", tasktest.List("tasks/t.yaml", text), []secret.About{{Name: "s", Kind: secret.Text, Has: []string{"value"}}})
 		var is []string
 		for _, p := range got {
 			is = append(is, p.Rule+" "+string(rune('0'+p.Line)))

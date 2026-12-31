@@ -1,7 +1,6 @@
 <script lang="ts">
 	import './layout.css';
-	import { afterNavigate, goto, onNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { onNavigate } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { ModeWatcher } from 'mode-watcher';
 	import favicon from '#lib/assets/favicon.svg';
@@ -10,7 +9,7 @@
 	import { project } from '#lib/here.js';
 	import { pageFade } from '#lib/motion.js';
 	import { groupsOf, hrefOf } from '#lib/places.js';
-	import { isAdmin, seesAudit, session, start } from '#lib/session.svelte.js';
+	import { isAdmin, keepsVault, seesAudit, session } from '#lib/session.svelte.js';
 	import type { Project } from '#lib/types.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
@@ -26,16 +25,6 @@
 
 	let { children } = $props();
 
-	// Only now: until the first page is ready, SvelteKit writes the address again.
-	function hideToken() {
-		if (location.hash.includes('token='))
-			goto(location.pathname + location.search, {
-				state: page.state,
-				shallow: true,
-				replace: true
-			});
-	}
-	afterNavigate(hideToken);
 	onNavigate(pageFade);
 
 	const now = $derived(project());
@@ -43,10 +32,7 @@
 		groupsOf(now).map((g) => ({
 			...g,
 			places: g.places.filter(
-				(p) =>
-					(!p.audit || seesAudit()) &&
-					(!p.admin || isAdmin()) &&
-					(!p.central || session.me?.central)
+				(p) => (!p.audit || seesAudit()) && (!p.admin || isAdmin()) && (!p.vault || keepsVault())
 			)
 		}))
 	);
@@ -76,10 +62,7 @@
 <!-- Its address changes with the picture, because browsers keep an old icon for long. -->
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-<svelte:window
-	onhashchange={() => start().then(hideToken)}
-	onfocus={() => session.open && readProject()}
-/>
+<svelte:window onfocus={() => session.open && readProject()} />
 <ModeWatcher defaultMode="dark" />
 <Toaster position="bottom-center" />
 

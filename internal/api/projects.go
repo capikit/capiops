@@ -6,9 +6,11 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/remote"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -43,7 +45,7 @@ func (s *server) projects() {
 			if c.Role == "" {
 				continue
 			}
-			one := Project{Name: name, Role: c.Role, On: c.On, Runs: c.Tasks}
+			one := Project{Name: name, Role: c.Role, On: c.On, Runs: c.Tasks, Vault: c.Can(app.Keeper)}
 			// Where things are in this computer is of who looks after all of it.
 			all := caller(r).Everywhere().Role.Includes(app.Admin)
 			one.Kept = all && h.Kept(name)
@@ -63,6 +65,17 @@ func (s *server) projects() {
 				one.Error = err.Error()
 			} else {
 				one.Hosts, one.Tasks = len(p.Hosts), len(p.Tasks())
+			}
+			if one.Vault {
+				known, err := a.Store.Secrets(r.Context())
+				if err != nil {
+					return nil, err
+				}
+				for _, x := range known {
+					if w := secret.Ends(x.Expires, time.Now()); w != "" {
+						one.Expiring = append(one.Expiring, Expiring{Name: x.Name, Expires: *x.Expires, Warning: w})
+					}
+				}
 			}
 			if s.central {
 				if one.Waiting, err = a.Store.Waits(r.Context()); err != nil {

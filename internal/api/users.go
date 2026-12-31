@@ -45,19 +45,9 @@ func (s *server) users() {
 		return nil, h.DeleteKey(r.Context(), caller(r), id)
 	})
 	on("GET /auth/me", func(r *http.Request) (any, error) {
-		return me(caller(r), s.central), nil
+		return me(caller(r)), nil
 	})
 	s.handle("PUT /auth/password", s.changePassword)
-	on("POST /auth/link", func(r *http.Request) (any, error) {
-		if s.central {
-			return nil, &errCentral
-		}
-		key, _ := r.Context().Value(keyKey{}).([]byte)
-		if key == nil {
-			return nil, app.Invalid(errors.New("only who came in with a key gets a link"))
-		}
-		return Token{s.links.give(key)}, nil
-	})
 	on("GET /users", func(r *http.Request) (any, error) { return h.Store.Users(r.Context()) })
 	on("POST /users", func(r *http.Request) (any, error) {
 		var in User

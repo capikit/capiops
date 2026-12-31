@@ -72,13 +72,7 @@ On [a server](projects/vault.md#on-a-server), nobody types a password: in its pl
 
 ## The API
 
-Every interface goes through the same routes. The terminal calls them inside the program, without opening a port. To use it from outside:
-
-```bash
-cops ui
-```
-
-It listens on `127.0.0.1:7070` and always asks for a token, because it runs commands on servers. Use the one of the link that it shows, which changes each time. In [a server](server/server.md), use a [key](server/users.md#keys-for-programs). The address is the [setting](projects/settings.md) `listen`.
+Every interface goes through the same routes. The terminal calls them inside the program, without opening a port. From outside, it is the one of [a server](server/server.md), and always asks for a [key](server/users.md#keys-for-programs). The address is the [setting](projects/settings.md) `listen`.
 
 On the same port, this computer can use HTTP. Whoever comes from outside is only served over HTTPS.
 
@@ -183,7 +177,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/update`, `internal/cli/update.go` | `cops update`: finds a release, checks who signed it and puts it in place |
 | `internal/vault` | The vault |
 
-The colors of the web interface are at the start of `internal/ui/web/src/routes/layout.css`. No screen has a color of its own, and `test/colours.test.ts` looks. The menu is in `src/lib/places.ts`, and what the Overview and the page of an execution say is in `src/lib/overview.ts` and `src/lib/execution.ts`, apart from the screen, with tests. To see your changes to it live, leave a `cops ui` open and run `bun --bun run dev` in `internal/ui/web`.
+The colors of the web interface are at the start of `internal/ui/web/src/routes/layout.css`. No screen has a color of its own, and `test/colours.test.ts` looks. The menu is in `src/lib/places.ts`, and what the Overview and the page of an execution say is in `src/lib/overview.ts` and `src/lib/execution.ts`, apart from the screen, with tests. To see your changes to it live, leave a `cops server run` open and run `bun --bun run dev` in `internal/ui/web`.
 
 `make check` runs the tests, vet, the formatting check and the types of the web interface. The YAML examples in these guides are tested too.
 

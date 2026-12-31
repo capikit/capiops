@@ -6,6 +6,7 @@ import (
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/lang"
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 // Open is a file that somebody is editing, with a text that was not saved yet.
@@ -45,7 +46,7 @@ var kinds = map[lang.Kind]string{
 // editor has the same help that `cops lsp` gives to an editor.
 func (s *server) editor() {
 	on := s.on
-	open := func(r *http.Request) (in Open, secrets []string, err error) {
+	open := func(r *http.Request) (in Open, secrets []secret.About, err error) {
 		a := at(r)
 		if err = read(r, &in); err != nil {
 			return in, nil, err
@@ -53,7 +54,7 @@ func (s *server) editor() {
 		if err = project.Editable(a.Dir, in.File); err != nil {
 			return in, nil, app.Invalid(err)
 		}
-		secrets, err = a.SecretNames(r.Context())
+		secrets, err = a.SecretsKnown(r.Context())
 		return in, secrets, err
 	}
 	// cursor is the place of the cursor, or nil when the text has no such line.
