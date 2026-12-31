@@ -51,11 +51,17 @@ export type Step = {
 	line: number;
 };
 export type Option = { name: string; help: string; values?: string[]; required?: boolean };
+export type Given = { name: string; help: string };
+export type Part = { name: string; help: string; options?: Option[]; returns?: Given[] };
 export type Module = {
 	name: string;
 	built_in: boolean;
 	help: string;
 	options?: Option[];
+	/** What save_as keeps. */
+	returns?: Given[];
+	/** When it has them, a step uses one of these and not the module. */
+	parts?: Part[];
 	/** built in, official, not official (it came in a file) or yours. */
 	source: string;
 	version?: string;
@@ -111,6 +117,8 @@ export type Began = {
 	host: string;
 	name: string;
 	module: string;
+	/** What a module says in the middle of the step. */
+	doing?: string;
 	/** How many steps it ended before this one. */
 	before: number;
 	for_ns: number;

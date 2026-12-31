@@ -68,7 +68,8 @@ type Began struct {
 	Before int           `json:"before"` // the steps that it ended before this one
 	For    time.Duration `json:"for_ns"` // since it began, as the clocks can differ
 
-	at time.Time
+	at    time.Time // the last thing that was told of it
+	since time.Time
 }
 
 // ErrNothing is for a task that got to the end everywhere the last time.
@@ -273,7 +274,12 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 		if a.began[id] == nil {
 			a.began[id] = map[string]Began{}
 		}
-		a.began[id][host] = Began{Host: host, Began: step, Before: before, at: time.Now()}
+		b := Began{Host: host, Began: step, Before: before, at: time.Now()}
+		b.since = b.at
+		if was, ok := a.began[id][host]; ok && step.Doing != "" && was.Before == before {
+			b.since = was.since // it is the same step
+		}
+		a.began[id][host] = b
 	}
 	defer func() {
 		a.mu.Lock()
@@ -488,7 +494,7 @@ func (a *App) tellBegan(id int64, told map[string]time.Time, began func(Began) e
 			continue
 		}
 		told[b.Host] = b.at
-		b.For = time.Since(b.at)
+		b.For = time.Since(b.since)
 		if err := began(b); err != nil {
 			return err
 		}

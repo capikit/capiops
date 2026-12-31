@@ -182,7 +182,7 @@ Lo pendiente se guarda en la base de datos de este proyecto, en este ordenador. 
         state: present
 ```
 
-- Funciona con `run`, [`http`](builtin.md#http) y [`task`](#qué-entra-y-qué-sale). De `run` guarda lo que escribe el comando, sin los mensajes de error.
+- Funciona con `run`, [`http`](builtin.md#http), [`task`](#qué-entra-y-qué-sale) y un módulo que [devuelve algo](modules.md#devolver-algo). De `run` guarda lo que escribe el comando, sin los mensajes de error.
 - Vale solo para ese servidor y esa ejecución.
 - El valor no se muestra en la pantalla ni se guarda en el historial, porque puede ser una contraseña. Un `echo` posterior sí lo muestra.
 - Si el paso se salta, la variable queda vacía.

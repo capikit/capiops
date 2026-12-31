@@ -145,6 +145,40 @@ func run(r *sdk.Request) error {
 
 Todo lo que cambia el servidor va dentro de `Change`: con `--check` solo se dice, y no se hace. Un módulo tuyo puede usar el mismo paquete, en su propio repositorio.
 
+Para algo que existe o no, como un usuario, una red o una página, `Keep` hace el resto: mira, compara, hace solo lo que falta y dice qué era diferente. El módulo dice cómo encontrarlo, crearlo, cambiarlo y borrarlo. Lo que es `fixed` es un error, salvo que el paso permita hacerlo de nuevo, con `Rebuild`:
+
+```go
+type page struct {
+	Title string   `sdk:"title"`
+	Limit sdk.Size `sdk:"limit"`
+	Kind  string   `sdk:"kind,fixed"` // it cannot change while the page exists
+}
+
+func main() { sdk.Main(sdk.Parts{"page": keepPage}) }
+
+func keepPage(r *sdk.Request) error {
+	want := &page{}
+	if err := r.Options(want); err != nil {
+		return err
+	}
+	if r.Text("state") == "absent" {
+		want = nil
+	}
+	return sdk.Keep(r, sdk.Resource[page]{
+		Name:   "the page " + r.Text("name"),
+		Want:   want,
+		Find:   func() (*page, error) { /* how it is now, or nil */ },
+		Create: func() error { /* make it */ },
+		Change: func(now *page, names []string) error { /* correct these */ },
+		Delete: func(now *page) error { /* end it */ },
+	})
+}
+```
+
+Nada se guarda entre dos ejecuciones: lo que existe se mira otra vez cada vez. También están `Return`, para `save_as`, y `Progress`, para lo que tarda.
+
+Todo esto es solo una forma más corta de escribir [lo que cualquier módulo puede hacer](modules.md), en cualquier lenguaje. Capiops no tiene ninguna regla sobre un módulo, y no sabe cuál es oficial al ejecutarlo.
+
 1. Escríbelo, con una parte sobre él en esta página, en los tres idiomas.
 2. Pruébalo con `make try-modules`: prepara un capiops que ve los módulos de tu copia, solo en tu ordenador.
 3. Ejecuta `make check-modules`. Lo que cambió necesita una versión nueva en su `module.yaml`, también cuando el cambio fue en `pkg/sdk` o en la versión de Go. `make raise-modules` sube la de todos.

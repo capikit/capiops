@@ -515,6 +515,9 @@ func (a *App) ownModule(name string) (string, error) {
 		}
 		return "", Invalid(errors.New(text))
 	}
+	if whole, part := project.PartOf(dir, own); part != "" && slices.Contains(own, whole) {
+		return "", Invalid(fmt.Errorf("%s is a part of the module %s, and its parts are only disabled or deleted together: use %[2]s", dir, whole))
+	}
 	if all, _ := project.ReadInstalled(a.Dir); !slices.Contains(own, dir) && all[dir] == (project.Installed{}) {
 		return "", fmt.Errorf("the module %q of this project: %w", dir, store.ErrNotFound)
 	}

@@ -3,6 +3,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { get, message } from '#lib/api.js';
 	import { here } from '#lib/here.js';
+	import { usable } from '#lib/modules.js';
 	import type { Module, Option } from '#lib/types.js';
 	import { stepText } from '#lib/writing.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -31,7 +32,7 @@
 		loading = true;
 		get<Module[]>(here('/modules')).then(
 			// Without the ones that a step cannot use.
-			(m) => ((modules = m.filter((x) => !x.disabled && !x.missing)), (loading = false)),
+			(m) => ((modules = usable(m.filter((x) => !x.disabled && !x.missing))), (loading = false)),
 			(e) => ((error = message(e)), (loading = false))
 		);
 	});
@@ -41,7 +42,8 @@
 	);
 	/** The others only suggest: a mode can also be 0640. */
 	const closed = (o: Option) =>
-		!!o.values?.length && (o.name === 'state' || o.values.join() === 'true,false');
+		!!o.values?.length &&
+		(!chosen?.built_in || o.name === 'state' || o.values.join() === 'true,false');
 	const long = ['content', 'script', 'body', 'keys'];
 
 	function choose(m: Module) {

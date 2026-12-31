@@ -182,7 +182,7 @@ What is pending is kept in this project's database, on this computer. Another co
         state: present
 ```
 
-- It works with `run`, [`http`](builtin.md#http) and [`task`](#what-goes-in-and-what-comes-out). From `run`, it saves what the command writes, without the error messages.
+- It works with `run`, [`http`](builtin.md#http), [`task`](#what-goes-in-and-what-comes-out) and a module that [gives something back](modules.md#give-something-back). From `run`, it saves what the command writes, without the error messages.
 - It is only for that host and that run.
 - The value is not shown on the screen nor kept in the history, because it can be a password. A later `echo` shows it.
 - If the step is skipped, the variable is empty.

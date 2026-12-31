@@ -145,6 +145,13 @@ func (l *live) doing(host string) string {
 			what += ": " + tame(firstOf(now.Name))
 		}
 	}
+	if known && now.Doing != "" {
+		if l.run.Steps > 1 {
+			what += ", " + tame(now.Doing)
+		} else {
+			what = tame(now.Doing)
+		}
+	}
 	if took := time.Since(l.since[host]); known && took >= time.Second {
 		// A long name gives its place to the time, which is what moves.
 		end := "   " + took.Truncate(time.Second).String()

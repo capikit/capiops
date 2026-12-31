@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -304,10 +305,21 @@ func (b *builder) one(s Step, sc scope) (proto.Step, error) {
 
 // own opens a module of the project.
 func (b *builder) own(s Step, sc scope, out *proto.Step) error {
-	dir, _ := OwnModule(s.Module)
-	m, err := b.project.module(dir)
+	rest, _ := OwnModule(s.Module)
+	dir, name := PartOf(rest, b.project.ownModules())
+	if err := b.project.hasModule(s.Module); err != nil {
+		return err
+	}
+	m, err := b.project.look(dir)
 	if err != nil {
 		return err
+	}
+	part, err := m.Part(name)
+	if err != nil {
+		return err
+	}
+	if s.SaveAs != "" && len(part.Returns) == 0 {
+		return fmt.Errorf("%s returns nothing, so there is nothing for save_as. A module says it with `returns`, in its module.yaml", s.Module)
 	}
 	given := map[string]Value{}
 	if s.Args.Tag != "!!null" {
@@ -320,7 +332,7 @@ func (b *builder) own(s Step, sc scope, out *proto.Step) error {
 	in := sc.alone(sc.host)
 	vars, final := in.vars, in.final
 	for k, v := range given {
-		if _, ok := m.Params[k]; !ok {
+		if _, ok := part.Params[k]; !ok {
 			return fmt.Errorf("the module has no option %q", k)
 		}
 		text, remote, err := sc.given(s.Args, k, string(v))
@@ -330,7 +342,7 @@ func (b *builder) own(s Step, sc scope, out *proto.Step) error {
 		in.forget(k)
 		vars[k], final[k], in.remote[k], in.quiet[k] = text, true, remote, sc.secretive(string(v))
 	}
-	for k, param := range m.Params {
+	for k, param := range part.Params {
 		if _, ok := given[k]; ok {
 			continue
 		}
@@ -347,7 +359,7 @@ func (b *builder) own(s Step, sc scope, out *proto.Step) error {
 	if out.Name == "" {
 		out.Name = s.Module
 	}
-	return b.program(m, in, out)
+	return b.program(m, name, part.Params, in, out)
 }
 
 // keep saves a file that the server may ask for.
@@ -361,8 +373,8 @@ var architectures = []string{"amd64", "arm64"}
 
 // program is a module that is one file: a script with its #! line, or a
 // compiled program, which has one file for each architecture (name-amd64).
-func (b *builder) program(m *Module, sc scope, out *proto.Step) error {
-	e := &proto.Exec{Programs: map[string]string{}, Params: map[string]string{}, Check: m.Check}
+func (b *builder) program(m *Module, part string, params map[string]Param, sc scope, out *proto.Step) error {
+	e := &proto.Exec{Part: part, Programs: map[string]string{}, Params: map[string]string{}, Check: m.Check}
 	add := func(arch, name string) error {
 		path, err := findFile(m.Dir, name)
 		if err != nil {
@@ -405,8 +417,11 @@ func (b *builder) program(m *Module, sc scope, out *proto.Step) error {
 	if err != nil {
 		return err
 	}
-	for k := range m.Params {
+	for _, k := range slices.Sorted(maps.Keys(params)) {
 		if e.Params[k], err = sc.value(k); err != nil {
+			return err
+		}
+		if err := params[k].fits(k, e.Params[k], sc.quiet[k]); err != nil {
 			return err
 		}
 		env[k] = e.Params[k]

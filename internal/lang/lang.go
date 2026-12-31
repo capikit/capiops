@@ -177,7 +177,7 @@ func (f *File) keys(here *project.Schema, at place, row int) (out []Item) {
 	core := here.Step && strings.HasPrefix(at.typed, project.CorePrefix)
 	mine := here.Step && strings.HasPrefix(at.typed, project.OwnPrefix)
 	for _, k := range here.Fields {
-		_, own := project.OwnModule(k.Name)
+		own := k.Dir != ""
 		if slices.Contains(at.beside, k.Name) || k.Module && hasModule || core && (!k.Module || own) || mine && (!k.Module || !own) {
 			continue
 		}
@@ -398,7 +398,7 @@ func functions(typed string) (out []Item) {
 }
 
 // kept are the steps of a task that keep what another one gives: the name of
-// each save_as, and the one of the task.
+// each save_as, and the one of the task or of the module.
 func (f *File) kept(from, to int) map[string]string {
 	out := map[string]string{}
 	at, save, task := -1, "", ""
@@ -422,14 +422,25 @@ func (f *File) kept(from, to int) map[string]string {
 			save = value
 		case len(path) == 2 && project.ModuleName(name) == "task" && value != "", len(path) == 3 && project.ModuleName(path[2]) == "task" && name == "name":
 			task = value
+		case len(path) == 2 && strings.HasPrefix(name, project.OwnPrefix):
+			task = name
 		}
 	})
 	end()
 	return out
 }
 
-// gives are the names in the returns of a task, of this file or of another.
+// gives are the names in the returns of a module or of a task, of this file or of
+// another.
 func (f *File) gives(p *project.Project, task string) (out []string) {
+	if strings.HasPrefix(task, project.OwnPrefix) {
+		for _, m := range p.ModuleFields() {
+			if m.Name == task {
+				out = slices.Sorted(maps.Keys(m.Gives))
+			}
+		}
+		return out
+	}
 	start, here := f.tasks()[task]
 	if !here {
 		if t, err := p.Task(task); err == nil {
@@ -617,8 +628,7 @@ func describe(k *project.Field) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "**%s**\n\n%s", k.Name, k.Help)
 	if k.Off {
-		dir, _ := project.OwnModule(k.Name)
-		fmt.Fprintf(&b, "\n\nIt is disabled in this project. To use it again: `cops module enable %s`", dir)
+		fmt.Fprintf(&b, "\n\nIt is disabled in this project. To use it again: `cops module enable %s`", k.Dir)
 	}
 	if len(k.Schema.Values) > 0 {
 		fmt.Fprintf(&b, "\n\nValues: `%s`", strings.Join(k.Schema.Values, "`, `"))
@@ -627,6 +637,12 @@ func describe(k *project.Field) string {
 		b.WriteString("\n")
 		for _, o := range k.Schema.Fields {
 			fmt.Fprintf(&b, "\n- `%s`: %s", o.Name, o.Help)
+		}
+	}
+	if len(k.Gives) > 0 {
+		b.WriteString("\n\nWith save_as it gives:\n")
+		for _, name := range slices.Sorted(maps.Keys(k.Gives)) {
+			fmt.Fprintf(&b, "\n- `%s`: %s", name, project.Plain(k.Gives[name]))
 		}
 	}
 	return b.String()
@@ -668,11 +684,10 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 	}
 	if at.key == "" {
 		if k := here.Field(name); k != nil && k.Module {
-			dir, own := project.OwnModule(k.Name)
-			if !own { // one of the project can have the same name
+			if k.Dir == "" { // one of the project can have the same name
 				return "", 0, false
 			}
-			file := filepath.Join(f.Dir, "modules", dir, "module.yaml")
+			file := filepath.Join(f.Dir, "modules", k.Dir, "module.yaml")
 			_, err := os.Stat(file)
 			return file, 0, err == nil
 		}

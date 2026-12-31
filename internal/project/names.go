@@ -29,9 +29,32 @@ func ModuleName(written string) string {
 	return written
 }
 
-// OwnModule is the directory in modules/ of a module of the project. ok is false
-// for a built-in one.
-func OwnModule(name string) (dir string, ok bool) { return strings.CutPrefix(name, OwnPrefix) }
+// OwnModule is what a step writes after OwnPrefix: the directory in modules/ and
+// maybe one part of it. ok is false for a built-in one.
+func OwnModule(name string) (rest string, ok bool) { return strings.CutPrefix(name, OwnPrefix) }
+
+// PartOf divides kubernetes.node in the directory and the part. A directory that
+// has a dot in its own name is still only a directory.
+func PartOf(rest string, own []string) (dir, part string) {
+	i := strings.LastIndexByte(rest, '.')
+	if i < 1 || slices.Contains(own, rest) {
+		return rest, ""
+	}
+	return rest[:i], rest[i+1:]
+}
+
+// ownModules are the names that a step could mean: also of the ones that are
+// only in modules.yaml.
+func (p *Project) ownModules() []string {
+	own := p.Modules()
+	all, _ := p.Installed()
+	for name := range all {
+		if !slices.Contains(own, name) {
+			own = append(own, name)
+		}
+	}
+	return own
+}
 
 // moduleError is about the name of a module. It is wrong whatever the variables
 // have.
@@ -57,6 +80,10 @@ func UnknownModule(name string, own []string) error {
 	}
 	short, core := strings.CutPrefix(name, CorePrefix)
 	dir, isOwn := OwnModule(name)
+	dir, part := PartOf(dir, own)
+	if part != "" && !isOfficial(dir) && !slices.Contains(own, dir) {
+		dir += "." + part
+	}
 	missing := func(name string) string { return "To install it: cops module install " + name }
 	switch {
 	case (short == "line" || short == "block") && !slices.Contains(own, short): // how they were before
@@ -86,15 +113,16 @@ func UnknownModule(name string, own []string) error {
 	return bad("unknown module %q (known: %s)", name, list(append(BuiltIn(), mine...)))
 }
 
-// hasModule looks only at the name, without opening the module.
+// hasModule looks only at the name. It opens the module just to know its parts.
 func (p *Project) hasModule(name string) error {
 	if _, ready := builtIns[name]; ready {
 		return nil
 	}
-	dir, own := OwnModule(name)
-	if !own || !hostName.MatchString(dir) {
+	rest, own := OwnModule(name)
+	if !own || !hostName.MatchString(rest) {
 		return UnknownModule(name, p.Modules())
 	}
+	dir, part := PartOf(rest, p.ownModules())
 	bad := func(format string, args ...any) error { return moduleError(fmt.Sprintf(format, args...)) }
 	here := exists(filepath.Join(p.Dir, "modules", dir, "module.yaml"))
 	all, err := p.Installed()
@@ -104,6 +132,10 @@ func (p *Project) hasModule(name string) error {
 	case one.Disabled:
 		return bad("the module %q is disabled in this project. To use it again: cops module enable %s", name, dir)
 	case here:
+		if m, err := p.look(dir); err == nil { // what is wrong in it is told later
+			_, err = m.Part(part)
+			return err
+		}
 		return nil
 	case one.Official:
 		return bad("the official module %q is in %s, and its files are not here. To bring them: cops module install", name, ModulesFile)

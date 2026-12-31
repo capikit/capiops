@@ -119,30 +119,25 @@ func (m *Module) Runs(file string) bool {
 // UsedBy are the tasks with a step of a module, by its directory. One that
 // cannot be read counts by its text.
 func (p *Project) UsedBy() map[string][]string {
-	out, own := map[string][]string{}, p.Modules()
-	if all, err := p.Installed(); err == nil { // also the ones that are not here now
-		for name := range all {
-			if !slices.Contains(own, name) {
-				own = append(own, name)
-			}
-		}
-	}
+	out, own := map[string][]string{}, p.ownModules()
 	for _, ref := range p.Tasks() {
-		uses := func(string) bool { return false }
+		uses := func(dir string) bool { return false }
 		if t, err := p.At(ref); err == nil {
-			uses = func(name string) bool {
-				for _, s := range t.Steps {
-					if s.Module == name {
-						return true
-					}
-				}
-				return false
+			uses = func(dir string) bool {
+				return slices.ContainsFunc(t.Steps, func(s Step) bool {
+					rest, mine := OwnModule(s.Module)
+					of, _ := PartOf(rest, own)
+					return mine && of == dir
+				})
 			}
 		} else if text, err := os.ReadFile(Path(p.Dir, ref.File)); err == nil {
-			uses = func(name string) bool { return strings.Contains(string(text), name+":") }
+			uses = func(dir string) bool {
+				name := OwnPrefix + dir
+				return strings.Contains(string(text), name+":") || strings.Contains(string(text), name+".")
+			}
 		}
 		for _, dir := range own {
-			if uses(OwnPrefix + dir) {
+			if uses(dir) {
 				called := ref.Name
 				if called == "" {
 					called = ref.File

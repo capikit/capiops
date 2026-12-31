@@ -245,6 +245,7 @@ type Wait struct {
 
 // Exec is a module that is a program, in any language.
 type Exec struct {
+	Part string `json:"part,omitempty"` // of the module, when it has them
 	// Programs has the digest for each architecture ("amd64"), or for all ("").
 	Programs map[string]string `json:"programs"`
 	Params   map[string]string `json:"params"`
@@ -328,6 +329,7 @@ type HereResult struct {
 type Began struct {
 	Name   string `json:"name"`
 	Module string `json:"module"`
+	Doing  string `json:"doing,omitempty"` // what a module says in the middle of the step
 }
 
 // Debt begins or ends.
@@ -340,10 +342,21 @@ type Debt struct {
 // of a request for "run".
 type ModuleRequest struct {
 	Check  bool              `json:"check"`
+	Part   string            `json:"part,omitempty"` // of a module that has them
 	Params map[string]string `json:"params"`
 }
 
 type ModuleResult struct {
-	Changed bool   `json:"changed"`
+	Changed bool           `json:"changed"`
+	Message string         `json:"message"`
+	Data    map[string]any `json:"data,omitempty"` // for save_as
+}
+
+// MethodProgress is what a program module can write before its answer, as many
+// times as it wants, to say what it is doing.
+const MethodProgress = "progress"
+
+type ModuleProgress struct {
 	Message string `json:"message"`
+	Percent *int   `json:"percent,omitempty"`
 }

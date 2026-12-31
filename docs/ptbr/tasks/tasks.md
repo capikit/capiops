@@ -182,7 +182,7 @@ O que está pendente fica guardado no banco de dados deste projeto, neste comput
         state: present
 ```
 
-- Funciona com `run`, [`http`](builtin.md#http) e [`task`](#o-que-entra-e-o-que-sai). Do `run`, ele guarda o que o comando escreve, sem as mensagens de erro.
+- Funciona com `run`, [`http`](builtin.md#http), [`task`](#o-que-entra-e-o-que-sai) e um módulo que [devolve algo](modules.md#devolver-algo). Do `run`, ele guarda o que o comando escreve, sem as mensagens de erro.
 - Vale só para aquele servidor e aquela execução.
 - O valor não aparece na tela nem fica no histórico, porque pode ser uma senha. Um `echo` depois mostra o valor.
 - Se o passo é pulado, a variável fica vazia.

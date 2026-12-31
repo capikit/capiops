@@ -59,12 +59,29 @@ func TestEveryModuleHasTheSameForm(t *testing.T) {
 		if !strings.Contains(string(guide), "\n## "+name+"\n") {
 			t.Errorf("%s is not in the guide, docs/en/tasks/official.md", name)
 		}
-		for option, p := range m.Params {
-			if p.Description == "" {
-				t.Errorf("%s: %s has no description", name, option)
+		options := func(of string, part project.Part) {
+			if part.Description == "" {
+				t.Errorf("%s has no description", of)
 			}
-			if !strings.Contains(string(guide), "`"+option+"`") {
-				t.Errorf("%s: %s is not in the guide", name, option)
+			for option, p := range part.Params {
+				if p.Description == "" {
+					t.Errorf("%s: %s has no description", of, option)
+				}
+				if !strings.Contains(string(guide), "`"+option+"`") {
+					t.Errorf("%s: %s is not in the guide", of, option)
+				}
+			}
+			for given, about := range part.Returns {
+				if about == "" || !strings.Contains(string(guide), "`"+given+"`") {
+					t.Errorf("%s: it returns %s, that has no description or is not in the guide", of, given)
+				}
+			}
+		}
+		options(name, project.Part(m.Whole))
+		for part, p := range m.Parts {
+			options(name+"."+part, *p)
+			if !strings.Contains(string(guide), "module."+name+"."+part) {
+				t.Errorf("%s.%s is not in the guide", name, part)
 			}
 		}
 		form(t, name)
@@ -103,5 +120,44 @@ func form(t *testing.T, name string) {
 	}
 	if !made || !tested {
 		t.Errorf("%s: it has to use pkg/sdk and to have tests", name)
+	}
+}
+
+// The program and the modules only know each other by what is written in
+// docs/en/tasks/modules.md. So a module of anybody, in any language, can do all
+// that an official one does, and capiops has no rule about any of them.
+func TestTheCoreKnowsNoModule(t *testing.T) {
+	all, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{"../internal", "../cmd", "../pkg"} {
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && d.Name() == "node_modules" {
+				return filepath.SkipDir
+			}
+			// The reference of the API only has examples.
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "api/reference.go") {
+				return nil
+			}
+			text, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			for _, m := range all {
+				for _, word := range []string{`"` + m.Name() + `"`, `"module.` + m.Name(), "capiops/modules/"} {
+					if m.IsDir() && strings.Contains(string(text), word) {
+						t.Errorf("%s has %s: only the module can know what it does", path, word)
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }

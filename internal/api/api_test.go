@@ -346,6 +346,39 @@ func TestModules(t *testing.T) {
 	}
 }
 
+// A module with parts is one line of the list, and each part is found by its name.
+func TestModuleParts(t *testing.T) {
+	dir := newProject(t)
+	at := filepath.Join(dir, "modules/lib")
+	if err := os.MkdirAll(at, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	text := "module: lib\ndescription: Two things\nparts:\n  disk: {description: A disk, params: {size: {type: size, required: true}}, returns: {path: Where it is}}\n  net:\nrun: go\n"
+	if err := os.WriteFile(filepath.Join(at, "module.yaml"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var all []Module
+	if err := client(t, dir, "").Do(t.Context(), http.MethodGet, "/modules", nil, &all); err != nil {
+		t.Fatal(err)
+	}
+	m, err := FindModule(all, "module.lib")
+	if err != nil || m.Help != "Two things" || m.Source != "yours" || len(m.Options) != 0 || len(m.Parts) != 2 || m.Parts[0].Name != "module.lib.disk" {
+		t.Errorf("%+v %v", m, err)
+	}
+	m, err = FindModule(all, "module.lib.disk")
+	if err != nil || m.Name != "module.lib.disk" || m.Help != "A disk" || m.Source != "yours" || len(m.Parts) != 0 || len(m.Options) != 1 || !m.Options[0].Required || len(m.Returns) != 1 {
+		t.Errorf("%+v %v", m, err)
+	}
+	if _, err := FindModule(all, "module.lib.other"); err == nil {
+		t.Error("there is no such part")
+	}
+	// The parts are of one module, so nobody disables only one.
+	err = client(t, dir, "").Do(t.Context(), http.MethodPut, "/modules/module.lib.disk", ModuleUse{Disabled: true}, nil)
+	if err == nil || !strings.Contains(err.Error(), "is a part of the module lib") {
+		t.Error(err)
+	}
+}
+
 func TestSettings(t *testing.T) {
 	ctx, c := t.Context(), client(t, newProject(t), "")
 	forks := func() string {

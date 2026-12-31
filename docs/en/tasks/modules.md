@@ -77,6 +77,111 @@ Everything that is not the answer becomes the output of the step, so use `echo` 
 
 Without `check: true` in `module.yaml`, the program does not even run in `--check`. Only write `check: true` if it looks at the `check` that it gets and, when that is `true`, **changes nothing**.
 
+### The kind of each option
+
+In `params`, each option can say more, and capiops refuses what is wrong before anything runs. The editor and the web interface offer it too.
+
+| In the option | What it does |
+|---|---|
+| `description` | What it is for |
+| `required: true` | Whoever uses the module must give it |
+| `default` | The value when none is given |
+| `type` | `text`, which is the normal, `number`, `bool` (`true` or `false`), `size` (like `4GB`), `list` or `map` |
+| `values` | The only ones that it takes, like `[present, absent]` |
+
+The program still gets text: `4GB` arrives as `4GB`.
+
+### Give something back
+
+A module can give values to the next steps, with [`save_as`](tasks.md#save_as). In `module.yaml`, `returns` has the name of each one and what it is. In the answer, they go in `data`:
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
+```
+
+With `save_as: page`, the next steps have `${{ saved.page.path }}`. A value can also be a number, a list or a group. In `--check`, what the module would change is not known yet, and the steps that need it say so.
+
+### Say what it is doing
+
+For something that takes a while, write a line like this before the answer, as many times as you want. Who is watching sees it next to the step, and it is not kept. `percent` is optional:
+
+```json
+{"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
+```
+
+### Parts
+
+A module can look after more than one thing, with one program. Each thing is a part, in `parts`, and a step uses it as `module.`, the module and the part: `module.site.page:`. The `params` outside of the parts are of all of them. This one is for a site of plain files:
+
+```yaml
+# modules/site/module.yaml
+module: site
+description: Looks after a site of plain files
+params:
+  root: { default: /srv/site, description: Where the site is }
+parts:
+  folder:
+    description: The folder of the site
+    params:
+      state: { values: [present, absent], default: present }
+  page:
+    description: One page
+    params:
+      name: { required: true }
+      text: { required: true }
+    returns:
+      path: The file of the page
+run: site.sh
+check: true
+```
+
+```bash
+#!/bin/bash
+# modules/site/site.sh
+answer() { echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":$1,\"message\":\"$2\",\"data\":{\"path\":\"$3\"}}}"; }
+change() { [ -n "$check" ] || "$@"; }
+check=$(grep -o '"check":true')
+
+case "$CAPIOPS_PART" in
+folder)
+  now=absent; [ -d "$root" ] && now=present
+  [ "$now" = "$state" ] && { answer false "" "$root"; exit; }
+  if [ "$state" = present ]; then change mkdir -p "$root" || exit; else change rmdir "$root" || exit; fi
+  answer true "the folder is $state" "$root"
+  ;;
+page)
+  file="$root/$name.html"
+  [ "$(cat "$file" 2>/dev/null)" = "$text" ] && { answer false "" "$file"; exit; }
+  write() { echo "$text" > "$file"; }
+  change write || exit
+  answer true "wrote $name" "$file"
+  ;;
+esac
+```
+
+```yaml
+# tasks/example-site.yaml
+- name: example-site
+  hosts: web
+  sudo: true
+  steps:
+    - name: the folder
+      module.site.folder:
+        state: present
+    - name: first page
+      module.site.page:
+        name: index
+        text: Hello
+      save_as: page
+    - name: where it is
+      run: ls -l ${{ saved.page.path }}
+```
+
+- The part arrives in `$CAPIOPS_PART` and, in the request, in `part`, next to `check`.
+- There is only one level: `module.site.page:`, and nothing after it.
+- They are installed, updated and disabled together, because they are one module. `cops module show site` lists them, and `cops module show site.page` has the options of one.
+- Most modules do not need parts. Without `parts`, nothing changes.
+
 ### In Python
 
 ```python

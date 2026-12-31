@@ -1,10 +1,12 @@
 package project
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"path"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -23,7 +25,12 @@ type Field struct {
 	Name   string
 	Help   string
 	Module bool
-	Off    bool // a module that is disabled
+	Off    bool              // a module that is disabled
+	Dir    string            // of modules/, for one of the project
+	Part   string            // of that module, when it has them
+	Whole  string            // the help of that module
+	Gives  map[string]string // what save_as keeps
+	Need   bool              // it has to be given
 	Schema *Schema
 }
 
@@ -134,25 +141,47 @@ func (p *Project) stepSchema() *Schema {
 	if p != nil {
 		origins, _ := p.Installed()
 		for _, name := range p.Modules() {
-			f := Field{Name: OwnPrefix + name, Help: "A module of this project.", Module: true, Off: origins[name].Disabled, Schema: &Schema{}}
-			if m, err := p.look(name); err == nil {
-				if about := Plain(m.Description); about != "" {
-					f.Help = about
-				}
-				for k, param := range m.Params {
-					f.Schema.Fields = append(f.Schema.Fields, Field{Name: k, Help: param.help(), Schema: &Schema{}})
-				}
-				sort.Slice(f.Schema.Fields, func(i, j int) bool { return f.Schema.Fields[i].Name < f.Schema.Fields[j].Name })
+			f := Field{Name: OwnPrefix + name, Help: "A module of this project.", Module: true, Off: origins[name].Disabled, Dir: name, Schema: &Schema{}}
+			m, err := p.look(name)
+			if err != nil {
+				s.Fields = append(s.Fields, f)
+				continue
 			}
-			s.Fields = append(s.Fields, f)
+			f.Help = cmp.Or(Plain(m.Description), f.Help)
+			if len(m.Parts) == 0 {
+				s.Fields = append(s.Fields, f.with(Part(m.Whole)))
+			}
+			for _, part := range slices.Sorted(maps.Keys(m.Parts)) {
+				one := f
+				all, _ := m.Part(part)
+				one.Name, one.Part, one.Whole, one.Help = f.Name+"."+part, part, f.Help, cmp.Or(Plain(all.Description), f.Help)
+				s.Fields = append(s.Fields, one.with(all))
+			}
 		}
 	}
 	s.Fields = append(s.Fields, p.fields(reflect.TypeFor[Step]())...)
 	return s
 }
 
+// with has the options of a module, or of one part of it.
+func (f Field) with(p Part) Field {
+	f.Schema, f.Gives = &Schema{}, p.Returns
+	for _, k := range slices.Sorted(maps.Keys(p.Params)) {
+		param := p.Params[k]
+		s := &Schema{Values: param.Values}
+		if param.Type == "bool" && s.Values == nil {
+			s.Values = []string{"true", "false"}
+		}
+		f.Schema.Fields = append(f.Schema.Fields, Field{Name: k, Help: param.help(), Need: param.Required && param.Default == nil, Schema: s})
+	}
+	return f
+}
+
 func (p Param) help() string {
 	out := p.Description
+	if out != "" && !strings.HasSuffix(out, ".") {
+		out += "."
+	}
 	switch {
 	case p.Default != nil && *p.Default != "":
 		out += fmt.Sprintf(" Default: %q.", *p.Default)

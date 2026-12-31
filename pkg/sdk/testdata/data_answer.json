@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"created the disk","data":{"path":"/srv/disk","size":4294967296,"used_by":["db"]}}}
