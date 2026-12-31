@@ -100,7 +100,7 @@ To bring the projects that you have on your computer, make a backup of them here
 ### Memory, disk and time
 
 - **Memory.** A backup needs about 450 MB free while it is made or restored, because of how its password is protected. Only one is made at a time, and the others wait. On a server with less than 1 GB, make it when nothing else runs.
-- **A full disk.** Nothing new starts and nothing is changed, because it could not be saved. Who is already in still sees the history and stops what is running, in the browser and in the terminal, but nobody new comes in with the browser. How a task ended is saved when there is room again. If you take back the access of somebody, it ends at once, but the answer says that it could not be saved: make room and do it again, because after a restart that access would work.
+- **A full disk.** Nothing new starts and nothing is changed, because it could not be saved. Who is already in still sees the history and stops what is running, in the browser and in the terminal, but nobody new comes in with the browser. How a task ended is saved when there is room again, but not what each step said meanwhile, and the execution says so. If you take back the access of somebody, it ends at once, but the answer says that it could not be saved: make room and do it again, because after a restart that access would work.
 - **Time.** A step has no limit of time, so one that waits for something that never comes stays there. To stop the execution: `cops execution stop 42`, with its number in `cops execution list`, or the button in the browser. For a command that can hang, put the limit in it: `timeout 10m ./deploy.sh`.
 - **A network that is cut.** The host notices that the server is gone, and stops the step in about 2 minutes.
 

@@ -75,6 +75,7 @@ type Summary struct {
 	Started time.Time     `json:"started"`
 	Took    time.Duration `json:"took_ns"`
 	Hosts   []HostSummary `json:"hosts"`
+	Unsaved int           `json:"unsaved,omitempty"` // results that are not in the history, as with a full disk
 }
 
 // Unfinished is whether something is left to do there: it failed, it was

@@ -6,9 +6,11 @@ import {
 	isMine,
 	lastTime,
 	taskFiles,
-	whatOf
+	whatOf,
+	wouldDo,
+	wouldDoAll
 } from '../src/lib/approval';
-import type { Approval, Me, Run } from '../src/lib/types';
+import type { Approval, HostSummary, Me, Run } from '../src/lib/types';
 
 const a = (x: Partial<Approval>) => ({ task: 'site', hosts: ['web1'], ...x }) as Approval;
 const me = (name: string) => ({ name, owner: !name }) as Me;
@@ -58,4 +60,16 @@ test('what is not as the last time', () => {
 	});
 	expect(filesSince(a({ files }), before)).toEqual(['modules/x/run.sh']);
 	expect(taskFiles(a({ files })).map((f) => f.file)).toEqual(['tasks/site.yaml']);
+});
+
+test('a command is never told as nothing to change', () => {
+	const h = (x: Partial<HostSummary>) =>
+		({ host: 'db1', ok: 0, changed: 0, ran: 0, skipped: 0, failed: false, ...x }) as HostSummary;
+	expect(wouldDo(h({ ran: 1 }))).toBe('would run 1 step');
+	expect(wouldDo(h({ changed: 2, ran: 1 }))).toBe('would change 2 steps and run 1');
+	expect(wouldDo(h({ ok: 3 }))).toBe('already right');
+	expect(wouldDoAll([h({ ran: 1 })])).toStartWith('It would run commands on this host,');
+	expect(wouldDoAll([h({ changed: 1 }), h({ ok: 1 })])).toBe('It would change 1 of 2.');
+	expect(wouldDoAll([h({ ok: 1 })])).toBe('There is nothing to change now.');
+	expect(wouldDoAll([h({ failed: true })])).toBe('The check did not end well on all of them.');
 });
