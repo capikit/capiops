@@ -126,6 +126,11 @@ func Open(ctx context.Context, h *project.Host, o Options) (*Conn, error) {
 	return c, err
 }
 
+// slow is how long a host has to let us in and to start a shell. It is a lot, for
+// one that is very busy, but without an end one that hangs there would hold its
+// execution forever.
+var slow = 2 * time.Minute
+
 // errSilent is for an open connection that died.
 var errSilent = errors.New("the open connection did not answer")
 
@@ -195,7 +200,12 @@ if [ "$(id -u)" = 0 ]; then sh -c "$s"; else ` + sudo + ` sh -c "$s"; fi`
 			return nil, errSilent
 		}
 	}
+	timer := time.AfterFunc(slow, func() { _ = cmd.Process.Kill() })
 	line, err := waitFor(r, proto.Hello)
+	if !timer.Stop() {
+		_ = c.Close()
+		return nil, errors.New("the host let us in, but its shell did not answer in time")
+	}
 	if err != nil {
 		return fail(errors.New("could not connect"))
 	}

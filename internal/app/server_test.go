@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/capikit/capiops/internal/backup"
 	"github.com/capikit/capiops/internal/files"
@@ -236,4 +237,27 @@ func TestBackupOfServer(t *testing.T) {
 	if v, err := kept(t, used, "shop"); v != "secret of shop" {
 		t.Error(v, err)
 	}
+}
+
+// Each backup takes a lot of memory, so the second waits for the first.
+func TestBackupsTakeTurns(t *testing.T) {
+	h := at(t, t.TempDir(), true)
+	done, err := h.turn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	soon, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer stop()
+	if _, err := h.Backup(soon, ofFile, ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Error("two at once:", err)
+	}
+	if _, err := h.Restore(soon, strings.NewReader(""), ofFile, ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Error("two at once:", err)
+	}
+	done()
+	b, err := h.Backup(t.Context(), ofFile, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = b.Close()
 }

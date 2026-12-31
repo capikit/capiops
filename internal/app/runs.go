@@ -233,10 +233,14 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
 		}
 	}
-	if now := job.Files(); len(now) != made {
-		complain(a.Store.SetRunFiles(keep, id, now))
-	}
-	complain(a.Store.EndRun(keep, id, sum))
+	a.end(func() error {
+		if now := job.Files(); len(now) != made {
+			if err := a.Store.SetRunFiles(keep, id, now); err != nil {
+				return err
+			}
+		}
+		return a.Store.EndRun(keep, id, sum)
+	})
 	if !sealed || job.Traced() {
 		// Long enough for who is watching to read the end.
 		time.AfterFunc(10*time.Minute, func() {
@@ -247,6 +251,23 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 				delete(a.traces, e)
 			}
 		})
+	}
+}
+
+// again is how long until another try to save the end of a run.
+var again = 5 * time.Second
+
+// end saves how a run ended. While it cannot, as with a full disk, it goes on
+// trying, or a run that ended well would be a lost one in the history.
+func (a *App) end(save func() error) {
+	err := save()
+	complain(err)
+	for err != nil && !errors.Is(err, store.ErrNotFound) && a.ctx.Err() == nil {
+		select {
+		case <-a.ctx.Done():
+		case <-time.After(again):
+		}
+		err = save()
 	}
 }
 

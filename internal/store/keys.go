@@ -113,9 +113,8 @@ func (s *Home) KeyByHash(ctx context.Context, hash []byte) (*Key, *User, error) 
 		return nil, nil, notFound(err)
 	}
 	if at := now(); r.Used == nil || at-*r.Used > time.Minute.Milliseconds() {
-		if _, err := s.db.NewUpdate().Model((*keyRow)(nil)).Set("used = ?", at).Where("id = ?", r.ID).Exec(ctx); err != nil {
-			return nil, nil, err
-		}
+		// With a full disk this fails, and that is when somebody has to come in.
+		_, _ = s.db.NewUpdate().Model((*keyRow)(nil)).Set("used = ?", at).Where("id = ?", r.ID).Exec(ctx)
 	}
 	k := keyOf(r)
 	if r.User == "" {

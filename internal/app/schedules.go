@@ -155,11 +155,20 @@ func (a *App) runSchedule(ctx context.Context, x store.Schedule, now time.Time, 
 	if err != nil {
 		return err
 	}
-	if mine, err := a.Store.Take(ctx, x, times.Next(now)); err != nil || !mine {
+	mine, err := a.Store.Take(ctx, x, times.Next(now))
+	if err != nil {
+		a.stuck[x.Name] = err // its time stays, and the next minute tries again
 		return err
 	}
+	stuck := a.stuck[x.Name]
+	delete(a.stuck, x.Name)
+	if !mine {
+		return nil
+	}
 	why := ""
-	if now.Sub(*x.Next) > late {
+	if now.Sub(*x.Next) > late && stuck != nil {
+		why = "the server could not save anything at that time: " + stuck.Error()
+	} else if now.Sub(*x.Next) > late {
 		why = "the server was closed at that time"
 	} else if busy, err := a.Store.Busy(ctx, x.Name); err != nil {
 		return err

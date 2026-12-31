@@ -41,6 +41,8 @@ func text(sealed bool) string {
 	return strings.Replace(unitText, "Restart=on-failure\n", "LoadCredentialEncrypted="+vault.Credential+":"+key+"\nRestart=on-failure\n", 1)
 }
 
+// KillMode, because the server stops what is running by itself, and says so in the
+// history. If its ssh died first, that would be a connection that dropped.
 const unitText = `[Unit]
 Description=capiops server
 Documentation=https://github.com/capikit/capiops
@@ -57,6 +59,7 @@ WorkingDirectory=` + Dir + `
 ExecStart=` + Program + ` server run
 Restart=on-failure
 RestartSec=5
+KillMode=mixed
 StateDirectory=` + Name + `
 StateDirectoryMode=0700
 UMask=0077

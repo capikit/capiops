@@ -45,6 +45,7 @@ The execution is in the history as any other, `by the schedule nightly`.
 Sometimes it does not run, and the history says why:
 
 - **The server was closed at that time.** It is not run later: it waits for the next time.
+- **The server could not save anything at that time,** for example with a full disk. It waits for the next time too.
 - **The execution before it had not ended.** The same schedule never runs twice at once.
 - **The task cannot run,** for example because it was deleted or has a mistake.
 

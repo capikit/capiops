@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,18 @@ type Backup struct {
 
 func (b *Backup) Close() error { return errors.Join(b.File.Close(), os.RemoveAll(b.dir)) }
 
+// turn waits until no other backup is made or restored here. To make a password
+// hard to guess, opening a file takes 256 MB of memory on purpose: many at once
+// would not fit in a small server. done gives the memory back at once.
+func (h *Home) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case h.backups <- struct{}{}:
+		return func() { debug.FreeOSMemory(); <-h.backups }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 // BackupName is what a backup is called when nobody says it.
 func BackupName(project string) string {
 	if project != "" {
@@ -42,6 +55,11 @@ func BackupName(project string) string {
 // it until the end before giving it: one that does not open is only found out on
 // the day it is needed.
 func (h *Home) Backup(ctx context.Context, password, only string) (b *Backup, err error) {
+	done, err := h.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	if password, err = h.Vault.Password(ctx, password); err != nil {
 		return nil, err
 	}
@@ -114,6 +132,7 @@ func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names
 		return err
 	}
 	err := backup.Write(ctx, b, in, password)
+	debug.FreeOSMemory() // before reading it, which takes as much again
 	if err == nil {
 		b.Size, err = b.Seek(0, io.SeekCurrent)
 	}
@@ -182,6 +201,11 @@ type Restored struct {
 // Restore brings the projects of a backup, or only one of them. It never writes
 // over a project: when one of them exists, nothing is changed.
 func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) (out Restored, err error) {
+	done, err := h.turn(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer done()
 	dir, err := os.MkdirTemp(filepath.Join(h.Dir, files.Private), backup.Prefix)
 	if err != nil {
 		return out, err

@@ -45,6 +45,7 @@ A execução fica no histórico como qualquer outra, `by the schedule nightly`.
 Às vezes ele não roda, e o histórico diz por quê:
 
 - **O servidor do capiops estava fora do ar nessa hora.** Ele não roda mais tarde: espera a próxima vez.
+- **O servidor do capiops não conseguia gravar nada nessa hora,** por exemplo com o disco cheio. Também espera a próxima vez.
 - **A execução anterior não tinha terminado.** O mesmo agendamento nunca roda duas vezes ao mesmo tempo.
 - **A tarefa não pode rodar,** por exemplo porque foi apagada ou tem um erro.
 

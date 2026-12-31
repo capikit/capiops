@@ -13,4 +13,7 @@ func TestText(t *testing.T) {
 	if strings.Contains(text(false), "Credential") {
 		t.Error("an older systemd does not know it")
 	}
+	if !strings.Contains(unitText, "\nKillMode=mixed\n") {
+		t.Error("systemd would stop the ssh of a run before the server does")
+	}
 }

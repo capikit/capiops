@@ -265,3 +265,18 @@ exec sh -c "$last"
 		t.Error(err)
 	}
 }
+
+// A host that lets us in and says nothing more does not hold the execution.
+func TestShellThatHangs(t *testing.T) {
+	before := slow
+	slow = 200 * time.Millisecond
+	t.Cleanup(func() { slow = before })
+	_, err := Open(t.Context(), &project.Host{Name: "a"}, Options{
+		Command: func(ctx context.Context, _ *project.Host, _ string) *exec.Cmd {
+			return exec.CommandContext(ctx, "sh", "-c", "echo "+proto.Open+"; exec sleep 60")
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Error(err)
+	}
+}

@@ -35,6 +35,8 @@ type App struct {
 	traces  map[int64][2][]string      // by event. They are never saved
 	began   map[int64]map[string]Began // the step that each host is at, by run of this program
 	seen    *remote.Identity           // the last one that was asked for
+
+	stuck map[string]error // by schedule, why its time could not be taken. Only RunSchedules uses it
 }
 
 func (a *App) close() error {
