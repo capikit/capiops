@@ -145,6 +145,7 @@ func TestVaultAndRuns(t *testing.T) {
 	if err := start(other, app.RunRequest{Task: "senha", Trace: true}); err != nil {
 		t.Fatal(err)
 	}
+	watch(t, other, "3") // it can end after the other one
 	_, e := watch(t, other, "4")
 	// The list says which command it was, without the secret.
 	var runs []store.Run
