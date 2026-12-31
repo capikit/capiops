@@ -221,25 +221,23 @@ func moduleCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				for _, m := range all {
-					if m.Name != args[0] {
-						continue
-					}
-					if o.data() {
-						return o.write(m)
-					}
-					fmt.Printf("%s: %s\n", o.paint(title, m.Name), m.Help)
-					if len(m.Options) > 0 {
-						fmt.Println()
-						rows := [][]string{{"OPTION", "DESCRIPTION"}}
-						for _, x := range m.Options {
-							rows = append(rows, []string{x.Name, x.Help})
-						}
-						showTable(os.Stdout, o.pretty(), rows)
-					}
-					return nil
+				m, err := api.FindModule(all, args[0])
+				if err != nil {
+					return err
 				}
-				return fmt.Errorf("unknown module %q", args[0])
+				if o.data() {
+					return o.write(m)
+				}
+				fmt.Printf("%s: %s\n", o.paint(title, m.Name), m.Help)
+				if len(m.Options) > 0 {
+					fmt.Println()
+					rows := [][]string{{"OPTION", "DESCRIPTION"}}
+					for _, x := range m.Options {
+						rows = append(rows, []string{x.Name, x.Help})
+					}
+					showTable(os.Stdout, o.pretty(), rows)
+				}
+				return nil
 			}),
 		},
 	)

@@ -67,16 +67,16 @@ func one(t *testing.T, got []proto.Result, status proto.Status, detail, output s
 const answerOK = `echo '{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"feito"}}'` + "\n"
 
 func TestProgram(t *testing.T) {
-	_, got := program(t, t.Context(), "", "#!/bin/sh\necho \"$x $cor\"; "+answerOK, "m: {x: dado}", false)
+	_, got := program(t, t.Context(), "", "#!/bin/sh\necho \"$x $cor\"; "+answerOK, "module.m: {x: dado}", false)
 	one(t, got, proto.Changed, "feito", "dado verde")
 
 	// The condition is of who uses the module, so it sees the variables of outside.
-	_, got = program(t, t.Context(), "", "#!/bin/sh\necho \"$x\"; "+answerOK, "{m: {x: dado}, if: 'test \"${{ x }}\" = \"de fora\"'}", false)
+	_, got = program(t, t.Context(), "", "#!/bin/sh\necho \"$x\"; "+answerOK, "{module.m: {x: dado}, if: 'test \"${{ x }}\" = \"de fora\"'}", false)
 	one(t, got, proto.Changed, "feito", "dado")
 
 	// What is of the task has to be given.
 	show := "#!/bin/sh\necho \"$x $cor [$mine$kept$i]\"; " + answerOK
-	_, got = program(t, t.Context(), "", show, "{run: echo 1, save_as: kept}\n  - {for: 'i in [9]', m: {x: 'a${{ saved.kept }}${{ i }}${{ mine }}'}}\nvars: {mine: 7}", false)
+	_, got = program(t, t.Context(), "", show, "{run: echo 1, save_as: kept}\n  - {for: 'i in [9]', module.m: {x: 'a${{ saved.kept }}${{ i }}${{ mine }}'}}\nvars: {mine: 7}", false)
 	if len(got) == 2 {
 		got = got[1:]
 	}
@@ -92,12 +92,12 @@ p = ask["params"]
 print("senha", p["params"]["senha"], file=sys.stderr)
 print(json.dumps({"jsonrpc": "2.0", "id": ask["id"], "result": {"changed": p["check"], "message": p["params"]["x"]}}))
 `
-	_, got = program(t, t.Context(), "", python, "m: {senha: '${{ vault.s }}'}", false)
+	_, got = program(t, t.Context(), "", python, "module.m: {senha: '${{ vault.s }}'}", false)
 	one(t, got, proto.OK, "padrão", "senha ***")
-	_, got = program(t, t.Context(), "check: true\n", python, "m: {senha: '${{ vault.s }}'}", true)
+	_, got = program(t, t.Context(), "check: true\n", python, "module.m: {senha: '${{ vault.s }}'}", true)
 	one(t, got, proto.Changed, "padrão", "senha ***")
 	// Without check: true it is never run by --check.
-	_, got = program(t, t.Context(), "", python, "m:", true)
+	_, got = program(t, t.Context(), "", python, "module.m:", true)
 	one(t, got, proto.Unknown, "", "")
 }
 
@@ -113,7 +113,7 @@ func TestProgramFails(t *testing.T) {
 		"echo oi":                            "must start",
 		"#!/bin/sh\r\necho\r\n":              "Windows",
 	} {
-		sum, _ := program(t, t.Context(), "", code, "m:", false)
+		sum, _ := program(t, t.Context(), "", code, "module.m:", false)
 		if h := sum.Hosts[0]; !h.Failed || !strings.Contains(h.Error, want) {
 			t.Errorf("%q: %+v", code, h)
 		}
@@ -125,7 +125,7 @@ func TestProgramInterrupted(t *testing.T) {
 	alive := filepath.Join(t.TempDir(), "vivo")
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
-	sum, _ := program(t, ctx, "", "#!/bin/sh\nwhile true; do date +%N > "+alive+"; sleep 0.1; done\n", "m:", false)
+	sum, _ := program(t, ctx, "", "#!/bin/sh\nwhile true; do date +%N > "+alive+"; sleep 0.1; done\n", "module.m:", false)
 	if sum.Hosts[0].Error != "interrupted" {
 		t.Errorf("%+v", sum.Hosts[0])
 	}

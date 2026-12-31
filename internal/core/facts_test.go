@@ -17,7 +17,7 @@ steps:
   - {name: arch, if: 'test ${{ host.arch }} = ` + runtime.GOARCH + `', run: 'echo "${{ host.name }} ${{ host.address }} ${{ host.groups }} $((${{ host.cpus }} + 0))"'}
   - {name: file, file: {path: ` + d + `/f, content: "${{ host.cpus }} ${{ host.os }}", state: present}}
   - {name: inner, task: in}
-  - {name: mine, m: {host: "${{ host.name }}!"}}
+  - {name: mine, module.m: {host: "${{ host.name }}!"}}
 ---
 name: in
 steps: [{name: i, run: 'test -n "${{ host.kernel }}"'}]

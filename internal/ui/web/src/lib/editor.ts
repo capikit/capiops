@@ -22,6 +22,8 @@ type Suggestion = {
 	filter?: string;
 	detail?: string;
 	kind: string;
+	/** Of a module: built in, or of this project. */
+	source?: string;
 	insert: string;
 	from: number;
 	to: number;
@@ -62,6 +64,7 @@ function source(file: () => string) {
 			options: found.map((s, i) => ({
 				label: s.filter || s.label,
 				displayLabel: s.label,
+				detail: s.source,
 				info: s.detail || undefined,
 				type: s.kind,
 				boost: -i / 100, // the order of the API, among equals

@@ -292,7 +292,7 @@ func TestEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(found, func(s Suggestion) bool { return s.Label == "file" })
-	if i < 0 || found[i].From != 6 || found[i].To != 9 || found[i].Kind != "module" || found[i].Detail == "" {
+	if i < 0 || found[i].From != 6 || found[i].To != 9 || found[i].Kind != "module" || found[i].Source != "built in" || found[i].Detail == "" {
 		t.Errorf("%+v", found)
 	}
 	in.Text = strings.Replace(text, "fil", "fila: x", 1)
@@ -314,6 +314,34 @@ func TestEditor(t *testing.T) {
 			if err := c.Do(ctx, http.MethodPost, "/editor/"+what, Open{File: name, Line: 1}, nil); code(err) != "invalid" {
 				t.Errorf("%s of %s: %v", what, name, err)
 			}
+		}
+	}
+}
+
+// The name in the list is the one that a step has, and a person can ask by any.
+func TestModules(t *testing.T) {
+	dir := newProject(t)
+	for name, text := range map[string]string{"module.yaml": "module: file\ndescription: Mine\nrun: go\n", "go": "#!/bin/sh\n"} {
+		if err := os.MkdirAll(filepath.Join(dir, "modules/file"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "modules/file", name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var all []Module
+	if err := client(t, dir, "").Do(t.Context(), http.MethodGet, "/modules", nil, &all); err != nil {
+		t.Fatal(err)
+	}
+	for asked, want := range map[string]string{"file": "file", "core.file": "file", "module.file": "module.file"} {
+		m, err := FindModule(all, asked)
+		if err != nil || m.Name != want || m.BuiltIn == strings.HasPrefix(want, "module.") || (m.Help == "Mine") == m.BuiltIn {
+			t.Errorf("%s: %+v %v", asked, m, err)
+		}
+	}
+	for asked, want := range map[string]string{"core.nope": "is not one of capiops", "module.copy": "The one of capiops is written copy"} {
+		if _, err := FindModule(all, asked); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", asked, err)
 		}
 	}
 }

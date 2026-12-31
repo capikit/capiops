@@ -59,6 +59,12 @@
 			backgroundColor: 'var(--accent)',
 			color: 'var(--foreground)'
 		},
+		'.cm-completionDetail': {
+			fontFamily: 'var(--font-sans)',
+			fontSize: '12px',
+			fontStyle: 'normal',
+			color: 'var(--muted-foreground)'
+		},
 		'.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--changed)' },
 		'.cm-tooltip.cm-completionInfo, .cm-help': {
 			fontFamily: 'var(--font-sans)',

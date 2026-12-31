@@ -37,10 +37,12 @@ answer true "new line"
   sudo: true
   steps:
     - name: name of the database
-      setting:
+      module.setting:
         file: /etc/hosts
         line: "10.0.0.5 db"
 ```
+
+A step uses it as `module.` and the name of its directory: `module.setting:`. In `module.yaml` goes only the name, without `module.`. It can even be the name of a [built-in one](builtin.md): `module.file:` is yours, and `file:` is the one of capiops.
 
 The program runs **on the host** and is gone from there when it ends.
 

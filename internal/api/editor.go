@@ -24,7 +24,8 @@ type Suggestion struct {
 	Filter string `json:"filter,omitempty"` // what is compared with what was typed, if not the label
 	Detail string `json:"detail,omitempty"`
 	Kind   string `json:"kind"`
-	Insert string `json:"insert"` // $0 is where the cursor goes; \\, \$ and \} are the characters
+	Source string `json:"source,omitempty"` // of a module: built in, or of this project
+	Insert string `json:"insert"`           // $0 is where the cursor goes; \\, \$ and \} are the characters
 	From   int    `json:"from"`
 	To     int    `json:"to"`
 }
@@ -83,7 +84,7 @@ func (s *server) editor() {
 		}
 		line := f.Lines[row]
 		for _, i := range f.Complete(row, col) {
-			out = append(out, Suggestion{Label: i.Label, Filter: i.Filter, Detail: i.Detail, Kind: kinds[i.Kind], Insert: i.Insert,
+			out = append(out, Suggestion{Label: i.Label, Filter: i.Filter, Detail: i.Detail, Kind: kinds[i.Kind], Source: i.Source, Insert: i.Insert,
 				From: lang.UnitsOf(line, col-i.Replace), To: lang.UnitsOf(line, col+i.After)})
 		}
 		return out, nil

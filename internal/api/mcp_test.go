@@ -238,8 +238,8 @@ func TestAgentReads(t *testing.T) {
 			t.Errorf("%s: %v %.300s", x.tool, ok, out)
 		}
 	}
-	for _, x := range []string{"guide", "get_module"} {
-		if out, ok := ask(x, map[string]any{"name": "../README"}); ok || !strings.Contains(out, "there is no") {
+	for x, want := range map[string]string{"guide": "there is no", "get_module": "unknown module"} {
+		if out, ok := ask(x, map[string]any{"name": "../README"}); ok || !strings.Contains(out, want) {
 			t.Errorf("%s: %s", x, out)
 		}
 	}

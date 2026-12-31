@@ -58,6 +58,7 @@ type completionItem struct {
 	Label            string   `json:"label"`
 	FilterText       string   `json:"filterText,omitempty"`
 	Kind             int      `json:"kind"`
+	Detail           string   `json:"detail,omitempty"`
 	Documentation    string   `json:"documentation,omitempty"`
 	InsertTextFormat int      `json:"insertTextFormat"` // 2 is a snippet
 	TextEdit         textEdit `json:"textEdit"`

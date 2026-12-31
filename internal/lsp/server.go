@@ -278,7 +278,7 @@ func complete(f *lang.File, row, col int) []completionItem {
 	out := []completionItem{}
 	for _, i := range f.Complete(row, col) {
 		out = append(out, completionItem{
-			Label: i.Label, FilterText: i.Filter, Kind: kinds[i.Kind], Documentation: i.Detail, InsertTextFormat: 2,
+			Label: i.Label, FilterText: i.Filter, Kind: kinds[i.Kind], Detail: i.Source, Documentation: i.Detail, InsertTextFormat: 2,
 			TextEdit: textEdit{Range: between(f.Lines[row], row, col-i.Replace, col+i.After), NewText: i.Insert},
 		})
 	}

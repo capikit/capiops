@@ -19,6 +19,8 @@ cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 | Saber qué es una opción, una variable o un servidor | `K` con el cursor encima |
 | Ir al módulo, al archivo o al servidor | `gd` |
 
+Al escribir `core.` aparecen solo los módulos incluidos, y con `module.` solo los de tu proyecto.
+
 Conoce tu proyecto: servidores, grupos, módulos, archivos en `files/`, variables y los nombres de los secretos. Los valores de la caja fuerte nunca se muestran.
 
 Dentro de un proyecto de capiops, esta configuración desactiva el servidor general de YAML, que confunde estas tareas con las de Ansible, y los fragmentos listos para Kubernetes. Fuera de él, no cambia nada.
