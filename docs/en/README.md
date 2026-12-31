@@ -16,6 +16,7 @@ To start, follow [the first five minutes](../../README.md#the-first-five-minutes
 - [Built-in modules](tasks/builtin.md): packages, services, files, users and the rest.
 - [Official modules](tasks/official.md): the firewall, virtual machines and others, that you install only when you need them.
 - [Your own modules](tasks/modules.md): in any language.
+- [The protocol of the modules](tasks/module-spec.md): every detail, and how to make an SDK for another language.
 - [Recipes](tasks/recipes.md): examples ready to copy.
 
 ## Other ways to use it

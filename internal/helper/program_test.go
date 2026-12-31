@@ -105,6 +105,53 @@ func TestContractOfParts(t *testing.T) {
 	}
 }
 
+// What docs/en/tasks/module-spec.md says of an answer that is not a good one, or
+// that has less than it could.
+func TestAnswers(t *testing.T) {
+	dir := t.TempDir()
+	const good = `{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"done"}}`
+	const bad = `{"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"the disk is full"}}`
+	for _, x := range []struct {
+		what, wrote, code     string
+		detail, output, wrong string
+	}{
+		{what: "only what has to be there", wrote: `{"jsonrpc":"2.0","result":{"changed":true}}`},
+		{what: "no line ending", wrote: "one\n" + good, detail: "done", output: "one"},
+		{what: "a result and a code", wrote: good, code: "3", wrong: "exited with code 3"},
+		{what: "an error and no code", wrote: bad, wrong: "the disk is full"},
+		{what: "an error and a code", wrote: bad, code: "3", wrong: "the disk is full"},
+		{what: "an error and a result", wrote: bad + "\n" + good, wrong: "the disk is full"},
+		{what: "only a code", wrote: "why", code: "3", output: "why", wrong: "exited with code 3"},
+		{what: "nothing", wrong: "the module ended without an answer"},
+		{what: "after a text, in the same line", wrote: "one " + good, output: "one " + good, wrong: "the module ended without an answer"},
+		{what: "other JSON", wrote: `{"a":1}` + "\n" + good, detail: "done", output: `{"a":1}`},
+		{what: "a message of another kind", wrote: `{"jsonrpc":"2.0","method":"new","params":{}}` + "\n" + good, detail: "done"},
+		{what: "a wrong type", wrote: `{"jsonrpc":"2.0","result":{"changed":"yes"}}`, wrong: "the module's answer is wrong"},
+		{what: "a wrong progress", wrote: `{"jsonrpc":"2.0","method":"progress","params":{"percent":1.5}}` + "\n" + good, detail: "done"},
+		{what: "a line of almost 1 MB", wrote: strings.Replace(good, "done", strings.Repeat("x", 1<<20-100), 1), detail: strings.Repeat("x", 1<<20-100)},
+	} {
+		answer := filepath.Join(dir, "answer")
+		if err := os.WriteFile(answer, []byte(x.wrote), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if x.code == "" {
+			x.code = "0"
+		}
+		sum, _ := put(t, dir, "#!/bin/sh\ncat "+answer+"\nexit "+x.code+"\n")
+		s := &session{ctx: t.Context(), kept: dir}
+		changed, detail, output, err := s.program(proto.Step{Exec: &proto.Exec{Programs: map[string]string{runtime.GOARCH: sum}}})
+		if x.wrong != "" {
+			if err == nil || !strings.HasPrefix(err.Error(), x.wrong) || output != x.output {
+				t.Errorf("%s: %q %v", x.what, output, err)
+			}
+			continue
+		}
+		if !changed || detail != x.detail || output != x.output || err != nil {
+			t.Errorf("%s: %v %.100q %.100q %v", x.what, changed, detail, output, err)
+		}
+	}
+}
+
 func TestKeptPrograms(t *testing.T) {
 	dir := t.TempDir()
 	s := &session{kept: dir}

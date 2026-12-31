@@ -44,7 +44,9 @@ answer true "new line"
 
 A step uses it as `module.` and the name of its directory: `module.setting:`. In `module.yaml` goes only the name, without `module.`. It can even be the name of a [built-in one](builtin.md): `module.file:` is yours, and `file:` is the one of capiops.
 
-The program runs **on the host** and is gone from there when it ends.
+The program runs **on the host**. It is gone from there when it ends, or some time later when it is [compiled](module-spec.md#the-program).
+
+This guide has what most modules need. [The protocol](module-spec.md) has every detail, and how to make an SDK for another language.
 
 ### What it gets
 
@@ -71,7 +73,7 @@ If it went wrong:
 {"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"the file does not exist"}}
 ```
 
-Everything that is not the answer becomes the output of the step, so use `echo` and `print` freely. An exit code other than zero is also a failure.
+Everything that is not a message like these becomes the output of the step, so use `echo` and `print` freely. An exit code other than zero is also a failure.
 
 ### `--check`
 

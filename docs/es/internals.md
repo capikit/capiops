@@ -143,6 +143,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/official`, `internal/app/modules.go` | La lista firmada de los módulos oficiales y sus archivos: cómo se descargan, se comprueban y se abren. `internal/project/installed.go` se ocupa de `modules.yaml` |
 | `modules` | El código de los [módulos oficiales](tasks/official.md#hacer-un-módulo-oficial). No está en el programa |
 | `pkg/sdk` | Lo que importa un módulo en Go, también en otro repositorio. En `pkg` solo está lo que otros pueden importar |
+| `scripts/conformance` | Los casos que muestran que un SDK, en cualquier lenguaje, sigue [el protocolo de los módulos](tasks/module-spec.md) |
 | `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
 | `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
 | `internal/app/approvals.go` | Lo que espera a otra persona. Todo lo que se ejecuta pasa por `begin` en `runs.go`, que mira ahí. `internal/store/approvals.go` guarda las peticiones en la base de datos del proyecto |
