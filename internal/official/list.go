@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -225,7 +226,9 @@ func (s Signed) Read() (List, error) { return Read([]byte(s.Text), []byte(s.Sign
 func Fetch(ctx context.Context) (Signed, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	text, err := asset(ctx, Tag, ListFile, mostList)
+	// The list changes and its address does not, and GitHub can give the old one
+	// for some minutes to who asks the same as before.
+	text, err := asset(ctx, Tag, ListFile+"?at="+strconv.FormatInt(time.Now().UnixNano(), 36), mostList)
 	if err != nil {
 		return Signed{}, err
 	}
@@ -250,6 +253,7 @@ func Download(ctx context.Context, p Pick) (*Module, error) {
 
 func asset(ctx context.Context, tag, name string, limit int64) ([]byte, error) {
 	text, err := update.Asset(ctx, tag, name, limit)
+	name, _, _ = strings.Cut(name, "?")
 	switch {
 	case errors.Is(err, update.ErrMissing):
 		return nil, fmt.Errorf("%w: %s: %w", ErrOffline, name, err)
