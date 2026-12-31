@@ -91,8 +91,8 @@
 				<DropdownMenu.Group>
 					<DropdownMenu.Label class="font-normal">
 						<span class="font-medium">{name || 'The owner'}</span>
-						{#if session.me.read_only}
-							<span class="block text-xs text-muted-foreground">This key only reads</span>
+						{#if name && session.me.owner}
+							<span class="block text-xs text-muted-foreground">Owner of this server</span>
 						{/if}
 					</DropdownMenu.Label>
 				</DropdownMenu.Group>

@@ -143,11 +143,7 @@ func agentServer(t *testing.T, central bool) (h *app.Home, owner *Client, v visi
 
 func person(t *testing.T, owner *Client, name string, role app.Role) *Client {
 	t.Helper()
-	var out Token
-	if err := owner.Do(t.Context(), http.MethodPost, "/users", User{Name: name, Access: can(role)}, &out); err != nil {
-		t.Fatal(err)
-	}
-	return as(owner.Base, out.Token)
+	return as(owner.Base, newUser(t, owner, User{Name: name, Access: can(role)}))
 }
 
 func call(t *testing.T, s *mcp.ClientSession, tool string, in map[string]any) (string, bool) {

@@ -15,8 +15,8 @@ import (
 
 func TestListOfRoutes(t *testing.T) {
 	a := openHome(t, newProject(t), "")
-	h := New(a)                                                                                                                                             // a route that is not in the list stops it here
-	there := map[string]bool{"GET /health": true, "POST /auth/login": true, "POST /auth/logout": true, "POST /cli-auth": true, "POST /cli-auth/poll": true} // of Serve
+	h := New(a)                                                                                                                                                                                                                     // a route that is not in the list stops it here
+	there := map[string]bool{"GET /health": true, "POST /auth/login": true, "GET /setup": true, "POST /setup": true, "POST /auth/invitation": true, "POST /auth/logout": true, "POST /cli-auth": true, "POST /cli-auth/poll": true} // of Serve
 	_ = chi.Walk(h.(chi.Router), func(method, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		there[method+" "+strings.TrimPrefix(path, root)] = true
 		return nil

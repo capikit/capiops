@@ -115,9 +115,10 @@ As de todos os projetos:
 | `GET` e `POST /projects` | Os projetos que você pode ver, e um novo |
 | `POST /backup`, `POST /restore` | Todos os projetos em um arquivo, ou um só com `project`, e de volta |
 | `GET /vault`, `POST /vault`, `POST /vault/open`, `PUT /vault/password`, `GET /vault/suggestion` | A senha mestra |
-| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | De quem é a chave, e a sessão de um navegador |
+| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Quem é você, e a sessão de um navegador |
+| `GET` e `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | Em um servidor, as senhas: cadastrar o administrador, aceitar um convite e mudar a sua. Só para a página do próprio capiops, nunca com uma chave |
 | `GET` e `POST /api-keys`, `DELETE /api-keys/{id}` | As suas [chaves](server/users.md#chaves-para-programas) |
-| `GET /users`, `POST /users`, `PUT` e `DELETE /users/{name}`, `POST /users/{name}/token` | Os [usuários](server/users.md) |
+| `GET /users`, `POST /users`, `PUT` e `DELETE /users/{name}`, `POST /users/{name}/invitation` | Os [usuários](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | As configurações de todos os projetos |
 | `GET /audit` | A [auditoria](server/audit.md): quem mudou o quê |
 
@@ -153,6 +154,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/cli` | O terminal: lê as opções, chama a API e mostra a resposta. Todo comando novo entra em uma das partes de `tree.go` |
 | `internal/cli/server.go`, `internal/service` | O [servidor do capiops](server/server.md): como ele é instalado, e o serviço do systemd |
 | `internal/cli/{contexts,dial,login}.go` | Um servidor do capiops, usado de outro computador: os logins salvos, o certificado que uma pessoa confirmou, e a entrada pelo navegador (`internal/api/terminal.go`) |
+| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Como as pessoas entram em um servidor: o código do administrador, os convites, as senhas, os limites para quem tenta muitas vezes, e em que conexões uma senha é aceita. `internal/store/{codes,sessions}.go` guarda só hashes. Uma sessão é de um usuário, e não de uma senha, então pode haver outras formas de entrar |
 | `internal/steps` | Um trabalho que demora: o que ele faz agora, uma barra quando se sabe o tamanho, e uma linha do que terminou. Todo comando que faz uma pessoa esperar usa isso, e em um pipe é texto simples |
 | `internal/cli/{style,ask,live}.go` | As cores, as perguntas e a tela ao vivo, com as bibliotecas da [Charm](https://charm.land): Lip Gloss, Huh e Bubble Tea. Só para uma pessoa na frente de um terminal |
 | `internal/ui` | O painel web em Svelte, embutido no programa. Ele só usa a API |

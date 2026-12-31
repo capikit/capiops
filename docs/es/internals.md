@@ -115,9 +115,10 @@ Las de todos los proyectos:
 | `GET` y `POST /projects` | Los proyectos que puedes ver, y uno nuevo |
 | `POST /backup`, `POST /restore` | Todos los proyectos en un archivo, o uno con `project`, y de vuelta |
 | `GET /vault`, `POST /vault`, `POST /vault/open`, `PUT /vault/password`, `GET /vault/suggestion` | La contraseña maestra |
-| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | De quién es la clave, y la sesión de un navegador |
+| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Quién eres, y la sesión de un navegador |
+| `GET` y `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | En un servidor, las contraseñas: registrar al administrador, aceptar una invitación y cambiar la tuya. Solo para la página del propio capiops, nunca con una clave |
 | `GET` y `POST /api-keys`, `DELETE /api-keys/{id}` | Tus [claves](server/users.md#claves-para-programas) |
-| `GET /users`, `POST /users`, `PUT` y `DELETE /users/{name}`, `POST /users/{name}/token` | Los [usuarios](server/users.md) |
+| `GET /users`, `POST /users`, `PUT` y `DELETE /users/{name}`, `POST /users/{name}/invitation` | Los [usuarios](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | Los ajustes de todos los proyectos |
 | `GET /audit` | La [auditoría](server/audit.md): quién cambió qué |
 
@@ -153,6 +154,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/cli` | La terminal: lee las opciones, llama a la API y muestra la respuesta. Todo comando nuevo va dentro de una de las partes de `tree.go` |
 | `internal/cli/server.go`, `internal/service` | El [servidor de capiops](server/server.md): cómo se instala, y el servicio de systemd |
 | `internal/cli/{contexts,dial,login}.go` | Un servidor de capiops, usado desde otro ordenador: los accesos guardados, el certificado que confirmó una persona, y la entrada por el navegador (`internal/api/terminal.go`) |
+| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Cómo entran las personas en un servidor: el código del administrador, las invitaciones, las contraseñas, los límites para quien lo intenta muchas veces, y en qué conexiones se acepta una contraseña. `internal/store/{codes,sessions}.go` guarda solo hashes. Una sesión es de un usuario, y no de una contraseña, así que puede haber otras formas de entrar |
 | `internal/steps` | Un trabajo que tarda un rato: qué hace ahora, una barra cuando se sabe el tamaño, y una línea con lo que terminó. Lo usan todos los comandos que hacen esperar a una persona, y en una tubería es texto simple |
 | `internal/cli/{style,ask,live}.go` | Los colores, las preguntas y la vista en vivo, con las bibliotecas de [Charm](https://charm.land): Lip Gloss, Huh y Bubble Tea. Solo para una persona delante de una terminal |
 | `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |

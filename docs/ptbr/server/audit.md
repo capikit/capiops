@@ -10,8 +10,8 @@ As mudanças mais recentes aparecem primeiro:
 
 ```
 WHEN              WHO        FROM        PROJECT  WHAT               CHANGE
-2026-12-30 14:10  the owner  192.0.2.50  shop     config edit forks  7 → 8
-2026-12-30 14:02  the owner  192.0.2.50           user create maria  shop: viewer
+2026-12-30 14:10  ana        192.0.2.50  shop     config edit forks  7 → 8
+2026-12-30 14:02  ana        192.0.2.50           user create maria  shop: viewer
 ```
 
 No navegador, é a página **Audit** (auditoria). Ela também funciona no seu próprio computador, onde todas as mudanças são suas.
@@ -35,8 +35,9 @@ Você pode juntar mais de uma destas opções:
 
 | Sobre | O que você encontra |
 |---|---|
-| Pessoas | Usuários novos, o que cada um podia fazer antes e depois, tokens e chaves novos, e cada terminal ou agente de IA que alguém deixou entrar |
-| Senhas | Mudanças no cofre e na senha mestra, e os nomes do que foi guardado. Nunca um valor, uma chave ou um token |
+| Pessoas | Quem cadastrou o servidor, usuários novos, o que cada um podia fazer antes e depois, convites, trocas de senha, chaves novas, e cada terminal ou agente de IA que alguém deixou entrar |
+| Entradas | Quem entrou pelo navegador, e quem tentou com uma senha ou um código errado. De muitas tentativas seguidas, só uma parte é escrita |
+| Senhas | Mudanças no cofre e na senha mestra, e os nomes do que foi guardado. Nunca um valor, uma senha, um código ou uma chave |
 | Projetos | Projetos e servidores novos, as identidades de servidores em que alguém confiou, agendamentos e execuções que alguém parou |
 | Aprovações | O que foi [pedido, aprovado e recusado, e as desistências](approvals.md), e as mudanças nos servidores protegidos. Um pedido que ninguém respondeu a tempo só aparece em `cops approval list` |
 | Arquivos | O nome e a impressão digital do arquivo antes e depois, mas não o texto |
@@ -44,7 +45,7 @@ Você pode juntar mais de uma destas opções:
 | Configurações | O valor de antes e o de depois |
 | Backups | Cada um que foi feito ou restaurado |
 
-Entrar pelo navegador não fica registrado, nem o que só lê.
+O que só lê não fica registrado.
 
 ## Quem pode ver
 
@@ -85,7 +86,7 @@ Se você precisa de uma prova, envie o log para outro computador, onde essas pes
 sudo cops server logs
 ```
 
-O que você faz no terminal do próprio servidor, como `sudo cops server link`, aparece na auditoria, mas não nesse log.
+O que você faz no terminal do próprio servidor, como `sudo cops server setup`, aparece na auditoria, mas não nesse log.
 
 ## Se não der para registrar uma mudança
 

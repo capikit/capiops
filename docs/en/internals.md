@@ -115,9 +115,10 @@ The ones of all projects:
 | `GET` and `POST /projects` | The projects that you can see, and a new one |
 | `POST /backup`, `POST /restore` | All projects in a file, or one with `project`, and back |
 | `GET /vault`, `POST /vault`, `POST /vault/open`, `PUT /vault/password`, `GET /vault/suggestion` | The master password |
-| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Who the key is of, and the session of a browser |
+| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Who you are, and the session of a browser |
+| `GET` and `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | In a server, the passwords: registering the administrator, accepting an invitation and changing your own. Only for the page of capiops itself, never with a key |
 | `GET` and `POST /api-keys`, `DELETE /api-keys/{id}` | Your [keys](server/users.md#keys-for-programs) |
-| `GET /users`, `POST /users`, `PUT` and `DELETE /users/{name}`, `POST /users/{name}/token` | The [users](server/users.md) |
+| `GET /users`, `POST /users`, `PUT` and `DELETE /users/{name}`, `POST /users/{name}/invitation` | The [users](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | The settings of all projects |
 | `GET /audit` | The [audit](server/audit.md): who changed what |
 
@@ -153,6 +154,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/cli` | The terminal: reads options, calls the API and shows the answer. Every new command goes inside one of the parts in `tree.go` |
 | `internal/cli/server.go`, `internal/service` | The [server](server/server.md): how it is installed, and the service of systemd |
 | `internal/cli/{contexts,dial,login}.go` | A server, used from another computer: the saved logins, the certificate that a person confirmed, and the sign-in by the browser (`internal/api/terminal.go`) |
+| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | How people come in to a server: the code of the administrator, the invitations, the passwords, the limits for who tries many, and in which connections a password is taken. `internal/store/{codes,sessions}.go` keeps only hashes. A session is of a user, and not of a password, so there can be other ways to sign in |
 | `internal/steps` | A work that takes a while: what it does now, a bar when the size is known, and a line of what ended. Every command that makes a person wait uses it, and in a pipe it is plain text |
 | `internal/cli/{style,ask,live}.go` | The colours, the questions and the live view, with the libraries of [Charm](https://charm.land): Lip Gloss, Huh and Bubble Tea. Only for a person in front of a terminal |
 | `internal/ui` | The web interface in Svelte, embedded in the program. It only uses the API |

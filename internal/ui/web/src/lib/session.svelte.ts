@@ -47,21 +47,20 @@ function access(where: string): Access | undefined {
  * Whether they can change this project or, outside of any, what is of all. The
  * API is what decides: this only hides what would be refused.
  */
-export const isAdmin = (where = project() || 'all') =>
-	access(where)?.role === 'admin' && !session.me!.read_only;
+export const isAdmin = (where = project() || 'all') => access(where)?.role === 'admin';
 
-/** Whether there is something for them in the audit. Looking is also for a key that is read-only. */
+/** Whether there is something for them in the audit. */
 export const seesAudit = (where = '') =>
 	!!session.me?.owner ||
 	(where ? access(where)?.role === 'admin' : !!session.me?.access.some((a) => a.role === 'admin'));
 
 /** They run some tasks of this project, on some hosts. */
-export const isOperator = () => access(project())?.role === 'operator' && !session.me!.read_only;
+export const isOperator = () => access(project())?.role === 'operator';
 
 /** The hosts and groups where an operator can run. */
 export const places = () => access(project())?.on ?? [];
 
-/** Changes a token for the cookie, and says what went wrong when it did. */
+/** Changes the token of `cops ui` for the cookie, and says what went wrong when it did. */
 export async function signIn(token: string): Promise<string> {
 	const res = await fetch('/api/v1/auth/login', {
 		method: 'POST',
@@ -71,9 +70,13 @@ export async function signIn(token: string): Promise<string> {
 	session.me = undefined;
 	session.open = !!res?.ok;
 	if (!res) return 'No answer from capiops.';
-	return res.ok
-		? ''
-		: 'This token is not valid. Look at the one in the terminal, or ask for another.';
+	return res.ok ? '' : 'This token is not valid. Run `cops ui` again for another one.';
+}
+
+/** They signed in, and this is who they are. */
+export function cameIn(me: Me) {
+	session.me = me;
+	session.open = true;
 }
 
 /** The API does not know this browser anymore. */
@@ -90,6 +93,7 @@ export async function start() {
 		return;
 	}
 	await signIn(given);
+	session.open = true; // it can be an old link, in a browser that is already in
 }
 
 /**

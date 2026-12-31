@@ -183,7 +183,7 @@ func TestLogin(t *testing.T) {
 	bad("only with the projects of this computer", "ssh", "web1")
 	bad("only with the projects of this computer", "vault", "close")
 	bad("is a file of this computer", "exec", "all", "--ssh-config", "x", "--", "true")
-	good("link", "user", "create", "maria", "--role", "viewer")
+	good("The code, good only once", "user", "create", "maria", "--role", "viewer")
 
 	// The directory decides: in the one of a project, it is about that project.
 	good("Project mine ready (", "init", "mine", "--context", "local")

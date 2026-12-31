@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/capikit/capiops/internal/app"
 )
 
 func TestUserTasks(t *testing.T) {
@@ -82,7 +84,11 @@ func TestUserTasks(t *testing.T) {
 	tasks("check-disk")
 
 	// As Maria, the terminal gets the same answer as everybody.
-	token, err := h.RenewToken(t.Context(), "maria")
+	if out := good("I have a code", "user", "invite", "maria"); !strings.Contains(out, server) || strings.Contains(out, "#") {
+		t.Error(out)
+	}
+	good("invited", "user", "list")
+	token, err := h.AddKey(t.Context(), app.Who{Name: "maria"}, "laptop", false)
 	if err != nil {
 		t.Fatal(err)
 	}

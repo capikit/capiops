@@ -1,7 +1,6 @@
 package store
 
 import (
-	"cmp"
 	"context"
 	"time"
 
@@ -11,7 +10,7 @@ import (
 type keyRow struct {
 	bun.BaseModel `bun:"table:api_keys,alias:api_keys"`
 	ID            int64  `bun:",pk,autoincrement"`
-	User          string `bun:",nullzero"` // nobody is the owner
+	User          string `bun:",nullzero"` // nobody is the owner, before they had a name
 	Name          string `bun:",notnull"`
 	Prefix        string `bun:",notnull"`
 	KeyHash       []byte `bun:",notnull"`
@@ -89,22 +88,6 @@ func (s *Home) DeleteKey(ctx context.Context, user string, id int64) error {
 	})
 }
 
-// ReplaceKeys leaves a user with only this one.
-func (s *Home) ReplaceKeys(ctx context.Context, k Key, hash []byte) error {
-	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if n, err := tx.NewSelect().Model((*userRow)(nil)).Where("name = ?", k.User).Count(ctx); err != nil || n == 0 {
-			return cmp.Or(err, ErrNotFound)
-		}
-		if _, err := tx.NewDelete().Model((*keyRow)(nil)).Where("? = ?", bun.Ident("user"), k.User).Exec(ctx); err != nil {
-			return err
-		}
-		if _, err := tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx); err != nil {
-			return err
-		}
-		return noted(ctx, tx)
-	})
-}
-
 // KeyByHash also gives its user, who is nil for the owner, and keeps when it
 // was used, at most once a minute.
 func (s *Home) KeyByHash(ctx context.Context, hash []byte) (*Key, *User, error) {
@@ -120,10 +103,6 @@ func (s *Home) KeyByHash(ctx context.Context, hash []byte) (*Key, *User, error) 
 	if r.User == "" {
 		return &k, nil, nil
 	}
-	var u userRow
-	if err := s.db.NewSelect().Model(&u).Where("name = ?", r.User).Scan(ctx); err != nil {
-		return nil, nil, notFound(err)
-	}
-	access, err := s.Access(ctx, r.User)
-	return &k, &User{Name: u.Name, Access: access, Created: time.UnixMilli(u.Created)}, err
+	u, err := s.User(ctx, r.User)
+	return &k, u, err
 }

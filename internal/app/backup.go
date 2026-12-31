@@ -149,14 +149,14 @@ func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names
 }
 
 // closed makes the password of the backup open the vault in it. The key of a
-// server stays there.
+// server stays there, and so do the codes and the browsers that are open.
 func (h *Home) closed(ctx context.Context, home, password string) (err error) {
 	to, err := store.OpenHome(home)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, to.Close()) }()
-	return h.Vault.CloseFor(ctx, to, password)
+	return errors.Join(to.ForgetWaysIn(ctx), h.Vault.CloseFor(ctx, to, password))
 }
 
 // alone makes a home for one project, that has nothing of the others: no user,

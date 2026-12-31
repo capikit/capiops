@@ -166,7 +166,7 @@ A vault that you open in the page stays open until `cops ui` ends, or until you 
 
 On [a server](../server/server.md) it is a little different:
 
-- Each [user](../server/users.md) has a token, and the browser stays signed in for 30 days.
-- `cops ui`, on your computer, opens the page of the server with a link that works only once.
+- There is no link. Each [user](../server/users.md) signs in with a name and a password, and the browser stays signed in for 30 days.
+- `cops ui`, on your computer, opens the page of the server in use, where you sign in.
 
-After you sign in, the browser keeps a cookie instead of the token, and no script of a page can read it.
+After you sign in, the browser keeps a cookie, and not the password or the token, and no script of a page can read it.

@@ -81,18 +81,13 @@
 				</dl>
 				<div class="flex flex-col gap-4 border-t p-5 text-sm">
 					<p>
-						It will do everything that {session.me?.owner ? 'the owner' : session.me?.name} can do here.
-						If you did not run <code>cops login</code> now, refuse it.
+						It will do everything that {session.me?.name || 'the owner'} can do here. If you did not run
+						<code>cops login</code> now, refuse it.
 					</p>
 					<Problem text={error} />
-					{#if session.me?.read_only}
-						<p class="text-muted-foreground">
-							You came in with a key that only sees, so you cannot allow it.
-						</p>
-					{/if}
 					<div class="flex justify-end gap-2.5 max-sm:*:flex-1">
 						<Button variant="outline" disabled={busy} onclick={() => answer(false)}>Refuse</Button>
-						<Button disabled={busy || session.me?.read_only} onclick={() => answer(true)}>
+						<Button disabled={busy} onclick={() => answer(true)}>
 							{#if busy}<Spinner data-icon="inline-start" />{/if} Allow
 						</Button>
 					</div>

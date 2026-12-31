@@ -123,6 +123,9 @@ func whoIs(me app.Who) string {
 	who := me.Name
 	if me.Owner {
 		who = "the owner"
+		if me.Name != "" {
+			who = me.Name + ", the owner"
+		}
 	}
 	if me.ReadOnly {
 		who += ", only to see"

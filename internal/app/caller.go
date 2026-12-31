@@ -31,7 +31,8 @@ func (r Role) Includes(other Role) bool {
 
 // Who asks for something. The zero value can do nothing.
 type Who struct {
-	Name   string         `json:"name"` // of a user. The owner has no name
+	Name string `json:"name"` // of a user. The owner has none in the terminal of the server, or in their own computer
+	// Owner does everything, whatever the access says.
 	Owner  bool           `json:"owner"`
 	Access []store.Access `json:"access"`
 	// ReadOnly is of the key: it changes nothing, whatever the role is.
@@ -42,14 +43,17 @@ type Who struct {
 	Most Role `json:"-"`
 }
 
-// Owner is who has the directory of the projects and the SSH keys: the terminal,
-// and who has the link of the owner.
+// Owner is who has the directory of the projects and the SSH keys: the terminal
+// of that computer, where nobody signs in. The owner of a server that comes in by
+// the network has a name.
 var Owner = Who{Owner: true, Access: []store.Access{}}
+
+func whoIs(u store.User) Who { return Who{Name: u.Name, Owner: u.Owner, Access: u.Access} }
 
 // In is what they can do in a project. What was said of it is worth more than
 // what was said of all.
 func (w Who) In(project string) Caller {
-	c := Caller{Name: w.Name, ReadOnly: w.ReadOnly}
+	c := Caller{Name: w.Name, Owner: w.Owner, ReadOnly: w.ReadOnly}
 	if w.Owner {
 		c.Role = Admin
 		return c.upTo(w.Most)
@@ -82,6 +86,7 @@ func (w Who) Everywhere() Caller { return w.In(All) }
 // Caller is who asks for something in a project.
 type Caller struct {
 	Name     string
+	Owner    bool
 	Role     Role // empty is no access
 	On       []string
 	Tasks    []string // of an operator. With none, they run none

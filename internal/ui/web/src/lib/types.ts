@@ -248,7 +248,6 @@ export type Me = {
 	name: string;
 	owner: boolean;
 	access: Access[];
-	read_only: boolean;
 	central: boolean;
 	/** Of the clock of capiops, like -03:00. */
 	zone: string;
@@ -305,7 +304,18 @@ export type Key = {
 	created: string;
 	used?: string;
 };
-export type User = { name: string; access: Access[]; created: string; used?: string };
+export type User = {
+	name: string;
+	access: Access[];
+	created: string;
+	used?: string;
+	/** The administrator who registered first, and can do everything. */
+	owner?: boolean;
+	/** They already chose one. */
+	has_password: boolean;
+	/** Until when their invitation is good, if there is one. */
+	invited?: string;
+};
 export type Secret = { name: string; updated: string };
 /** One that is alone is of a server, and has no master password. */
 export type Vault = { exists: boolean; open: boolean; alone: boolean };

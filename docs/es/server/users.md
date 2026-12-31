@@ -10,12 +10,14 @@ Este comando permite que Maria ejecute las tareas del proyecto `shop` en los ser
 cops user create maria --project shop --role operator --on web
 ```
 
-La respuesta trae un enlace para que ella entre con el navegador. **El enlace aparece una sola vez y funciona como una contraseña**, así que envíaselo solo a ella y de una forma segura. Una vez dentro, también puede conectar su terminal, con [`cops login`](server.md#úsalo-desde-tu-ordenador).
+La respuesta trae la dirección del servidor y un código. Envíaselos de forma privada. Ella abre la dirección en el navegador, elige **I have a code** (tengo un código) y escribe su nombre, el código y una contraseña que elige ella. **Nunca sabes la contraseña de otra persona.** El código vale 3 días y una sola vez, y no se vuelve a mostrar.
 
-También puedes crear usuarios para tus propios dispositivos. Si pierdes el móvil, borras solo el usuario del móvil:
+Una vez dentro, también puede conectar su terminal, con [`cops login`](server.md#úsalo-desde-tu-ordenador).
+
+Tú no necesitas un usuario nuevo: quien [registró el servidor](server.md#instálalo) es el propietario, que lo hace todo y no se puede borrar. Para repartir ese trabajo, crea un admin de todos los proyectos:
 
 ```bash
-cops user create phone --role admin --all-projects
+cops user create joao --role admin --all-projects
 ```
 
 En el panel web, todo esto está en **Users** (usuarios). Los comandos de esta página son para el servidor en uso, que es el que muestra `cops use`.
@@ -92,14 +94,36 @@ Una tarea puede usar contraseñas de la caja fuerte sin que el operator las vea.
 | Cambiar qué tareas puede ejecutar alguien | `cops user edit maria --project shop --tasks check-disk` |
 | Cambiar el rol | `cops user edit maria --project shop --role viewer` |
 | Quitarle un proyecto a alguien | `cops user edit maria --project shop --no-access` |
-| Dar un token nuevo, porque el anterior se perdió o se filtró | `cops user token maria` |
+| Invitar otra vez a quien perdió la contraseña o el código | `cops user invite maria` |
 | Quitar a alguien | `cops user delete maria` |
 
-Todo se aplica al momento. Un token nuevo también anula todas las claves de esa persona y cierra la sesión en todos sus navegadores.
+Todo se aplica al momento.
 
-Para ver quién ejecutó cada cosa, usa `cops execution list`. Si no aparece ningún nombre, fue el propietario. Quién cambió qué está en la [auditoría](audit.md). No lo busques en los registros de cada servidor: allí, todo entra con la clave SSH del servidor de capiops.
+Para ver quién ejecutó cada cosa, usa `cops execution list`. Si no aparece ningún nombre, fue en la terminal del propio servidor, o fue el propietario antes de tener un nombre. Quién cambió qué está en la [auditoría](audit.md). No lo busques en los registros de cada servidor: allí, todo entra con la clave SSH del servidor de capiops.
 
 Estos usuarios son solo de capiops. Para crear un usuario de Linux dentro de los servidores, usa el módulo [`user`](../tasks/builtin.md) en una tarea.
+
+## Contraseñas
+
+Cada persona cambia su propia contraseña en **Settings** (ajustes), en el panel web, con **Change password** (cambiar la contraseña). Pide la actual, y en los demás navegadores de esa persona hay que entrar de nuevo. Las claves de las terminales y de los programas siguen funcionando.
+
+Una contraseña tiene al menos 10 caracteres. Después de muchos intentos fallidos, la página pide esperar un poco. Eso no frena a quien ya había entrado antes en el mismo navegador.
+
+### Quien perdió la contraseña
+
+Envía otra invitación:
+
+```bash
+cops user invite maria
+```
+
+La contraseña que tenía deja de funcionar al momento, con todos sus navegadores y claves, y ella elige otra con el código nuevo. Usa el mismo comando si se perdió el código o si ya pasaron los 3 días.
+
+No puedes invitarte a ti mismo. Si perdiste tu contraseña, lo hace otro admin. [El propietario](server.md#si-el-propietario-pierde-la-contraseña) pide un código en el propio servidor.
+
+### Usuarios de antes de las contraseñas
+
+Siguen pudiendo hacer lo mismo, y sus terminales siguen funcionando. Para entrar con el navegador necesitan una invitación, con este mismo comando. También anula el token del enlace que tenían. Hasta entonces, ese token todavía sirve como clave para programas, pero no abre el navegador.
 
 ## Claves para programas
 
@@ -121,4 +145,4 @@ Puedes hacer lo mismo en **Settings** (ajustes), en el panel web. Cada persona v
 
 El programa envía la clave en cada petición, en la cabecera `Authorization: Bearer cops_...`. Todas empiezan por `cops_`, para que una clave olvidada en un archivo o en un registro sea fácil de reconocer.
 
-El servidor no guarda los tokens ni las claves, solo un hash, un código que basta para comprobarlos. Por eso no puede volver a mostrarlos.
+El servidor no guarda las contraseñas, los códigos ni las claves, solo un hash, un valor que basta para comprobarlos. Por eso no puede volver a mostrarlos.

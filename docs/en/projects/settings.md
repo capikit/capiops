@@ -79,7 +79,7 @@ If you are looking for a problem, `debug` also shows each request:
 cops config edit log_level debug
 ```
 
-The default is `info`. To see less, use `warn` or `error`. The changes that go to the audit appear at any level, and tokens and passwords never appear.
+The default is `info`. To see less, use `warn` or `error`. The changes that go to the audit appear at any level, and passwords, codes and keys never appear.
 
 ## When a setting is in more than one place
 

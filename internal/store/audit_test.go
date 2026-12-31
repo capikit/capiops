@@ -95,7 +95,7 @@ func TestChangeWithItsLine(t *testing.T) {
 	s, ctx := homeAt(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
 	user := func(name string) func(context.Context) error {
 		return func(ctx context.Context) error {
-			_, err := s.AddUser(ctx, User{Name: name}, Key{User: name, Name: "link"}, []byte(name))
+			_, err := s.AddUser(ctx, User{Name: name}, []byte(name), time.Now().Add(time.Hour))
 			return err
 		}
 	}

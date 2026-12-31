@@ -75,7 +75,7 @@ On a server, what the agent runs goes on even if you close the agent.
 
 A capiops server makes its own [certificate](web.md#the-warning-the-first-time), and the agent has to be told to trust it:
 
-1. Open the address of the server in the browser. In the details of the certificate, check that the SHA-256 is the one that the installation showed. If you did not keep it, `sudo cops server link` on the server shows it again, but also makes a new link and signs out the browsers that came in with the old one.
+1. Open the address of the server in the browser. In the details of the certificate, check that the SHA-256 is the one that the installation showed. If you did not keep it, `sudo cops server setup` on the server shows it again. It also shows a code, that you do not need: if nobody uses it, nothing changes.
 2. Download `https://ADDRESS/ca.crt` from that same address. The file is saved as `capiops.crt`.
 3. Start the agent with that file:
 

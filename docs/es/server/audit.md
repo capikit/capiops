@@ -10,8 +10,8 @@ Los cambios más recientes aparecen primero:
 
 ```
 WHEN              WHO        FROM        PROJECT  WHAT               CHANGE
-2026-12-30 14:10  the owner  192.0.2.50  shop     config edit forks  7 → 8
-2026-12-30 14:02  the owner  192.0.2.50           user create maria  shop: viewer
+2026-12-30 14:10  ana        192.0.2.50  shop     config edit forks  7 → 8
+2026-12-30 14:02  ana        192.0.2.50           user create maria  shop: viewer
 ```
 
 En el navegador, es la página **Audit** (auditoría). También funciona en tu propio ordenador, donde todos los cambios son tuyos.
@@ -35,8 +35,9 @@ Puedes combinar varias de estas opciones:
 
 | Sobre | Qué encuentras |
 |---|---|
-| Personas | Usuarios nuevos, lo que cada uno podía hacer antes y después, tokens y claves nuevos, y cada terminal o agente de IA que alguien dejó entrar |
-| Contraseñas | Cambios en la caja fuerte y en la contraseña maestra, y los nombres de lo que se guardó. Nunca un valor, una clave o un token |
+| Personas | Quién registró el servidor, usuarios nuevos, lo que cada uno podía hacer antes y después, invitaciones, cambios de contraseña, claves nuevas, y cada terminal o agente de IA que alguien dejó entrar |
+| Entradas | Quién entró con el navegador, y quién lo intentó con una contraseña o un código equivocado. De muchos intentos seguidos, solo se escribe una parte |
+| Contraseñas | Cambios en la caja fuerte y en la contraseña maestra, y los nombres de lo que se guardó. Nunca un valor, una contraseña, un código o una clave |
 | Proyectos | Proyectos y servidores nuevos, las identidades de servidores en las que alguien confió, programaciones y ejecuciones que alguien paró |
 | Aprobaciones | Lo que se [pidió, se aprobó, se rechazó y se retiró](approvals.md), y los cambios en los servidores protegidos. Una petición que nadie respondió a tiempo solo aparece en `cops approval list` |
 | Archivos | El nombre y la huella del archivo antes y después, pero no el texto |
@@ -44,7 +45,7 @@ Puedes combinar varias de estas opciones:
 | Ajustes | El valor de antes y el de después |
 | Copias de seguridad | Cada una que se hizo o se restauró |
 
-Iniciar sesión con el navegador no queda registrado, y tampoco lo que solo lee.
+Lo que solo lee no queda registrado.
 
 ## Quién puede verla
 
@@ -85,7 +86,7 @@ Si necesitas una prueba, envía el registro (*log*) a otro ordenador, donde esas
 sudo cops server logs
 ```
 
-Lo que haces en la terminal del propio servidor, como `sudo cops server link`, está en la auditoría, pero no en ese registro.
+Lo que haces en la terminal del propio servidor, como `sudo cops server setup`, está en la auditoría, pero no en ese registro.
 
 ## Si un cambio no se puede registrar
 

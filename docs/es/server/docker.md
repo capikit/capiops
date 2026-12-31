@@ -17,13 +17,13 @@ docker compose up -d
 
 **Usa la dirección de una red privada o de una VPN, y nunca una que esté abierta a internet**, porque este servidor puede entrar en todos los demás.
 
-**3.** Pide lo que necesitas para entrar:
+**3.** Pide el código para registrar al administrador:
 
 ```bash
-docker exec capiops cops server link
+docker exec capiops cops server setup
 ```
 
-Muestra el enlace de propietario, el comando para tu terminal y la clave SSH que hay que poner en los servidores de los que capiops va a cuidar. No le des el enlace a nadie, porque quien lo tenga puede hacerlo todo.
+Muestra la dirección y un código, que vale una hora y una sola vez. Abre la dirección en el navegador, escribe el código y elige un nombre y una contraseña. También muestra el comando para tu terminal y la clave SSH que hay que poner en los servidores de los que capiops va a cuidar.
 
 A partir de aquí, sigue [los mismos pasos que en cualquier servidor](server.md#úsalo-desde-tu-ordenador).
 
@@ -34,7 +34,7 @@ A partir de aquí, sigue [los mismos pasos que en cualquier servidor](server.md#
 | Seguir el registro en vivo | `docker compose logs -f` |
 | Pasar a una versión nueva | `docker compose pull`, y después `docker compose up -d` |
 | Pararlo. Los proyectos quedan como están | `docker compose down` |
-| Pedir un enlace nuevo de propietario, si se perdió el primero | `docker exec capiops cops server link` |
+| Pedir un código para el propietario, que [perdió la contraseña](server.md#si-el-propietario-pierde-la-contraseña) | `docker exec capiops cops server setup` |
 | Elegir la zona horaria, la que usa la [programación](schedules.md) | `TZ=America/Sao_Paulo` en `.env` |
 
 Actualizar, reiniciar o parar el contenedor interrumpe las tareas que se están ejecutando.

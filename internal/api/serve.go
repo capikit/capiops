@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -54,7 +53,8 @@ func caller(r *http.Request) app.Who {
 
 // Network is what Serve needs besides the home.
 type Network struct {
-	Token   string // of the owner, who is not one of the users
+	// Token is the one of who runs this, on their own computer. A server has none.
+	Token   string
 	Version string
 	// Central is the capiops of a server, where other people and terminals come
 	// in. Without it, it is of one person on their own computer: no users, no keys.
@@ -62,8 +62,15 @@ type Network struct {
 	Log     *slog.Logger
 }
 
-// Serve is New for a network: nobody comes in without a token. It is always
-// there, also on this computer, where any other user or program could reach the
+// way is how somebody came in.
+type way struct {
+	key     []byte // its hash
+	session []byte // the same, of the browser of a user
+	browser bool
+}
+
+// Serve is New for a network: nobody comes in without proving who they are.
+// It is always there, also on this computer, where any other user or program could reach the
 // port.
 func Serve(h *app.Home, n Network) http.Handler {
 	s := newServer(h, n.Log)
@@ -88,29 +95,36 @@ func Serve(h *app.Home, n Network) http.Handler {
 		}
 		return c, err
 	}
-	// who is by a key or, in a browser, by the session that a key opened.
-	who := func(r *http.Request) (c app.Who, key []byte, browser bool, err error) {
+	// who is by a key or, in a browser, by its session: of a user or, in the
+	// computer of a person, of the key that opened it.
+	who := func(r *http.Request) (c app.Who, by way, err error) {
 		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			key = app.Hash(got)
-			c, err = of(r.Context(), key)
-			return c, key, false, err
+			by.key = app.Hash(got)
+			c, err = of(r.Context(), by.key)
+			return c, by, err
 		}
+		by.browser = true
 		cookie, err := r.Cookie(cookieName(r))
 		if err != nil {
-			return c, nil, false, store.ErrNotFound
+			return c, by, store.ErrNotFound
 		}
-		key, err = h.Store.SessionKey(r.Context(), app.Hash(cookie.Value))
-		if err == nil {
-			c, err = of(r.Context(), key)
+		session := app.Hash(cookie.Value)
+		if n.Central {
+			by.session = session
+			c, err = h.WhoIn(r.Context(), session)
+			return c, by, err
 		}
-		return c, key, true, err
+		if by.key, err = h.Store.SessionKey(r.Context(), session); err == nil {
+			c, err = of(r.Context(), by.key)
+		}
+		return c, by, err
 	}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, s.logged, middleware.Recoverer, safe, middleware.Compress(5, "application/json"))
 	// Anyone can ask whether it is up. The version is only for who has a token.
 	r.Get(root+"/health", func(w http.ResponseWriter, r *http.Request) {
 		out := Health{Status: "ok", Name: "capiops"}
-		_, _, _, err := who(r)
+		_, _, err := who(r)
 		if err == nil {
 			out.Version = n.Version
 		} else if given(r) && errors.Is(err, store.ErrNotFound) && !s.wrong.allow(r) {
@@ -119,63 +133,11 @@ func Serve(h *app.Home, n Network) http.Handler {
 		}
 		reply(w, http.StatusOK, out)
 	})
-	r.Post(root+"/auth/login", func(w http.ResponseWriter, r *http.Request) {
-		var in SignIn
-		if !fromPage(r) {
-			reply(w, http.StatusForbidden, errPage)
-			return
-		}
-		if err := read(r, &in); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		key := app.Hash(strings.TrimSpace(in.Token))
-		if real := s.links.take(key); real != nil {
-			key = real
-		}
-		c, err := of(r.Context(), key)
-		if errors.Is(err, store.ErrNotFound) {
-			s.wrongKey(w, r)
-			return
-		}
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		// One browser has one session here.
-		if old, err := r.Cookie(cookieName(r)); err == nil {
-			_ = h.Store.DeleteSession(r.Context(), app.Hash(old.Value))
-		}
-		// The token that `cops ui` shows ends with it, so the browser does not keep it.
-		long := !bytes.Equal(key, own)
-		session, until, err := h.SignIn(r.Context(), key, long)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		cookie := cookieOf(r, session)
-		if long {
-			cookie.Expires = until
-		}
-		http.SetCookie(w, cookie)
-		reply(w, http.StatusOK, me(c, n.Central))
-	})
-	r.Post(root+"/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-		if !fromPage(r) {
-			reply(w, http.StatusForbidden, errPage)
-			return
-		}
-		if old, err := r.Cookie(cookieName(r)); err == nil {
-			if err := h.Store.DeleteSession(r.Context(), app.Hash(old.Value)); err != nil {
-				s.fail(w, r, err)
-				return
-			}
-		}
-		gone := cookieOf(r, "")
-		gone.MaxAge = -1
-		http.SetCookie(w, gone)
-		reply(w, http.StatusOK, nil)
-	})
+	r.Get(root+"/setup", s.open(s.setup))
+	r.Post(root+"/setup", s.open(s.registerOwner))
+	r.Post(root+"/auth/login", s.open(s.signIn(own)))
+	r.Post(root+"/auth/invitation", s.open(s.accept))
+	r.Post(root+"/auth/logout", s.open(s.signOut))
 	ask, poll := s.terminalsOpen()
 	r.Post(root+"/cli-auth", ask)
 	r.Post(root+"/cli-auth/poll", poll)
@@ -183,7 +145,7 @@ func Serve(h *app.Home, n Network) http.Handler {
 	// Who has no token gets the same answer for a route that exists and for one
 	// that does not.
 	inside := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, key, browser, err := who(r)
+		c, by, err := who(r)
 		if errors.Is(err, store.ErrNotFound) {
 			if given(r) {
 				s.wrongKey(w, r)
@@ -197,7 +159,7 @@ func Serve(h *app.Home, n Network) http.Handler {
 			reply(w, http.StatusInternalServerError, Error{Message: "something went wrong", Code: "internal"})
 			return
 		}
-		if browser && !reads(r) && !fromPage(r) {
+		if by.browser && !reads(r) && !fromPage(r) {
 			reply(w, http.StatusForbidden, errPage)
 			return
 		}
@@ -209,10 +171,13 @@ func Serve(h *app.Home, n Network) http.Handler {
 		// Without the context of this router, which is not the one of the routes.
 		ctx := context.WithValue(r.Context(), chi.RouteCtxKey, nil)
 		ctx = context.WithValue(ctx, againKey{}, func() (app.Who, error) {
-			c, _, _, err := who(r)
+			c, _, err := who(r)
 			return c, err
 		})
-		s.router.ServeHTTP(w, r.WithContext(context.WithValue(context.WithValue(ctx, callerKey{}, c), keyKey{}, key)))
+		if by.session != nil {
+			ctx = context.WithValue(ctx, sessionKey{}, by.session)
+		}
+		s.router.ServeHTTP(w, r.WithContext(context.WithValue(context.WithValue(ctx, callerKey{}, c), keyKey{}, by.key)))
 	})
 	r.NotFound(inside)
 	r.MethodNotAllowed(inside)
@@ -240,15 +205,9 @@ type Me struct {
 func me(who app.Who, central bool) Me { return Me{who, central, time.Now().Format("-07:00")} }
 
 var (
-	errNotCentral = Error{Message: "this capiops is only of the person of this computer. Users and keys are in one that is installed on a server", Code: "not_central"}
+	errNotCentral = Error{Message: "this capiops is only of the person of this computer. Users and keys are in one that is installed on a server", Code: "not_central", Status: http.StatusConflict}
 	errToken      = Error{Message: "invalid token", Code: "unauthorized"}
-	errPage       = Error{Message: "missing the X-Requested-With header", Code: "csrf"}
 )
-
-// SignIn changes a token for a cookie that the scripts of a page cannot read.
-type SignIn struct {
-	Token string `json:"token"`
-}
 
 func reads(r *http.Request) bool { return r.Method == http.MethodGet || r.Method == http.MethodHead }
 
@@ -264,8 +223,11 @@ func cookieName(r *http.Request) string {
 	return "capiops_session_" + port
 }
 
+// The page can be in https while the connection here is not, with a proxy in this
+// computer.
 func cookieOf(r *http.Request, value string) *http.Cookie {
-	return &http.Cookie{Name: cookieName(r), Value: value, Path: root, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode}
+	secure := r.TLS != nil || strings.HasPrefix(r.Header.Get("Origin"), "https://")
+	return &http.Cookie{Name: cookieName(r), Value: value, Path: root, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}
 }
 
 func hostOf(address string) string {

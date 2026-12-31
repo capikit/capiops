@@ -10,12 +10,14 @@ This lets Maria run the tasks of the project `shop`, on the hosts of the group `
 cops user create maria --project shop --role operator --on web
 ```
 
-The answer has a link for her to come in with the browser. **It appears only once and works as a password**, so send it only to her and in a safe way. Once in, she can also connect her terminal, with [`cops login`](server.md#use-it-from-your-computer).
+The answer has the address of the server and a code. Send them to her in a private way. She opens the address in the browser, chooses **I have a code**, and types her name, the code and a password that she chooses. **You never know the password of another person.** The code is good for 3 days and only once, and it is never shown again.
 
-You can create users for your own devices too. If you lose the phone, you delete only the user of the phone:
+Once in, she can also connect her terminal, with [`cops login`](server.md#use-it-from-your-computer).
+
+You do not need a user for yourself: who [registered the server](server.md#install-it) is the owner, who does everything and cannot be deleted. To share that work, create an admin of all projects:
 
 ```bash
-cops user create phone --role admin --all-projects
+cops user create joao --role admin --all-projects
 ```
 
 In the web interface, all of this is in **Users**. The commands of this page are about the server in use, which is the one that `cops use` shows.
@@ -92,14 +94,36 @@ A task can use passwords of the vault without the operator seeing them. If the v
 | Change which tasks somebody can run | `cops user edit maria --project shop --tasks check-disk` |
 | Change the role | `cops user edit maria --project shop --role viewer` |
 | Take a project away from somebody | `cops user edit maria --project shop --no-access` |
-| Give a new token, because the old one was lost or leaked | `cops user token maria` |
+| Invite again who lost the password or the code | `cops user invite maria` |
 | Delete somebody | `cops user delete maria` |
 
-It all counts at once. A new token also ends all the keys and open browsers of that person.
+It all counts at once.
 
-To see who ran each thing, use `cops execution list`. When it names nobody, it was the owner. Who changed what is in the [audit](audit.md). Do not look for this in the logs of each host: there, everything comes in with the SSH key of the server.
+To see who ran each thing, use `cops execution list`. When it names nobody, it was done in the terminal of the server itself, or by the owner before they had a name. Who changed what is in the [audit](audit.md). Do not look for this in the logs of each host: there, everything comes in with the SSH key of the server.
 
 These users are only of capiops. To create a Linux user inside the hosts, use the module [`user`](../tasks/builtin.md) in a task.
+
+## Passwords
+
+Each person changes their own password in **Settings**, in the web interface, with **Change password**. It asks for the current one, and the other browsers of that person have to sign in again. The keys of terminals and programs go on.
+
+A password has at least 10 characters. After many wrong tries, the page asks to wait a little. This does not stop who already signed in before in the same browser.
+
+### Who lost the password
+
+Send another invitation:
+
+```bash
+cops user invite maria
+```
+
+The password that she had stops working at once, with all her browsers and keys, and she chooses another one with the new code. Use the same command if the code was lost or its 3 days are over.
+
+You cannot invite yourself. If you lost your password, another admin does it. [The owner](server.md#if-the-owner-loses-the-password) gets a code in the server itself.
+
+### Users from before there were passwords
+
+They keep what they can do, and their terminals go on working. To come in with the browser, they need an invitation, with this same command. It also ends the token of the link that they had, which until then still works as a key for programs, but does not open the browser.
 
 ## Keys for programs
 
@@ -121,4 +145,4 @@ You can do the same in **Settings**, in the web interface. Each person sees only
 
 The program sends the key in each request, in the header `Authorization: Bearer cops_...`. All of them start with `cops_`, so that one forgotten in a file or in a log is easy to recognise.
 
-The server does not keep the tokens and the keys themselves, only a hash, which is enough to check them. That is why it cannot show one again.
+The server does not keep the passwords, the codes and the keys themselves, only a hash, which is enough to check them. That is why it cannot show one again.

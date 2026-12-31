@@ -79,7 +79,7 @@ Se você está investigando um problema, `debug` mostra também cada requisiçã
 cops config edit log_level debug
 ```
 
-O padrão é `info`. Para ver menos, use `warn` ou `error`. As mudanças que vão para a auditoria aparecem em qualquer nível, e tokens e senhas nunca aparecem.
+O padrão é `info`. Para ver menos, use `warn` ou `error`. As mudanças que vão para a auditoria aparecem em qualquer nível, e senhas, códigos e chaves nunca aparecem.
 
 ## Quando uma configuração está em mais de um lugar
 

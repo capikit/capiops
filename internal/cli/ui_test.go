@@ -2,10 +2,12 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -83,32 +85,38 @@ func TestListenFirst(t *testing.T) {
 }
 
 // The link of the owner opens a server, and the one before it does not anymore.
-func TestServerLink(t *testing.T) {
+func TestServerSetup(t *testing.T) {
 	onlyHome(t)
-	h, at, print := far(t)
+	h, _, _ := far(t)
 	t.Setenv(envHome, h.Dir)
 	t.Setenv("CAPIOPS_LISTEN", "0.0.0.0:7070")
-	give := func() string {
-		out, err := typed(t, "", "server", "link")
-		_, token, ok := strings.Cut(out, "http://127.0.0.1:7070/#token=")
-		if err != nil || !ok {
+	code := regexp.MustCompile(`(?m)^  ((?:[2-9A-Z]{4}-){3}[2-9A-Z]{4})$`)
+	give := func(want string) string {
+		t.Helper()
+		out, err := typed(t, "", "server", "setup")
+		found := code.FindStringSubmatch(out)
+		if err != nil || found == nil || !strings.Contains(out, want) || !strings.Contains(out, "http://127.0.0.1:7070/\n") || strings.Contains(out, "#") {
 			t.Fatal(out, err)
 		}
-		return strings.Fields(token)[0]
+		return found[1]
 	}
-	pin, err := trust(t.Context(), at, print)
-	if err != nil {
+	const password = "a good password"
+	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || !strings.Contains(out, "no administrator yet") || code.MatchString(out) {
+		t.Error(out, err)
+	}
+	one := give("Register the administrator")
+	two := give("Register the administrator")
+	if err := h.Register(t.Context(), "ana", one, password); !errors.Is(err, app.ErrCode) {
+		t.Error("the one before has to stop:", err)
+	}
+	if err := h.Register(t.Context(), "ana", two, password); err != nil {
 		t.Fatal(err)
 	}
-	can := func(token string) bool {
-		return login{Server: at, Token: token, Certificate: pin}.dial().Do(t.Context(), http.MethodGet, "/users", nil, nil) == nil
+	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || out != "" {
+		t.Error(out, err)
 	}
-	one := give()
-	if !can(one) {
-		t.Error("it does not open")
-	}
-	if two := give(); can(one) || !can(two) {
-		t.Error("the one before has to stop, and the new one has to open")
+	if err := h.Accept(t.Context(), "ana", give("The administrator here is ana"), "another password"); err != nil {
+		t.Error(err)
 	}
 }
 

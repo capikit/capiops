@@ -166,7 +166,7 @@ Um cofre que você abre na página continua aberto até o `cops ui` terminar, ou
 
 Em [um servidor](../server/server.md), é um pouco diferente:
 
-- Cada [usuário](../server/users.md) tem um token, e o navegador continua conectado por 30 dias.
-- No seu computador, `cops ui` abre a página do servidor com um link que só funciona uma vez.
+- Não há link. Cada [usuário](../server/users.md) entra com um nome e uma senha, e o navegador continua conectado por 30 dias.
+- No seu computador, `cops ui` abre a página do servidor em uso, e lá você entra com a sua senha.
 
-Depois que você entra, o navegador guarda um cookie no lugar do token, e nenhum script de uma página consegue ler esse cookie.
+Depois que você entra, o navegador guarda um cookie, e não a senha ou o token, e nenhum script de uma página consegue ler esse cookie.

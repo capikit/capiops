@@ -256,16 +256,13 @@ func TestBackup(t *testing.T) {
 	}
 }
 
-// A new server already has the key of its owner, who has to come in to restore.
+// A new server already has its owner, who has to come in to restore.
 // It goes on working, and a backup without a vault is as good as any.
 func TestRestoreOnNewServer(t *testing.T) {
 	const password = "a long password"
 	backup.Cost = 10
 	ctx := t.Context()
 	old := openHome(t, newProject(t), "")
-	if _, err := old.OwnerLink(ctx); err != nil {
-		t.Fatal(err)
-	}
 	theirs, err := old.AddKey(ctx, app.Owner, "script", false)
 	if err != nil {
 		t.Fatal(err)
@@ -279,16 +276,14 @@ func TestRestoreOnNewServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	mine, err := h.OwnerLink(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	registered(t, h)
 	if out, err := bring(t, h, b.Bytes(), password, ""); err != nil || !out.Whole {
 		t.Fatal(out, err)
 	}
-	for _, key := range []string{mine, theirs} {
-		if who, err := h.WhoHas(ctx, app.Hash(key)); err != nil || !who.Owner {
-			t.Error(who, err)
-		}
+	if who, err := h.WhoHas(ctx, app.Hash(theirs)); err != nil || !who.Owner || who.Name != "ana" {
+		t.Error(who, err)
+	}
+	if _, _, err := h.SignIn(ctx, "ana", goodPassword); err != nil {
+		t.Error(err)
 	}
 }

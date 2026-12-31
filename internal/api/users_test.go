@@ -72,11 +72,7 @@ func TestRoles(t *testing.T) {
 	owner := as(srv.URL, "the-owner")
 	create := func(u User) *Client {
 		t.Helper()
-		var out Token
-		if err := owner.Do(ctx, http.MethodPost, "/users", u, &out); err != nil {
-			t.Fatal(err)
-		}
-		return as(srv.URL, out.Token)
+		return as(srv.URL, newUser(t, owner, u))
 	}
 	maria := create(User{Name: "maria", Access: can(app.Operator, []string{"web"}...)})
 	joao := create(User{Name: "joao", Access: can(app.Viewer)})
@@ -284,16 +280,17 @@ func TestRoles(t *testing.T) {
 	if err := maria.Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || me.Name != "maria" || me.In("p").On[0] != "db" || me.In("other").Role != "" {
 		t.Errorf("%+v %v", me, err)
 	}
-	var again Token
-	if err := owner.Do(ctx, http.MethodPost, "/users/maria/token", nil, &again); err != nil {
+	var again Code
+	if err := owner.Do(ctx, http.MethodPost, "/users/maria/invitation", nil, &again); err != nil {
 		t.Fatal(err)
 	}
 	if err := maria.Do(ctx, http.MethodGet, "/auth/me", nil, nil); code(err) != "unauthorized" {
-		t.Errorf("the token before: %v", err)
+		t.Errorf("the key before: %v", err)
 	}
-	maria = as(srv.URL, again.Token)
-	if err := maria.Do(ctx, http.MethodGet, "/auth/me", nil, nil); err != nil {
-		t.Error(err)
+	if token, err := h.AddKey(ctx, app.Who{Name: "maria"}, "again", false); err != nil {
+		t.Fatal(err)
+	} else if maria = as(srv.URL, token); maria.Do(ctx, http.MethodGet, "/auth/me", nil, nil) != nil {
+		t.Error("another key of maria is not good")
 	}
 	if err := owner.Do(ctx, http.MethodDelete, "/users/maria", nil, nil); err != nil {
 		t.Fatal(err)
@@ -306,11 +303,11 @@ func TestRoles(t *testing.T) {
 		t.Errorf("%+v %v", left, err)
 	}
 
-	// No token is in the database.
+	// No key or code is in the database.
 	for _, f := range []string{"home.db", "home.db-wal"} {
 		b, _ := os.ReadFile(filepath.Join(h.Dir, ".capiops", f))
-		if strings.Contains(string(b), again.Token) || strings.Contains(string(b), tokenOf(phone)) {
-			t.Errorf("%s has a token", f)
+		if strings.Contains(string(b), again.Code) || strings.Contains(string(b), tokenOf(phone)) {
+			t.Errorf("%s has a key or a code", f)
 		}
 	}
 }
