@@ -144,9 +144,22 @@ func same(a, b string) bool {
 	return err == nil && other == nil && os.SameFile(x, y)
 }
 
-const noProject = "There is no project yet. Create one with `cops init NAME`, or do everything in the browser with `cops ui`."
+var errNoHome = errors.New("there is no project yet. Create one with `cops init NAME`, or do everything in the browser with `cops ui`")
 
-var errNoHome = errors.New(strings.TrimSuffix("t"+noProject[1:], "."))
+// notInList is a project that came from another place, or whose list was lost.
+func notInList(dir string) error {
+	return fmt.Errorf("the project in %s is not in your list yet. To add it, run `cops init` in that directory", tilde(dir))
+}
+
+// noneYet is why there is no project to use, with nothing in the list.
+func noneYet() error {
+	if here, err := os.Getwd(); err == nil {
+		if dir, err := project.Find(here); err == nil {
+			return notInList(dir)
+		}
+	}
+	return errNoHome
+}
 
 // openHome only makes one for the commands that start something.
 func openHome(create bool) (*app.Home, error) {
@@ -155,7 +168,7 @@ func openHome(create bool) (*app.Home, error) {
 		return nil, err
 	}
 	if !create && !app.IsHome(dir) {
-		return nil, errNoHome
+		return nil, noneYet()
 	}
 	h, err := app.OpenHome(dir, conf)
 	if err == nil {
@@ -185,7 +198,7 @@ func (o *options) choose(h *app.Home) (string, error) {
 	}
 	if dir, err := project.Find(here); err == nil {
 		// Another project would be a surprise: it can have other servers.
-		return "", fmt.Errorf("the project in %s is not in your list yet. To add it, run `cops init` in that directory", tilde(dir))
+		return "", notInList(dir)
 	}
 	if len(all) == 0 {
 		return "", errNoHome
