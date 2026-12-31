@@ -6,6 +6,7 @@
 	import { here, link } from '#lib/here.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { colors, many, outcome, runBy, runName, took, when, words } from '#lib/format.js';
+	import { unfinished } from '#lib/history.js';
 	import { ask, checks, commands, isAdmin, isOperator, session } from '#lib/session.svelte.js';
 	import type { Began, Event, Run, Task } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -136,11 +137,13 @@
 		return commands.get(id) ?? (isCommand && !/\*\*\*|…$/.test(name) ? name : '');
 	});
 
-	const canRepeat = $derived(
-		isAdmin() || (fleet.tasks ?? []).some((t) => t.name === run?.task && canRun(t, run?.hosts))
-	);
+	const allowed = (hosts?: string[]) =>
+		isAdmin() || (fleet.tasks ?? []).some((t) => t.name === run?.task && canRun(t, hosts));
+	const canRepeat = $derived(allowed(run?.hosts));
+	// Of this execution, which can be older than the last one of the task.
+	const left = $derived(unfinished(run));
 
-	async function repeat() {
+	async function repeat(only?: string[]) {
 		error = '';
 		try {
 			let task: Task | undefined;
@@ -148,7 +151,15 @@
 				task = (await get<Task[]>(here('/tasks'))).find((t) => t.name === run?.task && !t.error);
 				if (!task) return (error = 'This task does not exist anymore, or has a mistake.');
 			}
-			ask({ task, hosts: run?.hosts, command });
+			let about: string | undefined;
+			if (only) {
+				about = `Only on the hosts that failed or did not run in execution #${id}.`;
+				if (Object.keys(task?.vars ?? {}).length)
+					about += ' The variables of that time are not repeated.';
+			}
+			// A schedule that was missed has what it asks for, like groups, and not hosts.
+			const old = run?.state !== 'missed';
+			ask({ task, hosts: only ?? run?.hosts, command, old, about });
 		} catch (e) {
 			error = message(e);
 		}
@@ -381,9 +392,12 @@
 				See the task
 			</Button>
 		{/if}
-		{#if canRepeat}<Button variant="outline" onclick={repeat}>
+		{#if canRepeat}<Button variant="outline" onclick={() => repeat()}>
 				{run.state === 'missed' ? 'Run now' : 'Run again'}
 			</Button>{/if}
+		{#if left.length && allowed(left)}
+			<Button variant="outline" onclick={() => repeat(left)}>Run again where it failed</Button>
+		{/if}
 		{#if run.check && checks.has(id) && !nothing && !failures}
 			<Button onclick={apply} disabled={busy}>
 				Apply on {many(run.hosts.length, 'host')}

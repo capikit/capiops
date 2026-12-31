@@ -625,6 +625,7 @@ The first one runs the task again only on the hosts where it failed the last tim
 - If it failed nowhere, nothing runs: it says so, and does not end with an error. With `-o json`, the answer is `null`.
 - If a host is not in `hosts.yaml` anymore, or the last execution stopped without notice, nothing runs and it is an error. Say where with `--on`.
 - The variables of that time are not repeated: give them again with `--var`.
+- In the web interface, open the execution and use **Run again where it failed**. It is about that execution, even if the task ran after it: you see the hosts, and can change them, before anything runs.
 
 ### See more
 
