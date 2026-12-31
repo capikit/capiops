@@ -196,6 +196,7 @@ From here, you can copy one of the [recipes](docs/en/tasks/recipes.md) or learn 
 | Apply a task | `cops run site` |
 | Try again only where it failed | `cops run site --failed` |
 | Look at the last execution again | `cops execution show` |
+| Make one SSH key for all the servers, in the [vault](docs/en/projects/vault.md) | `cops vault set production --kind ssh_key --generate` |
 | Keep a password in the vault | `cops vault set db_password` |
 | Look for mistakes in the files | `cops lint` |
 
@@ -395,6 +396,7 @@ Daqui, você pode copiar uma das [receitas](docs/ptbr/tasks/recipes.md) ou apren
 | Aplicar uma tarefa | `cops run site` |
 | Tentar de novo só onde falhou | `cops run site --failed` |
 | Rever a última execução | `cops execution show` |
+| Criar uma chave SSH para todos os servidores, no [cofre](docs/ptbr/projects/vault.md) | `cops vault set production --kind ssh_key --generate` |
 | Guardar uma senha no cofre | `cops vault set db_password` |
 | Procurar erros nos arquivos | `cops lint` |
 
@@ -594,6 +596,7 @@ A partir de aquí, puedes copiar una de las [recetas](docs/es/tasks/recipes.md) 
 | Aplicar una tarea | `cops run site` |
 | Intentar de nuevo solo donde falló | `cops run site --failed` |
 | Volver a ver la última ejecución | `cops execution show` |
+| Crear una clave SSH para todos los servidores, en la [caja fuerte](docs/es/projects/vault.md) | `cops vault set production --kind ssh_key --generate` |
 | Guardar una contraseña en la caja fuerte | `cops vault set db_password` |
 | Buscar errores en los archivos | `cops lint` |
 
