@@ -25,7 +25,7 @@ type RunRequest struct {
 	Task         string            `json:"task,omitempty"`
 	Command      string            `json:"command,omitempty"`
 	Hosts        []string          `json:"hosts,omitempty"`
-	Failed       bool              `json:"failed,omitempty"` // only where the task failed the last time
+	Failed       bool              `json:"failed,omitempty"` // only where the task did not get to the end the last time
 	Vars         map[string]string `json:"vars,omitempty"`
 	Check        bool              `json:"check,omitempty"`
 	Trace        bool              `json:"trace,omitempty"` // tell what is done behind each step
@@ -71,11 +71,11 @@ type Began struct {
 	at time.Time
 }
 
-// ErrNothing is for a task that did not fail the last time.
+// ErrNothing is for a task that got to the end everywhere the last time.
 var ErrNothing = errors.New("nothing to repeat")
 
-// lastFailed are the hosts where a task failed the last time, and the ones that
-// it did not reach because of that. It never gives an empty list without an
+// lastFailed are the hosts where a task did not get to the end the last time: it
+// failed or was stopped there, or it did not reach them because of that. It never gives an empty list without an
 // error: that would be all the hosts of the task.
 func (a *App) lastFailed(ctx context.Context, p *project.Project, r RunRequest) ([]string, error) {
 	switch {
@@ -96,7 +96,7 @@ func (a *App) lastFailed(ctx context.Context, p *project.Project, r RunRequest) 
 	}
 	var hosts, gone []string
 	for _, h := range last.Summary.Hosts {
-		if !h.Failed && !h.NotRun {
+		if !h.Unfinished() {
 			continue
 		}
 		hosts = append(hosts, h.Host)
@@ -290,7 +290,7 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 	delete(a.stops, id)
 	a.mu.Unlock()
 	for _, h := range sum.Hosts {
-		if !h.Failed && !h.NotRun && !job.Check {
+		if !h.Unfinished() && !job.Check {
 			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
 		}
 	}

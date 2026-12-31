@@ -151,7 +151,7 @@ func (s *screen) row(e app.Event, named bool) string {
 	var b strings.Builder
 	b.WriteString(s.behind(e.Way, under))
 	if e.Error != "" {
-		return b.String() + start + s.paint(bad, "✗ "+e.Error) + "\n"
+		return b.String() + start + s.broke(e) + "\n"
 	}
 	r := e.Result
 	look := looks[r.Status]
@@ -258,7 +258,11 @@ func (s *screen) plain(e app.Event) string {
 		width = len("would change")
 	}
 	if e.Error != "" {
-		return b.String() + host + pad(looks[proto.Failed].word, width) + "  " + pad("-", 9) + "  " + e.Error + "\n"
+		word := looks[proto.Failed].word
+		if e.Stopped {
+			word = "stopped"
+		}
+		return b.String() + host + pad(word, width) + "  " + pad("-", 9) + "  " + e.Error + "\n"
 	}
 	r := e.Result
 	word := looks[r.Status].word
@@ -312,7 +316,7 @@ func (s *screen) said(e app.Event) string {
 	var said []string
 	more, failed := "", e.Error != ""
 	if failed {
-		said = []string{s.paint(bad, "✗ "+e.Error)}
+		said = []string{s.broke(e)}
 	} else {
 		if text := strings.TrimRight(e.Result.Output, "\n"); text != "" {
 			for line := range strings.SplitSeq(text, "\n") {
@@ -409,6 +413,8 @@ func (s *screen) ending(sum *core.Summary) {
 		switch {
 		case h.Failed:
 			row[1] = s.paint(bad, "✗ failed")
+		case h.Stopped:
+			row[1] = s.paint(notice, "■ stopped")
 		case h.NotRun:
 			row[1] = s.paint(faint, "· not run")
 		}
@@ -429,11 +435,11 @@ func (s *screen) ending(sum *core.Summary) {
 	showTable(s.file, s.fancy, rows)
 	end := s.hostsIn(sum)
 	switch {
-	case sum.Check && total[1]+total[2] == 0 && sum.Failed() == 0:
+	case sum.Check && total[1]+total[2] == 0 && sum.Well():
 		end += ". There is nothing to change"
 	case sum.Check:
 		end += ". Nothing was changed: this only looked"
-	case total[1]+total[2] == 0 && sum.Failed() == 0:
+	case total[1]+total[2] == 0 && sum.Well():
 		end += ". Everything was already right"
 	}
 	fmt.Fprintln(s.out, end)
@@ -464,8 +470,12 @@ func (s *screen) ended(sum *core.Summary) {
 
 // hostsIn says how many hosts there were, or failed, and how long it took.
 func (s *screen) hostsIn(sum *core.Summary) string {
+	all := count(len(sum.Hosts), "host")
 	if n := sum.Failed(); n > 0 {
-		return s.paint(bad, fmt.Sprintf("✗ %d of %s failed", n, count(len(sum.Hosts), "host"))) + notRun(sum) + ", in " + short(sum.Took)
+		return s.paint(bad, fmt.Sprintf("✗ %d of %s failed", n, all)) + rest(sum) + ", in " + short(sum.Took)
+	}
+	if n := sum.Stopped(); n > 0 {
+		return s.paint(notice, fmt.Sprintf("■ %d of %s stopped", n, all)) + notRun(sum) + ", in " + short(sum.Took)
 	}
 	return s.paint(good, "✓ ") + count(len(sum.Hosts), "host") + " in " + short(sum.Took)
 }
@@ -475,6 +485,8 @@ func (s *screen) only(sum *core.Summary, h core.HostSummary) {
 	parts := []string{s.paint(good, "✓ ok")}
 	if h.Failed {
 		parts[0] = s.paint(bad, "✗ failed")
+	} else if h.Stopped {
+		parts[0] = s.paint(notice, "■ stopped")
 	}
 	would := ""
 	if sum.Check {
@@ -513,6 +525,8 @@ func (s *screen) summary(sum *core.Summary) {
 		switch {
 		case h.Failed:
 			result = "failed"
+		case h.Stopped:
+			result = "stopped"
 		case h.NotRun:
 			result = "not run"
 		}
@@ -522,7 +536,9 @@ func (s *screen) summary(sum *core.Summary) {
 	showTable(s.file, s.fancy, rows)
 	end := fmt.Sprintf("%s in %s", count(len(sum.Hosts), "host"), short(sum.Took))
 	if n := sum.Failed(); n > 0 {
-		end += ", " + s.paint(bad, fmt.Sprintf("%d failed", n)) + notRun(sum)
+		end += ", " + s.paint(bad, fmt.Sprintf("%d failed", n)) + rest(sum)
+	} else {
+		end += rest(sum)
 	}
 	if sum.Check {
 		end += ". Nothing was changed"
@@ -543,6 +559,22 @@ func notRun(sum *core.Summary) string {
 		return fmt.Sprintf(", %d not run because of that", n)
 	}
 	return ""
+}
+
+// rest tells the hosts that did not fail and did not get to the end either.
+func rest(sum *core.Summary) string {
+	if n := sum.Stopped(); n > 0 {
+		return fmt.Sprintf(", %d stopped", n) + notRun(sum)
+	}
+	return notRun(sum)
+}
+
+// broke is why a host ended before its steps, which is not always a failure.
+func (s *screen) broke(e app.Event) string {
+	if e.Stopped {
+		return s.paint(notice, "■ stopped")
+	}
+	return s.paint(bad, "✗ "+e.Error)
 }
 
 func count(n int, what string) string {

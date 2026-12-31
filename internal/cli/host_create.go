@@ -178,7 +178,7 @@ func (c *client) try(ctx context.Context, name string, sudo bool) error {
 		if err != nil {
 			return err
 		}
-		if run.Summary == nil || run.Summary.Failed() > 0 {
+		if run.Summary == nil || !run.Summary.Well() {
 			return errors.New(cmp.Or(said, "see it with `cops execution list`"))
 		}
 		return nil

@@ -8,7 +8,7 @@ const host = (name: string, facts?: Record<string, string>) =>
 const ok = { ok: 1 };
 const mute = { failed: true, error: 'no route to host' };
 const bad = { failed: true, ok: 1, error: 'copy: exited with code 1' };
-const stopped = { failed: true, error: 'interrupted' };
+const stopped = { failed: false, stopped: true, error: 'interrupted' };
 const run = (id: number, ends: Record<string, Partial<HostSummary>>, more: Partial<Run> = {}) =>
 	({
 		id,

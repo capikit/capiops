@@ -1,22 +1,27 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import GitCompare from '@lucide/svelte/icons/git-compare';
 	import Hash from '@lucide/svelte/icons/hash';
-	import { api, ApiError, get, message } from '#lib/api.js';
-	import { here } from '#lib/here.js';
+	import { api, ApiError, get, message, withVault } from '#lib/api.js';
+	import { draftOf, dropDraft, keepDraft } from '#lib/drafts.js';
+	import { here, project } from '#lib/here.js';
 	import { readProject } from '#lib/fleet.svelte.js';
-	import { isAdmin } from '#lib/session.svelte.js';
+	import { isAdmin, session } from '#lib/session.svelte.js';
 	import type { File, Problem as Found } from '#lib/types.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import CodeEditor from './CodeEditor.svelte';
+	import LeaveGuard from './LeaveGuard.svelte';
+	import LoadFailed from './LoadFailed.svelte';
 	import Page from './Page.svelte';
 	import Problem from './Problem.svelte';
 
 	let {
 		name,
 		title,
+		about,
 		back,
 		template = '',
 		line = 0,
@@ -28,6 +33,7 @@
 	}: {
 		name: string;
 		title: string;
+		about?: string;
 		back: string;
 		/** The text of a file that does not exist yet. */
 		template?: string;
@@ -47,30 +53,47 @@
 	let saved = $state('');
 	let mark = $state('');
 	let loaded = $state(false);
+	let unread = $state('');
 	let error = $state('');
 	let warning = $state('');
 	let problems = $state<Found[]>([]);
-	let conflict = $state(false);
+	/** What somebody else saved while this was being written, to compare. */
+	let theirs = $state<string>();
 	let busy = $state(false);
-	let leaving = $state<URL | null>(null);
-	let sure = false;
 	let editor = $state<CodeEditor>();
+	let told = $state<HTMLElement>();
 	const dirty = $derived(loaded && text !== saved);
+	// A new file is as it was given: nobody typed it.
+	const typed = $derived(dirty && !(!mark && !saved && text === template));
+
+	const route = $derived(here('/files/' + encodeURIComponent(name)));
+	const who = session.me?.name ?? '';
+	const where = project();
+
+	/** The file as it is now. One that does not exist yet is empty. */
+	async function read(): Promise<File> {
+		try {
+			return await get<File>(route);
+		} catch (e) {
+			if (e instanceof ApiError && e.code === 'not_found') return { text: '', mark: '' } as File;
+			throw e;
+		}
+	}
 
 	async function load() {
-		error = '';
-		conflict = false;
+		unread = '';
 		try {
-			const f = await get<File>(here('/files/' + encodeURIComponent(name)));
-			text = saved = f.text;
+			const f = await read();
+			if (!f.mark && !template) throw new Error(`There is no file ${name}.`);
+			const draft = draftOf(who, where, name);
+			saved = f.text;
 			mark = f.mark;
+			text = draft?.text ?? (f.mark ? f.text : template);
+			theirs = draft && draft.mark !== f.mark ? f.text : undefined;
+			if (draft) toast.info('What you had not saved is here again.');
 		} catch (e) {
-			if (!(e instanceof ApiError && e.code === 'not_found' && template)) {
-				error = message(e);
-				return;
-			}
-			text = template;
-			saved = mark = '';
+			unread = message(e);
+			return;
 		}
 		loaded = true;
 		const at = line || (find ? text.split('\n').findIndex((l) => find.test(l)) + 1 : 0);
@@ -93,129 +116,180 @@
 		untrack(load);
 	});
 
+	// The page can go away by itself, as when the session ends.
+	$effect(() => {
+		if (!loaded) return;
+		if (typed) keepDraft(who, where, name, { text, mark: theirs === undefined ? mark : '' });
+		else dropDraft(who, where, name);
+	});
+
+	// Part by part, it became the saved one: there is nothing left to choose.
+	$effect(() => {
+		if (theirs !== undefined && text === saved) theirs = undefined;
+	});
+
 	async function save() {
-		if (busy || !isAdmin()) return;
+		if (busy || !loaded || !dirty || !isAdmin()) return;
 		busy = true;
 		error = warning = '';
 		const sent = text;
 		try {
-			const f = await api<File>('PUT', here('/files/' + encodeURIComponent(name)), {
-				text: sent,
-				mark
-			});
+			const f = await withVault(() => api<File>('PUT', route, { text: sent, mark }));
+			if (!f) return; // the vault stayed closed
 			mark = f.mark;
 			saved = sent;
-			conflict = false;
+			theirs = undefined;
 			warning = f.warning ?? '';
 			if (!warning) toast.success('Saved');
 			onsaved?.();
 			readProject();
 		} catch (e) {
-			error = message(e);
-			conflict = e instanceof ApiError && e.code === 'conflict';
-			editor?.goToLine(Number(/line (\d+)/.exec(error)?.[1] ?? 0));
+			if (e instanceof ApiError && e.code === 'conflict') await compare(e);
+			else {
+				error = message(e);
+				const at = Number(/line (\d+)/.exec(error)?.[1] ?? 0);
+				if (at) editor?.goToLine(at);
+				await tick();
+				told?.scrollIntoView({ block: 'nearest' });
+			}
 		} finally {
 			busy = false;
 		}
 	}
 
-	async function leave() {
-		if (!leaving) return;
-		sure = true;
-		await goto(leaving);
-		sure = false;
+	/** Somebody saved it first: what they wrote comes beside what was typed here. */
+	async function compare(why: ApiError) {
+		try {
+			const f = await read();
+			saved = f.text;
+			mark = f.mark;
+			theirs = text === f.text ? undefined : f.text;
+			if (theirs === undefined) toast.success('Somebody already saved the same text');
+			await tick();
+			told?.scrollIntoView({ block: 'nearest' });
+		} catch {
+			error = message(why);
+		}
 	}
 
-	beforeNavigate((n) => {
-		if (!dirty || sure) return;
-		n.cancel(); // closing the tab: the browser asks by itself
-		if (n.type !== 'leave' && n.to) leaving = n.to.url;
-	});
+	function takeTheirs() {
+		const mine = text;
+		const other = theirs;
+		text = saved;
+		theirs = undefined;
+		toast('Your text was changed for the saved one', {
+			duration: 15_000,
+			action: { label: 'Undo', onClick: () => ((text = mine), (theirs = other)) }
+		});
+	}
 </script>
 
-<Page {title} about={name} {back}>
-	<div class="space-y-3">
-		<Problem text={error} />
-		<Problem text={warning && 'Saved, but it does not run yet: ' + warning} warning />
-		{#if conflict}
-			<Button variant="outline" onclick={load}>Discard mine and open the new one</Button>
-		{/if}
-		{@render tabs?.()}
-		{@render instead?.()}
-		{#if loaded}
-			<div class="space-y-3 {instead ? 'hidden' : ''}">
+{#snippet tools()}
+	{@render extra?.(dirty)}
+	{#if isAdmin() && (!instead || dirty)}
+		<Button
+			onclick={save}
+			disabled={busy || !loaded || !dirty}
+			variant={extra && !dirty ? 'outline' : 'default'}
+		>
+			{theirs === undefined ? 'Save' : 'Save this text'}
+		</Button>
+	{/if}
+{/snippet}
+
+<Page {title} {about} {back} {tools} thumb>
+	<LoadFailed text={unread} retry={load} />
+	{#if error || warning || theirs !== undefined}<div
+			bind:this={told}
+			class="mb-4 scroll-mt-20 space-y-3"
+		>
+			<Problem text={error} />
+			<Problem text={warning && 'Saved, but it does not run yet: ' + warning} warning />
+			{#if theirs !== undefined}
+				<Alert.Root>
+					<GitCompare />
+					<Alert.Title>Somebody else saved this file while you were writing</Alert.Title>
+					<Alert.Description>
+						<p>
+							Your text is below, as you left it. In red is what the saved file has in its place.
+							Choose in each part, then save.
+						</p>
+						<Button class="mt-2" size="sm" variant="outline" onclick={takeTheirs}>
+							Use all of the saved one
+						</Button>
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
+		</div>{/if}
+	{@render tabs?.()}
+	{@render instead?.()}
+	{#if loaded}
+		<div class={['space-y-3', instead && 'hidden']}>
+			<div class="rounded-xl border bg-card">
+				<div
+					class="sticky top-14 z-10 flex min-h-11 items-center gap-3 rounded-t-xl border-b bg-card py-1 pr-1.5 pl-4 md:top-16"
+				>
+					<span class="min-w-0 truncate font-mono text-xs text-muted-foreground">{name}</span>
+					<span class="shrink-0 text-xs font-medium" role="status">
+						{!isAdmin() ? 'Only to read' : typed ? 'Not saved' : ''}
+					</span>
+					{#if isAdmin()}
+						<!-- Without taking the focus, so that the selection and the keyboard of the phone stay. -->
+						<Button
+							variant="ghost"
+							size="sm"
+							class="ml-auto"
+							title="Ctrl+/"
+							aria-label="Comment or uncomment the selected lines"
+							onpointerdown={(e) => e.preventDefault()}
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => editor?.comment()}
+						>
+							<Hash data-icon="inline-start" /> Comment lines
+						</Button>
+					{/if}
+				</div>
 				<CodeEditor
 					bind:this={editor}
 					bind:value={text}
 					label={name}
+					other={theirs}
 					readonly={!isAdmin()}
 					onsave={save}
 					onproblems={(p) => (problems = p)}
 				/>
-				<ul aria-label="Problems" class="space-y-1">
+			</div>
+			{#if problems.length}
+				<ul aria-label="Problems" class="divide-y overflow-hidden rounded-xl border bg-card">
 					{#each problems as p, i (i)}
 						<li>
 							<button
 								type="button"
-								class="flex min-h-11 w-full gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-accent md:min-h-0"
+								class="flex min-h-11 w-full items-baseline gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted/60"
 								onclick={() => editor?.goToLine(p.line)}
 							>
-								<span class="shrink-0 {p.warning ? 'text-warning' : 'text-destructive'}">
-									line {p.line}
+								<span class={['shrink-0 text-xs', p.warning ? 'text-warning' : 'text-destructive']}>
+									Line {p.line}
 								</span>
 								<span class="min-w-0 wrap-anywhere">
 									{p.message}{#if p.rule}<span class="text-muted-foreground">
-											&nbsp;[{p.rule}]
+											&nbsp;({p.rule})
 										</span>{/if}
 								</span>
 							</button>
 						</li>
 					{/each}
 				</ul>
-			</div>
-		{/if}
-	</div>
-	{#snippet bar()}
-		{#if !instead && isAdmin()}
-			<!-- Without taking the focus, so that the selection and the keyboard of the phone stay. -->
-			<Button
-				variant="outline"
-				size="icon"
-				class="flex-none!"
-				disabled={!loaded}
-				title="Comment or uncomment (Ctrl+/)"
-				aria-label="Comment or uncomment the selected lines"
-				onpointerdown={(e) => e.preventDefault()}
-				onmousedown={(e) => e.preventDefault()}
-				onclick={() => editor?.comment()}
-			>
-				<Hash />
-			</Button>
-		{/if}
-		{@render extra?.(dirty)}
-		{#if isAdmin() && (!instead || dirty)}
-			<Button
-				onclick={save}
-				disabled={busy || !loaded || !dirty}
-				variant={extra && !dirty ? 'outline' : 'default'}
-			>
-				{dirty ? 'Save' : 'Saved'}
-			</Button>
-		{/if}
-	{/snippet}
+			{/if}
+		</div>
+	{:else if !unread && !instead}
+		<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
+		<p class="sr-only" role="status">Loading</p>
+	{/if}
 </Page>
 
-<AlertDialog.Root bind:open={() => leaving !== null, (o) => !o && (leaving = null)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
-			<AlertDialog.Description>Your changes to {name} will be lost.</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={leave}>
-				Leave without saving
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<LeaveGuard
+	dirty={typed}
+	about="Your changes to {name} will be lost."
+	onleave={() => ((loaded = false), dropDraft(who, where, name))}
+/>

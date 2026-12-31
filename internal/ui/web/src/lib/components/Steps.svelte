@@ -1,61 +1,58 @@
 <script lang="ts">
-	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
-	import Filter from '@lucide/svelte/icons/filter';
-	import Monitor from '@lucide/svelte/icons/monitor';
-	import Repeat from '@lucide/svelte/icons/repeat';
-	import Save from '@lucide/svelte/icons/save';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Step } from '#lib/types.js';
 	import ModuleIcon from './ModuleIcon.svelte';
 
 	let { steps, onpick }: { steps: Step[]; onpick: (s: Step) => void } = $props();
 </script>
 
-{#snippet note(Icon: typeof Filter, before: string, code: string)}
-	<span class="flex items-start gap-1.5 text-sm text-muted-foreground">
-		<Icon class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-		<span class="min-w-0 wrap-anywhere">{before} <code class="text-xs">{code}</code></span>
+{#snippet note(before: string, code = '')}
+	<span class="block text-xs wrap-anywhere text-muted-foreground">
+		{before}
+		{#if code}<code class="text-foreground">{code}</code>{/if}
 	</span>
 {/snippet}
 
-<ol>
+<ol class="divide-y overflow-hidden rounded-xl border bg-card">
 	{#each steps as s, i (s.line)}
-		<li class="relative flex gap-3 pb-2">
-			{#if i < steps.length - 1}
-				<span class="absolute top-10 bottom-0 left-[17px] w-px bg-border" aria-hidden="true"></span>
-			{/if}
-			<span
-				class="mt-1.5 grid size-9 shrink-0 place-items-center rounded-md border bg-card text-changed"
-			>
-				<ModuleIcon module={s.module} />
-			</span>
+		<li>
 			<button
 				type="button"
 				onclick={() => onpick(s)}
-				class="min-w-0 flex-1 space-y-1 rounded-md px-2 py-2 text-left hover:bg-accent"
+				title="Line {s.line}"
+				class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/60"
 			>
-				<span class="flex flex-wrap items-baseline gap-x-2">
-					<span class="font-medium wrap-anywhere">{s.name || s.about || s.module}</span>
-					<span class="text-sm text-muted-foreground">
-						{s.module}{s.state ? `, ${s.state}` : ''}
-					</span>
+				<span
+					class="w-4 shrink-0 self-start pt-0.5 text-right text-xs text-muted-foreground tabular-nums"
+				>
+					{i + 1}
 				</span>
-				{#if s.name && s.about}
-					<code class="block truncate text-xs text-muted-foreground">{s.about}</code>
-				{/if}
-				{#if s.for}{@render note(Repeat, 'once for each', s.for)}{/if}
-				{#if s.if}{@render note(Filter, 'only if', s.if)}{/if}
-				{#if s.if_changed?.length}
-					{@render note(CornerDownRight, 'only if this changed:', s.if_changed.join(', '))}
-				{/if}
-				{#if s.save_as}{@render note(Save, 'keeps the answer in', `saved.${s.save_as}`)}{/if}
-				{#if s.always}{@render note(ShieldCheck, 'even if a step before it failed', '')}{/if}
-				{#if s.here}{@render note(
-						Monitor,
-						s.once ? 'where capiops runs, one time only' : 'where capiops runs, not on the host',
-						''
-					)}{/if}
+				<span class="min-w-0 flex-1 space-y-0.5">
+					<span class="block text-sm font-medium wrap-anywhere">
+						{s.name || s.about || s.module}
+					</span>
+					<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
+						<ModuleIcon module={s.module} class="size-3.5 shrink-0" />
+						<span class="shrink-0">{s.module}{s.state ? `, ${s.state}` : ''}</span>
+						{#if s.name && s.about}<code class="min-w-0 truncate">{s.about}</code>{/if}
+					</span>
+					{#if s.for}{@render note('Once for each', s.for)}{/if}
+					{#if s.if}{@render note('Only if', s.if)}{/if}
+					{#if s.if_changed?.length}
+						{@render note('Only if this changed:', s.if_changed.join(', '))}
+					{/if}
+					{#if s.save_as}{@render note('Keeps the answer in', `saved.${s.save_as}`)}{/if}
+					{#if s.always}{@render note('Even if a step before it failed')}{/if}
+					{#if s.here}
+						{@render note(
+							s.once ? 'Where capiops runs, one time only' : 'Where capiops runs, not on the host'
+						)}
+					{/if}
+				</span>
+				<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 			</button>
 		</li>
+	{:else}
+		<li class="px-4 py-5 text-sm text-muted-foreground">This task has no steps yet.</li>
 	{/each}
 </ol>

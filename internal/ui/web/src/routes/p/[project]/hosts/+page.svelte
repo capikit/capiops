@@ -2,71 +2,115 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
-	import { fleet } from '#lib/fleet.svelte.js';
+	import { condition, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { link } from '#lib/here.js';
+	import { address } from '#lib/format.js';
 	import { ask, isAdmin } from '#lib/session.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import HostTable from '#lib/components/HostTable.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
-	import Problem from '#lib/components/Problem.svelte';
-	import Rack from '#lib/components/Rack.svelte';
 
 	let search = $state('');
 	let group = $state('');
-	const groups = $derived([...new Set((fleet.hosts ?? []).flatMap((h) => h.groups))].sort());
+	const all = $derived(fleet.hosts ?? []);
+	const groups = $derived([...new Set(all.flatMap((h) => h.groups))].sort());
+	// The ones with a problem first; the others stay where they are.
 	const shown = $derived(
-		(fleet.hosts ?? []).filter(
-			(h) =>
-				(!group || h.groups.includes(group)) &&
-				`${h.name} ${h.address} ${h.facts?.os ?? ''}`
-					.toLowerCase()
-					.includes(search.trim().toLowerCase())
-		)
+		all
+			.filter(
+				(h) =>
+					(!group || h.groups.includes(group)) &&
+					`${h.name} ${address(h)} ${h.facts?.os ?? ''} ${h.facts?.os_version ?? ''}`
+						.toLowerCase()
+						.includes(search.trim().toLowerCase())
+			)
+			.map((h) => ({ h, bad: condition(h.name).light === 'failed' ? 0 : 1 }))
+			.sort((a, b) => a.bad - b.bad)
+			.map((x) => x.h)
 	);
+	const ready = $derived(!!fleet.hosts && !!fleet.runs);
+	const clear = () => (search = group = '');
 </script>
 
-<Page title="Hosts">
-	{#snippet bar()}
-		{#if isAdmin()}
-			<Button variant="outline" href={link('/hosts/edit')}><Pencil /> Edit</Button>
-			<Button variant={fleet.hosts?.length ? 'outline' : 'default'} href={link('/hosts/new')}>
-				<Plus /> Add a host
-			</Button>
+{#snippet tools()}
+	<Button variant="outline" href={link('/hosts/edit')}>
+		<Pencil data-icon="inline-start" /> Edit
+	</Button>
+	<Button variant="outline" href={link('/hosts/new')}>
+		<Plus data-icon="inline-start" /> Add a host
+	</Button>
+	<Button onclick={() => ask({ hosts: [group || 'all'] })}>
+		<SquareTerminal data-icon="inline-start" /> Run on {group || 'all'}
+	</Button>
+{/snippet}
+
+<Page
+	title="Hosts"
+	count={all.length || undefined}
+	tools={all.length && isAdmin() ? tools : undefined}
+>
+	<LoadFailed text={fleet.error} retry={() => (readProject(), readRuns())} class="mb-6" />
+	{#if !ready}
+		{#if !fleet.error}
+			<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
+			<p class="sr-only" role="status">Loading</p>
 		{/if}
-		{#if fleet.hosts?.length && isAdmin()}
-			<Button onclick={() => ask({ hosts: [group || 'all'] })}>
-				<SquareTerminal /> Run on {group || 'all'}
-			</Button>
-		{/if}
-	{/snippet}
-	<Problem text={fleet.error} />
-	{#if fleet.hosts?.length === 0}
-		<p class="py-10 text-center text-muted-foreground">No hosts yet.</p>
-	{:else if fleet.hosts}
-		<div class="mb-4 flex flex-wrap gap-2">
-			{#if fleet.hosts.length > 5}
-				<Input
-					bind:value={search}
-					type="search"
-					placeholder="Name, address or system"
-					aria-label="Search hosts"
-					class="md:w-64"
-				/>
-			{/if}
-			{#each groups as g (g)}
-				<Button
-					variant="outline"
-					aria-pressed={group === g}
-					onclick={() => (group = group === g ? '' : g)}
-				>
-					{g}
+	{:else if !all.length}
+		<Nothing
+			pose="waving"
+			title="No hosts yet"
+			text={isAdmin()
+				? 'A host is a machine that capiops reaches by SSH. Nothing is installed on it.'
+				: 'Who is an admin of this project can add them.'}
+		>
+			{#if isAdmin()}
+				<Button href={link('/hosts/new')}><Plus data-icon="inline-start" /> Add a host</Button>
+				<Button variant="outline" href={link('/hosts/edit')}>
+					<Pencil data-icon="inline-start" /> Write hosts.yaml
 				</Button>
-			{/each}
-		</div>
+			{/if}
+		</Nothing>
+	{:else}
+		{#if all.length > 5 || groups.length > 1}
+			<div class="mb-4 flex flex-wrap gap-2">
+				{#if all.length > 5}
+					<Input
+						bind:value={search}
+						type="search"
+						placeholder="Name, address or system"
+						aria-label="Search hosts"
+						class="md:w-64"
+					/>
+				{/if}
+				{#if groups.length > 1}
+					<div class="flex flex-wrap gap-2" role="group" aria-label="Groups">
+						{#each groups as g (g)}
+							<Button
+								variant="outline"
+								class="max-w-full"
+								aria-pressed={group === g}
+								onclick={() => (group = group === g ? '' : g)}
+							>
+								<span class="truncate">{g}</span>
+								<span class="text-xs font-normal text-muted-foreground tabular-nums">
+									{all.filter((h) => h.groups.includes(g)).length}
+								</span>
+							</Button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
 		{#if shown.length}
-			<Rack hosts={shown} />
+			<HostTable hosts={shown} full />
 		{:else}
-			<p class="py-10 text-center text-muted-foreground">No host like this.</p>
+			<Nothing title="No host like this">
+				<Button variant="outline" onclick={clear}>Take the filters out</Button>
+			</Nothing>
 		{/if}
 	{/if}
 </Page>

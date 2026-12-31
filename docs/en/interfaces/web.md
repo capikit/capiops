@@ -42,7 +42,7 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 
 `Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`. On the phone, use the magnifying glass at the top. The menu of your account, beside it, changes between dark and light.
 
-The little bars beside a host or a task are its last 12 executions, the newest at the right. The colors are the ones [of the steps](#the-colors-of-the-steps). The light of a host is about the last time that something ran there: capiops does not watch the hosts in the meantime.
+The little bars beside a host or a task are its last 12 executions, the newest at the right. The colors are the ones [of the steps](#the-colors-of-the-steps). What is said of a host is about the last time that something ran there: capiops does not watch the hosts in the meantime.
 
 When you run a task, the main button shows first **what would change**, and then the **Apply** button shows up. **Run now** skips that.
 
@@ -58,9 +58,9 @@ The editor helps as you type, with the same answers that your own [editor](edito
 - **Mistakes:** underlined, and explained below the text. Click one to go to its line.
 - **Help:** stop the mouse over a name.
 
-A new `-` goes by itself to the place of the next step. Select the lines and press `#` to comment or uncomment them. On the computer, `Ctrl+/` does the same.
+A new `-` goes by itself to the place of the next step. Select the lines and press **Comment lines** to comment or uncomment them. On the computer, `Ctrl+/` does the same.
 
-It writes to the same YAML files. If you edit a file somewhere else while it is open on the screen, it warns you and does not write over it. It does not edit `files/` or `modules/`, and it does not delete tasks: that is still for your editor.
+It writes to the same YAML files. If you edit a file somewhere else while it is open on the screen, it does not write over it: it keeps your text and marks what is different, for you to choose in each part. What you typed also stays there when the session ends and you sign in again. It does not edit `files/` or `modules/`, and it does not delete tasks: that is still for your editor.
 
 What runs in the terminal also shows up here live, and the other way around.
 

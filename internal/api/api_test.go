@@ -188,7 +188,7 @@ func TestStopFromAnotherProgram(t *testing.T) {
 		_ = client(t, dir, "").Do(context.Background(), http.MethodPost, "/runs/1/cancel", nil, nil)
 	})
 	run, _ := watch(t, client(t, dir, ""), "1")
-	if run.Summary == nil || !strings.Contains(run.Summary.Hosts[0].Error, "interrupted") {
+	if run.Summary == nil || run.Summary.Stopped() != 1 || run.Summary.Failed() != 0 {
 		t.Errorf("%+v", run)
 	}
 }

@@ -96,6 +96,8 @@ export type Event = {
 	host: string;
 	result?: Result;
 	error?: string;
+	/** A person stopped it: this is not a step. */
+	stopped?: boolean;
 	no_output?: boolean;
 	/** The output that is not here is kept in the vault. */
 	sealed?: boolean;
@@ -120,6 +122,8 @@ export type HostSummary = {
 	ran: number;
 	skipped: number;
 	failed: boolean;
+	/** A person stopped it before the end there: neither the host nor the task is to blame. */
+	stopped?: boolean;
 	/** A host of an earlier batch failed, so this one was left as it was. */
 	not_run?: boolean;
 	error?: string;

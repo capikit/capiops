@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
@@ -381,6 +383,19 @@ func (o *options) listExecutions(ctx context.Context, c *client, args []string) 
 	return o.list(runs, rows, empty)
 }
 
+// wrong is in how many hosts it did not get to the end, and why.
+func wrong(sum *core.Summary) (parts []string) {
+	for _, x := range []struct {
+		n    int
+		text string
+	}{{sum.Failed(), "failed"}, {sum.Stopped(), "stopped"}, {sum.NotRun(), "not run"}} {
+		if x.n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", x.n, x.text))
+		}
+	}
+	return parts
+}
+
 // result is how a run ended, in a few words.
 func result(r store.Run) string {
 	switch {
@@ -391,13 +406,5 @@ func result(r store.Run) string {
 	case r.Summary == nil:
 		return "running"
 	}
-	n := r.Summary.Failed()
-	if n == 0 {
-		return "ok"
-	}
-	out := fmt.Sprintf("%d failed", n)
-	if rest := r.Summary.NotRun(); rest > 0 {
-		out += fmt.Sprintf(", %d not run", rest)
-	}
-	return out
+	return cmp.Or(strings.Join(wrong(r.Summary), ", "), "ok")
 }

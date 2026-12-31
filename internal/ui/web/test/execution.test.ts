@@ -53,11 +53,14 @@ test('nothing moves while it is running', () => {
 });
 
 test('what a person stopped did not fail', () => {
-	const r = run({ web1: { failed: true, error: 'interrupted' }, web2: { ok: 3 } });
+	const r = run({ web1: { failed: false, stopped: true, error: 'interrupted' }, web2: { ok: 3 } });
 	expect(endOf(r, 'web1', [])).toBe('stopped');
 	expect(noStart(r, 'web1', [])).toBe('');
 	expect(says(r)).toEqual({ tone: 'off', text: 'Stopped before the end' });
-	const both = run({ web1: { failed: true, error: 'interrupted' }, web2: { failed: true } });
+	const both = run({
+		web1: { failed: false, stopped: true, error: 'interrupted' },
+		web2: { failed: true }
+	});
 	expect(says(both).text).toBe('Failed on 1 of 2 hosts');
 });
 

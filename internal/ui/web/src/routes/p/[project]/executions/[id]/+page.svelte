@@ -7,7 +7,7 @@
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Square from '@lucide/svelte/icons/square';
 	import { api, ApiError, follow, get, message, waitsAs, withVault } from '#lib/api.js';
-	import { endOf, hasMore, inOrder, isHalt, tally, verdict, type End } from '#lib/execution.js';
+	import { endOf, hasMore, inOrder, tally, verdict, type End } from '#lib/execution.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { many, runName, when } from '#lib/format.js';
@@ -75,7 +75,7 @@
 				const last = await follow(
 					n,
 					(e) => {
-						if (isHalt(e)) return;
+						if (e.stopped) return;
 						if (live) events[e.host] = [...(events[e.host] ?? []), e];
 						else (past[e.host] ??= []).push(e);
 					},
@@ -168,7 +168,7 @@
 			}
 			let about: string | undefined;
 			if (only) {
-				about = `Only on the hosts that failed or did not run in execution #${id}.`;
+				about = `Only on the hosts that did not get to the end of execution #${id}.`;
 				if (Object.keys(task?.vars ?? {}).length)
 					about += ' The variables of that time are not repeated.';
 			}

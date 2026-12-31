@@ -10,6 +10,7 @@ import (
 
 	"github.com/uptrace/bun/migrate"
 
+	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store/migrations"
 )
@@ -167,6 +168,10 @@ func TestDatabaseOfFirstRelease(t *testing.T) {
 	}
 	s := at(t, fill("project.db", migrations.Project,
 		`INSERT INTO runs (started, task, is_check, hosts, steps, alive, cancel, by_user) VALUES (1, 'site', 0, '["a"]', 1, 1, 0, '')`,
+		`INSERT INTO runs (started, ended, task, is_check, hosts, steps, alive, cancel, by_user, summary) VALUES (1, 2, 'halt', 0, '["a","b"]', 1, 1, 1, '',
+			'{"task":"halt","hosts":[{"host":"b","ok":2,"failed":false,"took_ns":9000000001},{"host":"a","ok":1,"failed":true,"error":"interrupted","took_ns":9000000002}]}')`,
+		`INSERT INTO runs (started, ended, task, is_check, hosts, steps, alive, cancel, by_user, summary) VALUES (1, 2, 'bad', 0, '["a"]', 1, 1, 0, '', '{"hosts":[{"host":"a","failed":true,"error":"no"}]}')`,
+		`INSERT INTO events (run, data) VALUES (2, '{"host":"a","error":"interrupted"}')`,
 		`INSERT INTO schedules (name, task, times, hosts, vars, paused, next) VALUES ('nightly', 'site', '0 3 * * *', '[]', '{}', 0, 1)`))
 	if x, err := s.Schedules(ctx); err != nil || len(x) != 1 || x[0].Task != "site" || x[0].Approval != nil {
 		t.Errorf("%+v %v", x, err)
@@ -176,8 +181,23 @@ func TestDatabaseOfFirstRelease(t *testing.T) {
 	} else if x, err := s.Schedules(ctx); err != nil || x[0].Approval == nil || x[0].Approval.ID != a {
 		t.Errorf("%+v %v", x, err)
 	}
-	if r, err := s.Runs(ctx, Which{}, 5); err != nil || len(r) != 1 || r[0].Task != "site" || len(r[0].Files) != 0 {
+	if r, err := s.Runs(ctx, Which{Task: "site"}, 5); err != nil || len(r) != 1 || r[0].Task != "site" || len(r[0].Files) != 0 {
 		t.Errorf("%+v %v", r, err)
+	}
+	// What was stopped is not a failure anymore, and nothing else of it changed.
+	halted := []core.HostSummary{{Host: "b", OK: 2, Took: 9000000001}, {Host: "a", OK: 1, Stopped: true, Error: "interrupted", Took: 9000000002}}
+	if r, err := s.Run(ctx, 2); err != nil || !slices.Equal(r.Summary.Hosts, halted) {
+		t.Errorf("%+v %v", r, err)
+	}
+	if r, err := s.Runs(ctx, Which{Failed: true, Task: "halt"}, 5); err != nil || len(r) != 0 {
+		t.Errorf("%+v %v", r, err)
+	}
+	if r, err := s.Runs(ctx, Which{Failed: true, Task: "bad"}, 5); err != nil || len(r) != 1 || !r[0].Summary.Hosts[0].Failed {
+		t.Errorf("%+v %v", r, err)
+	}
+	var event string
+	if err := s.db.NewRaw("SELECT data FROM events").Scan(ctx, &event); err != nil || event != `{"host":"a","error":"interrupted","stopped":true}` {
+		t.Errorf("%s %v", event, err)
 	}
 	made := []project.Used{{File: "tasks/site.yaml", Mark: "aa"}}
 	id, err := s.StartRun(ctx, Run{Task: "site", Hosts: []string{"a"}, Files: made}, 100)
