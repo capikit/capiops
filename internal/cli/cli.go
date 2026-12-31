@@ -28,6 +28,10 @@ import (
 
 var version = "dev"
 
+// The source that it was built from, and the day of it in UTC. The Makefile says
+// both, and they are empty in a build without it.
+var commit, day string
+
 // errFailed means the problem is already on the screen.
 var errFailed = errors.New("failed")
 

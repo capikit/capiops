@@ -1,5 +1,9 @@
 VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X github.com/capikit/capiops/internal/cli.version=$(VERSION)
+# The day is of the commit, and not of the build, so whoever builds it again has the same file.
+COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
+DAY := $(shell TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d 2>/dev/null)
+IN := github.com/capikit/capiops/internal/cli
+LDFLAGS := -s -w -X $(IN).version=$(VERSION) -X $(IN).commit=$(COMMIT) -X $(IN).day=$(DAY)
 GO := $(shell sed -n 's/^go //p' go.mod)
 BUNDLE := internal/bundle/bin
 

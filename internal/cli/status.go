@@ -19,6 +19,7 @@ import (
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/vault"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 // versionCmd is the only way to ask, as in capibox and capiflow.
@@ -27,9 +28,19 @@ func versionCmd(o *options) *cobra.Command {
 		Use: "version", Short: "Show the version", Args: takes(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if o.data() {
-				return o.write(map[string]string{"version": version})
+				return o.write(struct {
+					Version string `json:"version"`
+					Commit  string `json:"commit,omitempty"`
+					Date    string `json:"date,omitempty"`
+				}{version, commit, day})
 			}
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), "capiops", version)
+			line := "capiops " + version
+			// Only for a person. A program gets the same line as always: the update of
+			// the versions that are out there compares all of it (update.Try).
+			if commit != "" && term.IsTerminal(int(os.Stdout.Fd())) {
+				line += fmt.Sprintf(" (%.7s, %s)", commit, day)
+			}
+			_, err := fmt.Fprintln(cmd.OutOrStdout(), line)
 			return err
 		},
 	}
