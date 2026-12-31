@@ -1,13 +1,16 @@
 package app
 
 import (
+	"database/sql"
 	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/store"
+	"github.com/uptrace/bun/driver/sqliteshim"
 )
 
 func TestSchedules(t *testing.T) {
@@ -120,5 +123,63 @@ func TestSchedules(t *testing.T) {
 	}
 	if len(runs()) != before {
 		t.Error("its executions went away")
+	}
+}
+
+// With a full disk nothing is saved. When there is place again, the history says
+// how a run ended, and the true reason of a schedule that did not run.
+func TestFullDisk(t *testing.T) {
+	before := again
+	again = 20 * time.Millisecond
+	t.Cleanup(func() { again = before })
+	h, _ := newHome(t)
+	ctx, log := t.Context(), slog.New(slog.DiscardHandler)
+	if err := h.Create("shop", ""); err != nil {
+		t.Fatal(err)
+	}
+	a, err := h.Project("shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(t, filepath.Join(a.Dir, "hosts.yaml"), "hosts: {web1: {address: 127.0.0.1, port: 1}}")
+	save(t, filepath.Join(a.Dir, "tasks/x.yaml"), "- {name: clean, hosts: all, steps: [{run: id}]}")
+	if err := a.SaveSchedule(ctx, store.Schedule{Name: "nightly", Task: "clean", When: "every day at 03:00"}, true); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(sqliteshim.ShimName, "file:"+filepath.Join(a.Dir, files.Private, files.Database)+"?_pragma=busy_timeout(10000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	do := func(text string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do("CREATE TRIGGER full_runs BEFORE UPDATE OF ended ON runs BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+	do("CREATE TRIGGER full_schedules BEFORE UPDATE ON schedules BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+
+	id, err := a.Start(ctx, RunRequest{Task: "clean", By: Owner.In("shop")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := a.Store.Schedules(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := *all[0].Next
+	h.runDue(ctx, first, log)
+	time.Sleep(5 * again)
+	do("DROP TRIGGER full_runs")
+	do("DROP TRIGGER full_schedules")
+
+	h.runDue(ctx, first.Add(2*time.Minute), log)
+	if all, err = a.Store.Schedules(ctx); err != nil || all[0].Last == nil || !strings.Contains(all[0].Last.Note, "disk is full") {
+		t.Errorf("%+v %v", all[0].Last, err)
+	}
+	a.runs.Wait()
+	if run, err := a.Store.Run(ctx, id); err != nil || run.State != store.Ended || run.Summary == nil {
+		t.Errorf("%+v %v", run, err)
 	}
 }

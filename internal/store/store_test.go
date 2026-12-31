@@ -321,3 +321,78 @@ func TestWhichRuns(t *testing.T) {
 		t.Errorf("the last of nothing is %d", got)
 	}
 }
+
+// Many hosts with long outputs come a part at a time, and nothing is left out.
+func TestEventsInParts(t *testing.T) {
+	s, ctx := at(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
+	run, err := s.StartRun(ctx, Run{Task: "x", Hosts: []string{"a"}}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const all, each = 20, enough / 8
+	for range all {
+		if _, err := s.AddEvent(ctx, run, []byte("{}"), make([]byte, each)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen, last := 0, int64(0)
+	for {
+		part, err := s.Events(ctx, run, last)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(part) == 0 {
+			break
+		}
+		if len(part) > 9 {
+			t.Fatalf("%d MB at once", len(part)*each>>20)
+		}
+		for _, e := range part {
+			if e.ID <= last || len(e.Sealed) != each {
+				t.Fatal(e.ID, last, len(e.Sealed))
+			}
+			last = e.ID
+			seen++
+		}
+	}
+	if seen != all {
+		t.Errorf("%d of %d", seen, all)
+	}
+}
+
+// With a full disk nothing is written, and who has a key still comes in.
+func TestKeyWithoutWriting(t *testing.T) {
+	s, ctx := homeAt(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
+	if err := s.AddKey(ctx, Key{Name: "link"}, []byte("hash")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, "CREATE TRIGGER full BEFORE UPDATE ON api_keys BEGIN SELECT RAISE(ABORT, 'disk is full'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if k, _, err := s.KeyByHash(ctx, []byte("hash")); err != nil || k.Name != "link" {
+		t.Error(k, err)
+	}
+}
+
+// The history also forgets what was lost, but never what still runs.
+func TestForgetLost(t *testing.T) {
+	s, ctx := at(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
+	var ids []int64
+	for range 3 {
+		id, err := s.StartRun(ctx, Run{Task: "x", Hosts: []string{"a"}}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ids = append(ids, id); len(ids) == 1 { // its program died
+			if _, err := s.db.NewUpdate().Model((*runRow)(nil)).Set("alive = 1").Where("id = ?", id).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := s.Run(ctx, ids[0]); !errors.Is(err, ErrNotFound) {
+		t.Error("the lost one stays forever:", err)
+	}
+	if _, err := s.Run(ctx, ids[1]); err != nil {
+		t.Error("it forgot one that still runs:", err)
+	}
+}

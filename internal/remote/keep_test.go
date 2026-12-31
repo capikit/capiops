@@ -265,3 +265,41 @@ exec sh -c "$last"
 		t.Error(err)
 	}
 }
+
+// A host that lets us in and says nothing more does not hold the execution.
+func TestShellThatHangs(t *testing.T) {
+	before := slow
+	slow = 200 * time.Millisecond
+	t.Cleanup(func() { slow = before })
+	_, err := Open(t.Context(), &project.Host{Name: "a"}, Options{
+		Command: func(ctx context.Context, _ *project.Host, _ string) *exec.Cmd {
+			return exec.CommandContext(ctx, "sh", "-c", "echo "+proto.Open+"; exec sleep 60")
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Error(err)
+	}
+}
+
+// The connection that was left open for others ends too, or each execution would
+// leave one more ssh waiting for that shell.
+func TestShellThatHangsIsNotShared(t *testing.T) {
+	before := slow
+	slow = 200 * time.Millisecond
+	t.Cleanup(func() { slow = before })
+	mark := filepath.Join(t.TempDir(), "ended")
+	fakeSSH(t, `case "$*" in
+-G*) exit 0;;
+*"-O exit"*) : >`+mark+`; exit 0;;
+esac
+echo `+proto.Open+`
+exec sleep 60
+`)
+	o := Options{Share: Share{Seconds: 60, Dir: shortDir(t)}}
+	if _, err := Open(t.Context(), &project.Host{Name: "a", Address: "192.0.2.1"}, o); err == nil {
+		t.Error("it opened")
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("ssh stays there:", err)
+	}
+}

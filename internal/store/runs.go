@@ -113,7 +113,7 @@ func (s *Store) addRun(ctx context.Context, r *runRow, keep int) (int64, error) 
 	if _, err := s.db.NewInsert().Model(r).Exec(ctx); err != nil {
 		return 0, err
 	}
-	_, err := s.db.NewDelete().Model((*runRow)(nil)).Where("id <= ?", r.ID-int64(keep)).Where("ended IS NOT NULL").Exec(ctx)
+	_, err := s.db.NewDelete().Model((*runRow)(nil)).Where("id <= ?", r.ID-int64(keep)).Where("ended IS NOT NULL OR alive < ?", lostBefore()).Exec(ctx)
 	return r.ID, err
 }
 

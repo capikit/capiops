@@ -45,6 +45,7 @@ La ejecución está en el historial como cualquier otra, `by the schedule nightl
 A veces no se ejecuta, y el historial dice por qué:
 
 - **El servidor estaba cerrado a esa hora.** No se ejecuta después: espera a la próxima vez.
+- **El servidor no podía guardar nada a esa hora,** por ejemplo con el disco lleno. También espera a la próxima vez.
 - **La ejecución anterior no había terminado.** La misma programación nunca se ejecuta dos veces a la vez.
 - **La tarea no se puede ejecutar,** por ejemplo porque se borró o tiene un error.
 

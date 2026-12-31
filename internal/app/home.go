@@ -43,6 +43,8 @@ type Home struct {
 	open  map[string]*App
 	old   []*App       // of projects whose directory is another one now
 	going atomic.Int64 // runs of this program
+
+	backups chan struct{} // one at a time
 }
 
 // All is every project, in what a user can do.
@@ -84,7 +86,7 @@ func OpenHome(dir, conf string) (*Home, error) {
 		return nil, errors.Join(err, s.Close())
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: stop, open: map[string]*App{}}, nil
+	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: stop, open: map[string]*App{}, backups: make(chan struct{}, 1)}, nil
 }
 
 // hide keeps keys and history out of Git, whatever is done with the directory.
@@ -225,7 +227,7 @@ func (h *Home) Project(name string) (*App, error) {
 	if err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}, began: map[int64]map[string]Began{}}
+	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}, began: map[int64]map[string]Began{}, stuck: map[string]error{}}
 	h.open[name] = a
 	return a, nil
 }
