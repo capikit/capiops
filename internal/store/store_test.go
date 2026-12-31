@@ -34,7 +34,7 @@ func homeAt(t *testing.T, path string) *Home {
 }
 
 func TestSchema(t *testing.T) {
-	schema(t, homeAt(t, filepath.Join(t.TempDir(), "x.db")).file, (*vaultRow)(nil), (*userRow)(nil), (*accessRow)(nil), (*keyRow)(nil), (*sessionRow)(nil), (*agentRow)(nil), (*grantRow)(nil), (*auditRow)(nil))
+	schema(t, homeAt(t, filepath.Join(t.TempDir(), "x.db")).file, (*vaultRow)(nil), (*userRow)(nil), (*accessRow)(nil), (*keyRow)(nil), (*sessionRow)(nil), (*codeRow)(nil), (*agentRow)(nil), (*grantRow)(nil), (*auditRow)(nil))
 	schema(t, at(t, filepath.Join(t.TempDir(), "x.db")).file, (*projectKeyRow)(nil), (*secretRow)(nil), (*runRow)(nil), (*eventRow)(nil), (*factsRow)(nil), (*debtRow)(nil), (*scheduleRow)(nil), (*approvalRow)(nil))
 }
 
@@ -209,7 +209,7 @@ func TestAccess(t *testing.T) {
 	ana := User{Name: "ana", Access: []Access{{Project: "shop", Role: "operator", On: []string{"web"}}, {Project: "all", Role: "viewer"}}}
 	add := func(hash string) bool {
 		t.Helper()
-		ok, err := s.AddUser(ctx, ana, Key{User: "ana", Name: "link"}, []byte(hash))
+		ok, err := s.AddUser(ctx, ana, []byte(hash), time.Now().Add(time.Hour))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,6 +220,9 @@ func TestAccess(t *testing.T) {
 	}
 	if a, err := s.Access(ctx, "ana"); err != nil || len(a) != 2 || a[1].On[0] != "web" {
 		t.Errorf("%+v %v", a, err)
+	}
+	if err := s.AddKey(ctx, Key{User: "ana", Name: "x"}, []byte("one")); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.EditUser(ctx, User{Name: "ana", Access: []Access{{Project: "blog", Role: "admin"}}}); err != nil {
 		t.Fatal(err)

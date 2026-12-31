@@ -362,7 +362,8 @@ func differences(asked, now []project.Used) string {
 	return strings.Join(out, ", ")
 }
 
-// person is who has a name now, with what they can do. The owner has none.
+// person is who has a name now, with what they can do. Without one, it is the
+// owner in the terminal of the server.
 func (h *Home) person(ctx context.Context, name string) (Who, int64, error) {
 	if name == "" {
 		return Owner, 0, nil
@@ -373,7 +374,7 @@ func (h *Home) person(ctx context.Context, name string) (Who, int64, error) {
 	}
 	for _, u := range all {
 		if u.Name == name {
-			return Who{Name: name, Access: u.Access}, u.Created.UnixMilli(), nil
+			return whoIs(u), u.Created.UnixMilli(), nil
 		}
 	}
 	return Who{}, 0, store.ErrNotFound
@@ -504,7 +505,7 @@ func decides(ctx context.Context, by Caller, x *store.Approval) error {
 		return denied("only an admin of the project approves")
 	case by.ReadOnly:
 		return denied("a read-only key approves nothing")
-	case by.Name != "" && by.Name == x.By && !x.Agent:
+	case by.Name != "" && !by.Owner && by.Name == x.By && !x.Agent:
 		return denied("who asked does not approve it: another admin of the project has to")
 	}
 	return nil

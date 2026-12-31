@@ -29,7 +29,7 @@ type auditRow struct {
 type Change struct {
 	ID int64     `json:"id"`
 	At time.Time `json:"at"`
-	By string    `json:"by"` // the user, or nobody when it was the owner
+	By string    `json:"by"` // the user, or nobody when it was the owner in the terminal of the server
 	// Agent says that an AI agent did it, for that one.
 	Agent bool `json:"agent,omitempty"`
 	// Address is where it came from, when it was by the network.
@@ -118,7 +118,7 @@ type WhichChanges struct {
 	// In are the only projects that can be seen. Nil is everything, also what is
 	// of no project.
 	In    []string
-	User  string // or owner, who has no name. A user can be called that too: both come
+	User  string // or owner, with or without their name. A user can be called that too: both come
 	Since time.Time
 	Until time.Time // without it
 }
@@ -136,7 +136,7 @@ func (s *Home) Changes(ctx context.Context, which WhichChanges, limit int) ([]Ch
 	switch which.User {
 	case "":
 	case "owner":
-		q = q.Where("by_user IN ('', 'owner')")
+		q = q.Where("by_user IN ('', 'owner') OR by_user IN (?)", s.db.NewSelect().Model((*userRow)(nil)).Column("name").Where("owner"))
 	default:
 		q = q.Where("by_user = ?", which.User)
 	}

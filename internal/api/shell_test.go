@@ -39,11 +39,7 @@ func newShell(t *testing.T, ssh string) shellCase {
 
 func (c shellCase) user(u User) string {
 	c.t.Helper()
-	var out Token
-	if err := c.owner.Do(c.t.Context(), http.MethodPost, "/users", u, &out); err != nil {
-		c.t.Fatal(err)
-	}
-	return out.Token
+	return newUser(c.t, c.owner, u)
 }
 
 // open is a terminal, or the status of who was refused.

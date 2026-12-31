@@ -222,7 +222,7 @@
 			<Nothing
 				pose="waving"
 				title="There is no project for you yet"
-				text="Ask who gave you the link to let you in one."
+				text="Ask an admin of this server to let you in one."
 			/>
 		{:else if projects}
 			<ListBox

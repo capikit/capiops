@@ -17,13 +17,13 @@ docker compose up -d
 
 **Use the address of a private network or of a VPN, and never one that is open to the internet**, because this server can get into all your hosts.
 
-**3.** Ask for what you need to come in:
+**3.** Ask for the code to register the administrator:
 
 ```bash
-docker exec capiops cops server link
+docker exec capiops cops server setup
 ```
 
-It shows the link of the owner, the command for your terminal and the SSH key to put in the hosts. Do not give the link to anybody, because whoever has it can do everything.
+It shows the address and a code, that is good for one hour and only once. Open the address in the browser, type the code, and choose a name and a password. It also shows the command for your terminal and the SSH key to put in the hosts.
 
 From here on, follow [the same steps as on any server](server.md#use-it-from-your-computer).
 
@@ -34,7 +34,7 @@ From here on, follow [the same steps as on any server](server.md#use-it-from-you
 | Read its log, live | `docker compose logs -f` |
 | Go to a new version | `docker compose pull`, and then `docker compose up -d` |
 | Stop it. The projects stay as they are | `docker compose down` |
-| Get a new link for the owner, if the first one was lost | `docker exec capiops cops server link` |
+| Get a code for the owner, who [lost the password](server.md#if-the-owner-loses-the-password) | `docker exec capiops cops server setup` |
 | Choose the time zone, which the [schedules](schedules.md) use | `TZ=America/Sao_Paulo` in `.env` |
 
 Updating, restarting or stopping the container interrupts the tasks that are running.

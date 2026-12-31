@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -20,10 +19,7 @@ func TestTerminal(t *testing.T) {
 	defer srv.Close()
 	owner, nobody := as(srv.URL, "the-owner"), &Client{Base: srv.URL, HTTP: http.DefaultClient}
 	var out Token
-	if err := owner.Do(ctx, http.MethodPost, "/users", User{Name: "maria", Access: can(app.Viewer)}, &out); err != nil {
-		t.Fatal(err)
-	}
-	maria := as(srv.URL, out.Token)
+	maria := as(srv.URL, newUser(t, owner, User{Name: "maria", Access: can(app.Viewer)}))
 	if err := maria.Do(ctx, http.MethodPost, "/api-keys", NewKey{Name: "looks", ReadOnly: true}, &out); err != nil {
 		t.Fatal(err)
 	}
@@ -119,64 +115,63 @@ func TestOnlyMine(t *testing.T) {
 	if err := as(srv.URL, token).Do(ctx, http.MethodGet, "/auth/me", nil, nil); !errors.As(err, &e) || e.Code != "unauthorized" {
 		t.Error(err)
 	}
-	for _, path := range []string{"/users", "/api-keys", "/users/maria/token", "/cli-auth/AAAA-AAAA"} {
+	for _, path := range []string{"/users", "/api-keys", "/users/maria/invitation", "/cli-auth/AAAA-AAAA"} {
 		if err := as(srv.URL, "the-owner").Do(ctx, http.MethodPost, path, struct{}{}, nil); !errors.As(err, &e) || e.Code != "not_central" {
 			t.Error(path, err)
 		}
 	}
 }
 
+// The link of cops ui opens one browser, in the computer of a person. A server
+// has none.
 func TestLink(t *testing.T) {
 	ctx, h := t.Context(), openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Log: slog.New(slog.DiscardHandler)}))
 	defer srv.Close()
-	var user, link Token
-	if err := as(srv.URL, "the-owner").Do(ctx, http.MethodPost, "/users", User{Name: "maria", Access: can(app.Viewer)}, &user); err != nil {
-		t.Fatal(err)
-	}
-	if err := as(srv.URL, user.Token).Do(ctx, http.MethodPost, "/auth/link", nil, &link); err != nil {
+	var link Token
+	owner := as(srv.URL, "the-owner")
+	if err := owner.Do(ctx, http.MethodPost, "/auth/link", nil, &link); err != nil {
 		t.Fatal(err)
 	}
 	if err := as(srv.URL, link.Token).Do(ctx, http.MethodGet, "/auth/me", nil, nil); err == nil {
 		t.Error("a link is only for the page")
 	}
-	enter := func() (int, []*http.Cookie) {
-		r, _ := http.NewRequest(http.MethodPost, srv.URL+root+"/auth/login", strings.NewReader(`{"token":"`+link.Token+`"}`))
-		r.Header.Set("X-Requested-With", "capiops")
-		res, err := http.DefaultClient.Do(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		return res.StatusCode, res.Cookies()
+	own, other := browser(t, srv.URL)
+	if err := other.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); code(err) != "csrf" {
+		t.Error(err)
 	}
-	code, cookies := enter()
-	if code != http.StatusOK || len(cookies) != 1 {
-		t.Fatal(code, cookies)
-	}
-	if again, _ := enter(); again != http.StatusUnauthorized {
-		t.Error("it opened twice", again)
-	}
-	// It is of who asked for it, and ends with their key.
-	see := func() (int, string) {
-		r, _ := http.NewRequest(http.MethodGet, srv.URL+root+"/auth/me", nil)
-		r.AddCookie(cookies[0])
-		res, err := http.DefaultClient.Do(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		b, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(b)
-	}
-	if code, text := see(); code != http.StatusOK || !strings.Contains(text, `"name":"maria"`) {
-		t.Error(code, text)
-	}
-	if err := as(srv.URL, "the-owner").Do(ctx, http.MethodDelete, "/users/maria", nil, nil); err != nil {
+	if err := own.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := see(); code != http.StatusUnauthorized {
-		t.Error(code)
+	var me Me
+	if err := own.Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || !me.Owner || me.Name != "" || me.Central {
+		t.Errorf("%+v %v", me, err)
+	}
+	again, _ := browser(t, srv.URL)
+	if err := again.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); code(err) != "unauthorized" {
+		t.Errorf("it opened twice: %v", err)
+	}
+	// There is nothing to register, and no password to change.
+	if err := own.Do(ctx, http.MethodPost, "/setup", Setup{}, nil); code(err) != "not_central" {
+		t.Error(err)
+	}
+	if err := own.Do(ctx, http.MethodPost, "/auth/invitation", Accept{}, nil); code(err) != "not_central" {
+		t.Error(err)
+	}
+	if err := own.Do(ctx, http.MethodPut, "/auth/password", NewPassword{}, nil); code(err) != "forbidden" {
+		t.Error(err)
+	}
+	if err := own.Do(ctx, http.MethodPost, "/auth/logout", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := own.Do(ctx, http.MethodGet, "/auth/me", nil, nil); code(err) != "unauthorized" {
+		t.Error(err)
+	}
+
+	server := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	defer server.Close()
+	if err := as(server.URL, "the-owner").Do(ctx, http.MethodPost, "/auth/link", nil, nil); code(err) != "central" {
+		t.Error(err)
 	}
 }
 

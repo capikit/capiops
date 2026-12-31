@@ -25,17 +25,22 @@ Si la máquina está en más de una red, pregunta desde cuál vas a entrar. Elig
 ```
 ✓ The server is open, and comes back with this computer
 
-Come in as the owner with this link, and do not give it to anybody.
+Register the administrator of this server: open the address in your browser, and type the code
+there. You choose the name and the password.
 
 On the network, encrypted:
 
-  https://192.0.2.10:7070/#token=...
+  https://192.0.2.10:7070/
 
 The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
 
   9f2c...
 
-From the terminal of your computer:
+The code, good for one hour and only once:
+
+  ABCD-EFGH-JKMN-PQRS
+
+Then, to use it from the terminal of your computer:
 
   cops login 192.0.2.10:7070
 
@@ -44,9 +49,11 @@ The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/a
   ssh-ed25519 AAAA... capiops@office
 ```
 
-**3. Abre el enlace en el navegador de tu ordenador.** Entras como propietario (*owner*), que puede hacerlo todo. No le mandes este enlace a nadie, porque quien lo tenga también entra como propietario.
+**3. Registra al administrador.** Abre la dirección en el navegador de tu ordenador, escribe el código y elige un nombre y una contraseña. A partir de ahí, entras con ellos. Eres el propietario (*owner*) de este servidor, que puede hacerlo todo. Mientras nadie se registre, quien abra la página no puede hacer nada sin el código.
 
 El navegador avisa de que no conoce el certificado, porque lo creó el propio servidor. Comprueba que la huella (*fingerprint*) es la que mostró la instalación y continúa. Para no volver a ver el aviso, [instala el certificado](../interfaces/web.md#el-aviso-de-la-primera-vez).
+
+Si el código ya no funciona, pide otro con `sudo cops server setup`.
 
 El servidor está listo. Ya puedes hacerlo todo desde el navegador, o conectar también tu terminal.
 
@@ -60,7 +67,7 @@ cops login 192.0.2.10:7070 --name office
 
 Muestra la huella del certificado. Compárala con la de la instalación y confirma. Solo lo pregunta una vez: a partir de ahí, capiops rechaza un servidor que muestre otra.
 
-Después se abre el navegador. Comprueba que el código es el mismo que en la terminal y pulsa **Allow** (permitir).
+Después se abre el navegador. Entra con tu nombre y tu contraseña, si aún no lo has hecho, comprueba que el código es el mismo que en la terminal y pulsa **Allow** (permitir).
 
 **2. Crea un proyecto allí y elígelo:**
 
@@ -86,7 +93,7 @@ A partir de aquí trabajas igual que si no hubiera un servidor en medio. Los pro
 → office, project shop
 ```
 
-Para abrir el panel web con la sesión ya iniciada, ejecuta `cops ui`.
+Para abrir el panel web del servidor, ejecuta `cops ui`.
 
 ## Qué hacer ahora
 
@@ -129,17 +136,43 @@ Ejecuta estos comandos en el propio servidor de capiops:
 | Ver si está en marcha | `cops server status` |
 | Seguir el registro en vivo | `sudo cops server logs -f` |
 | Reiniciarlo | `sudo cops server restart` |
-| Pedir un enlace nuevo de propietario, si se perdió el primero | `sudo cops server link` |
+| Pedir un código para el propietario, que [perdió la contraseña](#si-el-propietario-pierde-la-contraseña) | `sudo cops server setup` |
 | Cambiar su dirección | `sudo cops server install --listen 192.0.2.10:7070` |
 
 - Actualizar y reiniciar interrumpen las tareas que se están ejecutando, así que mira antes si hay alguna. Si la versión nueva no arranca, vuelve la anterior.
-- Cuando pides un enlace nuevo de propietario, el anterior deja de funcionar, y se cierra la sesión de los navegadores que entraron con él.
+
+### Si el propietario pierde la contraseña
+
+Solo quien puede usar `sudo` en el servidor consigue otra, y nunca por la red. Ejecuta esto allí:
+
+```bash
+sudo cops server setup
+```
+
+Después abre la dirección en el navegador, elige **I have a code** (tengo un código) y escribe tu nombre, el código y una contraseña nueva. El código vale una hora, y una sola vez. En tus navegadores tienes que entrar de nuevo, y las claves de tus terminales y programas siguen funcionando.
+
+Cualquier otra persona que haya perdido la contraseña le pide [otra invitación](users.md#quien-perdió-la-contraseña) a un admin.
+
+### Si antes entrabas con un enlace
+
+Las versiones anteriores no tenían contraseña: el propietario tenía un enlace con un token. Después de actualizar, ese enlace ya no funciona, ni los navegadores que entraron con él. La página te pide que registres al administrador. Pide el código con `sudo cops server setup` y elige tu nombre y tu contraseña, una sola vez.
+
+Los proyectos, el historial y los usuarios quedan como están. Las claves de tus terminales y programas pasan a ser del propietario que registraste. Las demás personas siguen con sus terminales, y necesitan [una invitación](users.md#quien-perdió-la-contraseña) para entrar con el navegador.
+
+### Detrás de un proxy
+
+capiops solo acepta una contraseña en una conexión cifrada. Tiene su propio certificado, así que sin proxy no hay nada que hacer. Con uno delante, como Nginx o Caddy:
+
+- **La dirección que abren las personas tiene que ser `https://`.**
+- **Del proxy a capiops, la conexión también tiene que estar cifrada**, o el proxy tiene que estar en el mismo ordenador. En ese caso, sirve `http://127.0.0.1:7070`.
+
+No hay ningún ajuste para esto. Si falta algo, la página dice que la dirección no es segura y no muestra los campos.
 
 ### Copia de seguridad y cambio de servidor
 
 `cops backup` se ejecuta en tu ordenador y guarda el archivo ahí. `cops restore` envía el archivo al servidor. La [copia de seguridad](../projects/backup.md) lo tiene todo, también los usuarios.
 
-- **Para cambiar de servidor**, instala capiops en el nuevo y restaura la copia. La clave SSH no va en la copia, así que pon la clave del servidor nuevo en cada máquina de la que cuida.
+- **Para cambiar de servidor**, instala capiops en el nuevo, registra al administrador y restaura la copia. Los usuarios vienen con sus contraseñas. Si el propietario del servidor anterior tenía otro nombre, viene como admin de todos los proyectos. La clave SSH no va en la copia, así que pon la clave del servidor nuevo en cada máquina de la que cuida.
 - **Para llevar los proyectos que tienes en tu ordenador**, haz una copia de ellos con `cops backup shop.age --context local` y envíala con `cops restore shop.age`.
 
 ### Quítalo

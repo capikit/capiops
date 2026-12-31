@@ -25,17 +25,22 @@ If the server is on more than one network, it asks from which one you reach it. 
 ```
 ✓ The server is open, and comes back with this computer
 
-Come in as the owner with this link, and do not give it to anybody.
+Register the administrator of this server: open the address in your browser, and type the code
+there. You choose the name and the password.
 
 On the network, encrypted:
 
-  https://192.0.2.10:7070/#token=...
+  https://192.0.2.10:7070/
 
 The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
 
   9f2c...
 
-From the terminal of your computer:
+The code, good for one hour and only once:
+
+  ABCD-EFGH-JKMN-PQRS
+
+Then, to use it from the terminal of your computer:
 
   cops login 192.0.2.10:7070
 
@@ -44,9 +49,11 @@ The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/a
   ssh-ed25519 AAAA... capiops@office
 ```
 
-**3. Open the link in the browser of your computer.** You come in as the owner, who can do everything. Do not send this link to anybody, because whoever has it is the owner too.
+**3. Register the administrator.** Open the address in the browser of your computer, type the code, and choose a name and a password. From then on, you sign in with them. You are the owner of this server, who can do everything. While nobody registered, whoever opens the page can do nothing without the code.
 
 The browser warns that it does not know the certificate, because the server made it by itself. Check that the fingerprint is the one that the installation showed, and go on. To not see the warning again, [install the certificate](../interfaces/web.md#the-warning-the-first-time).
+
+If the code does not work anymore, ask for another one with `sudo cops server setup`.
 
 The server is ready. You can do everything from the browser, or connect your terminal too.
 
@@ -60,7 +67,7 @@ cops login 192.0.2.10:7070 --name office
 
 It shows the fingerprint of the certificate. Compare it with the one of the installation and confirm. It asks only once, and from then on refuses a server that shows another one.
 
-Then the browser opens. Check that the code is the same as in the terminal, and press **Allow**.
+Then the browser opens. Sign in, if you did not yet, check that the code is the same as in the terminal, and press **Allow**.
 
 **2. Create a project there, and choose it:**
 
@@ -86,7 +93,7 @@ From here on, you work as you would without a server. The projects stay there an
 → office, project shop
 ```
 
-To open the web interface, already signed in, run `cops ui`.
+To open the web interface of the server, run `cops ui`.
 
 ## What to do next
 
@@ -129,17 +136,43 @@ Run these in the server itself:
 | See whether it is open | `cops server status` |
 | Read its log, live | `sudo cops server logs -f` |
 | Restart it | `sudo cops server restart` |
-| Get a new link for the owner, if the first one was lost | `sudo cops server link` |
+| Get a code for the owner, who [lost the password](#if-the-owner-loses-the-password) | `sudo cops server setup` |
 | Change its address | `sudo cops server install --listen 192.0.2.10:7070` |
 
 - Updating and restarting stop the tasks that are running, so check first that there is none. If the new version does not open, the old one comes back.
-- A new link for the owner makes the one before it stop working, together with the browsers that came in with it.
+
+### If the owner loses the password
+
+Only who can use `sudo` in the server gets another one, and never through the network. Run this there:
+
+```bash
+sudo cops server setup
+```
+
+Then open the address in the browser, choose **I have a code**, and type your name, the code and a new password. The code is good for one hour, and only once. Your browsers have to sign in again, and the keys of your terminals and programs go on.
+
+Anybody else who lost the password asks an admin for [another invitation](users.md#who-lost-the-password).
+
+### If you came in with a link before
+
+Older versions did not have a password: the owner had a link with a token. After the update, that link does not work, and neither do the browsers that came in with it. The page asks you to register the administrator. Get the code with `sudo cops server setup`, and choose your name and password, only once.
+
+The projects, the history and the users stay as they are. The keys of your terminals and programs are now of the owner that you registered. The other people go on with their terminals, and need [an invitation](users.md#who-lost-the-password) to come in with the browser.
+
+### Behind a proxy
+
+capiops only takes a password in an encrypted connection. It has its own certificate, so without a proxy there is nothing to do. With one in front, like Nginx or Caddy:
+
+- **The address that people open has to be `https://`.**
+- **From the proxy to capiops, it also has to be encrypted**, or the proxy has to be in the same computer. There, `http://127.0.0.1:7070` is fine.
+
+There is no setting for this. If something is missing, the page says that the address is not safe, and does not show the fields.
 
 ### Backup and moving
 
 `cops backup` runs in your computer and saves the file there. `cops restore` sends the file to the server. The [backup](../projects/backup.md) has everything, also the users.
 
-- **To move to another server**, install capiops there and restore the backup. The SSH key does not go in the backup, so put the key of the new server in each host.
+- **To move to another server**, install capiops there, register the administrator and restore the backup. The users come with their passwords. If the owner of the old server had another name, they come as an admin of all projects. The SSH key does not go in the backup, so put the key of the new server in each host.
 - **To bring the projects that you have on your computer**, make a backup of them with `cops backup shop.age --context local`, and send it with `cops restore shop.age`.
 
 ### Remove it

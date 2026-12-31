@@ -4,7 +4,6 @@
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError, get, message } from '#lib/api.js';
 	import { ago } from '#lib/format.js';
-	import { session } from '#lib/session.svelte.js';
 	import type { Key } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -32,8 +31,6 @@
 	let given = $state('');
 	let deleting = $state(false);
 	let gone = $state<Key>();
-
-	const looks = $derived(session.me?.read_only);
 
 	const load = () =>
 		get<Key[]>('/api-keys').then(
@@ -81,11 +78,9 @@
 			<p class="min-w-0 flex-1 basis-60 text-sm text-pretty text-muted-foreground">
 				For your terminals, your AI agents, and programs that use the API, like capiflow.
 			</p>
-			{#if !looks}
-				<Button variant="outline" onclick={start}>
-					<Plus data-icon="inline-start" /> New key
-				</Button>
-			{/if}
+			<Button variant="outline" onclick={start}>
+				<Plus data-icon="inline-start" /> New key
+			</Button>
 		</div>
 		{#if error}<div class="px-4 pb-4"><LoadFailed text={error} retry={load} /></div>{/if}
 		{#if keys?.length}
@@ -104,17 +99,15 @@
 									: 'not used yet'}
 							</p>
 						</div>
-						{#if !looks}
-							<Button
-								variant="ghost"
-								size="icon"
-								class="text-muted-foreground"
-								aria-label="Delete {k.name}"
-								onclick={() => ((gone = k), (deleting = true))}
-							>
-								<Trash2 />
-							</Button>
-						{/if}
+						<Button
+							variant="ghost"
+							size="icon"
+							class="text-muted-foreground"
+							aria-label="Delete {k.name}"
+							onclick={() => ((gone = k), (deleting = true))}
+						>
+							<Trash2 />
+						</Button>
 					</li>
 				{/each}
 			</ul>
@@ -174,5 +167,5 @@
 />
 
 <Confirm bind:open={deleting} title="Delete {gone?.name}?" action="Delete" danger run={remove}>
-	What uses this key stops working at once, also a browser that came in with it.
+	What uses this key stops working at once.
 </Confirm>

@@ -10,12 +10,14 @@ Este comando deixa a Maria rodar as tarefas do projeto `shop` nos servidores do 
 cops user create maria --project shop --role operator --on web
 ```
 
-A resposta traz um link para ela entrar pelo navegador. **Esse link aparece uma vez só e funciona como uma senha**, então mande só para ela, e de um jeito seguro. Depois de entrar, ela também pode conectar o terminal, com o [`cops login`](server.md#usar-do-seu-computador).
+A resposta traz o endereço do servidor e um código. Mande os dois para ela, de um jeito reservado. Ela abre o endereço no navegador, escolhe **I have a code** (tenho um código) e digita o nome dela, o código e uma senha que ela mesma escolhe. **Você nunca fica sabendo a senha de outra pessoa.** O código vale por 3 dias e uma vez só, e não aparece de novo.
 
-Você também pode criar usuários para os seus aparelhos. Se perder o celular, apaga só o usuário do celular:
+Depois de entrar, ela também pode conectar o terminal, com o [`cops login`](server.md#usar-do-seu-computador).
+
+Você não precisa de um usuário novo: quem [cadastrou o servidor](server.md#instalar) é o dono, que faz tudo e não pode ser apagado. Para dividir esse trabalho, crie um admin de todos os projetos:
 
 ```bash
-cops user create phone --role admin --all-projects
+cops user create joao --role admin --all-projects
 ```
 
 No painel web, tudo isto fica em **Users** (usuários). Os comandos desta página valem para o servidor em uso, que é o que o `cops use` mostra.
@@ -92,14 +94,36 @@ Uma tarefa pode usar senhas do cofre sem que o operator veja quais são. Se o co
 | Mudar quais tarefas alguém pode rodar | `cops user edit maria --project shop --tasks check-disk` |
 | Mudar o papel | `cops user edit maria --project shop --role viewer` |
 | Tirar um projeto de alguém | `cops user edit maria --project shop --no-access` |
-| Dar um token novo, porque o antigo se perdeu ou vazou | `cops user token maria` |
+| Convidar de novo quem perdeu a senha ou o código | `cops user invite maria` |
 | Remover alguém | `cops user delete maria` |
 
-Tudo passa a valer na hora. Um token novo também cancela todas as chaves e desconecta todos os navegadores daquela pessoa.
+Tudo passa a valer na hora.
 
-Para ver quem rodou cada coisa, use `cops execution list`. Quando não aparece nenhum nome, foi o dono. Quem mudou o quê está na [auditoria](audit.md). Não procure isso nos logs de cada servidor: lá, tudo entra com a chave SSH do servidor do capiops.
+Para ver quem rodou cada coisa, use `cops execution list`. Quando não aparece nenhum nome, foi no terminal do próprio servidor, ou foi o dono antes de ter um nome. Quem mudou o quê está na [auditoria](audit.md). Não procure isso nos logs de cada servidor: lá, tudo entra com a chave SSH do servidor do capiops.
 
 Estes usuários são só do capiops. Para criar um usuário do Linux dentro dos servidores, use o módulo [`user`](../tasks/builtin.md) em uma tarefa.
+
+## Senhas
+
+Cada pessoa muda a própria senha em **Settings** (configurações), no painel web, com **Change password** (mudar a senha). Ele pede a senha atual, e os outros navegadores daquela pessoa precisam entrar de novo. As chaves dos terminais e dos programas continuam valendo.
+
+Uma senha tem pelo menos 10 caracteres. Depois de muitas tentativas erradas, a página pede para esperar um pouco. Isso não impede quem já tinha entrado antes no mesmo navegador.
+
+### Quem perdeu a senha
+
+Mande outro convite:
+
+```bash
+cops user invite maria
+```
+
+A senha que ela tinha para de funcionar na hora, junto com todos os navegadores e chaves dela, e ela escolhe outra com o código novo. Use o mesmo comando se o código se perdeu ou se os 3 dias já passaram.
+
+Você não pode convidar a si mesmo. Se perdeu a sua senha, outro admin faz isso. [O dono](server.md#se-o-dono-perder-a-senha) pede um código no próprio servidor.
+
+### Usuários de antes das senhas
+
+Eles continuam podendo fazer o que faziam, e os terminais deles continuam funcionando. Para entrar pelo navegador, precisam de um convite, com este mesmo comando. Ele também cancela o token do link que eles tinham. Até lá, esse token ainda serve como chave para programas, mas não abre o navegador.
 
 ## Chaves para programas
 
@@ -121,4 +145,4 @@ Dá para fazer o mesmo em **Settings** (configurações), no painel web. Cada pe
 
 O programa envia a chave em cada pedido, no cabeçalho `Authorization: Bearer cops_...`. Todas começam com `cops_`, para que uma chave esquecida em um arquivo ou em um log seja fácil de reconhecer.
 
-O servidor não guarda os tokens e as chaves, só um hash, um código que basta para conferir cada um. É por isso que ele não consegue mostrar um deles de novo.
+O servidor não guarda as senhas, os códigos e as chaves, só um hash, um código que basta para conferir cada um. É por isso que ele não consegue mostrar um deles de novo.

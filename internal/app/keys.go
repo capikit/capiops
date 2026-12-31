@@ -19,11 +19,6 @@ import (
 // cfl_.
 const KeyPrefix = "cops_"
 
-// firstKey is the name of the key that goes in the link of a user.
-const firstKey = "link"
-
-const ownerLink = "server link"
-
 // ErrKeyTaken is for the name of a key that exists.
 var ErrKeyTaken = errors.New("there is already a key with this name")
 
@@ -49,10 +44,30 @@ func (h *Home) WhoHas(ctx context.Context, hash []byte) (Who, error) {
 	}
 	w := Owner
 	if u != nil {
-		w = Who{Name: u.Name, Access: u.Access}
+		w = whoIs(*u)
 	}
 	w.ReadOnly, w.Agent = k.ReadOnly, k.Agent
 	return w, nil
+}
+
+// named is whose the keys of the caller are. In the terminal of a server the owner
+// has no name, and they are of the one who registered.
+func (h *Home) named(ctx context.Context, by Who) (Who, error) {
+	if !by.Owner || by.Name != "" {
+		return by, nil
+	}
+	name, err := h.Store.Owner(ctx)
+	by.Name = name
+	return by, err
+}
+
+// Keys are the ones of the caller.
+func (h *Home) Keys(ctx context.Context, by Who) ([]store.Key, error) {
+	by, err := h.named(ctx, by)
+	if err != nil {
+		return nil, err
+	}
+	return h.Store.Keys(ctx, by.Name)
 }
 
 // AddKey gives the caller one more key, that does what they do or only looks.
@@ -64,6 +79,10 @@ func (h *Home) addKey(ctx context.Context, by Who, name string, readOnly bool, c
 	if err := project.CheckVar(name); err != nil {
 		return "", Invalid(fmt.Errorf("the name of a key: %w", err))
 	}
+	by, err = h.named(ctx, by)
+	if err != nil {
+		return "", err
+	}
 	have, err := h.Store.Keys(ctx, by.Name)
 	if err != nil {
 		return "", err
@@ -72,9 +91,7 @@ func (h *Home) addKey(ctx context.Context, by Who, name string, readOnly bool, c
 		return "", ErrKeyTaken
 	}
 	token, k := newKey(by.Name, name, readOnly)
-	if c.Action != ownerLink { // that is always the same one
-		c.Target = name
-	}
+	c.Target = name
 	c.Detail = strings.TrimPrefix(c.Detail+", "+aboutKey(k), ", ")
 	err = h.changing(ctx, c, func(ctx context.Context) error { return h.Store.AddKey(ctx, k, Hash(token)) })
 	if err != nil {
@@ -94,6 +111,10 @@ func aboutKey(k store.Key) string {
 
 // DeleteKey ends one of the caller, by its id.
 func (h *Home) DeleteKey(ctx context.Context, by Who, id int64) error {
+	by, err := h.named(ctx, by)
+	if err != nil {
+		return err
+	}
 	have, err := h.Store.Keys(ctx, by.Name)
 	if err != nil {
 		return err
@@ -106,37 +127,16 @@ func (h *Home) DeleteKey(ctx context.Context, by Who, id int64) error {
 	return h.takingBack(ctx, c, outKey(id), func(ctx context.Context) error { return h.Store.DeleteKey(ctx, by.Name, id) })
 }
 
-// OwnerLink gives the owner of a server another key to come in, and the one
-// before it stops working.
-func (h *Home) OwnerLink(ctx context.Context) (token string, err error) {
-	have, err := h.Store.Keys(ctx, "")
-	if err != nil {
-		return "", err
-	}
-	for _, k := range have {
-		if k.Name == firstKey {
-			if err := h.Store.DeleteKey(ctx, "", k.ID); err != nil {
-				return "", err
-			}
-		}
-	}
-	return h.addKey(ctx, Owner, firstKey, false, store.Change{Action: ownerLink})
-}
-
 const (
 	stay    = 30 * 24 * time.Hour
 	stayNow = 7 * 24 * time.Hour
 )
 
-// SignIn opens a session for a browser, with the hash of a key that is good. It
-// ends before when the key is taken back.
-func (h *Home) SignIn(ctx context.Context, key []byte, long bool) (session string, until time.Time, err error) {
-	until = time.Now().Add(stayNow)
-	if long {
-		until = time.Now().Add(stay)
-	}
+// OpenSession is for the browser of a person in their own computer, with the hash
+// of the key of `cops ui`. It ends before when that one closes.
+func (h *Home) OpenSession(ctx context.Context, key []byte) (session string, err error) {
 	session = rand.Text()
-	return session, until, h.Store.AddSession(ctx, Hash(session), key, until)
+	return session, h.Store.AddSession(ctx, Hash(session), key, time.Now().Add(stayNow))
 }
 
 var notInKey = regexp.MustCompile(`[^a-z0-9_]+`)
@@ -158,7 +158,7 @@ func (h *Home) AddTerminalKey(ctx context.Context, by Who, computer, address str
 
 // freeName is one that no key of the caller has, made of what somebody else says.
 func (h *Home) freeName(ctx context.Context, by Who, kind, said string) (string, error) {
-	have, err := h.Store.Keys(ctx, by.Name)
+	have, err := h.Keys(ctx, by)
 	if err != nil {
 		return "", err
 	}

@@ -56,26 +56,31 @@ func serverCmd() *cobra.Command {
 	}
 	logs.Flags().BoolVarP(&follow, "follow", "f", false, "go on showing what comes")
 	logs.Flags().IntVarP(&lines, "lines", "n", 50, "how many of the last lines")
+	var missing bool
+	setup := &cobra.Command{
+		Use: "setup", Short: "Show a code to register the administrator, or to choose another password for them", Args: takes(),
+		Long: "Show the address of the server and a code, that registers its administrator in the browser. When\n" +
+			"there is one already, who lost the password uses the code to choose another one.\n\n" +
+			"The code is good for one hour, and only once. The one before it stops working. Only who can use\nsudo in this computer, or its Docker, gets one.",
+		Example: "  sudo cops server setup\n  docker exec capiops cops server setup",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			// In a container this is the server already.
+			if os.Getenv(envHome) != "" {
+				return setupServer(cmd.Context(), missing)
+			}
+			return installed(func(ctx context.Context) error {
+				if os.Geteuid() != 0 {
+					return errors.New("only root gets this code: run it with sudo")
+				}
+				return service.Do(ctx, os.Stdout, "server", "setup")
+			})(cmd, nil)
+		},
+	}
+	setup.Flags().BoolVar(&missing, "missing", false, "only say whether there is no administrator")
+	_ = setup.Flags().MarkHidden("missing") // of the installation
 	return thing("server", "The server itself, in the computer where it is", nil,
 		install,
-		&cobra.Command{
-			Use: "link", Short: "Show a new link to come in as the owner", Args: takes(),
-			Long: "Show a new link to come in as the owner, for the first time or when you lost the other ways.\n" +
-				"The link before it, and the browsers that came in with it, stop working.",
-			Example: "  sudo cops server link\n  docker exec capiops cops server link",
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				// In a container this is the server already.
-				if os.Getenv(envHome) != "" {
-					return ownerLink(cmd.Context())
-				}
-				return installed(func(ctx context.Context) error {
-					if os.Geteuid() != 0 {
-						return errors.New("only root gets this link: run it with sudo")
-					}
-					return service.Do(ctx, os.Stdout, "server", "link")
-				})(cmd, nil)
-			},
-		},
+		setup,
 		&cobra.Command{Use: "status", Short: "Show whether the server is open", Args: takes(), RunE: installed(func(ctx context.Context) error {
 			return service.Show(ctx, "systemctl", "status", "--no-pager", "--lines=5", service.Name)
 		})},
@@ -155,11 +160,11 @@ func installServer(ctx context.Context, listen string) error {
 	if !first {
 		out().done("The server is updated and open", "")
 		out().text("See it with `cops server status`.")
-		return nil
+		return service.Do(ctx, os.Stdout, "server", "setup", "--missing")
 	}
 	out().done("The server is open, and comes back with this computer", "")
 	out().print("\n")
-	return service.Do(ctx, os.Stdout, "server", "link")
+	return service.Do(ctx, os.Stdout, "server", "setup")
 }
 
 // whereToListen never opens it to the internet by itself.
@@ -191,16 +196,22 @@ func whereToListen(all []lan.Place) (string, error) {
 	return out, err
 }
 
-// ownerLink is for who has the directory of the server, that has the keys of
-// everything already.
-func ownerLink(ctx context.Context) (err error) {
+// setupServer is for who has the directory of the server, that has the keys of
+// everything already. With missing, it only says what to do when nobody
+// registered, and never a code.
+func setupServer(ctx context.Context, missing bool) (err error) {
 	h, err := openHome(true)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, h.Close()) }()
-	token, err := h.OwnerLink(ctx)
-	if err != nil {
+	tell := out()
+	if missing {
+		needs, err := h.NeedsOwner(ctx)
+		if err == nil && needs {
+			tell.print("\n")
+			tell.text("%s", noOwner)
+		}
 		return err
 	}
 	s := &server{conf: h.Conf}
@@ -218,17 +229,28 @@ func ownerLink(ctx context.Context) (err error) {
 	if at.IP == nil {
 		at.IP = net.IPv4zero
 	}
-	tell := out()
-	tell.text("Come in as the owner with this link, and do not give it to anybody.\n")
-	if err := s.links(tell, at, token, false); err != nil {
+	owner, code, err := h.OwnerCode(ctx)
+	if err != nil {
 		return err
+	}
+	if owner == "" {
+		tell.text("Register the administrator of this server: open the address in your browser, and type the code\nthere. You choose the name and the password.\n")
+	} else {
+		tell.text("The administrator here is %s. If you lost the password, open the address in your browser, choose\n\"I have a code\", and type the name and the code there. The current password works until then.\n", owner)
+	}
+	if err := s.links(tell, at, "", false); err != nil {
+		return err
+	}
+	tell.value("The code, good for one hour and only once:", code)
+	if owner != "" {
+		return nil
 	}
 	where := at.IP
 	if where.IsUnspecified() {
 		where = lan.Address()
 	}
 	if where != nil {
-		tell.value("From the terminal of your computer:", "cops login "+net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
+		tell.value("Then, to use it from the terminal of your computer:", "cops login "+net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
 	}
 	if key := remote.PublicKey(); key != "" {
 		tell.value("The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:", key)

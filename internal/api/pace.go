@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -9,24 +10,59 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// pace counts what each address does: some at once, and then one each second.
+// pace counts what each one does: some at once, and then one each so much time.
 type pace struct {
 	most int
+	each time.Duration
 	mu   sync.Mutex
 	by   map[string]*rate.Limiter
+	rest *rate.Limiter // of all who do not fit in by
 }
 
-func (p *pace) allow(r *http.Request) bool {
+// mostPaces is how many are counted apart. Who had time to rest is forgotten, and
+// nobody is while they still have to wait.
+var mostPaces = 10000
+
+func (p *pace) allow(r *http.Request) bool { return p.take(fromOf(r)) }
+
+func (p *pace) take(who string) bool {
+	who = who[:min(len(who), 200)] // somebody typed it, and it is kept
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	from := hostOf(r.RemoteAddr)
-	if p.by == nil || len(p.by) > 10000 {
+	if one := p.by[who]; one != nil {
+		return one.Allow()
+	}
+	if len(p.by) >= mostPaces {
+		if p.rest != nil && !p.rest.Allow() {
+			return false // without looking at all of them each time
+		}
+		for name, one := range p.by {
+			if one.Tokens() >= float64(p.most) {
+				delete(p.by, name)
+			}
+		}
+		if p.rest == nil {
+			p.rest = rate.NewLimiter(rate.Every(p.each), p.most)
+		}
+		if len(p.by) >= mostPaces {
+			return p.rest.Allow()
+		}
+	}
+	if p.by == nil {
 		p.by = map[string]*rate.Limiter{}
 	}
-	if p.by[from] == nil {
-		p.by[from] = rate.NewLimiter(rate.Every(time.Second), p.most)
+	p.by[who] = rate.NewLimiter(rate.Every(p.each), p.most)
+	return p.by[who].Allow()
+}
+
+// fromOf is the address of who asks. One person has a whole /64 of IPv6, so that
+// is one.
+func fromOf(r *http.Request) string {
+	from := hostOf(r.RemoteAddr)
+	if ip := net.ParseIP(from); ip != nil && ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String()
 	}
-	return p.by[from].Allow()
+	return from
 }
 
 // mostWrong is how many wrong keys an address sends before it has to wait. It is

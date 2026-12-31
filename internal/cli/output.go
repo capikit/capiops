@@ -43,8 +43,8 @@ var noFormats = map[string]string{
 	"completion":       "it writes a file for the shell",
 	"server":           "it is for who is in that computer, and shows what systemd says",
 	"key create":       "it shows a key, which is never in the data",
-	"user create":      "it shows a key, which is never in the data",
-	"user token":       "it shows a key, which is never in the data",
+	"user create":      "it shows a code, which is never in the data",
+	"user invite":      "it shows a code, which is never in the data",
 	"approval approve": "only a person approves",
 }
 

@@ -79,7 +79,7 @@ Si estás investigando un problema, `debug` muestra también cada petición:
 cops config edit log_level debug
 ```
 
-El valor por defecto es `info`. Para ver menos, usa `warn` o `error`. Los cambios que van a la auditoría aparecen en cualquier nivel, y los tokens y las contraseñas no aparecen nunca.
+El valor por defecto es `info`. Para ver menos, usa `warn` o `error`. Los cambios que van a la auditoría aparecen en cualquier nivel, y las contraseñas, los códigos y las claves no aparecen nunca.
 
 ## Cuando un ajuste está en más de un lugar
 

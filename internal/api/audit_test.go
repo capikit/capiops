@@ -41,9 +41,8 @@ var unaudited = map[string]string{
 	"POST " + inProject + "/hosts/identity":       "only looks",
 	"POST /vault/open":                            "only who has the password does it, and nothing else changes",
 	"POST /vault/close":                           "nothing is lost: who has the password opens it again",
-	"POST /auth/login":                            "a browser of who already has a key",
-	"POST /auth/logout":                           "a browser of who already has a key",
-	"POST /auth/link":                             "a browser of who already has a key",
+	"POST /auth/logout":                           "only ends what was opened",
+	"POST /auth/link":                             "a browser in the computer of a person, who has the token of capiops",
 	"POST /cli-auth":                              "only asks: what counts is the answer of a person",
 	"POST /cli-auth/poll":                         "takes what a person already allowed",
 	"POST /oauth/register":                        "only asks: what counts is the answer of a person",
@@ -137,13 +136,13 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(a.owner, "POST /projects", "/projects", NewProject{Name: "away", Dir: filepath.Join(t.TempDir(), "away")}, nil, "project create away")
 	a.do(a.owner, "DELETE "+inProject, "/projects/away", nil, nil, "project delete away")
 
-	var token Token
+	var token Code
 	got := a.do(a.owner, "POST /users", "/users", User{Name: "ana", Access: can(app.Operator, "a")}, &token, "user create ana")
 	// The request did not say the tasks, and what was kept is what is written.
 	if c := got[0]; c.By != "" || c.Agent || c.Address != "127.0.0.1" || c.After != "p: operator on a, tasks: all" || c.Project != "" || time.Since(c.At) > time.Minute {
 		t.Errorf("%+v", c)
 	}
-	secret = append(secret, token.Token)
+	secret = append(secret, token.Code, strings.ReplaceAll(token.Code, "-", ""))
 	some := []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento", "senha"}}}
 	got = a.do(a.owner, "PUT /users/{name}", "/users/ana", User{Access: some}, nil, "user edit ana")
 	if c := got[0]; c.Before != "p: operator on a, tasks: all" || c.After != "p: operator on a, tasks: lento, senha" {
@@ -154,9 +153,44 @@ func TestEveryChangeIsAudited(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	a.do(a.owner, "PUT /users/{name}", "/users/ana", User{Access: can(app.Admin)}, nil, "user edit ana")
-	a.do(a.owner, "POST /users/{name}/token", "/users/ana/token", nil, &token, "user token ana")
-	secret = append(secret, token.Token)
-	ana := as(a.owner.Base, token.Token)
+	a.do(a.owner, "POST /users/{name}/invitation", "/users/ana/invitation", nil, &token, "user invite ana")
+	secret = append(secret, token.Code, strings.ReplaceAll(token.Code, "-", ""))
+
+	owner, setup, err := a.h.OwnerCode(ctx)
+	if err != nil || owner != "" {
+		t.Fatal(owner, err)
+	}
+	if c := a.wrote("cops server setup", "server setup")[0]; c.By != "" || c.Detail != "a code to register the administrator" {
+		t.Errorf("%+v", c)
+	}
+	const first, another, wrong = "the first password", "the other password", "not the password"
+	secret = append(secret, setup, strings.ReplaceAll(setup, "-", ""), first, another, wrong)
+	root, _ := browser(t, a.owner.Base)
+	a.do(root, "POST /setup", "/setup", Setup{Code: setup, Name: "root", Password: first}, nil, "owner register root", "sign in")
+	a.do(root, "PUT /auth/password", "/auth/password", NewPassword{Current: first, Password: another}, nil, "password change root")
+	got = a.do(root, "POST /auth/login", "/auth/login", SignIn{Name: "root", Password: another}, nil, "sign in")
+	if c := got[0]; c.By != "root" || c.Address != "127.0.0.1" {
+		t.Errorf("%+v", c)
+	}
+	// Who types the password in the place of the name does not leave it here.
+	for name, by := range map[string]string{"root": "root", another: "unknown user"} {
+		if err := root.Do(ctx, http.MethodPost, "/auth/login", SignIn{Name: name, Password: wrong}, nil); code(err) != "wrong_sign_in" {
+			t.Fatal(err)
+		}
+		if c := a.wrote("a wrong password", "sign in failed")[0]; c.By != by {
+			t.Errorf("%+v", c)
+		}
+	}
+	page, _ := browser(t, a.owner.Base)
+	a.do(page, "POST /auth/invitation", "/auth/invitation", Accept{Name: "ana", Code: token.Code, Password: first}, nil, "invitation accept ana", "sign in")
+	a.do(page, "POST /auth/logout", "/auth/logout", nil, nil)
+	laptop, err := a.h.AddKey(ctx, app.Who{Name: "ana"}, "laptop", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.wrote("a key", "key create laptop")
+	secret = append(secret, laptop)
+	ana := as(a.owner.Base, laptop)
 
 	var key Token
 	got = a.do(ana, "POST /api-keys", "/api-keys", NewKey{Name: "robot", ReadOnly: true}, &key, "key create robot")
@@ -428,11 +462,7 @@ func TestWhoSeesTheAudit(t *testing.T) {
 	}
 	enter := func(name string, access ...store.Access) *Client {
 		t.Helper()
-		var token Token
-		if err := a.owner.Do(ctx, http.MethodPost, "/users", User{Name: name, Access: access}, &token); err != nil {
-			t.Fatal(err)
-		}
-		return as(a.owner.Base, token.Token)
+		return as(a.owner.Base, newUser(t, a.owner, User{Name: name, Access: access}))
 	}
 	in := func(project string, role app.Role, on ...string) store.Access {
 		return store.Access{Project: project, Role: string(role), On: on}

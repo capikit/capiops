@@ -127,7 +127,7 @@ In the first example, `--yes` trusts the server without anybody comparing its id
 
 - The ones that stay open or talk to another program: `cops ui`, `cops ssh`, `cops mcp`, `cops lsp` and `cops completion`.
 - The ones used in the computer of the server itself: `cops server`.
-- The ones that show a new key: `cops key create`, `cops user create` and `cops user token`.
+- The ones that show a new key or code: `cops key create`, `cops user create` and `cops user invite`.
 - `cops approval approve`, because only a person can approve.
 
 </details>

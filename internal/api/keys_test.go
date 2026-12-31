@@ -34,6 +34,7 @@ func (p page) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	if p.header != "" {
 		r.Header.Set("X-Requested-With", p.header)
+		r.Header.Set("Origin", r.URL.Scheme+"://"+r.URL.Host)
 	}
 	for _, c := range p.jar.Cookies(r.URL) {
 		r.AddCookie(c)
@@ -104,13 +105,10 @@ func TestKeys(t *testing.T) {
 	}
 
 	// Each one has theirs, and does not reach the ones of others.
-	var out Token
-	if err := owner.Do(ctx, http.MethodPost, "/users", User{Name: "joao", Access: can(app.Viewer)}, &out); err != nil {
-		t.Fatal(err)
-	}
-	joao := as(srv.URL, out.Token)
+	first := newUser(t, owner, User{Name: "joao", Access: can(app.Viewer)})
+	joao := as(srv.URL, first)
 	more := key(joao, NewKey{Name: "does"})
-	if have := keys(joao); len(have) != 2 || have[0].Name != "link" || !strings.HasPrefix(out.Token, have[0].Prefix) || have[0].Used == nil {
+	if have := keys(joao); len(have) != 2 || have[0].Name != "laptop" || !strings.HasPrefix(first, have[0].Prefix) || have[0].Used == nil {
 		t.Errorf("%+v", have)
 	}
 	mine := keys(owner)
@@ -123,8 +121,8 @@ func TestKeys(t *testing.T) {
 	if err := secret(more); code(err) != "forbidden" {
 		t.Errorf("a key does more than its user: %v", err)
 	}
-	// Renewing leaves only the new one, and nobody has no name.
-	if err := owner.Do(ctx, http.MethodPost, "/users/joao/token", nil, &out); err != nil {
+	// Another invitation ends all of them, and there is none for nobody.
+	if err := owner.Do(ctx, http.MethodPost, "/users/joao/invitation", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []*Client{joao, more} {
@@ -132,7 +130,7 @@ func TestKeys(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if err := owner.Do(ctx, http.MethodPost, "/users/nobody/token", nil, nil); code(err) != "not_found" {
+	if err := owner.Do(ctx, http.MethodPost, "/users/nobody/invitation", nil, nil); code(err) != "not_found" {
 		t.Error(err)
 	}
 	if err := owner.Do(ctx, http.MethodDelete, "/api-keys/2", nil, nil); err != nil {
@@ -146,107 +144,8 @@ func TestKeys(t *testing.T) {
 	}
 	for _, f := range []string{"home.db", "home.db-wal"} {
 		b, _ := os.ReadFile(filepath.Join(dir, ".capiops", f))
-		if strings.Contains(string(b), out.Token) || strings.Contains(string(b), tokenOf(looks)) {
+		if strings.Contains(string(b), first) || strings.Contains(string(b), tokenOf(looks)) {
 			t.Errorf("%s has a key", f)
 		}
-	}
-}
-
-func TestSessions(t *testing.T) {
-	srv, dir := network(t)
-	ctx := t.Context()
-	owner := as(srv.URL, "the-owner")
-	var link Token
-	if err := owner.Do(ctx, http.MethodPost, "/users", User{Name: "ana", Access: can(app.Admin)}, &link); err != nil {
-		t.Fatal(err)
-	}
-	me := func(c *Client) (out app.Who, err error) {
-		return out, c.Do(ctx, http.MethodGet, "/auth/me", nil, &out)
-	}
-	login := func(c *Client, token string) error {
-		return c.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: token}, nil)
-	}
-
-	own, other := browser(t, srv.URL)
-	if _, err := me(own); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-	if err := login(own, "wrong"); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-	if err := login(other, link.Token); code(err) != "csrf" {
-		t.Errorf("another site signs somebody in: %v", err)
-	}
-	if err := login(own, link.Token); err != nil {
-		t.Fatal(err)
-	}
-	if c, err := me(own); err != nil || c.Name != "ana" {
-		t.Errorf("%+v %v", c, err)
-	}
-	// Another site can make the browser ask, with the cookie, but not change.
-	if err := other.Do(ctx, http.MethodPut, "/projects/p/settings/forks", Value{Value: "9"}, nil); code(err) != "csrf" {
-		t.Error(err)
-	}
-	if err := other.Do(ctx, http.MethodPost, "/auth/logout", nil, nil); code(err) != "csrf" {
-		t.Error(err)
-	}
-	if err := own.Do(ctx, http.MethodPut, "/projects/p/settings/forks", Value{Value: "9"}, nil); err != nil {
-		t.Error(err)
-	}
-
-	// The cookie is not the key, and a script cannot read it.
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/auth/login", strings.NewReader(`{"token":"`+link.Token+`"}`))
-	req.Header.Set("X-Requested-With", "capiops")
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	c := res.Cookies()[0]
-	if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/api/v1" || c.Expires.IsZero() || strings.Contains(link.Token, c.Value) || !strings.HasPrefix(c.Name, "capiops_session_") {
-		t.Errorf("%+v", c)
-	}
-	b, _ := os.ReadFile(filepath.Join(dir, ".capiops", "home.db-wal"))
-	if strings.Contains(string(b), c.Value) {
-		t.Error("the database has a session")
-	}
-	// It does not work as a key.
-	if _, err := me(as(srv.URL, c.Value)); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-
-	// Signing out ends the session itself, not only the cookie.
-	copied, _ := browser(t, srv.URL)
-	kept := own.HTTP.Transport.(page).jar.Cookies(req.URL)
-	if err := own.Do(ctx, http.MethodPost, "/auth/logout", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := me(own); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-	copied.HTTP.Transport.(page).jar.SetCookies(req.URL, kept)
-	if len(kept) != 1 {
-		t.Error(kept)
-	}
-	if _, err := me(copied); code(err) != "unauthorized" {
-		t.Errorf("a copy of the cookie still works: %v", err)
-	}
-
-	// Taking the key back closes the browser, and the token of serve is good
-	// for a browser too.
-	if err := login(own, link.Token); err != nil {
-		t.Fatal(err)
-	}
-	if err := owner.Do(ctx, http.MethodDelete, "/users/ana", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := me(own); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-	if err := login(own, "the-owner"); err != nil {
-		t.Fatal(err)
-	}
-	if c, err := me(own); err != nil || c.Name != "" || !c.Owner {
-		t.Errorf("%+v %v", c, err)
 	}
 }

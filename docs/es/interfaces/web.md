@@ -166,7 +166,7 @@ Una caja fuerte que abres en la página sigue abierta hasta que termina `cops ui
 
 En [un servidor](../server/server.md) es un poco diferente:
 
-- Cada [usuario](../server/users.md) tiene un token, y la sesión del navegador dura 30 días.
-- En tu ordenador, `cops ui` abre la página del servidor con un enlace que funciona una sola vez.
+- No hay enlace. Cada [usuario](../server/users.md) entra con un nombre y una contraseña, y la sesión del navegador dura 30 días.
+- En tu ordenador, `cops ui` abre la página del servidor en uso, y allí entras con tu contraseña.
 
-Después de entrar, el navegador guarda una cookie en lugar del token, y ningún script de una página puede leerla.
+Después de entrar, el navegador guarda una cookie, y no la contraseña ni el token, y ningún script de una página puede leerla.

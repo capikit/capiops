@@ -60,7 +60,26 @@ func openHome(t *testing.T, dir, password string) *app.Home {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = h.Close() })
+	opened = h
 	return h
+}
+
+// opened is the last home of openHome.
+var opened *app.Home
+
+// newUser is one that already chose a password, with the key of a terminal.
+func newUser(t *testing.T, owner *Client, u User) (key string) {
+	t.Helper()
+	ctx, h, hash := t.Context(), opened, app.Hash("a code of "+u.Name)
+	if err := owner.Do(ctx, http.MethodPost, "/users", u, nil); err != nil {
+		t.Fatal(err)
+	}
+	key = app.NewToken()
+	if err := errors.Join(h.Store.Invite(ctx, u.Name, hash, time.Now().Add(time.Hour)), h.Store.SetPassword(ctx, u.Name, "not a hash", hash),
+		h.Store.AddKey(ctx, store.Key{User: u.Name, Name: "laptop", Prefix: key[:len(app.KeyPrefix)+4]}, app.Hash(key))); err != nil {
+		t.Fatal(err)
+	}
+	return key
 }
 
 func client(t *testing.T, dir, password string) *Client {

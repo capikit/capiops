@@ -51,6 +51,7 @@ type Home struct {
 	going atomic.Int64 // runs of this program
 
 	backups chan struct{} // one at a time
+	hashes  chan struct{} // the passwords that are checked now
 	out     out           // who was taken out and could not be saved
 }
 
@@ -93,7 +94,7 @@ func OpenHome(dir, conf string) (*Home, error) {
 		return nil, errors.Join(err, s.Close())
 	}
 	ctx, stop := context.WithCancelCause(context.Background())
-	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: func() { stop(core.ErrClosed) }, open: map[string]*App{}, backups: make(chan struct{}, 1)}, nil
+	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: func() { stop(core.ErrClosed) }, open: map[string]*App{}, backups: make(chan struct{}, 1), hashes: make(chan struct{}, mostHashing)}, nil
 }
 
 // hide keeps keys and history out of Git, whatever is done with the directory.
@@ -484,14 +485,14 @@ func (h *Home) SetSetting(ctx context.Context, name, value string) error {
 }
 
 // fresh says whether nobody used it yet. The owner has to come in to restore a
-// backup, so a key of theirs does not count.
+// backup, so they do not count.
 func (h *Home) fresh(ctx context.Context) (bool, error) {
 	st, err := h.Vault.Status(ctx)
 	if err != nil || st.Exists && !st.Alone { // a server makes its own at once
 		return false, err
 	}
 	users, err := h.Store.Users(ctx)
-	if err != nil || len(users) > 0 {
+	if err != nil || slices.ContainsFunc(users, func(u store.User) bool { return !u.Owner }) {
 		return false, err
 	}
 	all, err := h.Projects()

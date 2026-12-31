@@ -10,8 +10,8 @@ The newest changes come first:
 
 ```
 WHEN              WHO        FROM        PROJECT  WHAT               CHANGE
-2026-12-30 14:10  the owner  192.0.2.50  shop     config edit forks  7 → 8
-2026-12-30 14:02  the owner  192.0.2.50           user create maria  shop: viewer
+2026-12-30 14:10  ana        192.0.2.50  shop     config edit forks  7 → 8
+2026-12-30 14:02  ana        192.0.2.50           user create maria  shop: viewer
 ```
 
 In the browser, it is the page **Audit**. It also works on your own computer, where every change is yours.
@@ -35,8 +35,9 @@ You can use more than one of these options together:
 
 | About | What you find |
 |---|---|
-| People | New users, what each one could do before and after, new tokens and keys, and each terminal or AI agent that somebody let in |
-| Passwords | Changes in the vault and in the master password, and the names of what is saved. Never a value, a key or a token |
+| People | Who registered the server, new users, what each one could do before and after, invitations, changes of password, new keys, and each terminal or AI agent that somebody let in |
+| Sign-ins | Who signed in with a browser, and who tried with a wrong password or code. Many tries in a row are written only in part |
+| Passwords | Changes in the vault and in the master password, and the names of what is saved. Never a value, a password, a code or a key |
 | Projects | New projects and hosts, the identities of hosts that somebody trusted, schedules, and executions that somebody stopped |
 | Approvals | What was [asked, approved, refused and taken back](approvals.md), and changes in the protected hosts. A request that nobody answered in time is only in `cops approval list` |
 | Files | The name, and the fingerprint of the file before and after, but not the text |
@@ -44,7 +45,7 @@ You can use more than one of these options together:
 | Settings | The value before and after |
 | Backups | Each one that was made or restored |
 
-Signing in with a browser is not recorded, and neither is what only reads.
+What only reads is not recorded.
 
 ## Who can see it
 
@@ -85,7 +86,7 @@ If you need a proof, send the log to another computer, where these people have n
 sudo cops server logs
 ```
 
-What you do in the terminal of the server itself, like `sudo cops server link`, is in the audit but not in this log.
+What you do in the terminal of the server itself, like `sudo cops server setup`, is in the audit but not in this log.
 
 ## If a change cannot be recorded
 

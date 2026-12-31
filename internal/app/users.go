@@ -8,26 +8,33 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 )
 
 // ErrTaken is for the name of a user that exists.
-var ErrTaken = errors.New("there is already a user with this name")
+var ErrTaken = store.ErrName
 
-// AddUser returns their first key. It is not kept, so this is the only time.
-func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err error) {
-	if err := project.CheckVar(u.Name); err != nil {
-		return "", Invalid(fmt.Errorf("the name of a user: %w", err))
+var errAgentInvites = denied("an AI agent does not invite anybody: a person does it, in the browser or in the terminal")
+
+// AddUser returns the code of their invitation. It is not kept, so this is the
+// only time.
+func (h *Home) AddUser(ctx context.Context, u store.User) (code string, err error) {
+	if askerOf(ctx).Agent {
+		return "", errAgentInvites
+	}
+	if err := checkName(u.Name); err != nil {
+		return "", err
 	}
 	if err := h.checkAccess(u.Access, nil); err != nil {
 		return "", err
 	}
-	token, k := newKey(u.Name, firstKey, false)
+	code = NewCode()
 	c := store.Change{Action: "user create", Target: u.Name, After: accessText(u.Access)}
 	err = h.changing(ctx, c, func(ctx context.Context) error {
-		added, err := h.Store.AddUser(ctx, u, k, Hash(token))
+		added, err := h.Store.AddUser(ctx, u, hashCode(code), time.Now().Add(InviteTime))
 		if err == nil && !added {
 			err = ErrTaken
 		}
@@ -37,15 +44,16 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err err
 		return "", err
 	}
 	h.out.set(outUser(u.Name), false) // there was one with this name before
-	return token, nil
+	return code, nil
 }
 
 // EditUser changes all of what a user can do.
 func (h *Home) EditUser(ctx context.Context, u store.User) error {
-	before, err := h.Store.Access(ctx, u.Name)
+	now, err := h.other(ctx, u.Name, "does everything, so there is nothing to change")
 	if err != nil {
 		return err
 	}
+	before := now.Access
 	if err := h.checkAccess(u.Access, before); err != nil {
 		return err
 	}
@@ -54,29 +62,46 @@ func (h *Home) EditUser(ctx context.Context, u store.User) error {
 	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.EditUser(ctx, u) })
 }
 
+// other is a user that is not the owner, who nobody changes by the network.
+func (h *Home) other(ctx context.Context, name, why string) (*store.User, error) {
+	u, err := h.Store.User(ctx, name)
+	if err == nil && u.Owner {
+		err = denied("%s is the owner, who %s", name, why)
+	}
+	return u, err
+}
+
 // DeleteUser also ends their keys.
 func (h *Home) DeleteUser(ctx context.Context, name string) error {
-	before, err := h.Store.Access(ctx, name)
+	now, err := h.other(ctx, name, "cannot be deleted")
 	if err != nil {
 		return err
 	}
-	c := store.Change{Action: "user delete", Target: name, Before: accessText(before)}
+	c := store.Change{Action: "user delete", Target: name, Before: accessText(now.Access)}
 	return h.takingBack(ctx, c, outUser(name), func(ctx context.Context) error { return h.Store.DeleteUser(ctx, name) })
 }
 
-// RenewToken gives a user another key, and all of the ones before stop working.
-func (h *Home) RenewToken(ctx context.Context, name string) (token string, err error) {
-	token, k := newKey(name, firstKey, false)
-	c, replace := store.Change{Action: "user token", Target: name}, func(ctx context.Context) error { return h.Store.ReplaceKeys(ctx, k, Hash(token)) }
-	if who, _ := ctx.Value(askerKey{}).(Asker); who.Name == name {
-		err = h.changing(ctx, c, replace) // without the new one, they could not come in to try again
-	} else {
-		err = h.takingBack(ctx, c, outUser(name), replace)
+// Invite gives a user another code to choose a password, because they lost theirs
+// or never had one. If they had one, it ends now, with their browsers and keys.
+func (h *Home) Invite(ctx context.Context, name string) (code string, err error) {
+	if askerOf(ctx).Agent {
+		return "", errAgentInvites
 	}
+	if _, err := h.other(ctx, name, "gets a code only in the server itself: `sudo cops server setup` or, with Docker, `docker exec capiops cops server setup`"); err != nil {
+		return "", err
+	}
+	// A key could take the place of its person this way.
+	if askerOf(ctx).Name == name {
+		return "", denied("this is you: change your password in Settings, in the browser. If you lost it, another admin invites you again")
+	}
+	code = NewCode()
+	err = h.takingBack(ctx, store.Change{Action: "user invite", Target: name}, outUser(name), func(ctx context.Context) error {
+		return h.Store.Invite(ctx, name, hashCode(code), time.Now().Add(InviteTime))
+	})
 	if err != nil {
 		return "", err
 	}
-	return token, nil
+	return code, nil
 }
 
 // checkAccess also writes which tasks an operator runs, when nobody said it: the

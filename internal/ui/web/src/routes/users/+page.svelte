@@ -11,6 +11,7 @@
 	import { hereIn } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import type { Access, Host, Project, Role, Task, User } from '#lib/types.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -18,6 +19,7 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Nothing from '#lib/components/Nothing.svelte';
+	import CodeOnce from '#lib/components/CodeOnce.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import HostPicker from '#lib/components/HostPicker.svelte';
@@ -28,7 +30,6 @@
 	import Panel from '#lib/components/Panel.svelte';
 	import RowActions from '#lib/components/RowActions.svelte';
 	import TaskPicker from '#lib/components/TaskPicker.svelte';
-	import TokenOnce from '#lib/components/TokenOnce.svelte';
 
 	const roles: [Role, string][] = [
 		['viewer', 'Sees the hosts, the tasks and what has run, with the outputs.'],
@@ -41,6 +42,8 @@
 			'Does everything there: commands, files and passwords. Their tasks can also run commands on the server itself, so give it only to who you trust with all of it.'
 		]
 	];
+
+	type Invitation = { code: string; expires: string };
 
 	let users = $state<User[]>();
 	let error = $state('');
@@ -59,12 +62,13 @@
 	let busy = $state(false);
 	/** The one that a window is about. */
 	let who = $state('');
-	/** The link that opens the door, shown only once. */
-	let given = $state('');
+	/** The invitation, shown only once. */
+	let given = $state<Invitation>();
 	let deleting = $state(false);
-	let renewing = $state(false);
+	let inviting = $state(false);
+	/** They have a password, that another invitation ends. */
+	let had = $state(false);
 
-	const linkOf = (token: string) => `${location.origin}/#token=${token}`;
 	const here = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 
 	async function load() {
@@ -97,6 +101,8 @@
 		editing = true;
 	}
 
+	/** Only the owner comes in. */
+	const alone = $derived(!users?.some((u) => !u.owner));
 	const free = $derived(['all', ...projects].filter((p) => !access.some((a) => a.project === p)));
 	const called = (p: string) => (p === 'all' ? 'All projects' : p);
 
@@ -137,14 +143,15 @@
 				await api('PUT', '/users/' + encodeURIComponent(old.name), body);
 				toast.success(`Saved ${old.name}`);
 			} else {
-				const { token } = await api<{ token: string }>('POST', '/users', { name, ...body });
+				const invitation = await api<Invitation>('POST', '/users', { name, ...body });
 				who = name;
-				given = linkOf(token);
+				given = invitation;
 			}
 			editing = false;
 			await load();
 		} catch (e) {
-			if (e instanceof ApiError && e.code === 'exists') nameError = message(e);
+			if (e instanceof ApiError && (e.code === 'exists' || e.field === 'name'))
+				nameError = message(e);
 			else formError = message(e);
 		} finally {
 			busy = false;
@@ -157,9 +164,8 @@
 		toast.success(`Deleted ${who}`);
 		await load();
 	}
-	async function renew() {
-		const { token } = await api<{ token: string }>('POST', at(who) + '/token');
-		given = linkOf(token);
+	async function invite() {
+		given = await api<Invitation>('POST', at(who) + '/invitation');
 		load();
 	}
 
@@ -181,16 +187,16 @@
 <Page
 	title="Users"
 	count={users?.length}
-	about="Who else comes in: a person, or a device of yours. Each one has a link of their own."
-	tools={isAdmin() && users?.length ? tools : undefined}
+	about="Who comes in, and what each one can do. They choose their own password, with a code that you give them."
+	tools={isAdmin() && !alone ? tools : undefined}
 >
 	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if !isAdmin()}
 		<Nothing title="Only an admin of all projects sees the users" />
-	{:else if users?.length === 0}
+	{:else if users && alone}
 		<Nothing
 			title="Only you come in"
-			text="Create a user for each person, with what they can do in each project. And one for your phone: if you lose it, you delete only that one."
+			text="Create a user for each person, with what they can do in each project. You give them a code, and they choose their own password."
 		>
 			{@render tools()}
 		</Nothing>
@@ -200,8 +206,17 @@
 				<Table.Row class={row}>
 					<Table.Cell class="{first} text-sm font-medium wrap-anywhere md:w-60">
 						{u.name}
+						{#if !u.owner && !u.has_password}
+							<Badge variant="outline" class="ml-1.5">
+								{u.invited ? 'Invited' : 'No password'}
+							</Badge>
+						{/if}
 					</Table.Cell>
 					<Table.Cell class="{cell} md:py-2.5">
+						{#if u.owner}
+							<span class="font-medium">Owner</span>
+							<span class="text-muted-foreground">of this server, does everything</span>
+						{/if}
 						<ul class="flex flex-col gap-0.5">
 							{#each u.access as a (a.project)}
 								<li class="wrap-anywhere">
@@ -220,24 +235,26 @@
 							{ago(u.used)}{:else}Not used yet{/if}
 					</Table.Cell>
 					<Table.Cell class="{first} max-md:-mr-2 md:w-32">
-						<RowActions
-							of={u.name}
-							actions={[
-								{ label: 'Edit', icon: Pencil, run: () => edit(u) },
-								{
-									label: 'New link',
-									icon: KeyRound,
-									tip: 'New link: the one of now stops working',
-									run: () => ((who = u.name), (renewing = true))
-								},
-								{
-									label: 'Delete',
-									icon: Trash2,
-									danger: true,
-									run: () => ((who = u.name), (deleting = true))
-								}
-							]}
-						/>
+						{#if !u.owner}
+							<RowActions
+								of={u.name}
+								actions={[
+									{ label: 'Edit', icon: Pencil, run: () => edit(u) },
+									{
+										label: 'Invite again',
+										icon: KeyRound,
+										tip: 'Invite again: another code to choose a password',
+										run: () => ((who = u.name), (had = u.has_password), (inviting = true))
+									},
+									{
+										label: 'Delete',
+										icon: Trash2,
+										danger: true,
+										run: () => ((who = u.name), (deleting = true))
+									}
+								]}
+							/>
+						{/if}
 					</Table.Cell>
 				</Table.Row>
 			{/each}
@@ -250,7 +267,7 @@
 <Panel
 	bind:open={editing}
 	title={old ? `Edit ${old.name}` : 'New user'}
-	about={old ? 'What changes here is worth at once.' : 'You get a link for them, shown only once.'}
+	about={old ? 'What changes here is worth at once.' : 'You get a code for them, shown only once.'}
 	error={formError}
 	typed
 	onsubmit={save}
@@ -376,23 +393,22 @@
 	{/snippet}
 </Panel>
 
-<TokenOnce
-	bind:value={given}
-	title="Link of {who}"
-	about="Whoever has it comes in as {who}. It is shown only now."
-	copy="Copy the link"
->
-	{#if here}
-		<p class="text-sm text-muted-foreground">
-			This address only opens on the server itself. For another device, change the listen address in
-			Settings and put the address of the network in the link.
-		</p>
-	{/if}
-</TokenOnce>
+<CodeOnce bind:value={given} name={who} {here} />
 
-<Confirm bind:open={renewing} title="New link for {who}?" action="Make a new link" run={renew}>
-	All the keys that they have now stop working at once, also in their browsers.
+<Confirm
+	bind:open={inviting}
+	title="Invite {who} again?"
+	action="Make a new code"
+	danger={had}
+	run={invite}
+>
+	{#if had}
+		For who lost the password. The current password stops working at once, with all their keys and
+		browsers, and they choose another with the new code.
+	{:else}
+		They get another code to choose a password. The code before stops working.
+	{/if}
 </Confirm>
 <Confirm bind:open={deleting} title="Delete {who}?" action="Delete" danger run={remove}>
-	Their keys stop working at once. What they ran stays in the executions.
+	Their password and their keys stop working at once. What they ran stays in the executions.
 </Confirm>

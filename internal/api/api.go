@@ -29,6 +29,8 @@ type Error struct {
 	Message string
 	Code    string
 	Status  int
+	// Field is the one that was wrong, of what a person filled in.
+	Field string
 	// Approval is the request that was made, when nothing ran because it waits.
 	Approval int64
 }
@@ -38,20 +40,21 @@ type envelope struct {
 	Error struct {
 		Code     string `json:"code"`
 		Message  string `json:"message"`
+		Field    string `json:"field,omitempty"`
 		Approval int64  `json:"approval,omitempty"`
 	} `json:"error"`
 }
 
 func (e Error) MarshalJSON() ([]byte, error) {
 	var out envelope
-	out.Error.Code, out.Error.Message, out.Error.Approval = e.Code, e.Message, e.Approval
+	out.Error.Code, out.Error.Message, out.Error.Field, out.Error.Approval = e.Code, e.Message, e.Field, e.Approval
 	return json.Marshal(out)
 }
 
 func (e *Error) UnmarshalJSON(b []byte) error {
 	var in envelope
 	err := json.Unmarshal(b, &in)
-	e.Code, e.Message, e.Approval = in.Error.Code, in.Error.Message, in.Error.Approval
+	e.Code, e.Message, e.Field, e.Approval = in.Error.Code, in.Error.Message, in.Error.Field, in.Error.Approval
 	return err
 }
 
@@ -151,6 +154,7 @@ type server struct {
 	links     links
 	agents    *agents // that come in
 	wrong     pace    // the keys that are not good
+	signs     signs   // who tries to sign in
 	central   bool
 }
 
@@ -176,7 +180,7 @@ func (s *server) on(route string, do func(r *http.Request) (any, error)) {
 }
 
 func newServer(h *app.Home, log *slog.Logger) *server {
-	s := &server{home: h, log: log, router: chi.NewRouter(), agents: newAgents(), wrong: pace{most: mostWrong}}
+	s := &server{home: h, log: log, router: chi.NewRouter(), agents: newAgents(), wrong: pace{most: mostWrong, each: time.Second}, signs: newSigns()}
 	on := s.on
 	s.handle("GET ", s.reference)
 	s.handle("GET /reference", s.reference)
@@ -510,7 +514,24 @@ func errorOf(err error) Error {
 	e := Error{Message: err.Error(), Code: "internal", Status: http.StatusInternalServerError}
 	var invalid app.InvalidError
 	var waits app.WaitsError
+	var field app.FieldError
+	var known *Error
+	if errors.As(err, &field) {
+		e.Field = field.Field
+	}
 	switch {
+	case errors.As(err, &known):
+		return *known
+	case errors.Is(err, app.ErrSignIn):
+		e.Code, e.Status = "wrong_sign_in", http.StatusUnauthorized
+	case errors.Is(err, app.ErrCode):
+		e.Code, e.Status, e.Field = "wrong_code", http.StatusForbidden, "code"
+	case errors.Is(err, store.ErrOwner):
+		e.Code, e.Status = "already_setup", http.StatusConflict
+	case errors.Is(err, app.ErrRegister):
+		e.Code, e.Status = "needs_setup", http.StatusConflict
+	case errors.Is(err, app.ErrBusy):
+		e.Code, e.Status = "busy", http.StatusServiceUnavailable
 	case errors.Is(err, app.ErrUnrecorded):
 		e.Code = CodeUnrecorded
 	case errors.Is(err, app.ErrUnsaved):

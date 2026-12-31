@@ -68,7 +68,7 @@ type agents struct {
 }
 
 func newAgents() *agents {
-	return &agents{asked: map[string]*asking{}, codes: map[string]*allowed{}, hurry: pace{most: 30}}
+	return &agents{asked: map[string]*asking{}, codes: map[string]*allowed{}, hurry: pace{most: 30, each: time.Second}}
 }
 
 // clean is always called with the lock.

@@ -37,7 +37,7 @@
 	let busy = $state(false);
 	let done = $state<'approved' | 'denied'>();
 
-	const who = $derived(session.me?.owner ? 'the owner' : session.me?.name);
+	const who = $derived(session.me?.name || 'the owner');
 	const looks = $derived(readOnly || asking?.most === 'viewer');
 
 	if (!failed)
@@ -123,14 +123,9 @@
 						</Label>
 					{/if}
 					<Problem text={error} />
-					{#if session.me?.read_only}
-						<p class="text-muted-foreground">
-							You came in with a key that only sees, so you cannot allow it.
-						</p>
-					{/if}
 					<div class="flex justify-end gap-2.5 max-sm:*:flex-1">
 						<Button variant="outline" disabled={busy} onclick={() => answer(false)}>Refuse</Button>
-						<Button disabled={busy || session.me?.read_only} onclick={() => answer(true)}>
+						<Button disabled={busy} onclick={() => answer(true)}>
 							{#if busy}<Spinner data-icon="inline-start" />{/if} Allow
 						</Button>
 					</div>

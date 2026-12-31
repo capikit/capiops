@@ -51,7 +51,7 @@ func userCmd(o *options) *cobra.Command {
 		}
 		return o.pick(ctx, c)
 	}
-	return thing("user", "Who else can use the server, and what they can do", []string{"role", "token"},
+	return thing("user", "Who else can use the server, and what they can do", []string{"role", "invite", "invitation"},
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List the users", Args: takes(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, _ []string) error {
@@ -59,20 +59,25 @@ func userCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "LAST USED"}}
+				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "PASSWORD", "LAST USED"}}
 				for _, u := range users {
-					name, used := u.Name, lastUsed(u.Used)
+					if u.Owner {
+						rows = append(rows, []string{u.Name, "all", "owner", "all", "all", hasPassword(u), lastUsed(u.Used)})
+						continue
+					}
+					name, password, used := u.Name, hasPassword(u), lastUsed(u.Used)
 					for _, a := range u.Access {
-						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), used})
-						name, used = "", ""
+						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), password, used})
+						name, password, used = "", "", ""
 					}
 				}
 				return o.list(users, rows, "No users yet. Make one with `cops user create NAME`")
 			}),
 		},
 		flags(&cobra.Command{
-			Use: "create NAME", Short: "Create a user, for a person or a device, and show their token", Args: takes("NAME"),
-			Example: "  cops user create phone --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk",
+			Use: "create NAME", Short: "Create a user, and show the code of their invitation", Args: takes("NAME"),
+			Long:    "Create a user, and show an invitation for them: an address and a code. They open the address,\nchoose \"I have a code\", and choose a password that only they know. The code is good for 3 days, and\nonly once. For another one: `cops user invite NAME`\n\nFor a program, make a key: `cops key create NAME`",
+			Example: "  cops user create ana --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
 				in, err := where(ctx, c)
 				if err != nil {
@@ -86,11 +91,11 @@ func userCmd(o *options) *cobra.Command {
 						return err
 					}
 				}
-				var out api.Token
+				var out api.Code
 				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks}}}, &out); err != nil {
 					return err
 				}
-				return c.showToken("created", args[0], out.Token)
+				return c.showCode("User "+args[0]+" created", args[0], out)
 			}),
 		}),
 		editFlags(&cobra.Command{
@@ -148,22 +153,23 @@ func userCmd(o *options) *cobra.Command {
 			}),
 		}),
 		&cobra.Command{
-			Use: "token NAME", Short: "Give a user another token, and all of their keys before stop working", Args: takes("NAME"),
+			Use: "invite NAME", Short: "Invite a user again, who lost the password or the code", Args: takes("NAME"),
+			Long:              "Show another invitation for a user who lost the password, or the code of the first one. If they\nhad a password, it stops working now, with all of their keys and browsers.\n\nThe owner of the server gets a code only there: `sudo cops server setup`",
 			ValidArgsFunction: o.userNames(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				var out api.Token
-				if err := c.home.Do(ctx, http.MethodPost, "/users/"+url.PathEscape(args[0])+"/token", nil, &out); err != nil {
+				var out api.Code
+				if err := c.home.Do(ctx, http.MethodPost, "/users/"+url.PathEscape(args[0])+"/invitation", nil, &out); err != nil {
 					return err
 				}
-				return c.showToken("has another token", args[0], out.Token)
+				return c.showCode("User "+args[0]+" has another invitation", args[0], out)
 			}),
 		},
 		&cobra.Command{
-			Use: "delete NAME", Aliases: []string{"rm"}, Short: "Delete a user, whose keys stop working at once", Args: takes("NAME"),
+			Use: "delete NAME", Aliases: []string{"rm"}, Short: "Delete a user, who is out at once", Args: takes("NAME"),
 			ValidArgsFunction: o.userNames(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
 				if interactive() {
-					ok, err := confirm("Delete "+args[0]+"?", "Their keys stop working at once. What they ran stays in the history.", "Delete")
+					ok, err := confirm("Delete "+args[0]+"?", "Their password and their keys stop working at once. What they ran stays in the history.", "Delete")
 					if err != nil || !ok {
 						return cmp.Or(err, errUnchanged)
 					}
@@ -171,7 +177,7 @@ func userCmd(o *options) *cobra.Command {
 				if err := c.home.Do(ctx, http.MethodDelete, "/users/"+url.PathEscape(args[0]), nil, nil); err != nil {
 					return err
 				}
-				o.say().done("User "+args[0]+" deleted", "their keys do not work anymore")
+				o.say().done("User "+args[0]+" deleted", "their password and their keys do not work anymore")
 				return o.result(outcome{Kind: "user", Name: args[0], Result: "deleted"})
 			}),
 		},
@@ -217,18 +223,35 @@ func (c *client) users(ctx context.Context) (out []store.User, err error) {
 	return out, c.home.Do(ctx, http.MethodGet, "/users", nil, &out)
 }
 
-func (c *client) showToken(result, name, token string) error {
+// showCode is what to send to the person. It is never in the data of -o.
+func (c *client) showCode(result, name string, x api.Code) error {
 	s := c.say()
-	s.done("User "+name+" "+result, "")
-	s.value("Their token, which is not shown again:", token)
-	s.value("Their link:", c.at.Server+"/#token="+token)
+	s.done(result, "")
+	s.text("\nSend this to %s, in a private way. They open the address, choose \"I have a code\", and choose a\npassword that only they know.\n", name)
+	s.value("The address:", c.at.Server)
+	s.value("The name:", name)
+	s.value("The code, good only once and until "+x.Expires.Local().Format("2006-01-02 15:04")+":", x.Code)
 	return nil
+}
+
+// hasPassword says whether a user can sign in by themself.
+func hasPassword(u store.User) string {
+	switch {
+	case u.HasPassword:
+		return "yes"
+	case u.Invited != nil:
+		return "invited"
+	}
+	return "no"
 }
 
 func (o *options) userNames() complete {
 	return first(o.common(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
 		users, _ := c.users(ctx)
 		for _, u := range users {
+			if u.Owner { // none of these commands is for them
+				continue
+			}
 			out = append(out, item(u.Name, count(len(u.Access), "project")))
 		}
 		return out

@@ -45,6 +45,13 @@ const (
 	anyone app.Role = "anyone"
 )
 
+// What the routes with a password have in common.
+const (
+	onlyPage = "Only for a page of capiops, with the header X-Requested-With: capiops, over https or in the same computer."
+	aName    = "Lowercase letters, numbers and _."
+	aNewOne  = "The one that you choose, with at least 10 characters."
+)
+
 // inProject starts the routes of one project.
 const inProject = "/projects/{project}"
 
@@ -193,11 +200,18 @@ var endpoints = []Endpoint{
 	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Summary: "Saves a secret.", Fields: map[string]string{"value": "What to keep."}, Body: Value{Value: "SECRET"}},
 	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Summary: "Deletes a secret, for good."},
 
-	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who this key is of, what they can do, and the time zone of the clock of capiops. The owner has no name. With central, other people can come in too; without it, there are no users and no keys."},
-	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Changes a key for the cookie of a browser. Only for a page, with the header X-Requested-With: capiops, which all its changes need. Programs send the key itself.",
-		Fields: map[string]string{"token": "The key, or the token of the link."}, Body: SignIn{Token: "cops_..."}},
-	{Group: "Access", Method: "POST", Path: "/auth/logout", Access: public, Summary: "Ends the session of the browser, with the same header."},
-	{Group: "Access", Method: "POST", Path: "/auth/link", Access: anyone, Summary: "A token that opens the web interface as you, only once and in the next 5 minutes: https://infra.example.com/#token=..."},
+	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether this is a server (central), if it still has no administrator (needed), and if a password can come in this connection (secure)."},
+	{Group: "Access", Method: "POST", Path: "/setup", Access: public, Summary: "Registers the administrator of a new server, only once, and signs them in. The code is the one of cops server setup, in the terminal of the server. " + onlyPage,
+		Fields: map[string]string{"code": "Good for one hour, and only once.", "name": aName, "password": aNewOne}, Body: Setup{Code: "ABCD-EFGH-JKMN-PQRS", Name: "ana", Password: "A LONG PASSWORD"}},
+	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who you are, what you can do, and the time zone of the clock of capiops. With central, other people can come in too; without it, there are no users and no keys, and the owner has no name."},
+	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Signs in, and answers with the cookie of a browser. " + onlyPage + " Programs use a key.",
+		Fields: map[string]string{"name": "In a server.", "password": "In a server.", "token": "Only for cops ui, in the computer of a person: the token of its link."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
+	{Group: "Access", Method: "POST", Path: "/auth/invitation", Access: public, Summary: "Chooses the password of who has a code: an invitation or, for the owner, the one of cops server setup. Signs them in. " + onlyPage,
+		Fields: map[string]string{"name": "The one that the admin gave you.", "code": "Good only once.", "password": aNewOne}, Body: Accept{Name: "maria", Code: "ABCD-EFGH-JKMN-PQRS", Password: "A LONG PASSWORD"}},
+	{Group: "Access", Method: "PUT", Path: "/auth/password", Access: anyone, Summary: "Changes your password, and ends your other browsers. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"current": "The current one.", "password": aNewOne}, Body: NewPassword{Current: "YOUR PASSWORD", Password: "A LONG PASSWORD"}},
+	{Group: "Access", Method: "POST", Path: "/auth/logout", Access: public, Summary: "Ends the session of the browser. Only for a page, with the header X-Requested-With: capiops."},
+	{Group: "Access", Method: "POST", Path: "/auth/link", Access: anyone, Summary: "Only for cops ui, in the computer of a person: a token that opens the web interface, once and in the next 5 minutes. A server has none."},
 	{Group: "Access", Method: "POST", Path: "/cli-auth", Access: public, Summary: "Starts to sign in a terminal: answers with a code, for a person to allow it in the web interface, and a secret, for /cli-auth/poll.",
 		Fields: map[string]string{"name": "Of the computer where the terminal is."}, Body: TerminalName{Name: "laptop"}},
 	{Group: "Access", Method: "POST", Path: "/cli-auth/poll", Access: public, Summary: "Whether somebody has answered: pending, denied or approved, with the key, only once.",
@@ -211,16 +225,16 @@ var endpoints = []Endpoint{
 	{Group: "Access", Method: "GET", Path: "/api-keys", Access: anyone, Summary: "Your keys, without what opens the door."},
 	{Group: "Access", Method: "POST", Path: "/api-keys", Access: anyone, Summary: "Creates one more key of yours, for a program or another device, and answers with it. It is never shown again.",
 		Fields: map[string]string{"name": "Lowercase letters, numbers and _.", "read_only": "It sees what you see, and changes nothing."}, Body: NewKey{Name: "capiflow", ReadOnly: true}},
-	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Access: anyone, Summary: "Deletes a key of yours, which stops working at once, also in the browsers that came in with it."},
-	{Group: "Users", Method: "GET", Path: "/users", Summary: "Who can use this API, without the keys."},
-	{Group: "Users", Method: "POST", Path: "/users", Summary: "Creates a user, and answers with their key. It is never shown again.",
+	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Access: anyone, Summary: "Deletes a key of yours, which stops working at once."},
+	{Group: "Users", Method: "GET", Path: "/users", Summary: "Who can come in: what they can do, when they last did, and whether they already chose a password."},
+	{Group: "Users", Method: "POST", Path: "/users", Summary: "Creates a user, and answers with the code of their invitation, good once and for 3 days. It is never shown again. They choose their password in the web interface, with their name and this code.",
 		Fields: userFields, Body: User{Name: "maria", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}, Tasks: []string{"restart-nginx", "check-disk"}}}}},
 	{Group: "Users", Method: "PUT", Path: "/users/{name}", Summary: "Changes what a user can do, all of it.", Fields: userFields, Body: User{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
-	{Group: "Users", Method: "POST", Path: "/users/{name}/token", Summary: "Gives a user another key. All of the ones before stop working."},
+	{Group: "Users", Method: "POST", Path: "/users/{name}/invitation", Summary: "Another invitation, for who lost their password or the code. If they had a password, it stops working now, with their browsers and keys. Not for yourself or the owner."},
 	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},
 
 	{Group: "Audit", Method: "GET", Path: "/audit", Access: anyone, Summary: "Who changed what, when and from where, the newest first. By who has the role admin in all projects, everything. By an admin of some, only what is of them. Nobody else sees it, and no route changes it.",
-		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "project": "Only of this one.", "user": "Only by this one. The owner, who has no name, is owner.", "since": "Only from this day on, like 2026-12-01, or from a time, like 2026-12-01T14:00:00Z.", "until": "Only until the end of this day, or before a time, written in the same way."}},
+		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "project": "Only of this one.", "user": "Only by this one. owner is the owner, also in the terminal of the server.", "since": "Only from this day on, like 2026-12-01, or from a time, like 2026-12-01T14:00:00Z.", "until": "Only until the end of this day, or before a time, written in the same way."}},
 
 	{Group: "Project", Method: "GET", Path: inProject + "/settings", Access: app.Viewer, Summary: "The settings of the project, with what each one is for."},
 	{Group: "Project", Method: "PUT", Path: inProject + "/settings/{name}", Summary: "Changes a setting of the project.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "50"}},

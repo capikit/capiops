@@ -58,7 +58,7 @@ Espere um minuto e tente de novo. Se isso acontece sempre, desligue com `cops co
 
 ### `sudo: cops: command not found`
 
-*Comando não encontrado.* Alguns sistemas, como Rocky e Fedora, não procuram em `/usr/local/bin` quando você usa sudo. Escreva o caminho completo: `sudo /usr/local/bin/cops server link`.
+*Comando não encontrado.* Alguns sistemas, como Rocky e Fedora, não procuram em `/usr/local/bin` quando você usa sudo. Escreva o caminho completo: `sudo /usr/local/bin/cops server setup`.
 
 ## Com o cofre
 

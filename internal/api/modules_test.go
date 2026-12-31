@@ -86,11 +86,7 @@ func TestWhoChangesModules(t *testing.T) {
 	owner := as(srv.URL, "the-owner")
 	ctx := t.Context()
 	for name, access := range map[string][]store.Access{"looks": can(app.Viewer), "runs": can(app.Operator, "a")} {
-		var token Token
-		if err := owner.Do(ctx, http.MethodPost, "/users", User{Name: name, Access: access}, &token); err != nil {
-			t.Fatal(err)
-		}
-		who := as(srv.URL, token.Token).In("p")
+		who := as(srv.URL, newUser(t, owner, User{Name: name, Access: access})).In("p")
 		if _, unseen, err := who.Modules(ctx, true); err != nil || unseen != nil {
 			t.Error(name, "sees them:", unseen, err)
 		}

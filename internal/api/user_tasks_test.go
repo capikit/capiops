@@ -53,11 +53,7 @@ func TestOperatorTasks(t *testing.T) {
 	}
 	create := func(name string, a ...store.Access) *Client {
 		t.Helper()
-		var out Token
-		if err := owner.Do(ctx, http.MethodPost, "/users", User{Name: name, Access: a}, &out); err != nil {
-			t.Fatal(err)
-		}
-		return as(srv.URL, out.Token)
+		return as(srv.URL, newUser(t, owner, User{Name: name, Access: a}))
 	}
 	of := func(name, project string) []string {
 		t.Helper()
@@ -246,11 +242,8 @@ func TestAgentTasks(t *testing.T) {
 		[]byte("- {name: mine, hosts: a, steps: [{run: id}]}\n- {name: theirs, hosts: a, steps: [{run: id}]}\n"), 0o644)); err != nil {
 		t.Fatal(err)
 	}
-	var out Token
-	if err := owner.Do(t.Context(), http.MethodPost, "/users", User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"mine"}}}}, &out); err != nil {
-		t.Fatal(err)
-	}
-	key, _ := v.enter(as(owner.Base, out.Token), AgentAnswer{Approve: true})
+	maria := newUser(t, owner, User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"mine"}}}})
+	key, _ := v.enter(as(owner.Base, maria), AgentAnswer{Approve: true})
 	for _, most := range []string{"admin", "operator"} {
 		if err := h.SetSetting(t.Context(), config.Agents, most); err != nil {
 			t.Fatal(err)

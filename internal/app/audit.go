@@ -20,7 +20,7 @@ import (
 
 // Asker is who a request is of, for the audit.
 type Asker struct {
-	Name    string // of a user. The owner has none
+	Name    string // of a user. Empty is the owner, in the terminal of the server
 	Agent   bool   // an AI agent does it, for that one
 	Address string // of the computer that asked, when it is by the network
 }

@@ -139,7 +139,7 @@
 								<Field.Description>
 									Changes right away. If the new address is not this one, the page stops answering.
 									{session.me?.central
-										? 'On the server, `sudo cops server link` shows a new link.'
+										? 'Then open the new one, and sign in again.'
 										: 'The new link shows up in the terminal where cops ui is open.'}
 								</Field.Description>
 							{/if}

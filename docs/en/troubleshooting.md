@@ -58,7 +58,7 @@ The password is wrong, or the user is not allowed to use sudo. Get in with `cops
 
 ### `sudo: cops: command not found`
 
-Some systems, like Rocky and Fedora, do not look in `/usr/local/bin` when you use sudo. Write the whole path: `sudo /usr/local/bin/cops server link`.
+Some systems, like Rocky and Fedora, do not look in `/usr/local/bin` when you use sudo. Write the whole path: `sudo /usr/local/bin/cops server setup`.
 
 ## With the vault
 

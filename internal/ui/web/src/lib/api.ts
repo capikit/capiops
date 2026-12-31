@@ -7,7 +7,9 @@ export class ApiError extends Error {
 		message: string,
 		readonly code: string,
 		/** The request that was made, when nothing ran because it waits. */
-		readonly approval?: number
+		readonly approval?: number,
+		/** What was wrong, of what was filled in. */
+		readonly field?: string
 	) {
 		super(message);
 	}
@@ -47,7 +49,8 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 	throw new ApiError(
 		error?.message ?? `The API answered ${res.status}`,
 		error?.code ?? '',
-		error?.approval
+		error?.approval,
+		error?.field
 	);
 }
 

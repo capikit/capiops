@@ -44,11 +44,7 @@ func newStillCase(t *testing.T) stillCase {
 
 func (c stillCase) user(t *testing.T, name string, access ...store.Access) string {
 	t.Helper()
-	var out Token
-	if err := c.owner.Do(t.Context(), http.MethodPost, "/users", User{Name: name, Access: access}, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out.Token
+	return newUser(t, c.owner, User{Name: name, Access: access})
 }
 
 func (c stillCase) start(t *testing.T) string {
@@ -73,8 +69,8 @@ func TestFollowChecksAgain(t *testing.T) {
 		change func(c stillCase) error
 		want   string
 	}{
-		"the token was renewed": {func(c stillCase) error {
-			return c.owner.Do(t.Context(), http.MethodPost, "/users/maria/token", nil, nil)
+		"the user was invited again": {func(c stillCase) error {
+			return c.owner.Do(t.Context(), http.MethodPost, "/users/maria/invitation", nil, nil)
 		}, "unauthorized"},
 		"the user was deleted": {func(c stillCase) error {
 			return c.owner.Do(t.Context(), http.MethodDelete, "/users/maria", nil, nil)
@@ -122,6 +118,7 @@ func TestFollowChecksAgain(t *testing.T) {
 
 func TestFollowEndsWithTheSession(t *testing.T) {
 	c := newStillCase(t)
+	registered(t, c.h)
 	id := c.start(t)
 	send := func(method, path, body string, cookies []*http.Cookie) *http.Response {
 		t.Helper()
@@ -130,6 +127,7 @@ func TestFollowEndsWithTheSession(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.Header.Set("X-Requested-With", "capiops")
+		r.Header.Set("Origin", c.url)
 		for _, k := range cookies {
 			r.AddCookie(k)
 		}
@@ -140,7 +138,7 @@ func TestFollowEndsWithTheSession(t *testing.T) {
 		t.Cleanup(func() { _ = res.Body.Close() })
 		return res
 	}
-	in := send(http.MethodPost, "/auth/login", `{"token":"the-owner"}`, nil).Cookies()
+	in := send(http.MethodPost, "/auth/login", `{"name":"ana","password":"`+goodPassword+`"}`, nil).Cookies()
 	stream := send(http.MethodGet, "/projects/p/runs/"+id+"/events", "", in)
 	send(http.MethodPost, "/auth/logout", "", in)
 	ended := make(chan struct{})
@@ -308,16 +306,16 @@ func TestTakeBackWithFullDisk(t *testing.T) {
 		"a key": func() error {
 			return as(c.url, maria).Do(ctx, http.MethodDelete, "/api-keys/"+strconv.FormatInt(id, 10), nil, nil)
 		},
-		"a user":  func() error { return c.owner.Do(ctx, http.MethodDelete, "/users/joao", nil, nil) },
-		"a token": func() error { return c.owner.Do(ctx, http.MethodPost, "/users/ana/token", nil, nil) },
+		"a user":     func() error { return c.owner.Do(ctx, http.MethodDelete, "/users/joao", nil, nil) },
+		"a password": func() error { return c.owner.Do(ctx, http.MethodPost, "/users/ana/invitation", nil, nil) },
 	}
 	for name, do := range take {
 		if err := do(); code(err) != CodeUnsaved || !strings.Contains(err.Error(), "after a restart") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := c.owner.Do(ctx, http.MethodPost, "/users/later/token", nil, nil); err == nil {
-		t.Error("a key for nobody")
+	if err := c.owner.Do(ctx, http.MethodPost, "/users/later/invitation", nil, nil); err == nil {
+		t.Error("an invitation for nobody")
 	}
 	for _, token := range []string{key.Token, joao, ana} {
 		if works(token) {

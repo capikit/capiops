@@ -25,17 +25,22 @@ Se a máquina estiver em mais de uma rede, ele pergunta por qual delas você vai
 ```
 ✓ The server is open, and comes back with this computer
 
-Come in as the owner with this link, and do not give it to anybody.
+Register the administrator of this server: open the address in your browser, and type the code
+there. You choose the name and the password.
 
 On the network, encrypted:
 
-  https://192.0.2.10:7070/#token=...
+  https://192.0.2.10:7070/
 
 The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
 
   9f2c...
 
-From the terminal of your computer:
+The code, good for one hour and only once:
+
+  ABCD-EFGH-JKMN-PQRS
+
+Then, to use it from the terminal of your computer:
 
   cops login 192.0.2.10:7070
 
@@ -44,9 +49,11 @@ The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/a
   ssh-ed25519 AAAA... capiops@office
 ```
 
-**3. Abra o link no navegador do seu computador.** Você entra como dono, que pode fazer tudo. Não mande esse link para ninguém, porque quem tiver o link também entra como dono.
+**3. Cadastre o administrador.** Abra o endereço no navegador do seu computador, digite o código e escolha um nome e uma senha. Daí em diante, é com eles que você entra. Você é o dono deste servidor, que pode fazer tudo. Enquanto ninguém se cadastra, quem abrir a página não consegue fazer nada sem o código.
 
 O navegador avisa que não conhece o certificado, porque foi o próprio servidor que o criou. Confira se a impressão digital (*fingerprint*) é a que a instalação mostrou e continue. Para não ver mais o aviso, [instale o certificado](../interfaces/web.md#o-aviso-da-primeira-vez).
+
+Se o código não funcionar mais, peça outro com `sudo cops server setup`.
 
 O servidor está pronto. Você já pode fazer tudo pelo navegador, ou conectar também o seu terminal.
 
@@ -60,7 +67,7 @@ cops login 192.0.2.10:7070 --name office
 
 Ele mostra a impressão digital do certificado. Compare com a da instalação e confirme. Essa pergunta aparece uma vez só: dali em diante, o capiops recusa um servidor que mostre outra.
 
-Depois, o navegador abre. Confira se o código é o mesmo do terminal e clique em **Allow** (permitir).
+Depois, o navegador abre. Entre com o seu nome e a sua senha, se ainda não entrou, confira se o código é o mesmo do terminal e clique em **Allow** (permitir).
 
 **2. Crie um projeto lá e escolha esse projeto:**
 
@@ -86,7 +93,7 @@ Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os pr
 → office, project shop
 ```
 
-Para abrir o painel web já conectado, rode `cops ui`.
+Para abrir o painel web do servidor, rode `cops ui`.
 
 ## O que fazer agora
 
@@ -129,17 +136,43 @@ Rode estes comandos no próprio servidor do capiops:
 | Ver se está no ar | `cops server status` |
 | Acompanhar o log ao vivo | `sudo cops server logs -f` |
 | Reiniciar | `sudo cops server restart` |
-| Pedir um novo link de dono, se o primeiro se perdeu | `sudo cops server link` |
+| Pedir um código para o dono, que [perdeu a senha](#se-o-dono-perder-a-senha) | `sudo cops server setup` |
 | Mudar o endereço | `sudo cops server install --listen 192.0.2.10:7070` |
 
 - Atualizar e reiniciar interrompem as tarefas que estão rodando, então veja antes se há alguma. Se a versão nova não abrir, a antiga volta.
-- Quando você pede um novo link de dono, o anterior para de funcionar, e os navegadores que entraram com ele são desconectados.
+
+### Se o dono perder a senha
+
+Só quem pode usar `sudo` no servidor consegue outra, e nunca pela rede. Rode isto lá:
+
+```bash
+sudo cops server setup
+```
+
+Depois, abra o endereço no navegador, escolha **I have a code** (tenho um código) e digite o seu nome, o código e uma senha nova. O código vale por uma hora, e uma vez só. Os seus navegadores precisam entrar de novo, e as chaves dos seus terminais e programas continuam valendo.
+
+Qualquer outra pessoa que perdeu a senha pede [outro convite](users.md#quem-perdeu-a-senha) a um admin.
+
+### Se você entrava com um link
+
+As versões antigas não tinham senha: o dono tinha um link com um token. Depois da atualização, esse link não funciona mais, nem os navegadores que entraram com ele. A página pede para você cadastrar o administrador. Peça o código com `sudo cops server setup` e escolha o seu nome e a sua senha, uma vez só.
+
+Os projetos, o histórico e os usuários ficam como estão. As chaves dos seus terminais e programas passam a ser do dono que você cadastrou. As outras pessoas continuam com os terminais delas, e precisam de [um convite](users.md#quem-perdeu-a-senha) para entrar pelo navegador.
+
+### Atrás de um proxy
+
+O capiops só aceita uma senha em uma conexão criptografada. Ele tem o próprio certificado, então sem proxy não há nada para fazer. Com um na frente, como o Nginx ou o Caddy:
+
+- **O endereço que as pessoas abrem precisa ser `https://`.**
+- **Do proxy até o capiops, a conexão também precisa ser criptografada**, ou o proxy precisa estar no mesmo computador. Nesse caso, `http://127.0.0.1:7070` serve.
+
+Não há nenhuma configuração para isso. Se faltar algo, a página diz que o endereço não é seguro e não mostra os campos.
 
 ### Backup e mudança de servidor
 
 O `cops backup` roda no seu computador e salva o arquivo nele. O `cops restore` envia o arquivo para o servidor. O [backup](../projects/backup.md) tem tudo, inclusive os usuários.
 
-- **Para mudar de servidor**, instale o capiops no novo e restaure o backup. A chave SSH não vai no backup, então coloque a chave do servidor novo em cada máquina de que ele cuida.
+- **Para mudar de servidor**, instale o capiops no novo, cadastre o administrador e restaure o backup. Os usuários vêm com as senhas deles. Se o dono do servidor antigo tinha outro nome, ele vem como admin de todos os projetos. A chave SSH não vai no backup, então coloque a chave do servidor novo em cada máquina de que ele cuida.
 - **Para levar os projetos que estão no seu computador**, faça um backup deles com `cops backup shop.age --context local` e envie com `cops restore shop.age`.
 
 ### Remover

@@ -35,7 +35,7 @@ func uiCmd(o *options) *cobra.Command {
 	var listen string
 	c := &cobra.Command{
 		Use: "ui", Short: "Open the web interface, only for you", SuggestFor: []string{"serve", "web"}, Args: takes(),
-		Long: "Open the web interface in the browser. With the projects of this computer, it is there until\nyou close this command, and only for you. With a server in use, it opens the one of the server.\n\n" +
+		Long: "Open the web interface in the browser. With the projects of this computer, it is there until\nyou close this command, and only for you, without a password. With a server in use, it opens the\none of the server, where you sign in.\n\n" +
 			"For something that is always open, or for more people: cops server --help",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			at, err := o.login()
@@ -46,7 +46,7 @@ func uiCmd(o *options) *cobra.Command {
 				if listen != "" {
 					return fmt.Errorf("--listen is for the projects of this computer, and the commands are about %s. Add --context local", at.Name)
 				}
-				return at.explain(at.open(cmd.Context()))
+				return at.open()
 			}
 			return (&server{fixed: listen, token: app.NewToken()}).open(cmd.Context())
 		},
@@ -56,23 +56,20 @@ func uiCmd(o *options) *cobra.Command {
 	return c
 }
 
-// open takes the person to the web interface of a server, already signed in.
-func (x login) open(ctx context.Context) error {
-	link, err := onceLink(ctx, x.dial(), x.Server)
-	if err != nil {
-		return err
-	}
+// open takes the person to the web interface of a server, where they sign in.
+func (x login) open() error {
 	if x.Certificate != "" {
 		out().text("If the browser warns about the certificate, it is because it does not know it yet: you\nconfirmed it when you signed in.")
 	}
-	if openBrowser(link) {
+	if openBrowser(x.Server) {
 		out().done("Opened in the browser", x.Server)
 		return nil
 	}
-	out().value("Open this link, that works once and for 5 minutes:", link)
+	out().value("Open this address in a browser:", x.Server)
 	return nil
 }
 
+// onceLink opens the web interface of this same computer, already signed in.
 func onceLink(ctx context.Context, c *api.Client, at string) (string, error) {
 	var t api.Token
 	err := c.Do(ctx, http.MethodPost, "/auth/link", nil, &t)
@@ -218,6 +215,9 @@ func (s *server) address() (string, error) {
 	return cmp.Or(s.fixed, conf.GetString(config.Listen)), nil
 }
 
+// noOwner says where the code is, and never the code: this goes to a log.
+const noOwner = "This server has no administrator yet. For the code that registers one, in a terminal of this\ncomputer: `sudo cops server setup` or, in a container, `docker exec capiops cops server setup`"
+
 // show says how to get in. The token goes after the #, so that it reaches
 // neither the server nor a log.
 func (s *server) show(at *net.TCPAddr) error {
@@ -226,7 +226,9 @@ func (s *server) show(at *net.TCPAddr) error {
 		if err := s.links(tell, at, "", false); err != nil {
 			return err
 		}
-		tell.text("For a link to come in as the owner: `cops server link`")
+		if needs, err := s.home.NeedsOwner(context.Background()); err == nil && needs {
+			tell.text("%s", noOwner)
+		}
 		return nil
 	}
 	if err := s.links(tell, at, s.token, true); err != nil {

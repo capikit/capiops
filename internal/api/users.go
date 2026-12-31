@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
@@ -27,7 +28,7 @@ type NewKey struct {
 func (s *server) users() {
 	h, on := s.home, s.on
 	// Of who asks: nobody sees the keys of others.
-	on("GET /api-keys", func(r *http.Request) (any, error) { return h.Store.Keys(r.Context(), caller(r).Name) })
+	on("GET /api-keys", func(r *http.Request) (any, error) { return h.Keys(r.Context(), caller(r)) })
 	on("POST /api-keys", func(r *http.Request) (any, error) {
 		var in NewKey
 		if err := read(r, &in); err != nil {
@@ -46,7 +47,11 @@ func (s *server) users() {
 	on("GET /auth/me", func(r *http.Request) (any, error) {
 		return me(caller(r), s.central), nil
 	})
+	s.handle("PUT /auth/password", s.changePassword)
 	on("POST /auth/link", func(r *http.Request) (any, error) {
+		if s.central {
+			return nil, &errCentral
+		}
 		key, _ := r.Context().Value(keyKey{}).([]byte)
 		if key == nil {
 			return nil, app.Invalid(errors.New("only who came in with a key gets a link"))
@@ -59,8 +64,8 @@ func (s *server) users() {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		token, err := h.AddUser(r.Context(), store.User{Name: in.Name, Access: in.Access})
-		return Token{token}, err
+		code, err := h.AddUser(r.Context(), store.User{Name: in.Name, Access: in.Access})
+		return Code{code, time.Now().Add(app.InviteTime)}, err
 	})
 	on("PUT /users/{name}", func(r *http.Request) (any, error) {
 		var in User
@@ -73,9 +78,9 @@ func (s *server) users() {
 		}
 		return nil, h.EditUser(r.Context(), store.User{Name: name, Access: in.Access})
 	})
-	on("POST /users/{name}/token", func(r *http.Request) (any, error) {
-		token, err := h.RenewToken(r.Context(), param(r, "name"))
-		return Token{token}, err
+	on("POST /users/{name}/invitation", func(r *http.Request) (any, error) {
+		code, err := h.Invite(r.Context(), param(r, "name"))
+		return Code{code, time.Now().Add(app.InviteTime)}, err
 	})
 	on("DELETE /users/{name}", func(r *http.Request) (any, error) {
 		return nil, h.DeleteUser(r.Context(), param(r, "name"))

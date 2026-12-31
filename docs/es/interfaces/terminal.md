@@ -127,7 +127,7 @@ En el primer ejemplo, `--yes` confía en el servidor sin que nadie compare su id
 
 - Los que quedan abiertos o hablan con otro programa: `cops ui`, `cops ssh`, `cops mcp`, `cops lsp` y `cops completion`.
 - Los que se usan en el propio ordenador del servidor de capiops: `cops server`.
-- Los que muestran una clave nueva: `cops key create`, `cops user create` y `cops user token`.
+- Los que muestran una clave o un código nuevo: `cops key create`, `cops user create` y `cops user invite`.
 - `cops approval approve`, porque solo una persona puede aprobar.
 
 </details>
