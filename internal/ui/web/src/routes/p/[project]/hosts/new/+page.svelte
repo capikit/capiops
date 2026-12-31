@@ -27,7 +27,8 @@
 	let user = $state('root');
 	let port = $state('22');
 	let groups = $state('');
-	let way = $state<'password' | 'key'>('password');
+	/** A server has a key of its own, so that is the way there. */
+	let way = $state<'password' | 'key'>(session.me?.central ? 'key' : 'password');
 	let password = $state('');
 	let sudo = $state('');
 	/** The test uses sudo too, when there is a password for it. */
@@ -47,15 +48,29 @@
 			(s) => (serverKey = s.ssh_key ?? ''),
 			() => {}
 		);
+	/** Safe to run again, and never at the end of a line that is already there. */
+	const letIn = $derived(
+		`mkdir -p -m 700 ~/.ssh && printf '\\n%s\\n' '${serverKey}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`
+	);
 	const stop = new AbortController();
 	onDestroy(() => stop.abort());
 
+	/** It got to the host, that did not take the key or the password. */
+	const refused = (text: string) => /permission denied|did not accept|password/i.test(text);
+
+	/** What to do about it is on the page, so its error says nothing more. */
+	const notIn = $derived(
+		way === 'key' && !!session.me?.central && !!test && !test.ok && refused(test.text)
+	);
+
 	/** What comes in the error of an SSH that did not get in, said for a person. */
 	function hint(text: string) {
-		if (/permission denied|password/i.test(text))
+		if (refused(text))
 			return way === 'password'
-				? 'The server answered, but did not take this user and password.'
-				: 'The server answered, but did not take your SSH key.';
+				? 'The host answered, but did not take this user and password.'
+				: session.me?.central
+					? `The host answered, but the key of capiops is not there yet, for the user ${user}.`
+					: 'The host answered, but did not take your SSH key.';
 		if (/sudo/i.test(text)) return 'It got in, but could not run as root.';
 		return 'It did not work.';
 	}
@@ -171,6 +186,24 @@
 	}
 </script>
 
+{#snippet allow(next: string)}
+	{#if serverKey}
+		<ol class="list-decimal space-y-3 pl-5 text-sm marker:text-muted-foreground">
+			<li>Open a terminal on the host as <b>{user || 'the user'}</b>, the way you always do.</li>
+			<li>
+				<p class="mb-2">Paste this there, and press Enter:</p>
+				<CommandLine command={letIn} />
+			</li>
+			<li>Come back here and press <b>{next}</b>.</li>
+		</ol>
+	{:else}
+		<p class="text-sm text-muted-foreground">
+			Ask an admin of the server to let capiops in. They find its key in Settings, and put it in
+			<code>~/.ssh/authorized_keys</code> of {user || 'the user'}, on the host.
+		</p>
+	{/if}
+{/snippet}
+
 <Page
 	title={step === 'test' ? name : 'Add a host'}
 	about={step === 'form'
@@ -231,29 +264,35 @@
 							/>
 						</div>
 					</div>
-					<div class="space-y-2">
-						<Label for="host-user">User</Label>
-						<Input
-							id="host-user"
-							bind:value={user}
-							autocapitalize="off"
-							autocomplete="off"
-							spellcheck={false}
-							required
-						/>
+					<div class="grid gap-5 sm:grid-cols-2">
+						<div class="space-y-2">
+							<Label for="host-user">User on the host</Label>
+							<Input
+								id="host-user"
+								bind:value={user}
+								autocapitalize="off"
+								autocomplete="off"
+								spellcheck={false}
+								required
+							/>
+						</div>
+						<div class="space-y-2">
+							<Label for="host-port">SSH port</Label>
+							<Input id="host-port" bind:value={port} inputmode="numeric" pattern="[0-9]+" />
+						</div>
 					</div>
 					<fieldset>
-						<legend class="mb-2 text-sm font-medium">How do you get in?</legend>
+						<legend class="mb-2 text-sm font-medium">How does capiops get in?</legend>
 						<div class="grid grid-cols-2 gap-2">
+							<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
+								{session.me?.central ? 'With its own key' : 'With my SSH key'}
+							</Button>
 							<Button
 								variant="outline"
 								aria-pressed={way === 'password'}
 								onclick={() => (way = 'password')}
 							>
 								With a password
-							</Button>
-							<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
-								With an SSH key
 							</Button>
 						</div>
 					</fieldset>
@@ -271,22 +310,16 @@
 								It is saved encrypted, in the vault, and never shown again.
 							</p>
 						</div>
-					{:else}
-						<div class="space-y-2 text-sm text-muted-foreground">
-							{#if serverKey}
-								<p>
-									The server has a key of its own. Put this line in
-									<code>~/.ssh/authorized_keys</code> of {user || 'the user'}, there:
-								</p>
-								<CommandLine command={serverKey} />
-							{:else if session.me?.central}
-								<p>The key of the server, which an admin of all projects sees in Settings.</p>
-							{:else}
-								<p>
-									The key that <code>ssh</code> already uses on this computer. capiops does not keep it.
-								</p>
-							{/if}
+					{:else if session.me?.central}
+						<div class="space-y-3">
+							<p class="text-sm">You do not give any private key. You only let capiops in, once:</p>
+							{@render allow('Continue')}
 						</div>
+					{:else}
+						<p class="text-sm text-muted-foreground">
+							The one that <code>ssh</code> already uses on this computer. There is nothing to paste,
+							and capiops does not keep it.
+						</p>
 					{/if}
 					{#if user !== 'root'}
 						<div class="space-y-2">
@@ -295,25 +328,19 @@
 						</div>
 					{/if}
 					{#if more}
-						<div class="grid gap-5 sm:grid-cols-[8rem_1fr]">
-							<div class="space-y-2">
-								<Label for="host-port">SSH port</Label>
-								<Input id="host-port" bind:value={port} inputmode="numeric" pattern="[0-9]+" />
-							</div>
-							<div class="space-y-2">
-								<Label for="host-groups">Groups, separated by spaces</Label>
-								<Input
-									id="host-groups"
-									bind:value={groups}
-									placeholder="web production"
-									autocapitalize="off"
-									autocomplete="off"
-								/>
-							</div>
+						<div class="space-y-2">
+							<Label for="host-groups">Groups, separated by spaces</Label>
+							<Input
+								id="host-groups"
+								bind:value={groups}
+								placeholder="web production"
+								autocapitalize="off"
+								autocomplete="off"
+							/>
 						</div>
 					{:else}
 						<Button variant="ghost" size="sm" class="-ml-2" onclick={() => (more = true)}>
-							<Plus data-icon="inline-start" /> Port and groups
+							<Plus data-icon="inline-start" /> Groups
 						</Button>
 					{/if}
 					<div class="space-y-3">
@@ -361,6 +388,9 @@
 					</div>
 				{:else if test}
 					<Problem text={hint(test.text)} />
+					{#if notIn}
+						{@render allow('Test again')}
+					{/if}
 				{:else if waits}
 					<p>
 						The host was added. It is protected, so the connection was not tried: run a command
@@ -371,7 +401,7 @@
 				{:else if !error}
 					<p class="flex items-center gap-2 text-muted-foreground"><Spinner /> Testing {name}</p>
 				{/if}
-				{#if test?.text}
+				{#if test?.text && !notIn}
 					<pre
 						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test.text}</pre>
 				{/if}
