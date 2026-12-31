@@ -157,7 +157,9 @@
 				if (Object.keys(task?.vars ?? {}).length)
 					about += ' The variables of that time are not repeated.';
 			}
-			ask({ task, hosts: only ?? run?.hosts, command, old: true, about });
+			// A schedule that was missed has what it asks for, like groups, and not hosts.
+			const old = run?.state !== 'missed';
+			ask({ task, hosts: only ?? run?.hosts, command, old, about });
 		} catch (e) {
 			error = message(e);
 		}
