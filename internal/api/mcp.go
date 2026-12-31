@@ -459,7 +459,7 @@ func (t tools) manage() {
 			}
 			note := "Saved."
 			if len(one.Refs) > 0 {
-				note += " In the YAML files, use ${{ vault." + strings.Join(one.Refs, " }} or ${{ vault.") + " }}."
+				note += " In a task, use ${{ vault." + strings.Join(one.Refs, " }} or ${{ vault.") + " }}."
 			}
 			if one.Kind == secret.SSHKey {
 				note += " To get in a host with it, put public_key in the authorized_keys of the user there, and access: " + one.Name + " in the host."
@@ -469,9 +469,14 @@ func (t tools) manage() {
 	tool(t, "delete_secret", "Deletes a secret of the vault, for good. When something uses it, it stays, and the answer says where.", risks,
 		func(ctx context.Context, d Desk, in struct {
 			Name  string `json:"name"`
-			Force bool   `json:"force,omitempty" jsonschema:"delete it even if it is used. Only if the person saw where, and said yes"`
+			Force bool   `json:"force,omitempty" jsonschema:"delete it even if it is used. Only if the person saw where, and said yes. Not for one that opens hosts: a person deletes it"`
 		}) (any, error) {
-			return "Deleted.", d.In.Do(ctx, http.MethodDelete, fmt.Sprintf("/secrets/%s?force=%t", url.PathEscape(in.Name), in.Force), nil, nil)
+			err := d.In.Do(ctx, http.MethodDelete, fmt.Sprintf("/secrets/%s?force=%t", url.PathEscape(in.Name), in.Force), nil, nil)
+			var used *Error
+			if in.Force && errors.As(err, &used) && used.Code == CodeUsed {
+				err = fmt.Errorf("%w. It opens hosts, so you cannot force it: if it really has to be so, a person does it, with `cops vault delete %s` in a terminal", err, in.Name)
+			}
+			return "Deleted.", err
 		})
 	tool(t, "list_settings", "The settings, with what each one is for: the ones of the project and the ones of all projects.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {

@@ -181,6 +181,9 @@ func TestReplaceTheKeyOfTheHosts(t *testing.T) {
 	refused(t.Context(), "production", kind)
 	refused(t.Context(), "site", SecretEdit{Kind: secret.SSHKey, Generate: true})
 	refused(agent, "production", SecretEdit{Generate: true, Force: true})
+	if err := a.DeleteSecret(agent, "production", true); !errors.As(err, new(*UsedError)) {
+		t.Errorf("an agent deleted the key of the hosts: %v", err)
+	}
 	if now, _, err := a.Store.Secret(t.Context(), "production"); err != nil || now.Fields[secret.Fingerprint] != was.Fields[secret.Fingerprint] || !now.Tasks {
 		t.Errorf("%+v %v", now, err)
 	}

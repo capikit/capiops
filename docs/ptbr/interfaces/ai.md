@@ -43,7 +43,7 @@ O agente nunca recebe o valor de um segredo do [cofre](../projects/vault.md), e 
 
 - **Quando uma tarefa precisar do cofre,** abra no seu terminal com `cops vault open`. Ele fecha depois de 15 minutos sem uso, a não ser que você tenha mudado essa [configuração](../projects/vault.md#por-quanto-tempo-ele-fica-aberto), ou quando você rodar `cops vault close`. Em um servidor do capiops ele está sempre aberto.
 - **Para criar uma senha ou uma chave SSH nova,** peça ao agente. Ninguém vê o que foi guardado, nem ele. De uma chave SSH, ele recebe a parte pública, que vai para os servidores.
-- **Para guardar uma que você já tem,** rode você mesmo `cops vault set db_password`, e não escreva o valor na conversa. Se um agente tentar mandar uma chave privada, o capiops recusa. Ele também não consegue trocar a chave que abre os seus servidores: só uma pessoa faz isso.
+- **Para guardar uma que você já tem,** rode você mesmo `cops vault set db_password`, e não escreva o valor na conversa. Se um agente tentar mandar uma chave privada, o capiops recusa. Ele também não consegue trocar nem apagar a chave que abre os seus servidores: só uma pessoa faz isso.
 - **Para deixar as tarefas usarem uma chave privada,** faça você mesmo também. Um agente não consegue.
 
 ### O que o agente consegue ver

@@ -376,7 +376,9 @@ func (a *App) DeleteSecret(ctx context.Context, name string, even bool) error {
 	}
 	c := store.Change{Action: "vault delete", Target: name}
 	if used := uses[name]; len(used) > 0 {
-		if !even {
+		// An agent would lock capiops out of the hosts, as when it replaces the key.
+		opens := slices.ContainsFunc(used, func(u project.Use) bool { return u.As == project.AsAccess })
+		if !even || opens && askerOf(ctx).Agent {
 			return &UsedError{Name: name, Uses: used}
 		}
 		c.Detail = (&UsedError{Name: name, Uses: used}).Error()
