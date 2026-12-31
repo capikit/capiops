@@ -35,10 +35,28 @@ func look(bool) *huh.Styles {
 	return t
 }
 
-func ask(fields ...huh.Field) error {
+// keyboard is the same for all the questions. Where there is something to choose,
+// Tab goes to the next option, like an arrow: only Enter answers.
+func keyboard() *huh.KeyMap {
 	keys := huh.NewDefaultKeyMap()
-	keys.Quit = key.NewBinding(key.WithKeys("ctrl+c", "esc"))
-	err := huh.NewForm(huh.NewGroup(fields...)).WithTheme(huh.ThemeFunc(look)).WithKeyMap(keys).WithOutput(os.Stderr).Run()
+	keys.Quit.SetKeys("ctrl+c", "esc")
+	keys.Confirm.Toggle.SetKeys("h", "l", "right", "left", "tab", "shift+tab")
+	keys.Confirm.Toggle.SetHelp("←/→/tab", "change")
+	keys.Select.Down.SetKeys(append(keys.Select.Down.Keys(), "tab")...)
+	keys.Select.Up.SetKeys(append(keys.Select.Up.Keys(), "shift+tab")...)
+	keys.MultiSelect.Down.SetKeys(append(keys.MultiSelect.Down.Keys(), "tab")...)
+	keys.MultiSelect.Up.SetKeys(append(keys.MultiSelect.Up.Keys(), "shift+tab")...)
+	for _, next := range []*key.Binding{&keys.Confirm.Next, &keys.Select.Next, &keys.MultiSelect.Next} {
+		next.SetKeys("enter")
+	}
+	for _, back := range []*key.Binding{&keys.Confirm.Prev, &keys.Select.Prev, &keys.MultiSelect.Prev} {
+		back.SetKeys()
+	}
+	return keys
+}
+
+func ask(fields ...huh.Field) error {
+	err := huh.NewForm(huh.NewGroup(fields...)).WithTheme(huh.ThemeFunc(look)).WithKeyMap(keyboard()).WithOutput(os.Stderr).Run()
 	if errors.Is(err, huh.ErrUserAborted) {
 		return errors.New("cancelled")
 	}
