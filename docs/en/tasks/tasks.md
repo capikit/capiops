@@ -602,7 +602,13 @@ It shows what each host would change, without changing it. For scripts it shows 
 | `- skipped` | The condition was not met, or nothing changed in the step it waits for |
 | `✗ failed` | Something went wrong. The output is right below |
 
-With some hosts, each one shows up whole when it ends. In a pipe or in a file, each line starts with the name of the host.
+With some hosts, each one shows up whole when it ends. In a pipe or in a file there is only plain text: no colours, frames or marks. Each line starts with the name of the host, and its result comes next, with `failed` in all that went wrong:
+
+```bash
+cops run site | grep failed
+cops execution show 12 | grep web1
+cops execution list | grep failed
+```
 
 ### See more
 

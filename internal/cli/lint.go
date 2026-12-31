@@ -47,7 +47,10 @@ func lintCmd(o *options) *cobra.Command {
 				return errFailed
 			}
 			if len(all) == 0 {
-				fmt.Println(paint(os.Stdout, good, "✓") + " All good.")
+				if fancy(os.Stdout) {
+					fmt.Print(paint(os.Stdout, good, "✓") + " ")
+				}
+				fmt.Println("All good.")
 			}
 			return nil
 		}),

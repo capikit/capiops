@@ -51,7 +51,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **The helper that stays in a host is only run after its SHA-256 is checked**, from a directory that nobody else can change (`bootstrap` in `internal/remote`). An open connection is never shared between projects.
 - **Conventional Commits**: `fix(api): keep the order of the hosts`.
 - **The merge that changes `VERSION` is the release.** GitHub builds it and publishes a pre-release. Its owner builds the same files, compares and signs them; the installer (`deploy/install.sh`) takes only what is signed.
-- **Nobody waits in front of a still terminal.** What takes a while shows it with `internal/steps` (Bubble Tea), and leaves a line of what ended. In a pipe or in a log there is only plain text.
+- **Nobody waits in front of a still terminal.** What takes a while shows it with `internal/steps` (Bubble Tea), and leaves a line of what ended. In a pipe or in a log there is only plain text. Every command has to be useful there, for `grep` and `awk`: no marks or frames, the name first, and `failed` in all that went wrong.
 - **Look for a proven library before writing one**, with a permissive licence.
 - **One binary that needs nothing else**: `CGO_ENABLED=0`.
 - Only [Bun](https://bun.sh), never node, npm or npx. No command that deletes files in the Makefile.

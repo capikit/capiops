@@ -23,8 +23,8 @@ func TestAnswerOfACommand(t *testing.T) {
 		{proto.Ran, " 10:00 up", rule("── web1 ") + "  10:00 up\n", "web1            10:00 up\n"},
 		{proto.Ran, "", rule("── web1 ") + "  (no output)\n", ""},
 		{proto.Ran, "a\n  b\n", rule("── web1 ") + "  a\n    b\n", "web1           a\nweb1             b\nweb1           \n"},
-		{proto.Failed, "not found", rule("── web1 ✗ exited with code 1 ") + "  not found\n", "web1           ✗ failed  run       id (exited with code 1)\nweb1           not found\n"},
-		{proto.Failed, "", rule("── web1 ✗ exited with code 1 "), "web1           ✗ failed  run       id (exited with code 1)\n"},
+		{proto.Failed, "not found", rule("── web1 ✗ exited with code 1 ") + "  not found\n", "web1           failed   run        id (exited with code 1)\nweb1           not found\n"},
+		{proto.Failed, "", rule("── web1 ✗ exited with code 1 "), "web1           failed   run        id (exited with code 1)\n"},
 	} {
 		r := &proto.Result{Name: "id", Module: "run", Status: x.status, Output: x.output}
 		if x.status == proto.Failed {
@@ -145,5 +145,32 @@ func TestACommandInManyHosts(t *testing.T) {
 	want := "db    ✓ root\n\n── web1 " + strings.Repeat("─", 64) + "\n  a\n  b\n\nweb2  ✗ no answer\n\n✗ 1 of 3 hosts failed, in 2.0s\n  web2  no answer\n"
 	if got := ansi.Strip(string(b)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// In a pipe there is only text, for grep and awk.
+func TestTextForOtherPrograms(t *testing.T) {
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	for _, command := range []bool{false, true} {
+		s := &screen{file: null, verbose: true, command: command}
+		s.begin([]string{"web1"}, 2)
+		for _, status := range []proto.Status{proto.OK, proto.Changed, proto.Ran, proto.Skipped, proto.Unknown, proto.Failed} {
+			got := s.lines(app.Event{Event: core.Event{Host: "web1", Result: &proto.Result{Name: "a step", Module: "run", Status: status, Detail: "why", Output: "one\ntwo"}}})
+			for line := range strings.Lines(got) {
+				if !strings.HasPrefix(line, "web1 ") || strings.ContainsFunc(line, func(r rune) bool { return r > 126 || r < 32 && r != '\n' }) {
+					t.Errorf("%q", line)
+				}
+			}
+			if words := strings.Fields(got); !command && status != proto.Unknown && words[1] != looks[status].word {
+				t.Errorf("the result is not the second word: %q", got)
+			}
+		}
+		if got := s.lines(app.Event{Event: core.Event{Host: "web1", Error: "no answer"}}); got != "web1           failed   -          no answer\n" {
+			t.Errorf("%q", got)
+		}
 	}
 }
