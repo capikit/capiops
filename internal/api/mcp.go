@@ -208,7 +208,7 @@ func (t tools) run() {
 	type task struct {
 		Task   string            `json:"task" jsonschema:"its name, as in list_tasks"`
 		Hosts  []string          `json:"hosts,omitempty" jsonschema:"servers or groups, instead of the ones of the task"`
-		Failed bool              `json:"failed,omitempty" jsonschema:"instead of hosts: only where the task failed the last time, and where it did not run because of that. The variables of that time are not repeated"`
+		Failed bool              `json:"failed,omitempty" jsonschema:"instead of hosts: only where the task did not get to the end the last time: where it failed or was stopped, and where it did not run because of that. The variables of that time are not repeated"`
 		Vars   map[string]string `json:"vars,omitempty" jsonschema:"variables, only for this time"`
 		Sudo   bool              `json:"sudo,omitempty" jsonschema:"run as root"`
 		Reason string            `json:"reason,omitempty" jsonschema:"why, for the person who approves it, if a host is protected"`
@@ -242,7 +242,7 @@ func (t tools) run() {
 		func(ctx context.Context, d Desk, in struct {
 			Limit  int    `json:"limit,omitempty" jsonschema:"how many, up to 100. 10 if not said"`
 			Task   string `json:"task,omitempty" jsonschema:"only of this task, or exec for the commands"`
-			Failed bool   `json:"failed,omitempty" jsonschema:"only the ones that failed on some server, or stopped without notice"`
+			Failed bool   `json:"failed,omitempty" jsonschema:"only the ones that failed on some server, or stopped without notice. One that somebody stopped did not fail"`
 		}) (any, error) {
 			if in.Limit < 1 {
 				in.Limit = 10
@@ -568,7 +568,7 @@ func execution(ctx context.Context, c *Client, id int64, host string, failed boo
 				d.Output = "(cut) …" + strings.ToValidUTF8(d.Output[len(d.Output)-mostOutput:], "")
 			}
 		}
-		if host != "" && e.Host != host || failed && e.Error == "" && d.Status != "failed" || e.Result == nil && e.Error == "" {
+		if host != "" && e.Host != host || failed && (e.Error == "" || e.Stopped) && d.Status != "failed" || e.Result == nil && e.Error == "" {
 			return
 		}
 		out.Steps = append(out.Steps, d)

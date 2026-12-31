@@ -29,7 +29,7 @@ func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto
 	select {
 	case <-first.done:
 	case <-ctx.Done():
-		return proto.Result{ID: ask.ID, Status: proto.Failed, Detail: "interrupted"}, nil
+		return proto.Result{ID: ask.ID, Status: proto.Failed, Detail: interrupted}, nil
 	}
 	res := first.res
 	res.ID, res.Took, res.Detail = ask.ID, 0, "here, already done with "+first.host

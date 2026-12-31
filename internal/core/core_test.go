@@ -163,7 +163,7 @@ func TestInterrupt(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
 	sum, _ := run(t, ctx, "hosts: a\nsteps:\n  - run: |\n      (while true; do date +%N > "+alive+"; sleep 0.1; done) &\n      wait\n", false)
-	if sum.Failed() != 1 || sum.Hosts[0].Error != "interrupted" {
+	if sum.Failed() != 0 || sum.Stopped() != 1 || sum.Well() || sum.Hosts[0].Error != "interrupted" {
 		t.Errorf("%+v", sum.Hosts[0])
 	}
 	time.Sleep(500 * time.Millisecond)

@@ -126,7 +126,7 @@ func TestProgramInterrupted(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
 	sum, _ := program(t, ctx, "", "#!/bin/sh\nwhile true; do date +%N > "+alive+"; sleep 0.1; done\n", "module.m:", false)
-	if sum.Hosts[0].Error != "interrupted" {
+	if h := sum.Hosts[0]; h.Failed || !h.Stopped || h.Error != "interrupted" {
 		t.Errorf("%+v", sum.Hosts[0])
 	}
 	time.Sleep(500 * time.Millisecond)

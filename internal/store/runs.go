@@ -167,7 +167,7 @@ func (s *Store) selectRuns(into any) *bun.SelectQuery {
 // Which executions. The zero value is all of them.
 type Which struct {
 	Task   string
-	Failed bool // in at least one host, or lost
+	Failed bool // in at least one host, or lost. One that was only stopped did not fail
 }
 
 func (s *Store) Runs(ctx context.Context, which Which, limit int) ([]Run, error) {

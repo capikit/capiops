@@ -619,13 +619,13 @@ cops run site --failed
 cops execution list site --failed
 ```
 
-El primero ejecuta la tarea otra vez solo en los servidores donde falló la última vez, y en los que no se ejecutó por eso (`not run`). El segundo muestra las ejecuciones de una tarea que fallaron en algún servidor, o que se detuvieron sin avisar. Sin el nombre, muestra las de todas las tareas.
+El primero ejecuta la tarea otra vez solo en los servidores donde no llegó al final la última vez: donde falló, donde alguien la paró (`stopped`), y donde no se ejecutó por eso (`not run`). El segundo muestra las ejecuciones de una tarea que fallaron en algún servidor, o que se detuvieron sin avisar. La que alguien paró, como con `Ctrl+C`, no falló. Sin el nombre, muestra las de todas las tareas.
 
 - La última vez es la última ejecución que terminó, sin contar las de `--check`. Con `--failed --check` ves antes qué cambiaría en ellos.
-- Si no falló en ninguno, no se ejecuta nada: lo dice, y no termina con error. Con `-o json`, la respuesta es `null`.
+- Si llegó al final en todos, no se ejecuta nada: lo dice, y no termina con error. Con `-o json`, la respuesta es `null`.
 - Si un servidor ya no está en `hosts.yaml`, o si la última ejecución se detuvo sin avisar, no se ejecuta nada y es un error. Di dónde con `--on`.
 - Las variables de esa vez no se repiten: dalas de nuevo con `--var`.
-- En la interfaz web, abre la ejecución y usa **Run again where it failed** (ejecutar otra vez donde falló). Vale para esa ejecución, aunque la tarea se haya ejecutado después: ves los servidores, y puedes cambiarlos, antes de que se ejecute nada.
+- En la interfaz web, abre la ejecución y usa **Run again where it failed** (ejecutar otra vez donde falló), o **where it stopped** (donde se paró). Vale para esa ejecución, aunque la tarea se haya ejecutado después: ves los servidores, y puedes cambiarlos, antes de que se ejecute nada.
 
 ### Ver más
 
