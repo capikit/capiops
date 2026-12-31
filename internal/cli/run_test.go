@@ -68,6 +68,33 @@ func TestWhereItRuns(t *testing.T) {
 	}
 }
 
+// web+production is who is in both, also in the hosts of a task and with Tab.
+func TestInBothGroups(t *testing.T) {
+	shop(t)
+	for name, text := range map[string]string{
+		"hosts.yaml":      "hosts: {web1: {groups: [web, production]}, web2: {groups: [web]}, db: {groups: [production]}}",
+		"tasks/both.yaml": "- {name: both, hosts: web+production, steps: [{run: echo here}]}",
+	} {
+		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{
+		{"run", "look", "--on", "web+production"}, {"run", "look", "--on", "web + production"},
+		{"run", "both"}, {"exec", "web+production", "--", "id"},
+	} {
+		out, err := typed(t, "", args...)
+		if err != nil || !strings.Contains(out, "web1 ") || strings.Contains(out, "web2 ") || strings.Contains(out, "db ") {
+			t.Errorf("%q: %q %v", args, out, err)
+		}
+	}
+	for typing, want := range map[string]string{"web+": "web+production", "web1,web+": "web1,web+production", "web,": "web,production"} {
+		if out, _ := typed(t, "", "__complete", "run", "look", "--on", typing); !strings.Contains(out, want+"\t") || strings.Contains(out, "+web\t") {
+			t.Errorf("%s: %q", typing, out)
+		}
+	}
+}
+
 func TestExecutionsThatAreNotThere(t *testing.T) {
 	shop(t)
 	if out, err := typed(t, "", "execution", "stop"); err != nil || out != "Nothing is running.\n" {

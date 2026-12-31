@@ -71,6 +71,26 @@ cops exec all -- uptime
 
 The answer goes below the name of the host, with the result and the time at the end. With more than one host, an answer of one line goes beside the name, for you to compare them. In a pipe or in a file, every line starts with the name: `cops exec all -- cat /etc/os-release | grep web1`.
 
+A host can be in many groups, and a group does not have to be written before: put a name in `groups` and it exists. So they also work as **tags**, like `production`, `brazil` or `customer-a`:
+
+```yaml
+# hosts.yaml
+hosts:
+  web1: { address: 192.0.2.10, groups: [web, production] }
+  web2: { address: 192.0.2.11, groups: [web, test] }
+  db1: { address: 192.0.2.20, groups: [db, production] }
+```
+
+With a comma, it is who is in **any** of them. With `+`, only who is in **all** of them:
+
+```bash
+cops exec web,production -- uptime   # web1, web2 and db1
+cops exec web+production -- uptime   # only web1
+cops run site --on web+production
+```
+
+The `hosts:` of a task takes the `+` too.
+
 ## Variables
 
 ```yaml

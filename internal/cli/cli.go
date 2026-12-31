@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -347,8 +348,11 @@ func (l hostList) Set(text string) error {
 	return err
 }
 
+var aroundPlus = regexp.MustCompile(`\s*\+\s*`)
+
 // hostsIn takes the names with commas, spaces or one in each line, as -o gives them.
 func hostsIn(text string) ([]string, error) {
+	text = aroundPlus.ReplaceAllString(text, "+")
 	on := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 	if len(on) == 0 {
 		return nil, errors.New("no host was given: say hosts, groups or all, as in web1,web2")
@@ -404,7 +408,7 @@ func runCmd(o *options) *cobra.Command {
 		}),
 		ValidArgsFunction: o.taskNames(),
 	}
-	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own")
+	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own. web+production is who is in both")
 	c.Flags().StringArrayVar(&o.vars, "var", nil, "a variable, as `name=value` (can be repeated)")
 	_ = c.RegisterFlagCompletionFunc("on", o.targets())
 	_ = c.RegisterFlagCompletionFunc("var", o.taskVars())

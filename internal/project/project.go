@@ -244,7 +244,8 @@ func CheckTargets(targets []string) error {
 }
 
 // Select turns names of servers and groups, or "all", into servers, in the order
-// that they were said. The ones of a group go by their name.
+// that they were said. The ones of a group go by their name. With web+production,
+// they are only the ones that are in both.
 func (p *Project) Select(targets []string) ([]*Host, error) {
 	if err := CheckTargets(targets); err != nil {
 		return nil, err
@@ -263,11 +264,12 @@ func (p *Project) Select(targets []string) ([]*Host, error) {
 			pick(i, h)
 			continue
 		}
-		if _, ok := p.Groups[t]; !ok && t != "all" {
-			return nil, fmt.Errorf("unknown host or group %q", t)
+		parts, err := p.parts(t)
+		if err != nil {
+			return nil, err
 		}
 		for _, h := range p.Hosts {
-			if t == "all" || slices.Contains(h.Groups, t) {
+			if !slices.ContainsFunc(parts, func(name string) bool { return !h.is(name) }) {
 				pick(i, h)
 			}
 		}
@@ -283,6 +285,31 @@ func (p *Project) Select(targets []string) ([]*Host, error) {
 		return cmp.Or(cmp.Compare(place[a.Name], place[b.Name]), cmp.Compare(a.Name, b.Name))
 	})
 	return out, nil
+}
+
+// parts are the names of a target like web+production, all of them known. A
+// group that already has a + in its name is still that group.
+func (p *Project) parts(target string) ([]string, error) {
+	parts := strings.Split(target, "+")
+	if _, ok := p.Groups[target]; ok {
+		parts = []string{target}
+	}
+	for i, name := range parts {
+		parts[i] = strings.TrimSpace(name)
+		if parts[i] == "" {
+			return nil, fmt.Errorf("%q needs a name on each side of the +, as in web+production", target)
+		}
+		_, group := p.Groups[parts[i]]
+		if !group && p.Hosts[parts[i]] == nil && parts[i] != "all" {
+			return nil, fmt.Errorf("unknown host or group %q", parts[i])
+		}
+	}
+	return parts, nil
+}
+
+// is says whether this host is the one of a name, or in the group of it.
+func (h *Host) is(name string) bool {
+	return name == "all" || h.Name == name || slices.Contains(h.Groups, name)
 }
 
 // VarsFor joins the variables of a server. The most specific one wins:

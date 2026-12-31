@@ -134,6 +134,40 @@ func TestInventory(t *testing.T) {
 	}
 }
 
+func TestSelectBoth(t *testing.T) {
+	p, err := Load(write(t, map[string]string{HostsFile: "groups: {a+b: }\nhosts:\n  w1: {groups: [web, production]}\n  w2: {groups: [web, test]}\n  d1: {groups: [db, production]}\n  old: {groups: [a+b]}\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for on, want := range map[string]string{
+		"web+production":      "w1",
+		"production+web":      "w1",
+		"web + production":    "w1",
+		"web+test,db":         "w2 d1",
+		"production+all":      "d1 w1",
+		"web+w2":              "w2",
+		"a+b":                 "old", // a group with this name, from before
+		"web+production+test": "error: no hosts in web+production+test",
+		"web+db":              "error: no hosts in web+db",
+		"web+nothing":         `error: unknown host or group "nothing"`,
+		"web+":                `error: "web+" needs a name on each side`,
+		"+":                   `error: "+" needs a name on each side`,
+	} {
+		hosts, err := p.Select(strings.Split(on, ","))
+		var names []string
+		for _, h := range hosts {
+			names = append(names, h.Name)
+		}
+		got := strings.Join(names, " ")
+		if err != nil {
+			got = "error: " + err.Error()
+		}
+		if got != want && (err == nil || !strings.HasPrefix(got, want)) {
+			t.Errorf("%s: %q, and not %q", on, got, want)
+		}
+	}
+}
+
 func TestBadInventory(t *testing.T) {
 	for name, text := range map[string]string{
 		"typo":             "hosts: {a: {adress: x}}",
