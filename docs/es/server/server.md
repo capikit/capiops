@@ -71,7 +71,7 @@ Una regla: **en la carpeta de un proyecto, los comandos tratan de ese proyecto. 
 
 ## Qué es distinto allí
 
-- `cops ssh` funciona solo con los proyectos de tu ordenador, porque ninguna clave ni contraseña sale del servidor.
+- `cops ssh` funciona solo con los proyectos de tu ordenador, porque ninguna clave ni contraseña sale del servidor. Para un servidor de allí, abre una [terminal en el navegador](../interfaces/web.md#una-terminal-en-el-navegador).
 - Un servidor detrás de otro (`ProxyJump`) necesita el `~/.ssh/config` del servidor central, en `/var/lib/capiops/.ssh/config`, y que lo confirmes una vez allí: `sudo -Hu capiops ssh NAME`.
 - `cops backup` guarda el archivo en tu ordenador, y `cops restore` lo envía.
 - La [caja fuerte](../projects/vault.md#en-un-servidor) siempre está abierta allí, sin contraseña maestra.

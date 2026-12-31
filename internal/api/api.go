@@ -185,6 +185,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.approvals()
 	s.audit()
 	s.modules()
+	s.shell()
 	on("GET /projects/{project}/hosts", func(r *http.Request) (any, error) {
 		a := at(r)
 		p, err := a.Project()

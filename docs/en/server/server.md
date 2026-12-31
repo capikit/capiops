@@ -71,7 +71,7 @@ One rule: **in the directory of a project, the commands are about that project. 
 
 ## What is different there
 
-- `cops ssh` works only with the projects of your computer, because no key or password comes out of the server.
+- `cops ssh` works only with the projects of your computer, because no key or password comes out of the server. For a host of the server, open a [terminal in the browser](../interfaces/web.md#a-terminal-in-the-browser).
 - A host behind another one (`ProxyJump`) needs the `~/.ssh/config` of the server, in `/var/lib/capiops/.ssh/config`, and to be confirmed once there: `sudo -Hu capiops ssh NAME`.
 - `cops backup` saves the file in your computer, and `cops restore` sends it.
 - The [vault](../projects/vault.md#on-a-server) is always open there, without a master password.

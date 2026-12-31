@@ -136,6 +136,8 @@ cops ssh web1 -- -t htop
 
 Fuera de la carpeta del proyecto, di cuál es: `cops ssh web1 --project shop`.
 
+En el [navegador](../interfaces/web.md#una-terminal-en-el-navegador), es el botón **Open terminal** (abrir terminal), en la página del servidor.
+
 ## La primera conexión
 
 `run` y `exec` solo se conectan a servidores que tu ordenador ya conoce: los de tu `ssh`, y los que confirmaste al añadirlos. Para uno que escribiste en el archivo, entra una vez y confirma su identidad:

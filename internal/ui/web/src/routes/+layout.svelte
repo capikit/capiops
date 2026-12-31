@@ -102,6 +102,12 @@
 		</div>
 		<RunDialog bind:open={session.isAsking} {...session.asking} />
 		<Palette {places} {projects} />
+		{#if session.terminal}
+			<!-- Only who opens one downloads it. -->
+			{#await import('#lib/components/HostTerminal.svelte') then { default: HostTerminal }}
+				<HostTerminal host={session.terminal} />
+			{/await}
+		{/if}
 		<UnlockDialog />
 	{:else if session.open && fleet.error}
 		<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">

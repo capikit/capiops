@@ -32,7 +32,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Schedules (programación) | Solo en [un servidor](../server/server.md): qué [se ejecuta solo](../server/schedules.md), y cuándo |
 | Approvals (aprobaciones) | Solo en [un servidor](../server/server.md): lo que espera a [otra persona](../server/approvals.md), para aprobar o rechazar: qué se ejecutaría y dónde, qué cambiaría, y qué es diferente desde la última vez |
 | Modules (módulos) | Qué hace cada módulo, con sus opciones. Un administrador instala, actualiza, desactiva y borra allí los [oficiales](../tasks/official.md), o envía uno en un archivo |
-| Hosts (servidores) | Ver la lista, añadir uno con un formulario, ejecutar un comando en todos o en un grupo, editar `hosts.yaml`. Cada servidor tiene su propia página: el sistema, la memoria, el disco, lo que se ejecutó allí y las tareas para él |
+| Hosts (servidores) | Ver la lista, añadir uno con un formulario, ejecutar un comando en todos o en un grupo, editar `hosts.yaml`, abrir uno en una terminal. Cada servidor tiene su propia página: el sistema, la memoria, el disco, lo que se ejecutó allí y las tareas para él |
 | Vault (caja fuerte) | Crear, abrir, guardar, cambiar y borrar contraseñas. Los valores nunca se muestran |
 | Settings (ajustes) | Los del proyecto, y su copia de seguridad |
 | Projects (proyectos) | Cómo terminó cada uno la última vez, y qué espera aprobación. Crear uno, restaurar una copia de seguridad |
@@ -40,13 +40,23 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Users (usuarios), y tus claves | Solo en [un servidor](../server/server.md): quién más puede entrar, y [en qué proyectos](../server/users.md#en-qué-proyectos) |
 | Audit (auditoría) | Solo para un admin: [quién cambió qué](../server/audit.md), cuándo y desde dónde |
 
-`Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`. En el móvil, usa la lupa de arriba. El menú de tu cuenta, a su lado, cambia entre oscuro y claro.
+`Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`, o `ssh web1` para abrir una terminal. En el móvil, usa la lupa de arriba. El menú de tu cuenta, a su lado, cambia entre oscuro y claro.
 
 Las barritas al lado de un servidor o de una tarea son sus últimas 12 ejecuciones, con la más nueva a la derecha. Los colores son los [de los pasos](#los-colores-de-los-pasos). Lo que se dice de un servidor habla de la última vez que se ejecutó algo allí: capiops no vigila los servidores entre una vez y otra.
 
 Cuando ejecutas una tarea, el botón principal muestra primero **qué cambiaría**, y después aparece el botón **Apply** (aplicar). **Run now** (ejecutar ahora) se salta eso.
 
 Marca **Show each command that runs on the hosts** (mostrar cada comando que se ejecuta en los servidores) para ver qué se hace detrás de cada paso, como `-vv` en la terminal. No se guarda en el historial.
+
+## Una terminal en el navegador
+
+**Open terminal** (abrir terminal), en la lista de servidores o en la página de uno de ellos, entra en él como `cops ssh`, con el usuario, la clave y la contraseña que el proyecto ya tiene.
+
+- Cerrar la ventana termina lo que se ejecuta en ella. `Esc` y un clic fuera no la cierran.
+- Con un texto seleccionado, `Ctrl+C` lo copia. `Ctrl+Shift+V` pega.
+- Después de 30 minutos sin escribir nada, se cierra.
+- Solo un admin puede abrirla, y la [auditoría](../server/audit.md) guarda quién la abrió, cuándo y en qué servidor. Lo que se escribe no se guarda: para eso, ejecuta un comando o una tarea.
+- Un servidor que espera [aprobación](../server/approvals.md) no se abre, porque nadie puede aprobar lo que se escribe.
 
 ## Escribe los archivos
 

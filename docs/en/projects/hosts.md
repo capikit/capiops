@@ -136,6 +136,8 @@ cops ssh web1 -- -t htop
 
 Outside of the directory of the project, say which one it is: `cops ssh web1 --project shop`.
 
+In the [browser](../interfaces/web.md#a-terminal-in-the-browser), it is the button **Open terminal**, in the page of the host.
+
 ## The first connection
 
 `run` and `exec` only connect to hosts that your computer already knows: the ones of your `ssh`, and the ones that you confirmed when you added them. For one that you wrote in the file, get in once and confirm its identity:

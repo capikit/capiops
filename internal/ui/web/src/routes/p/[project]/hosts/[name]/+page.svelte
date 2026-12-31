@@ -7,6 +7,7 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import ShieldQuestion from '@lucide/svelte/icons/shield-question-mark';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
+	import Terminal from '@lucide/svelte/icons/terminal';
 	import { toast } from 'svelte-sonner';
 	import { canRun, condition, fleet, readProject, readRuns, runsOf } from '#lib/fleet.svelte.js';
 	import { api, get, message } from '#lib/api.js';
@@ -97,6 +98,11 @@
 	<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
 		<Pencil data-icon="inline-start" /> Edit
 	</Button>
+	{#if !host?.protected}
+		<Button variant="outline" onclick={() => (session.terminal = name)}>
+			<Terminal data-icon="inline-start" /> Open terminal
+		</Button>
+	{/if}
 	<Button onclick={() => ask({ hosts: [name] })}>
 		<SquareTerminal data-icon="inline-start" /> Run a command
 	</Button>

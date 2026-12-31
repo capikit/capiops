@@ -13,6 +13,8 @@ export const session = $state({
 	asking: {} as Asked,
 	isAsking: false,
 	searching: false,
+	/** The host that is open in a terminal, on top of the page. */
+	terminal: '',
 	/** They have already seen the projects, so they are not taken into the only one. */
 	arrived: false
 });

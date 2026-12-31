@@ -32,7 +32,7 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 | Schedules | Only in [a server](../server/server.md): what [runs by itself](../server/schedules.md), and when |
 | Approvals | Only in [a server](../server/server.md): what waits for [another person](../server/approvals.md), to approve or refuse: what would run and where, what it would change, and what is different since the last time |
 | Modules | What each module does, with its options. An admin installs, updates, disables and deletes the [official ones](../tasks/official.md) there, or sends one in a file |
-| Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
+| Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`, open one in a terminal. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
 | Vault | Create, open, save, change and delete passwords. The values are never shown |
 | Settings | The ones of the project, and its backup |
 | Projects | How each one ended the last time, and what waits for approval. Create one, restore a backup |
@@ -40,13 +40,23 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 | Users, and your keys | Only in [a server](../server/server.md): who else can come in, and [in which projects](../server/users.md#in-which-projects) |
 | Audit | Only for an admin: [who changed what](../server/audit.md), when and from where |
 
-`Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`. On the phone, use the magnifying glass at the top. The menu of your account, beside it, changes between dark and light.
+`Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`, or `ssh web1` to open a terminal. On the phone, use the magnifying glass at the top. The menu of your account, beside it, changes between dark and light.
 
 The little bars beside a host or a task are its last 12 executions, the newest at the right. The colors are the ones [of the steps](#the-colors-of-the-steps). What is said of a host is about the last time that something ran there: capiops does not watch the hosts in the meantime.
 
 When you run a task, the main button shows first **what would change**, and then the **Apply** button shows up. **Run now** skips that.
 
 Mark **Show each command that runs on the hosts** to see what is done behind each step, like `-vv` in the terminal. It is not kept in the history.
+
+## A terminal in the browser
+
+**Open terminal**, in the list of hosts or in the page of one, gets into it as `cops ssh` does, with the user, the key and the password that the project already has.
+
+- Closing the window ends what runs in it. `Esc` and a click outside do not close it.
+- With a text selected, `Ctrl+C` copies it. `Ctrl+Shift+V` pastes.
+- After 30 minutes with nothing typed, it closes.
+- Only an admin can open one, and the [audit](../server/audit.md) keeps who opened it, when and where. What is typed is not kept: for that, run a command or a task.
+- A host that waits for [approval](../server/approvals.md) does not open, because nobody can approve what is typed.
 
 ## Write the files
 

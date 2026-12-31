@@ -6,6 +6,7 @@
 	import Server from '@lucide/svelte/icons/server';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
+	import Terminal from '@lucide/svelte/icons/terminal';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { link, linkIn, project } from '#lib/here.js';
@@ -24,6 +25,7 @@
 
 <svelte:window
 	onkeydown={(e) => {
+		if (session.terminal) return; // there, it is of the shell
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
 			session.searching = !session.searching;
@@ -63,6 +65,14 @@
 				<Command.Item value="run a command" onSelect={() => then(() => ask({}))}>
 					<SquareTerminal /> Run a command
 				</Command.Item>
+				{#each (fleet.hosts ?? []).filter((h) => !h.protected) as h (h.name)}
+					<Command.Item
+						value="open terminal ssh {h.name}"
+						onSelect={() => then(() => (session.terminal = h.name))}
+					>
+						<Terminal /> Open {h.name} in a terminal
+					</Command.Item>
+				{/each}
 			{/if}
 			{#each (fleet.tasks ?? []).filter((t) => t.name && !t.error && canRun(t)) as t (t.file + t.line)}
 				<Command.Item value="run {t.name}" onSelect={() => then(() => ask({ task: t }))}>

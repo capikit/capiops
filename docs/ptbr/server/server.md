@@ -71,7 +71,7 @@ Uma regra só: **na pasta de um projeto, os comandos valem para aquele projeto. 
 
 ## O que é diferente lá
 
-- `cops ssh` só funciona com os projetos do seu computador, porque nenhuma chave ou senha sai do servidor central.
+- `cops ssh` só funciona com os projetos do seu computador, porque nenhuma chave ou senha sai do servidor central. Para um servidor de lá, abra um [terminal no navegador](../interfaces/web.md#um-terminal-no-navegador).
 - Um servidor que fica atrás de outro (`ProxyJump`) precisa do `~/.ssh/config` do servidor central, em `/var/lib/capiops/.ssh/config`, e de ser confirmado uma vez lá: `sudo -Hu capiops ssh NAME`.
 - `cops backup` salva o arquivo no seu computador, e `cops restore` envia o arquivo para lá.
 - O [cofre](../projects/vault.md#em-um-servidor) está sempre aberto lá, sem senha mestra.

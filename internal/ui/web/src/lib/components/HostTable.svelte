@@ -1,15 +1,16 @@
 <script lang="ts">
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
+	import Terminal from '@lucide/svelte/icons/terminal';
 	import { condition, runsOf, type Condition } from '#lib/fleet.svelte.js';
 	import { address, ago, diskUse, gb, silent } from '#lib/format.js';
 	import { link } from '#lib/here.js';
-	import { ask, isAdmin } from '#lib/session.svelte.js';
+	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import type { Host } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Disk from './Disk.svelte';
 	import Lights from './Lights.svelte';
+	import RowActions, { type RowAction } from './RowActions.svelte';
 	import StateDot, { type Tone } from './StateDot.svelte';
 
 	// The hosts with how the last execution went there and what it read.
@@ -39,20 +40,18 @@
 	const why = (c: Condition) =>
 		full && c.light === 'failed' ? c.text.replace(/^Failed: /, '') : '';
 	const system = (h: Host) => [h.facts?.os, h.facts?.os_version].filter(Boolean).join(' ');
+	const actionsOf = (h: Host): RowAction[] => [
+		// What is typed in a terminal cannot be approved before.
+		...(h.protected
+			? []
+			: [{ label: 'Open terminal', icon: Terminal, run: () => (session.terminal = h.name) }]),
+		{ label: 'Run a command', icon: SquareTerminal, run: () => ask({ hosts: [h.name] }) }
+	];
 	const page = (h: Host) => link(`/hosts/${encodeURIComponent(h.name)}`);
 </script>
 
 {#snippet run(h: Host)}
-	<Button
-		variant="ghost"
-		size="icon"
-		class="relative z-10"
-		aria-label="Run a command on {h.name}"
-		title="Run a command"
-		onclick={() => ask({ hosts: [h.name] })}
-	>
-		<SquareTerminal />
-	</Button>
+	<RowActions of="on {h.name}" actions={actionsOf(h)} />
 {/snippet}
 
 {#snippet groups(h: Host)}
@@ -93,7 +92,7 @@
 					{/if}
 				</p>
 			</div>
-			{#if full && isAdmin()}{@render run(h)}{/if}
+			{#if full && isAdmin()}<div class="relative z-10">{@render run(h)}</div>{/if}
 		</li>
 	{/each}
 </ul>
@@ -108,7 +107,7 @@
 				<Table.Head class={full ? 'max-lg:hidden' : ''}>Memory</Table.Head>
 				<Table.Head class="pr-4">Disk</Table.Head>
 				{#if full && isAdmin()}
-					<Table.Head class="w-0"><span class="sr-only">Run a command</span></Table.Head>
+					<Table.Head class="w-0"><span class="sr-only">Actions</span></Table.Head>
 				{/if}
 			</Table.Row>
 		</Table.Header>
@@ -133,7 +132,7 @@
 							</a>
 						{/if}
 					</Table.Cell>
-					<Table.Cell class={full ? 'max-w-60' : ''}>
+					<Table.Cell class={full ? 'max-w-44 lg:max-w-60' : ''}>
 						<StateDot tone={tones[c.light]} label={word(h, c)} />
 						{#if c.run}
 							<span class="ml-1.5 text-xs text-muted-foreground">{ago(c.run.started)}</span>
