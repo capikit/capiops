@@ -34,7 +34,7 @@ cops ui
 | `--mount` of `~/.ssh`, `readonly` | It uses your SSH keys and your `~/.ssh/config`, and cannot change them |
 | `-v capiops-cli:/data` | The vault and the list of projects stay in a Docker volume, from one command to the next |
 | `--network host` | It reaches the same servers as your computer |
-| `tty` | It can ask questions in the terminal, and also works in a pipe, as in `cops host list \| grep web` |
+| `input` | It can ask questions in the terminal, and also works in a pipe, as in `cops host list \| grep web` |
 | `-e TERM -e COLORTERM` | It knows which colors your terminal has |
 | `--entrypoint cops` | It runs only the command that you typed. The image alone starts a server |
 
