@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"errors"
 	"runtime"
 	"testing"
 )
@@ -54,6 +55,17 @@ func TestRemember(t *testing.T) {
 		t.Error("a new master password has to be asked")
 	}
 	drop(old)
+	// Closed here, no terminal has it either, and the password opens it again.
+	v.Remember(ctx, 1)
+	if err := v.Close(ctx); err != nil || v.IsOpen() || opens(1) {
+		t.Errorf("it was closed: %v", err)
+	}
+	if _, err := v.Get(ctx, "x"); !errors.Is(err, ErrLocked) {
+		t.Errorf("closed, it gave a secret: %v", err)
+	}
+	if err := v.Open(ctx, "another password"); err != nil {
+		t.Fatal(err)
+	}
 	v.Remember(ctx, 1)
 	v.Forget(ctx)
 	if opens(1) {

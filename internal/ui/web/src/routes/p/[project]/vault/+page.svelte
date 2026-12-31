@@ -107,6 +107,15 @@
 	async function open() {
 		if (await new Promise<boolean>((done) => (session.unlock = done))) await load();
 	}
+	async function close() {
+		try {
+			await api('POST', '/vault/close');
+			toast.success('The vault is closed');
+		} catch (e) {
+			toast.error(message(e));
+		}
+		await load();
+	}
 	const inTask = (name: string) => `\${{ vault.${name} }}`;
 	/** Saved already, so it would get another value. */
 	const taken = $derived(!old && secrets.some((s) => s.name === name));
@@ -129,7 +138,11 @@
 
 {#snippet tools()}
 	{#if vault && !vault.alone && isAdmin('all')}
-		{#if !vault.open}<Button variant="outline" onclick={open}>Open the vault</Button>{/if}
+		{#if vault.open}
+			<Button variant="outline" onclick={close}>Close the vault</Button>
+		{:else}
+			<Button variant="outline" onclick={open}>Open the vault</Button>
+		{/if}
 		<Button
 			variant="outline"
 			onclick={() => ((one = two = different = formError = ''), (changing = true))}

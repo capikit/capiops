@@ -173,7 +173,7 @@ func (h *Home) DeleteProject(ctx context.Context, name string) (dir string, err 
 	if !has(all, name) {
 		return "", fmt.Errorf("the project %q: %w", name, store.ErrNotFound)
 	}
-	if _, err := os.Readlink(h.at(name)); err != nil {
+	if h.Kept(name) {
 		return "", Invalid(fmt.Errorf("the files, the history and the passwords of %q are only in the data of capiops, so this would delete them for good. If you want that, make a backup and then delete the directory projects/%s there: `cops status` shows where it is", name, name))
 	}
 	dir, _ = h.Where(name) // empty when it is gone

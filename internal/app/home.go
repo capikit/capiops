@@ -155,6 +155,13 @@ func (h *Home) isProject(e fs.DirEntry) bool {
 
 func named(name string) bool { return !strings.HasPrefix(name, ".") && name != All }
 
+// Kept says whether the files of a project are only in the data of capiops, and
+// not in a directory that somebody chose.
+func (h *Home) Kept(name string) bool {
+	_, err := os.Readlink(h.at(name))
+	return err != nil
+}
+
 // Where is the directory of a project, also of one that is a link.
 func (h *Home) Where(name string) (string, error) {
 	all, err := h.Projects()

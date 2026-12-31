@@ -26,16 +26,16 @@ Com mais de um [projeto](../projects/projects.md), escolha no topo do menu, ou n
 
 | Tela | Para quê |
 |---|---|
-| Overview (visão geral) | Primeiro o que precisa de você: o que falhou e onde, o que espera aprovação e o que está rodando. Depois, como está cada servidor, as últimas execuções e as tarefas que mais rodam, para rodar com um clique |
+| Overview (visão geral) | Primeiro o que precisa de você: o que falhou e onde, o que espera aprovação e o que está rodando. Depois, um cartão para cada parte do projeto, com a situação dela, e as últimas execuções |
 | Executions (execuções) | Procurar o que rodou, ver só uma tarefa ou só o que falhou ou mudou, acompanhar ao vivo, parar, rodar de novo, em todos os servidores dela ou [só onde falhou](../tasks/tasks.md#só-onde-falhou) |
 | Tasks (tarefas) | Criar, editar e rodar. Cada tarefa tem os passos, o YAML e o histórico dela. Os erros do projeto inteiro aparecem no topo, como no `cops lint` |
 | Schedules (agendamentos) | Só em [um servidor](../server/server.md): o que [roda sozinho](../server/schedules.md), e quando |
 | Approvals (aprovações) | Só em [um servidor](../server/server.md): o que espera [outra pessoa](../server/approvals.md), para aprovar ou recusar: o que rodaria e onde, o que mudaria, e o que está diferente desde a última vez |
 | Modules (módulos) | O que cada módulo faz, com as opções dele. Um administrador instala, atualiza, desativa e apaga os [oficiais](../tasks/official.md) ali, ou envia um em um arquivo |
 | Hosts (servidores) | Ver a lista, adicionar um por um formulário, rodar um comando em todos ou em um grupo, editar `hosts.yaml`, abrir um em um terminal. Cada servidor tem a própria página: o sistema, a memória, o disco, o que rodou ali e as tarefas para ele |
-| Vault (cofre) | Criar, abrir, guardar, mudar e apagar senhas. Os valores nunca são mostrados |
+| Vault (cofre) | Criar, abrir e fechar, e guardar, mudar e apagar senhas. Os valores nunca são mostrados |
 | Settings (configurações) | As do projeto, e o backup dele |
-| Projects (projetos) | Como cada um terminou da última vez, e o que espera aprovação. Criar um, restaurar um backup |
+| Projects (projetos) | Como cada um terminou da última vez, e o que espera aprovação. Criar um, tirar um da lista sem apagar os arquivos dele, restaurar um backup |
 | General settings (configurações gerais) | As configurações de todos os projetos, e o backup deles |
 | Users (usuários), e as suas chaves | Só em [um servidor](../server/server.md): quem mais pode entrar, e [em quais projetos](../server/users.md#em-quais-projetos) |
 | Audit (auditoria) | Só para um admin: [quem mudou o quê](../server/audit.md), quando e de onde |
@@ -134,4 +134,4 @@ O link que o `cops ui` mostra tem um token, e quem tem o token comanda os seus s
 - Cada vez que você abre há um novo, e o anterior não funciona mais.
 - O navegador troca o token por um cookie, que nenhum script de uma página consegue ler. Ele acaba com o `cops ui`, ou quando o navegador fecha. **Sign out** (sair), no menu da sua conta no topo, acaba com ele antes.
 - Em [um servidor](../server/server.md), cada [usuário](../server/users.md) tem um token, e o navegador continua conectado por 30 dias. Ali, `cops ui` abre a página com um link que só funciona uma vez.
-- Um cofre que você abre na tela fica aberto até o `cops ui` terminar.
+- Um cofre que você abre na tela fica aberto até você apertar **Close the vault** (fechar o cofre), na página dele, ou até o `cops ui` terminar. Esse botão também fecha o cofre para os seus terminais.

@@ -98,6 +98,9 @@ type Project struct {
 	Error string `json:"error,omitempty"`
 	// Dir is where it is, only for an admin of all projects.
 	Dir string `json:"dir,omitempty"`
+	// Kept says, to the same admin, that its files are only in the data of capiops,
+	// so it cannot be taken out of the list.
+	Kept bool `json:"kept,omitempty"`
 	// Waiting is how many requests have to be approved, or refused.
 	Waiting int64 `json:"waiting,omitempty"`
 	// Last is the last execution.
@@ -375,6 +378,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	}
 	on("POST /vault", password(func(r *http.Request, p string) error { return h.CreateVault(r.Context(), p) }))
 	on("POST /vault/open", password(func(r *http.Request, p string) error { return h.Vault.Open(r.Context(), p) }))
+	on("POST /vault/close", func(r *http.Request) (any, error) { return nil, h.Vault.Close(r.Context()) })
 	on("PUT /vault/password", password(func(r *http.Request, p string) error { return h.ChangePassword(r.Context(), p) }))
 	on("GET /vault/suggestion", func(*http.Request) (any, error) {
 		p, err := app.SuggestPassword()

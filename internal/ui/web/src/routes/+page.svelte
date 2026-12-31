@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import FolderInput from '@lucide/svelte/icons/folder-input';
+	import ListX from '@lucide/svelte/icons/list-x';
 	import Plus from '@lucide/svelte/icons/plus';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { api, ApiError, get, message } from '#lib/api.js';
@@ -9,11 +10,14 @@
 	import { linkIn } from '#lib/here.js';
 	import { isAdmin, session } from '#lib/session.svelte.js';
 	import type { Project, Run, Vault } from '#lib/types.js';
+	import { toast } from 'svelte-sonner';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import Confirm from '#lib/components/Confirm.svelte';
+	import RowActions from '#lib/components/RowActions.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
@@ -67,6 +71,18 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** The ones that can leave the list: their files stay where they are. */
+	const leaves = (p: Project) => isAdmin('all') && !p.kept;
+	const some = $derived(!!projects?.some(leaves));
+	let removing = $state(false);
+	let gone = $state<Project>();
+
+	async function remove() {
+		await api('DELETE', '/projects/' + encodeURIComponent(gone!.name));
+		toast.success(`${gone!.name} is not in the list anymore`);
+		await load();
 	}
 
 	function start() {
@@ -209,10 +225,21 @@
 				text="Ask who gave you the link to let you in one."
 			/>
 		{:else if projects}
-			<ListBox label="Projects" heads={['Project', 'Last execution', 'Hosts and tasks', 'Waiting']}>
+			<ListBox
+				label="Projects"
+				heads={[
+					'Project',
+					'Last execution',
+					'Hosts and tasks',
+					'Waiting',
+					...(some ? ['.Actions'] : [])
+				]}
+			>
 				{#each projects as p (p.name)}
 					<Table.Row class="{row} relative">
-						<Table.Cell class="{p.waiting ? first : cell} text-sm font-medium md:max-w-72">
+						<Table.Cell
+							class="{p.waiting || leaves(p) ? first : cell} text-sm font-medium md:max-w-72"
+						>
 							<a href={linkIn(p.name)} class="wrap-anywhere after:absolute after:inset-0">
 								{p.name}
 							</a>
@@ -246,6 +273,29 @@
 								</a>
 							{/if}
 						</Table.Cell>
+						{#if some}
+							<Table.Cell
+								class="{first} max-md:col-start-2 max-md:-mr-2 md:w-14 {leaves(p)
+									? ''
+									: 'max-md:hidden'}"
+							>
+								{#if leaves(p)}
+									<div class="relative z-10">
+										<RowActions
+											of={p.name}
+											actions={[
+												{
+													label: 'Take out of the list',
+													icon: ListX,
+													tip: 'Take out of the list, without deleting its files',
+													run: () => ((gone = p), (removing = true))
+												}
+											]}
+										/>
+									</div>
+								{/if}
+							</Table.Cell>
+						{/if}
 					</Table.Row>
 				{/each}
 			</ListBox>
@@ -271,5 +321,19 @@
 		</Button>
 	{/snippet}
 </Panel>
+
+<Confirm
+	bind:open={removing}
+	title="Take {gone?.name} out of the list?"
+	action="Take it out"
+	run={remove}
+>
+	{#if gone?.dir}
+		No file is deleted: they stay in {gone.dir}. To bring it back, make a new project with that
+		directory.
+	{:else}
+		No file is deleted.
+	{/if}
+</Confirm>
 
 <Restore bind:open={restoring} done={restored} />
