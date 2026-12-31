@@ -49,7 +49,7 @@ func Main() int {
 		return codeWaits
 	}
 	if !errors.Is(err, errFailed) {
-		fmt.Fprintln(os.Stderr, paint(os.Stderr, bad.Bold(true), "error:"), err)
+		aside().fail(err)
 	}
 	return 1
 }
@@ -241,13 +241,14 @@ func (o *options) announce(at *login, project string) {
 	if project != "" {
 		project = ", project " + project
 	}
-	fmt.Fprintf(os.Stderr, "→ %s%s\n", at.Name, project)
+	s := aside()
+	s.text("%s", s.paint(faint, "→ "+at.Name+project))
 }
 
 // explain turns what only the network can answer into what to do.
 func (x *login) explain(err error) error {
 	if isCode(err, "unauthorized") {
-		return fmt.Errorf("%s does not accept this key anymore. Sign in again: cops login %s", x.Name, x.Server)
+		return fmt.Errorf("%s does not accept this key anymore. Sign in again: `cops login %s`", x.Name, x.Server)
 	}
 	return err
 }
@@ -266,7 +267,7 @@ func (o *options) there(open func(action) func(*cobra.Command, []string) error, 
 		if l, err := readLogins(); err == nil && l.Current != "" && inProject() {
 			return fmt.Errorf(only+"You are in the directory of a project of this computer: leave it, or add --context %s", cmd.CommandPath(), l.Current)
 		}
-		return fmt.Errorf(only+"To use one from here, sign in: cops login ADDRESS", cmd.CommandPath())
+		return fmt.Errorf(only+"To use one from here, sign in: `cops login ADDRESS`", cmd.CommandPath())
 	}
 }
 
@@ -329,7 +330,7 @@ func (o *options) opening(create bool, do action) func(*cobra.Command, []string)
 			return err
 		}
 		if at != nil {
-			c := &client{home: at.dial(), at: at}
+			c := &client{home: at.dial(), at: at, o: o}
 			c.home.Writing = func(project string) { o.announce(at, project) }
 			return at.explain(do(cmd.Context(), c, args))
 		}
@@ -337,7 +338,7 @@ func (o *options) opening(create bool, do action) func(*cobra.Command, []string)
 		if err != nil {
 			return err
 		}
-		return errors.Join(do(cmd.Context(), &client{home: api.Local(api.New(h)), h: h}, args), h.Close())
+		return errors.Join(do(cmd.Context(), &client{home: api.Local(api.New(h)), h: h, o: o}, args), h.Close())
 	}
 }
 
@@ -459,12 +460,12 @@ func runCmd(o *options) *cobra.Command {
 				todo += h.Changed + h.Ran
 			}
 			if todo == 0 {
-				fmt.Println("There is nothing to do.")
+				o.say().text("There is nothing to do.")
 				return nil
 			}
 			ok, err := confirm("Apply it now?", "On "+count(len(run.Hosts), "host")+".", "Apply")
 			if err != nil || !ok {
-				return err
+				return cmp.Or(err, errUnchanged)
 			}
 			r.Check = false
 			_, err = o.execute(ctx, c, r)
@@ -494,17 +495,17 @@ func (o *options) orNothing(do action) action {
 		}
 		said := strings.ToUpper(err.Error()[:1]) + err.Error()[1:]
 		if o.data() {
-			fmt.Fprintln(os.Stderr, said)
+			aside().text("%s", said)
 			return o.write(nil)
 		}
-		fmt.Println(said)
+		o.say().text("%s", said)
 		return nil
 	}
 }
 
 func someCommand(c *cobra.Command, args []string) error {
 	if len(args) < 2 && !interactive() {
-		return errors.New("say where and what, as in: cops exec all -- uptime")
+		return errors.New("say where and what, as in: `cops exec all -- uptime`")
 	}
 	return nil
 }
@@ -552,7 +553,9 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 	}
 	run, err := follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
 	if run != nil && r.Command == "" && o.pretty() && fancy(os.Stdout) {
-		fmt.Print(o.again(run))
+		if again := o.again(run); again != "" {
+			o.say().text("%s", again)
+		}
 	}
 	return run, err
 }
@@ -563,7 +566,7 @@ func (o *options) again(run *store.Run) string {
 	if n := run.Summary.Failed() + run.Summary.Stopped(); run.Check || n == 0 || n == len(run.Summary.Hosts) {
 		return ""
 	}
-	line := "Run it again only there: cops run " + shown(run.Task) + " --failed"
+	line := "Run it again only there: `cops run " + shown(run.Task) + " --failed`"
 	var same []string
 	for _, x := range []struct {
 		flag string
@@ -576,7 +579,7 @@ func (o *options) again(run *store.Run) string {
 	if len(same) > 0 {
 		line += ", with the same " + strings.Join(same, ", ")
 	}
-	return line + "\n"
+	return line
 }
 
 // follow shows a run until it ends. Ctrl+C stops the run when it is mine, and
@@ -618,7 +621,7 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 		s.summary(run.Summary)
 	}
 	if n := run.Summary.Unsaved; n > 0 {
-		fmt.Fprintf(os.Stderr, "warning: %s of this execution could not be saved, as with a full disk, so not all that ran is here\n", count(n, "result"))
+		aside().warn("%s of this execution could not be saved, as with a full disk, so not all that ran is here", count(n, "result"))
 	}
 	if !run.Summary.Well() {
 		return run, errFailed

@@ -37,7 +37,7 @@ func projectCmd(o *options) *cobra.Command {
 				}
 				showTable(os.Stdout, o.pretty(), rows)
 				for _, b := range broken {
-					fmt.Fprintln(os.Stderr, "\n"+b)
+					aside().warn("%s", b)
 				}
 				return nil
 			}),
@@ -51,11 +51,11 @@ func projectCmd(o *options) *cobra.Command {
 				if err := c.home.Do(ctx, http.MethodDelete, "/projects/"+url.PathEscape(args[0]), nil, &old); err != nil {
 					return err
 				}
-				fmt.Printf("%s is not in the list anymore.\n", args[0])
+				o.say().done("Project "+args[0]+" is not in the list anymore", "")
 				if old.Dir != "" {
-					fmt.Printf("Its files were not changed, in %s. To bring it back, run `cops init --name %s` there.\n", tilde(old.Dir), args[0])
+					o.say().text("Its files were not changed, in %s. To bring it back, run `cops init --name %s` there.", tilde(old.Dir), args[0])
 				}
-				return nil
+				return o.result(outcome{Kind: "project", Name: args[0], Result: "deleted", Detail: old})
 			}),
 		},
 	)

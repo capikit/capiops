@@ -40,8 +40,8 @@ func versionCmd(o *options) *cobra.Command {
 			if commit != "" && term.IsTerminal(int(os.Stdout.Fd())) {
 				line += fmt.Sprintf(" (%.7s, %s)", commit, day)
 			}
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), line)
-			return err
+			o.say().text("%s", line)
+			return nil
 		},
 	}
 }
@@ -56,7 +56,7 @@ func statusCmd(o *options) *cobra.Command {
 			}
 			if at != nil {
 				return o.above(func(ctx context.Context, c *client, _ []string) error {
-					return c.statusThere(ctx, o, os.Stdout)
+					return c.statusThere(ctx, o)
 				})(cmd, args)
 			}
 			dir, conf, err := homeDirs()
@@ -65,7 +65,7 @@ func statusCmd(o *options) *cobra.Command {
 			}
 			if app.IsHome(dir) {
 				return o.above(func(ctx context.Context, c *client, _ []string) error {
-					return c.status(ctx, o, os.Stdout)
+					return c.status(ctx, o)
 				})(cmd, args)
 			}
 			// Looking does not make anything.
@@ -76,9 +76,10 @@ func statusCmd(o *options) *cobra.Command {
 			if o.data() {
 				return o.write(state{Version: version, Status: st, Projects: []api.Project{}})
 			}
-			out := os.Stdout
-			showPlaces(out, st, "nothing there yet")
-			fmt.Fprintln(out, "\n"+noProject)
+			s := o.say()
+			s.fields(placesOf(st, "nothing there yet"))
+			s.print("\n")
+			s.text("%s", noProject)
 			return nil
 		},
 	}
@@ -96,7 +97,7 @@ type state struct {
 	Projects  []api.Project `json:"projects"`
 }
 
-func (c *client) status(ctx context.Context, o *options, out *os.File) error {
+func (c *client) status(ctx context.Context, o *options) error {
 	var (
 		st  app.Status
 		v   vault.Status
@@ -122,18 +123,20 @@ func (c *client) status(ctx context.Context, o *options, out *os.File) error {
 		}
 		return o.write(state{Version: version, Status: st, Vault: v, Interface: at, Project: now, Projects: all})
 	}
-	showPlaces(out, st, "")
-	line(out, "Vault", vaultState(v), "")
+	rows := append(placesOf(st, ""), []string{"Vault", vaultState(v)})
 	if on {
-		line(out, "Interface", "open at "+at, "")
+		rows = append(rows, []string{"Interface", "open at " + at})
 	} else {
-		line(out, "Interface", "closed", "open it with `cops ui`")
+		rows = append(rows, []string{"Interface", "closed", "open it with `cops ui`"})
 	}
 	if l, err := readLogins(); err == nil && l.find(l.Current) != nil {
-		line(out, "Server", l.Current, "for the commands outside of the directory of a project")
+		rows = append(rows, []string{"Server", l.Current, "for the commands outside of the directory of a project"})
 	}
+	s := o.say()
+	s.fields(rows)
 	if len(all) == 0 {
-		fmt.Fprintln(out, "\n"+noProject)
+		s.print("\n")
+		s.text("%s", noProject)
 		return nil
 	}
 	// The question of which one is for the commands that need it.
@@ -141,10 +144,10 @@ func (c *client) status(ctx context.Context, o *options, out *os.File) error {
 	if err != nil && o.project != "" {
 		return err
 	}
-	return c.showProjects(out, o, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
+	return c.showProjects(o, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
 }
 
-func (c *client) showProjects(out *os.File, o *options, all []api.Project, now, note string) error {
+func (c *client) showProjects(o *options, all []api.Project, now, note string) error {
 	var broken []string
 	marked := false
 	rows := [][]string{{"PROJECT", "HOSTS", "TASKS", "DIRECTORY"}}
@@ -159,19 +162,20 @@ func (c *client) showProjects(out *os.File, o *options, all []api.Project, now, 
 		}
 		rows = append(rows, []string{name, hosts, tasks, dir})
 	}
-	fmt.Fprintln(out)
-	showTable(out, o.output.kind == pretty || o.output.kind == "" && fancy(out), rows)
-	for _, b := range broken {
-		fmt.Fprintln(out, "\n"+b)
-	}
+	s := o.say()
+	s.print("\n")
+	showTable(os.Stdout, o.pretty(), rows)
 	if marked {
-		fmt.Fprintln(out, "\n"+note)
+		s.text("%s", note)
+	}
+	for _, b := range broken {
+		aside().warn("%s", b)
 	}
 	return nil
 }
 
 // statusThere has only what this person can see there.
-func (c *client) statusThere(ctx context.Context, o *options, out *os.File) error {
+func (c *client) statusThere(ctx context.Context, o *options) error {
 	var (
 		h  api.Health
 		me app.Who
@@ -192,14 +196,12 @@ func (c *client) statusThere(ctx context.Context, o *options, out *os.File) erro
 	if o.data() {
 		return o.write(state{Version: h.Version, Status: st, Server: c.at.Server, You: &me, Vault: v, Project: now, Projects: all})
 	}
-	line(out, "Server", c.at.Name, c.at.Server)
-	line(out, "Version", h.Version, "here, "+version)
-	line(out, "You are", whoIs(me), "")
-	line(out, "Vault", vaultState(v), "")
+	rows := [][]string{{"Server", c.at.Name, c.at.Server}, {"Version", h.Version, "here, " + version}, {"You are", whoIs(me)}, {"Vault", vaultState(v)}}
 	if mine && st.SSHKey != "" {
-		line(out, "SSH key", st.SSHKey, "")
+		rows = append(rows, []string{"SSH key", st.SSHKey})
 	}
-	return c.showProjects(out, o, all, now, "* is the one that the commands are about. For another one: cops use NAME")
+	o.say().fields(rows)
+	return c.showProjects(o, all, now, "* is the one that the commands are about. For another one: `cops use NAME`")
 }
 
 func vaultState(v vault.Status) string {
@@ -212,22 +214,13 @@ func vaultState(v vault.Status) string {
 	return "not created yet"
 }
 
-func showPlaces(out *os.File, st app.Status, data string) {
+// placesOf says where everything is.
+func placesOf(st app.Status, data string) [][]string {
 	settings := ""
 	if !st.Written {
 		settings = "no file yet: all are the defaults"
 	}
-	line(out, "Version", version, "")
-	line(out, "Program", tilde(st.Program), "")
-	line(out, "Data", tilde(st.Data), data)
-	line(out, "Settings", tilde(st.Settings), settings)
-}
-
-func line(out *os.File, name, value, note string) {
-	if note != "" {
-		note = " (" + note + ")"
-	}
-	fmt.Fprintf(out, "%-10s%s%s\n", name, value, note)
+	return [][]string{{"Version", version}, {"Program", tilde(st.Program)}, {"Data", tilde(st.Data), data}, {"Settings", tilde(st.Settings), settings}}
 }
 
 // tilde writes the home folder of the person as ~.

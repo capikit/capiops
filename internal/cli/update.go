@@ -43,7 +43,7 @@ func updateCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			u := updater{self: self, now: version, server: service.Installed() && self == service.Program, restart: service.Renew}
+			u := updater{o: o, self: self, now: version, server: service.Installed() && self == service.Program, restart: service.Renew}
 			return u.run(ctx, strings.Join(args, ""), yes)
 		},
 	}
@@ -90,6 +90,7 @@ func ownPath() (string, error) {
 }
 
 type updater struct {
+	o         *options
 	self, now string
 	server    bool // this program is the one of the server of this computer
 	restart   func(context.Context) error
@@ -105,7 +106,7 @@ func stopped(ctx context.Context, err error) error {
 
 func (u updater) run(ctx context.Context, want string, yes bool) error {
 	if want == "" {
-		if err := steps.Do(os.Stdout, "Looking for the latest version", func(s *steps.Step) error {
+		if err := steps.Do(os.Stderr, "Looking for the latest version", func(s *steps.Step) error {
 			s.Hide() // what comes next says it
 			all, err := update.Releases(ctx)
 			if err == nil {
@@ -116,23 +117,23 @@ func (u updater) run(ctx context.Context, want string, yes bool) error {
 			return stopped(ctx, err)
 		}
 		if !update.Valid(u.now) {
-			return fmt.Errorf("this program is a build of your own (%s). To change it for the latest release: cops update %s", u.now, want)
+			return fmt.Errorf("this program is a build of your own (%s). To change it for the latest release: `cops update %s`", u.now, want)
 		}
 		if !update.Newer(want, u.now) {
-			fmt.Printf("capiops %s is the latest version.\n", u.now)
-			return nil
+			u.o.say().done("capiops "+u.now+" is the latest version", "")
+			return u.result("unchanged", u.now)
 		}
 	}
 	if want = "v" + strings.TrimPrefix(want, "v"); want == u.now {
-		fmt.Printf("capiops is already %s.\n", want)
-		return nil
+		u.o.say().done("capiops is already "+want, "")
+		return u.result("unchanged", u.now)
 	}
 	if u.server && !yes {
 		if !interactive() {
 			return errors.New("this restarts the server, and what is running there stops. To do it without a question, add --yes")
 		}
 		if ok, err := confirm("Update the server from "+u.now+" to "+want+"?", "It restarts, and what is running there stops.", "Update"); err != nil || !ok {
-			return cmp.Or(err, errors.New("nothing was changed"))
+			return cmp.Or(err, errUnchanged)
 		}
 	}
 	var sum update.Sum
@@ -143,7 +144,7 @@ func (u updater) run(ctx context.Context, want string, yes bool) error {
 		return stopped(ctx, err)
 	}
 	var path string
-	err := steps.Do(os.Stdout, "Downloading "+want, func(s *steps.Step) (err error) {
+	err := steps.Do(os.Stderr, "Downloading "+want, func(s *steps.Step) (err error) {
 		path, err = update.Get(ctx, sum, u.self, func(r io.Reader, total int64) io.Reader {
 			s.Done("Downloaded "+want, steps.Size(total))
 			return s.Reader(r, total)
@@ -185,13 +186,20 @@ func (u updater) run(ctx context.Context, want string, yes bool) error {
 			return fmt.Errorf("%s did not open, so %s is there again: %w", want, u.now, err)
 		}
 	}
-	if fancy(os.Stdout) {
-		fmt.Printf("\ncapiops %s → %s\n%s\n", u.now, paint(os.Stdout, title, want), paint(os.Stdout, faint, "What changed: "+update.Page(want)))
-	} else {
-		fmt.Printf("capiops is now %s.\n", want)
-	}
+	s := u.o.say()
+	s.done("capiops is now "+want, "it was "+u.now)
+	s.text("What changed: %s", update.Page(want))
 	if !u.server && service.Installed() {
-		fmt.Printf("There is a server in this computer too. To update it: sudo %s update\n", service.Program)
+		s.text("There is a server in this computer too. To update it: `sudo %s update`", service.Program)
 	}
-	return nil
+	return u.result("updated", want)
+}
+
+func (u updater) result(result, now string) error {
+	return u.o.result(outcome{Kind: "capiops", Name: "capiops", Result: result, Detail: change{From: u.now, To: now}})
+}
+
+type change struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }

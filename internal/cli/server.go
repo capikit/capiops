@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ func serverCmd() *cobra.Command {
 	installed := func(do func(ctx context.Context) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, _ []string) error {
 			if !service.Installed() {
-				return errors.New("there is no server installed here. To install one: sudo cops server install")
+				return errors.New("there is no server installed here. To install one: `sudo cops server install`")
 			}
 			return do(cmd.Context())
 		}
@@ -86,7 +87,7 @@ func serverCmd() *cobra.Command {
 			Use: "run", Short: "Open the server in this terminal, for a container or to try it", Args: takes(),
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				if err := remote.MakeKey("capiops@" + hostname()); err != nil {
-					fmt.Fprintln(os.Stderr, "Could not make an SSH key, so the hosts need a password:", err)
+					aside().warn("could not make an SSH key, so the hosts need a password: %v", err)
 				}
 				return (&server{central: true}).open(cmd.Context())
 			},
@@ -100,13 +101,14 @@ func serverCmd() *cobra.Command {
 				if interactive() {
 					ok, err := confirm("Take the server out of this computer?", "Nobody uses it anymore, and what is running stops. The data stays in "+service.Dir+".", "Take it out")
 					if err != nil || !ok {
-						return err
+						return cmp.Or(err, errUnchanged)
 					}
 				}
 				if err := service.Uninstall(ctx); err != nil {
 					return err
 				}
-				fmt.Printf("The server is not here anymore. Its data stays in %s, with the user %s.\n", service.Dir, service.Name)
+				out().done("The server is not here anymore", "")
+				out().text("Its data stays in %s, with the user %s.", service.Dir, service.Name)
 				return nil
 			}),
 		},
@@ -148,13 +150,15 @@ func installServer(ctx context.Context, listen string) error {
 		}
 	}
 	if err := during("Opening the server", "Opened the server", func() error { return service.Start(ctx) }); err != nil {
-		return fmt.Errorf("the server did not open. To see why: sudo cops server logs\n%w", err)
+		return fmt.Errorf("the server did not open. To see why: `sudo cops server logs`\n%w", err)
 	}
 	if !first {
-		fmt.Println("The server is updated and open. See it with `cops server status`.")
+		out().done("The server is updated and open", "")
+		out().text("See it with `cops server status`.")
 		return nil
 	}
-	fmt.Print("\nThe server is open, and comes back with this computer.\n\n")
+	out().done("The server is open, and comes back with this computer", "")
+	out().print("\n")
 	return service.Do(ctx, os.Stdout, "server", "link")
 }
 
@@ -214,8 +218,9 @@ func ownerLink(ctx context.Context) (err error) {
 	if at.IP == nil {
 		at.IP = net.IPv4zero
 	}
-	fmt.Print("Come in as the owner with this link, and do not give it to anybody.\n\n")
-	if err := s.links(os.Stdout, at, token, false); err != nil {
+	tell := out()
+	tell.text("Come in as the owner with this link, and do not give it to anybody.\n")
+	if err := s.links(tell, at, token, false); err != nil {
 		return err
 	}
 	where := at.IP
@@ -223,10 +228,10 @@ func ownerLink(ctx context.Context) (err error) {
 		where = lan.Address()
 	}
 	if where != nil {
-		fmt.Printf("From the terminal of your computer:\n\n  cops login %s\n\n", net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
+		tell.value("From the terminal of your computer:", "cops login "+net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
 	}
 	if key := remote.PublicKey(); key != "" {
-		fmt.Printf("The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:\n\n  %s\n", key)
+		tell.value("The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:", key)
 	}
 	return nil
 }

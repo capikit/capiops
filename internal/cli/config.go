@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/config"
@@ -49,16 +50,19 @@ func configCmd(o *options) *cobra.Command {
 		if err := to.Do(ctx, http.MethodGet, "/settings", nil, &all); err != nil {
 			return err
 		}
-		for _, s := range all {
-			switch {
-			case s.Name != name:
-			case s.Env != "":
-				fmt.Printf("Saved in %s, but the variable %s is set and wins: %s\n", config.File, s.Env, s.Value)
-			default:
-				fmt.Printf("%s: %s\n", s.Name, s.Value)
-			}
+		i := slices.IndexFunc(all, func(s config.Setting) bool { return s.Name == name })
+		if i < 0 {
+			return fmt.Errorf("there is no setting %q", name)
 		}
-		return nil
+		s, result := all[i], "saved"
+		if value == "" {
+			result = "reset"
+		}
+		o.say().done(s.Name+": "+s.Value, "")
+		if s.Env != "" {
+			aside().warn("saved in %s, but the variable %s is set and wins", config.File, s.Env)
+		}
+		return o.result(outcome{Kind: "setting", Name: s.Name, Result: result, Detail: s})
 	}
 	// What is of all projects does not ask for one, not even for the first.
 	of := func(do action) func(*cobra.Command, []string) error {
@@ -154,27 +158,28 @@ func (c *client) edit(ctx context.Context, name, template string, ready bool) er
 		}
 		if string(text) == f.Text && (f.Mark != "" || !ready) {
 			if f.Mark == "" {
-				fmt.Printf("The example stayed as it was, so %s was not created.\n", name)
+				c.say().text("The example stayed as it was, so %s was not created.", name)
 			} else {
-				fmt.Printf("Nothing changed in %s.\n", name)
+				c.say().text("Nothing changed in %s.", name)
 			}
-			return nil
+			return c.o.result(outcome{Kind: "file", Name: name, Result: "unchanged"})
 		}
 		var saved api.File
 		err = c.Do(ctx, http.MethodPut, filePath(name), api.File{Text: string(text), Mark: f.Mark}, &saved)
 		if err == nil {
-			fmt.Printf("%s saved.\n", name)
+			c.say().done(name+" saved", "")
 			if saved.Warning != "" {
-				fmt.Println("It does not run yet:", saved.Warning)
+				aside().warn("it does not run yet: %s", saved.Warning)
 			}
-			return nil
+			return c.o.result(outcome{Kind: "file", Name: name, Result: "saved"})
 		}
 		if !isCode(err, "invalid") {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "error: %v\nEnter opens it again; Ctrl+C gives up.\n", err)
+		aside().fail(err)
+		aside().text("Enter opens it again; Ctrl+C gives up.")
 		if !enter(ctx) {
-			return errors.New("nothing was changed")
+			return errUnchanged
 		}
 	}
 }
@@ -209,6 +214,9 @@ func openEditor(ctx context.Context, path string) error {
 	// Through the shell, because EDITOR can have options ("code --wait").
 	cmd := exec.CommandContext(ctx, "sh", "-c", editor+` "$1"`, "editor", path)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if !fancy(os.Stdout) { // a program reads what comes from there
+		cmd.Stdout = os.Stderr
+	}
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("the editor %s ended with an error, so nothing was saved: %w", editor, err)
 	}

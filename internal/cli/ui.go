@@ -63,13 +63,13 @@ func (x login) open(ctx context.Context) error {
 		return err
 	}
 	if x.Certificate != "" {
-		fmt.Println("If the browser warns about the certificate, it is because it does not know it yet: you\nconfirmed it when you signed in.")
+		out().text("If the browser warns about the certificate, it is because it does not know it yet: you\nconfirmed it when you signed in.")
 	}
 	if openBrowser(link) {
-		fmt.Printf("Opened %s in the browser.\n", x.Server)
+		out().done("Opened in the browser", x.Server)
 		return nil
 	}
-	fmt.Printf("Open this link, that works once and for 5 minutes:\n\n  %s\n", link)
+	out().value("Open this link, that works once and for 5 minutes:", link)
 	return nil
 }
 
@@ -109,7 +109,7 @@ func (s *server) open(ctx context.Context) (err error) {
 	}
 	if s.central {
 		if err := h.Vault.Serve(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "The passwords cannot be used: %v\n", err)
+			aside().warn("the passwords cannot be used: %v", err)
 		}
 	}
 	s.home, s.log = h, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: &s.level}))
@@ -177,7 +177,7 @@ func (s *server) run(ctx context.Context) error {
 		}
 		next, err := s.address()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "\nThe settings have a mistake, so the previous ones stay: %v\n", err)
+			aside().warn("the settings have a mistake, so the previous ones stay: %v", err)
 			continue
 		}
 		if next == addr {
@@ -187,7 +187,7 @@ func (s *server) run(ctx context.Context) error {
 		now.Release()
 		moved, err := lan.Serve(next, s.ca, s.handler)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "\nCould not listen on %s, still on %s: %v\n", next, addr, err)
+			aside().warn("could not listen on %s, still on %s: %v", next, addr, err)
 			if moved, err = lan.Serve(addr, s.ca, s.handler); err != nil {
 				return err
 			}
@@ -197,7 +197,8 @@ func (s *server) run(ctx context.Context) error {
 		now.Close()
 		now = moved
 		if addr == next {
-			fmt.Printf("\nMoved to %s.\n\n", addr)
+			out().done("Moved to "+addr, "")
+			out().print("\n")
 			if err := s.show(now.Addr); err != nil {
 				return err
 			}
@@ -220,31 +221,32 @@ func (s *server) address() (string, error) {
 // show says how to get in. The token goes after the #, so that it reaches
 // neither the server nor a log.
 func (s *server) show(at *net.TCPAddr) error {
+	tell := out()
 	if s.central {
-		if err := s.links(os.Stdout, at, "", false); err != nil {
+		if err := s.links(tell, at, "", false); err != nil {
 			return err
 		}
-		fmt.Println("For a link to come in as the owner: cops server link")
+		tell.text("For a link to come in as the owner: `cops server link`")
 		return nil
 	}
-	if err := s.links(os.Stdout, at, s.token, true); err != nil {
+	if err := s.links(tell, at, s.token, true); err != nil {
 		return err
 	}
-	fmt.Println("It is only for you, and works until you close this with Ctrl+C.")
+	tell.text("It is only for you, and works until you close this with Ctrl+C.")
 	if at.IP.IsLoopback() && s.fixed == "" {
-		fmt.Printf("To open it on your phone too: cops config edit listen 0.0.0.0:%d\n", at.Port)
+		tell.text("To open it on your phone too: `cops config edit listen 0.0.0.0:%d`", at.Port)
 	}
 	return nil
 }
 
 // links are the addresses of the web interface, with a token when there is one.
-func (s *server) links(out io.Writer, at *net.TCPAddr, token string, code bool) error {
+func (s *server) links(tell *say, at *net.TCPAddr, token string, code bool) error {
 	port, path := strconv.Itoa(at.Port), "/"
 	if token != "" {
 		path += "#token=" + token
 	}
 	if at.IP.IsLoopback() || at.IP.IsUnspecified() {
-		fmt.Fprintf(out, "On this computer:\n\n  http://%s%s\n\n", net.JoinHostPort("127.0.0.1", port), path)
+		tell.value("On this computer:", "http://"+net.JoinHostPort("127.0.0.1", port)+path)
 	}
 	if at.IP.IsLoopback() {
 		return nil
@@ -254,13 +256,13 @@ func (s *server) links(out io.Writer, at *net.TCPAddr, token string, code bool) 
 		ip = lan.Address()
 	}
 	if ip == nil {
-		fmt.Fprint(out, "This computer has no network right now.\n\n")
+		tell.text("This computer has no network right now.\n")
 		return nil
 	}
 	link := "https://" + net.JoinHostPort(ip.String(), port) + path
-	fmt.Fprintf(out, "On the network, encrypted:\n\n  %s\n\n", link)
+	tell.value("On the network, encrypted:", link)
 	if code && term.IsTerminal(int(os.Stdout.Fd())) {
-		if err := printQR(out, link); err != nil {
+		if err := printQR(tell.w, link); err != nil {
 			return err
 		}
 	}
@@ -268,7 +270,7 @@ func (s *server) links(out io.Writer, at *net.TCPAddr, token string, code bool) 
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:\n\n  %s\n\n", print)
+	tell.value("The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:", print)
 	return nil
 }
 
@@ -288,7 +290,7 @@ func printQR(w io.Writer, text string) error {
 		}
 		b.WriteString("\x1b[0m\n")
 	}
-	_, err = fmt.Fprintln(w, b.String())
+	_, err = io.WriteString(w, b.String()+"\n")
 	return err
 }
 

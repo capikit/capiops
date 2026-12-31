@@ -1,12 +1,12 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -39,7 +39,7 @@ func approvalCmd(o *options) *cobra.Command {
 			for _, x := range all {
 				rows = append(rows, []string{fmt.Sprint(x.ID), x.Asked.Local().Format("2006-01-02 15:04"), shorter(whatOf(x)), fmt.Sprint(len(x.Hosts)), string(x.State), x.Who()})
 			}
-			return o.list(all, rows, "Nothing here. What waits is only for the hosts of the setting approval: cops config edit approval production")
+			return o.list(all, rows, "Nothing here. What waits is only for the hosts of the setting approval: `cops config edit approval production`")
 		}),
 	}
 	list.Flags().StringVar(&state, "state", "", "only the ones in this `state`: "+strings.Join(states, ", "))
@@ -54,7 +54,11 @@ func approvalCmd(o *options) *cobra.Command {
 				return err
 			}
 			if !check {
-				return o.list(x, approvalRows(x), "")
+				if o.data() {
+					return o.write(x)
+				}
+				o.say().fields(approvalRows(x))
+				return nil
 			}
 			var started api.Started
 			if err := c.Do(ctx, http.MethodPost, fmt.Sprintf("/approvals/%d/check", x.ID), nil, &started); err != nil {
@@ -80,8 +84,8 @@ func approvalCmd(o *options) *cobra.Command {
 			if x, err = c.approval(ctx, args[0]); err != nil {
 				return err
 			}
-			fmt.Printf("Request %d was %s. Nothing ran.\n", x.ID, x.State)
-			return nil
+			o.say().done(fmt.Sprintf("Request %d was %s", x.ID, x.State), "nothing ran")
+			return o.result(outcome{Kind: "approval", Name: fmt.Sprint(x.ID), Result: string(x.State)})
 		}),
 	}
 	refuse.Flags().StringVar(&reason, "reason", "", "why, for who asked, as a `text`")
@@ -100,18 +104,19 @@ func approvalCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				showPairs(os.Stdout, o.pretty(), approvalRows(x))
+				s := o.say()
+				s.fields(approvalRows(x))
 				if x.State != store.Waiting {
 					return fmt.Errorf("the request %d does not wait anymore: it is %s", x.ID, x.State)
 				}
-				fmt.Println()
-				yes, about := "Approve and run", "It runs now, on "+count(len(x.Hosts), "host")+". To see first what would change: cops approval show "+args[0]+" --check"
+				s.print("\n")
+				yes, about := "Approve and run", "It runs now, on "+count(len(x.Hosts), "host")+". To see first what would change: `cops approval show "+args[0]+" --check`"
 				if x.Schedule != "" {
 					yes, about = "Approve", "It runs at its times, until it changes."
 				}
 				ok, err := confirm("Approve it?", about, yes)
 				if err != nil || !ok {
-					return err
+					return cmp.Or(err, errUnchanged)
 				}
 				var started api.Started
 				if err := c.unlocked(ctx, func() error {
@@ -120,10 +125,12 @@ func approvalCmd(o *options) *cobra.Command {
 					return err
 				}
 				if started.ID == 0 {
-					fmt.Printf("Approved. The schedule %s runs at its times.\n", x.Schedule)
+					s.done("Approved", "")
+					s.text("The schedule %s runs at its times.", x.Schedule)
 					return nil
 				}
-				fmt.Printf("Approved. It is the execution %d. Ctrl+C only stops watching it.\n", started.ID)
+				s.done("Approved", "")
+				s.text("It is the execution %d. Ctrl+C only stops watching it.", started.ID)
 				_, err = follow(ctx, c, started.ID, false, o.screen(x.Command != "", false, false))
 				return err
 			}),
@@ -209,7 +216,9 @@ func (o *options) waits(ctx context.Context, c *client, err error) (int64, error
 		return 0, err
 	}
 	number := fmt.Sprint(said.Approval)
-	fmt.Fprintf(os.Stderr, "Nothing ran yet: %s.\nAn admin can approve it with `cops approval approve %s`, or in the browser. To follow it: cops approval show %s\n", said.Message, number, number)
+	s := aside()
+	s.warn("nothing ran yet: %s", said.Message)
+	s.text("An admin can approve it with `cops approval approve %s`, or in the browser. To follow it: `cops approval show %s`", number, number)
 	if !o.wait {
 		if o.data() {
 			x, err := c.approval(ctx, number)
@@ -222,7 +231,7 @@ func (o *options) waits(ctx context.Context, c *client, err error) (int64, error
 		}
 		return 0, errWaits
 	}
-	fmt.Fprintln(os.Stderr, "Waiting for the answer. With Ctrl+C, the request stays there.")
+	s.text("Waiting for the answer. With Ctrl+C, the request stays there.")
 	for {
 		select {
 		case <-ctx.Done():
@@ -241,7 +250,7 @@ func (o *options) waits(ctx context.Context, c *client, err error) (int64, error
 		switch x.State {
 		case store.Waiting:
 		case store.Approved:
-			fmt.Fprintf(os.Stderr, "Approved by %s.\n", x.Decider())
+			s.done("Approved by "+x.Decider(), "")
 			return x.Run, nil
 		default:
 			why := ""

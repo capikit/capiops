@@ -63,7 +63,7 @@ func encrypted(ctx context.Context, server string) (string, error) {
 	if to.Scheme == "https" && to.Host == r.URL.Host {
 		return "https://" + to.Host, nil
 	}
-	return "", fmt.Errorf("%s sends to another address. If that one is your server, write it: cops login %s", server, strconv.Quote(to.Scheme+"://"+to.Host))
+	return "", fmt.Errorf("%s sends to another address. If that one is your server, write it: `cops login %s`", server, strconv.Quote(to.Scheme+"://"+to.Host))
 }
 
 func fingerprint(c *x509.Certificate) string {

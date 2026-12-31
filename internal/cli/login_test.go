@@ -51,6 +51,17 @@ func far(t *testing.T) (h *app.Home, server, print string) {
 // typed runs a command as a person would, and gives everything that it said.
 func typed(t *testing.T, stdin string, args ...string) (string, error) {
 	t.Helper()
+	return typedTo(t, true, stdin, args...)
+}
+
+// typedApart gives only the answer, without what goes to stderr.
+func typedApart(t *testing.T, stdin string, args ...string) (string, error) {
+	t.Helper()
+	return typedTo(t, false, stdin, args...)
+}
+
+func typedTo(t *testing.T, both bool, stdin string, args ...string) (string, error) {
+	t.Helper()
 	in, err := os.CreateTemp(t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +76,10 @@ func typed(t *testing.T, stdin string, args ...string) (string, error) {
 		t.Fatal(err)
 	}
 	oldIn, oldOut, oldErr := os.Stdin, os.Stdout, os.Stderr
-	os.Stdin, os.Stdout, os.Stderr = in, w, w
+	os.Stdin, os.Stdout = in, w
+	if both {
+		os.Stderr = w
+	}
 	said := make(chan string)
 	go func() { b, _ := io.ReadAll(r); said <- string(b) }()
 	c := root()
@@ -172,7 +186,7 @@ func TestLogin(t *testing.T) {
 	good("link", "user", "create", "maria", "--role", "viewer")
 
 	// The directory decides: in the one of a project, it is about that project.
-	good("Project mine ready, in", "init", "mine", "--context", "local")
+	good("Project mine ready (", "init", "mine", "--context", "local")
 	t.Chdir(filepath.Join(user, "mine", "tasks"))
 	for _, args := range [][]string{{"host", "list"}, {"host", "list", "--context", "local"}} {
 		if out := good("HOST", args...); strings.Contains(out, "web1") {
@@ -184,7 +198,7 @@ func TestLogin(t *testing.T) {
 	}
 	good("office (for the commands outside", "status")
 	good("so here the commands are about it", "use")
-	good("But not in this directory", "use", "shop")
+	good("not in this directory: it is", "use", "shop")
 	bad("leave it, or add --context office", "user", "list")
 	good("web1", "host", "list", "--context", "office")
 	bad(`no project "shop"`, "host", "list", "--project", "shop")
@@ -375,7 +389,7 @@ func TestLoginGoesToHTTPS(t *testing.T) {
 	}
 	to = "https://other.example.com"
 	onlyHome(t)
-	if _, err := typed(t, "secret", "login", s.URL, "--with-token"); err == nil || !strings.Contains(err.Error(), "write it: cops login") {
+	if _, err := typed(t, "secret", "login", s.URL, "--with-token"); err == nil || !strings.Contains(err.Error(), "write it: `cops login") {
 		t.Error(err)
 	}
 }

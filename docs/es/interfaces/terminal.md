@@ -1,6 +1,6 @@
 # En el terminal
 
-Todo comando que muestra algo lo escribe en el formato que elijas, con `-o`:
+Todo comando escribe su respuesta en el formato que elijas, con `-o`:
 
 ```bash
 cops host list -o json
@@ -18,6 +18,15 @@ cops run site -o yaml > result.yaml
 
 En `cops exec`, `-o` va antes del `--`: lo que está después va al servidor.
 
+Lo que cambia algo también responde, siempre con `kind`, `name` y `result`, que es una o dos palabras, como `created`, `deleted` o `unchanged`:
+
+```bash
+cops host create web1 192.0.2.10 --yes -o json
+cops vault set db_password -o jsonpath='$.result' < password.txt
+```
+
+Solo algunos no aceptan `-o`: los que quedan abiertos, como `cops ui` y `cops ssh`, los del equipo de un servidor (`cops server`), los que muestran una clave nueva, y `cops approval approve`, que es solo para una persona.
+
 ## Con grep y awk
 
 No tienes que elegir nada: en una tubería el texto ya es simple. Cada línea empieza con el nombre, y todo lo que salió mal dice `failed`:
@@ -27,7 +36,7 @@ cops run site | grep failed
 cops host list | awk 'NR>1 {print $1}'
 ```
 
-Los errores del propio `cops`, y las preguntas de contraseña, no están en ese texto: van a la salida de error.
+Los errores del propio `cops`, los avisos, lo que está haciendo y las preguntas de contraseña, no están en ese texto: van a la salida de error.
 
 ## Solo una parte
 

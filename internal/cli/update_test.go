@@ -64,7 +64,7 @@ func TestUpdate(t *testing.T) {
 				t.Fatal(err)
 			}
 			restarted := []string{}
-			err := updater{self: self, now: c.now, server: c.server, restart: func(context.Context) error {
+			err := updater{o: new(options), self: self, now: c.now, server: c.server, restart: func(context.Context) error {
 				b, _ := os.ReadFile(self)
 				restarted = append(restarted, string(b))
 				if c.broken && string(b) != "old" {

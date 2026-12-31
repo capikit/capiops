@@ -26,7 +26,7 @@ In Claude Code, run this once:
   claude mcp add --scope user capiops -- cops mcp`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if term.IsTerminal(int(os.Stdin.Fd())) {
-				return errors.New("an AI agent starts this command, not you. To add it to Claude Code: claude mcp add --scope user capiops -- cops mcp")
+				return errors.New("an AI agent starts this command, not you. To add it to Claude Code: `claude mcp add --scope user capiops -- cops mcp`")
 			}
 			home := &agentHome{o: o}
 			err := api.MCP(version, home.open, false).Run(cmd.Context(), &mcp.StdioTransport{})

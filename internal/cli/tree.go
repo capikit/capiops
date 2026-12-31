@@ -24,14 +24,18 @@ const (
 )
 
 // What `cops` alone says: the whole list is too much for the first day.
-const (
-	firstSteps = `  cops init shop                      make a project, which is a directory
-  cops host create web1 192.0.2.10    add a server to it
-  cops ui                             do everything in the browser`
-	nextSteps = `  cops exec web1 -- uptime            run a command there
-  cops template list                  tasks that are ready to use
-  cops run TASK --check               see what a task would change
-  cops run TASK                       run it`
+var (
+	firstSteps = [][2]string{
+		{"cops init shop", "make a project, which is a directory"},
+		{"cops host create web1 192.0.2.10", "add a server to it"},
+		{"cops ui", "do everything in the browser"},
+	}
+	nextSteps = [][2]string{
+		{"cops exec web1 -- uptime", "run a command there"},
+		{"cops template list", "tasks that are ready to use"},
+		{"cops run TASK --check", "see what a task would change"},
+		{"cops run TASK", "run it"},
+	}
 )
 
 func tree(o *options) *cobra.Command {
@@ -42,14 +46,20 @@ func tree(o *options) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.ArbitraryArgs,
-		Example:       firstSteps,
+		Example:       examples(firstSteps),
 		RunE: func(c *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return onlyGroup(c, args)
 			}
-			_, err := fmt.Fprintf(c.OutOrStdout(), "%s.\n\n%s\n%s\n\n%s\n%s\n\nEverything it does: cops --help\n", c.Short,
-				o.paint(title, "To begin:"), firstSteps, o.paint(title, "And then:"), nextSteps)
-			return err
+			s := o.say()
+			s.text("%s.", c.Short)
+			s.section("To begin")
+			s.commands(firstSteps...)
+			s.section("And then")
+			s.commands(nextSteps...)
+			s.print("\n")
+			s.text("Everything it does: `cops --help`")
+			return nil
 		},
 	}
 	c.AddGroup(
@@ -68,11 +78,17 @@ func tree(o *options) *cobra.Command {
 	add(groupAct, runCmd(o), execCmd(o), sshCmd(o))
 	add(groupThings, projectCmd(o), hostCmd(o), taskCmd(o), templateCmd(o), moduleCmd(o), executionCmd(o), auditCmd(o), vaultCmd(o), configCmd(o))
 	add(groupProject, initCmd(o), statusCmd(o), lintCmd(o), versionCmd(o), updateCmd(o), uiCmd(o), backupCmd(o), restoreCmd(o))
-	add(groupServer, loginCmd(), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), approvalCmd(o), serverCmd())
+	add(groupServer, loginCmd(o), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), approvalCmd(o), serverCmd())
 	add(groupTools, completionCmd(), lspCmd(), mcpCmd(o))
 	c.SetHelpCommandGroupID(groupTools)
 	c.SetHelpCommand(helpCmd())
 	return c
+}
+
+func examples(steps [][2]string) string {
+	var b strings.Builder
+	(&say{w: &b}).commands(steps...)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // single are the things that there is only one of. The others also take their

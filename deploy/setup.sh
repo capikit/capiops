@@ -422,11 +422,11 @@ say_how_to_start() {
 	command -v ssh >/dev/null ||
 		warn "capiops needs the program ssh (openssh-client), which is not on this computer"
 
-	printf '\n%sTo start%s\n' "$bold" "$reset"
+	printf '\n%s%sNext%s\n' "$accent" "$bold" "$reset"
 	command_line "$run init ~/shop" "your first project, in the terminal"
 	command_line "$run ui" "the same, in the browser"
 	if [[ -f "$SERVER_UNIT" ]]; then
-		printf '\n%sThere is a server here%s\n' "$bold" "$reset"
+		printf '\n%s%sThere is a server here%s\n' "$accent" "$bold" "$reset"
 		command_line "sudo $program server install" "update it too. What is running there stops"
 	fi
 	! "$fancy" || echo

@@ -41,9 +41,10 @@ func fancy(f *os.File) bool {
 }
 
 // during shows doing while a work goes on, and done at the end. Nothing inside
-// can ask a question: the line moves.
+// can ask a question: the line moves. It goes to stderr, because it is not the
+// answer of the command.
 func during(doing, done string, work func() error) error {
-	return steps.Do(os.Stdout, doing, func(s *steps.Step) error {
+	return steps.Do(os.Stderr, doing, func(s *steps.Step) error {
 		s.Done(done, "")
 		return later(s, work())
 	})
@@ -80,7 +81,7 @@ func showTable(f *os.File, pretty bool, rows [][]string) {
 		return
 	}
 	if len(rows) == 1 {
-		_, _ = fmt.Fprintln(colors(f), faint.Render("Nothing here yet."))
+		sayTo(f, true).text("Nothing here yet.")
 		return
 	}
 	t := table.New().Border(lipgloss.RoundedBorder()).BorderStyle(faint).Headers(rows[0]...).Rows(rows[1:]...).
@@ -100,21 +101,6 @@ func showTable(f *os.File, pretty bool, rows [][]string) {
 		t.Width(width)
 	}
 	_, _ = fmt.Fprintln(colors(f), t)
-}
-
-// showPairs shows rows of a name and its value.
-func showPairs(f *os.File, pretty bool, rows [][]string) {
-	width := 0
-	for _, r := range rows {
-		width = max(width, utf8.RuneCountInString(r[0]))
-	}
-	for _, r := range rows {
-		name := pad(r[0], width+2)
-		if pretty {
-			name = paint(f, faint, name)
-		}
-		_, _ = io.WriteString(f, name+r[1]+"\n")
-	}
 }
 
 func resultStyle(result string) lipgloss.Style {

@@ -52,7 +52,7 @@ func initCmd(o *options) *cobra.Command {
 			return here.opening(true, func(ctx context.Context, c *client, _ []string) error {
 				if err := c.home.Do(ctx, http.MethodPost, "/projects", api.NewProject{Name: name, Dir: dir}, nil); err != nil {
 					if isCode(err, "exists") {
-						return fmt.Errorf("%w. Give this one another name, as in: cops init %s --name %s-2", err, at, name)
+						return fmt.Errorf("%w. Give this one another name, as in: `cops init %s --name %s-2`", err, at, name)
 					}
 					return err
 				}
@@ -60,29 +60,32 @@ func initCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				out := cmd.OutOrStdout()
+				s, result := o.say(), "created"
 				if missing == nil {
-					fmt.Fprintf(out, "Project %s ready, with the files that were there, in %s\n", name, tilde(made))
+					result = "added"
+					s.done("Project "+name+" ready, with the files that were there", tilde(made))
 				} else {
-					fmt.Fprintf(out, `Project %s ready, in %s:
-
-  hosts.yaml    your hosts
-  config.yaml   its settings
-  tasks/        your tasks
-  templates/    your own starts for new tasks
-  files/        the files that they send
-  modules/      your own modules
-`, name, tilde(made))
+					s.done("Project "+name+" ready", tilde(made))
+					s.print("\n")
+					s.names(
+						[2]string{project.HostsFile, "your hosts"},
+						[2]string{"config.yaml", "its settings"},
+						[2]string{"tasks/", "your tasks"},
+						[2]string{"templates/", "your own starts for new tasks"},
+						[2]string{"files/", "the files that they send"},
+						[2]string{"modules/", "your own modules"},
+					)
 				}
 				if missing != nil && temporary(made) {
-					fmt.Fprintf(cmd.ErrOrStderr(), "\nwarning: %s is a temporary directory, that Linux can empty when it restarts.\nFor a project to keep, use another place, like your home directory.\n", tilde(made))
+					s.print("\n")
+					aside().warn("%s is a temporary directory, that Linux can empty when it restarts.\nFor a project to keep, use another place, like your home directory.", tilde(made))
 				}
-				fmt.Fprintln(out)
+				var next [][2]string
 				if here, err := os.Getwd(); (err != nil || !same(here, made)) && !strings.ContainsAny(made, " '\"$`\\") {
-					fmt.Fprintf(out, "Go into it with `cd %s`. ", tilde(made))
+					next = append(next, [2]string{"cd " + tilde(made), "go into it"})
 				}
-				fmt.Fprintln(out, "To add a host: `cops host create NAME ADDRESS`")
-				return nil
+				s.next(append(next, [2]string{"cops host create NAME ADDRESS", "add a host"})...)
+				return o.result(outcome{Kind: "project", Name: name, Result: result, Detail: api.OldProject{Dir: made}})
 			})(cmd, args)
 		},
 	}
@@ -114,8 +117,9 @@ func (o *options) initThere(cmd *cobra.Command, args []string, name string) erro
 		if err := c.home.Do(ctx, http.MethodPost, "/projects", api.NewProject{Name: name}, nil); err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Project %s ready in %s. To use it: `cops use %s`\n", name, c.at.Name, name)
-		return nil
+		o.say().done("Project "+name+" ready", "in "+c.at.Name)
+		o.say().next([2]string{"cops use " + name, "make the commands be about it"})
+		return o.result(outcome{Kind: "project", Name: name, Result: "created"})
 	})(cmd, args)
 }
 

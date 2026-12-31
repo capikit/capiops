@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -82,7 +83,7 @@ func scheduleCmd(o *options) *cobra.Command {
 			if err := c.Do(ctx, http.MethodPut, "/schedules/"+url.PathEscape(x.Name), in, nil); err != nil {
 				return err
 			}
-			return c.sayNext(ctx, x.Name)
+			return c.sayNext(ctx, x.Name, "changed")
 		}),
 	})
 	edit.Flags().Lookup("var").Usage = "a variable, as `name=value` (can be repeated). Without a value, it is taken out"
@@ -136,7 +137,11 @@ func scheduleCmd(o *options) *cobra.Command {
 						rows = append(rows, []string{"why", x.Last.Note})
 					}
 				}
-				return o.list(x, rows, "")
+				if o.data() {
+					return o.write(x)
+				}
+				o.say().fields(rows)
+				return nil
 			}),
 		},
 		flags(&cobra.Command{
@@ -153,7 +158,7 @@ func scheduleCmd(o *options) *cobra.Command {
 				if err := c.Do(ctx, http.MethodPost, "/schedules", api.Schedule{Name: args[0], Task: task, When: at, Hosts: on, Vars: some, Reason: reason}, nil); err != nil {
 					return err
 				}
-				return c.sayNext(ctx, args[0])
+				return c.sayNext(ctx, args[0], "created")
 			}),
 		}),
 		edit,
@@ -164,10 +169,14 @@ func scheduleCmd(o *options) *cobra.Command {
 				if interactive() {
 					ok, err := confirm("Delete "+args[0]+"?", "What it ran stays in the history.", "Delete")
 					if err != nil || !ok {
-						return err
+						return cmp.Or(err, errUnchanged)
 					}
 				}
-				return c.Do(ctx, http.MethodDelete, "/schedules/"+url.PathEscape(args[0]), nil, nil)
+				if err := c.Do(ctx, http.MethodDelete, "/schedules/"+url.PathEscape(args[0]), nil, nil); err != nil {
+					return err
+				}
+				o.say().done("Schedule "+args[0]+" deleted", "")
+				return o.result(outcome{Kind: "schedule", Name: args[0], Result: "deleted"})
 			}),
 		},
 	)
@@ -190,7 +199,7 @@ func (c *client) askSchedule(ctx context.Context, task, at *string) error {
 			}
 		}
 		if len(names) == 0 {
-			return fmt.Errorf("there is no task to run yet: cops task create NAME")
+			return fmt.Errorf("there is no task to run yet: `cops task create NAME`")
 		}
 		if err := ask(huh.NewSelect[string]().Title("Which task?").Options(choices(names)...).Value(task)); err != nil {
 			return err
@@ -224,21 +233,22 @@ func (c *client) schedule(ctx context.Context, name string) (store.Schedule, err
 }
 
 // sayNext is how somebody sees at once that the time was understood.
-func (c *client) sayNext(ctx context.Context, name string) error {
+func (c *client) sayNext(ctx context.Context, name, result string) error {
 	x, err := c.schedule(ctx, name)
 	if err != nil {
 		return err
 	}
-	if x.Paused {
-		fmt.Printf("%s is paused. To run it again: cops schedule edit %s --resume\n", name, name)
-		return nil
+	s := c.say()
+	s.done("Schedule "+name+" saved", "")
+	switch {
+	case x.Paused:
+		s.text("It is paused. To run it again: `cops schedule edit %s --resume`", name)
+	case x.Approval != nil && x.Approval.State == store.Waiting:
+		s.text("It does not run before an admin approves it, because it reaches protected hosts.\nTo approve it: `cops approval approve %d`", x.Approval.ID)
+	default:
+		s.text("It runs %s %s. The next time: %s", x.Task, x.When, nextOf(x))
 	}
-	if x.Approval != nil && x.Approval.State == store.Waiting {
-		fmt.Printf("%s is saved, and does not run before an admin approves it, because it reaches protected hosts.\nTo approve it: cops approval approve %d\n", name, x.Approval.ID)
-		return nil
-	}
-	fmt.Printf("%s runs %s %s. The next time: %s\n", name, x.Task, x.When, nextOf(x))
-	return nil
+	return c.o.result(outcome{Kind: "schedule", Name: name, Result: result, Detail: x})
 }
 
 // nextOf is in the time of who reads. The one of the server is also there when

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ type client struct {
 	app *app.App
 	h   *app.Home
 	at  *login // of another computer. Then there is nothing of the two above
+	o   *options
 }
 
 // recall opens the vault of this computer if it was opened a little ago.
@@ -89,7 +91,9 @@ func (c *client) create(ctx context.Context) error {
 		err = c.home.Do(ctx, http.MethodPost, "/vault", api.Password{Password: password}, nil)
 	}
 	if err == nil {
-		fmt.Fprintln(os.Stderr, "Vault created. It is one for all projects. Without the master password, what is in it cannot be recovered.")
+		s := aside()
+		s.done("Vault created", "one for all projects")
+		s.text("Without the master password, what is in it cannot be recovered.")
 	}
 	return err
 }
@@ -126,7 +130,12 @@ func vaultCmd(o *options) *cobra.Command {
 	return thing("vault", "Passwords, encrypted", nil,
 		&cobra.Command{
 			Use: "init", Short: "Create the vault, one for all projects", Args: takes(),
-			RunE: o.above(func(ctx context.Context, c *client, _ []string) error { return c.create(ctx) }),
+			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
+				if err := c.create(ctx); err != nil {
+					return err
+				}
+				return o.result(outcome{Kind: "vault", Name: "vault", Result: "created"})
+			}),
 		},
 		&cobra.Command{
 			Use: "set NAME", Short: "Save a secret (asks for the value, or reads it from stdin)", Args: takes("NAME"),
@@ -149,10 +158,12 @@ func vaultCmd(o *options) *cobra.Command {
 				err = c.unlocked(ctx, func() error {
 					return c.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(args[0]), api.Value{Value: value}, nil)
 				})
-				if err == nil {
-					fmt.Printf("Saved. In the YAML files, use ${{ vault.%s }}\n", args[0])
+				if err != nil {
+					return err
 				}
-				return err
+				o.say().done("Secret "+args[0]+" saved", "")
+				o.say().text("In the YAML files: `${{ vault.%s }}`", args[0])
+				return o.result(outcome{Kind: "secret", Name: args[0], Result: "saved"})
 			}),
 		},
 		&cobra.Command{
@@ -176,10 +187,14 @@ func vaultCmd(o *options) *cobra.Command {
 				if interactive() {
 					ok, err := confirm("Delete "+args[0]+"?", "This cannot be undone. Whatever uses it stops running.", "Delete")
 					if err != nil || !ok {
-						return err
+						return cmp.Or(err, errUnchanged)
 					}
 				}
-				return c.Do(ctx, http.MethodDelete, "/secrets/"+url.PathEscape(args[0]), nil, nil)
+				if err := c.Do(ctx, http.MethodDelete, "/secrets/"+url.PathEscape(args[0]), nil, nil); err != nil {
+					return err
+				}
+				o.say().done("Secret "+args[0]+" deleted", "")
+				return o.result(outcome{Kind: "secret", Name: args[0], Result: "deleted"})
 			}),
 		},
 		&cobra.Command{
@@ -198,14 +213,15 @@ func vaultCmd(o *options) *cobra.Command {
 					}
 					switch {
 					case st.Alone:
-						fmt.Println("The vault of a server is always open.")
+						o.say().text("The vault of a server is always open.")
 					case c.at == nil && c.minutes() == 0:
-						return errors.New("the setting vault_minutes is 0, so the vault never stays open. To change it: cops config edit vault_minutes 15")
+						return errors.New("the setting vault_minutes is 0, so the vault never stays open. To change it: `cops config edit vault_minutes 15`")
 					case c.at == nil:
 						c.h.Vault.Remember(ctx, c.minutes())
-						fmt.Printf("The vault is open, until nobody uses it for %s. To close it now: cops vault close\n", count(c.minutes(), "minute"))
+						o.say().done("The vault is open", "until nobody uses it for "+count(c.minutes(), "minute"))
+						o.say().text("To close it now: `cops vault close`")
 					}
-					return nil
+					return o.result(outcome{Kind: "vault", Name: "vault", Result: "open"})
 				})
 			}),
 		},
@@ -213,14 +229,15 @@ func vaultCmd(o *options) *cobra.Command {
 			Use: "close", Short: "Forget the open vault now, and ask for the master password again", Args: takes(),
 			RunE: o.here(o.outside, func(ctx context.Context, c *client, _ []string) error {
 				c.h.Vault.Forget(ctx)
-				return nil
+				o.say().done("The vault is closed", "")
+				return o.result(outcome{Kind: "vault", Name: "vault", Result: "closed"})
 			}),
 		},
 		&cobra.Command{
 			Use: "password", Short: "Change the master password of all projects. A server has none", Args: takes(),
 			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
 				var password string
-				return c.unlocked(ctx, func() error {
+				if err := c.unlocked(ctx, func() error {
 					var st vault.Status
 					err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st)
 					switch {
@@ -237,7 +254,11 @@ func vaultCmd(o *options) *cobra.Command {
 						return err
 					}
 					return c.home.Do(ctx, http.MethodPut, "/vault/password", api.Password{Password: password}, nil)
-				})
+				}); err != nil {
+					return err
+				}
+				o.say().done("The master password was changed", "")
+				return o.result(outcome{Kind: "vault", Name: "vault", Result: "changed"})
 			}),
 		},
 	)

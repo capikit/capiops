@@ -167,6 +167,7 @@ func (o *options) fill(c *cobra.Command, args []string) ([]string, error) {
 	if isExec {
 		line += " -- " + args[1]
 	}
-	fmt.Fprintln(os.Stderr, paint(os.Stderr, faint, "$ "+line))
+	s := aside()
+	s.text("%s", s.paint(faint, "$ "+line))
 	return args, nil
 }

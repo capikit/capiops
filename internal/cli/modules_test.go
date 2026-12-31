@@ -64,7 +64,7 @@ func TestModuleCommands(t *testing.T) {
 	bad("lint", "its files are not here. To bring them: cops module install")
 	ok("module list --installed", "missing")
 	ok("module install", "Installed wall 1.0.0")
-	ok("module update", "Updated wall: 1.0.0 → 1.1.0")
+	ok("module update", "Updated wall (1.0.0 → 1.1.0)")
 	ok("module update wall", "wall 1.1.0 is the latest version")
 	ok("module disable wall", "wall is disabled", "Used by t")
 	bad("lint", "cops module enable wall")
@@ -73,7 +73,7 @@ func TestModuleCommands(t *testing.T) {
 	ok("module list --installed", "disabled")
 	ok("module enable module.wall", "wall is enabled")
 	bad("module delete wall", "These tasks use it, and will not run: t. To delete wall without a question, add --yes")
-	ok("module rm wall --yes", "Deleted wall", "will not run: t")
+	ok("module rm wall --yes", "Module wall deleted", "will not run: t")
 	bad("module delete file --yes", "is built in")
 	bad("module disable file", "is built in")
 
@@ -88,7 +88,7 @@ func TestModuleCommands(t *testing.T) {
 	if _, err := os.Stat("modules/mine"); err == nil {
 		t.Error("it was installed without anybody saying yes")
 	}
-	ok("module install ./mine.tar.gz --yes", "Nobody signed this module", "module.yaml", "SHA-256 ", "Installed mine")
+	ok("module install ./mine.tar.gz --yes", "warning: nobody signed this module", "module.yaml", "SHA-256 ", "Installed mine")
 	ok("module list --installed", "not official")
 	bad("module install all.tar.gz", "cops module install NAME --from all.tar.gz")
 	g.Off = true
