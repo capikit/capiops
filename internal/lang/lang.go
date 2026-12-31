@@ -188,6 +188,9 @@ func (f *File) keys(here *project.Schema, at place, row int) (out []Item) {
 		item := Item{Label: name, Detail: k.Help, Insert: name + ": $0", Replace: len(at.typed), Kind: Option}
 		if k.Module {
 			item.Kind, item.Source = Module, map[bool]string{true: "of this project", false: "built in"}[own]
+			if k.Off {
+				item.Source = "disabled"
+			}
 		}
 		s := k.Schema
 		switch {
@@ -613,6 +616,10 @@ func (f *File) Hover(row, col int) (text string, from, to int) {
 func describe(k *project.Field) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "**%s**\n\n%s", k.Name, k.Help)
+	if k.Off {
+		dir, _ := project.OwnModule(k.Name)
+		fmt.Fprintf(&b, "\n\nIt is disabled in this project. To use it again: `cops module enable %s`", dir)
+	}
 	if len(k.Schema.Values) > 0 {
 		fmt.Fprintf(&b, "\n\nValues: `%s`", strings.Join(k.Schema.Values, "`, `"))
 	}

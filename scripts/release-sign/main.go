@@ -5,6 +5,7 @@
 //
 //	go run ./scripts/release-sign new     # once: makes the key
 //	go run ./scripts/release-sign VERSION SHA256SUMS CHECK...
+//	go run ./scripts/release-sign modules LIST   # the list of official modules, for scripts/sign-modules.sh
 //	go run ./scripts/release-sign step DOING DONE COMMAND...   # shows a command that takes a while
 //
 // The password is asked for, or comes from CAPIKIT_RELEASE_PASSWORD.
@@ -15,6 +16,7 @@ package main
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -24,6 +26,7 @@ import (
 	"strings"
 
 	"aead.dev/minisign"
+	"github.com/capikit/capiops/internal/official"
 	"github.com/capikit/capiops/internal/steps"
 	"golang.org/x/term"
 )
@@ -62,6 +65,9 @@ func run(args []string, ask func(string) (string, error)) error {
 			s.Done(args[2], "")
 			return command(args[3:])
 		})
+	}
+	if len(args) == 2 && args[0] == "modules" {
+		return signModules(args[1], ask)
 	}
 	if len(args) < 3 || !regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`).MatchString(args[0]) {
 		return errors.New("use: release-sign new, or release-sign v1.2.3 SHA256SUMS CHECK")
@@ -160,17 +166,46 @@ func open(ask func(string) (string, error)) (key minisign.PrivateKey, err error)
 	return key, nil
 }
 
-func sign(key minisign.PrivateKey, version, sums string, check []string) error {
-	public := key.Public().(minisign.PublicKey)
+// ours is whether what is installed trusts this key.
+func ours(key minisign.PrivateKey) error {
 	script, err := os.ReadFile(installer)
 	if err != nil {
 		return err
 	}
 	m := known.FindSubmatch(script)
-	if m == nil || string(m[2]) != public.String() {
+	if m == nil || string(m[2]) != key.Public().(minisign.PublicKey).String() {
 		return errors.New("this key is not the one that " + installer + " checks with")
 	}
-	err = steps.Do(os.Stdout, "Building "+version+" here, to compare it with what GitHub published", func(s *steps.Step) error {
+	return nil
+}
+
+// signModules signs the list of the official modules, that was just made and
+// shown. The comment says what it is and of when, and is part of what is signed:
+// nothing that checks a release takes it, nor the opposite.
+func signModules(path string, ask func(string) (string, error)) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var l official.List
+	if err := json.Unmarshal(b, &l); err != nil || len(l.Modules) == 0 || l.Made.IsZero() {
+		return errors.Join(err, errors.New(path+" is not a list of modules"))
+	}
+	key, err := open(ask)
+	if err != nil {
+		return err
+	}
+	if err := ours(key); err != nil {
+		return err
+	}
+	return os.WriteFile(path+".minisig", minisign.SignWithComments(key, b, official.Purpose(l.Made), "signature of the modules of capiops"), 0o644)
+}
+
+func sign(key minisign.PrivateKey, version, sums string, check []string) error {
+	if err := ours(key); err != nil {
+		return err
+	}
+	err := steps.Do(os.Stdout, "Building "+version+" here, to compare it with what GitHub published", func(s *steps.Step) error {
 		s.Done("The files of GitHub are the same that this source builds", "")
 		return command(check)
 	})

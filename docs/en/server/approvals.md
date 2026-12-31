@@ -75,7 +75,7 @@ Connect the agent [to the server itself](../interfaces/ai.md#with-a-server), wit
 
 ## What is approved
 
-Exactly what was asked: the task, the hosts, the variables, `--sudo`, and the version of the files, of `hosts.yaml` for these hosts, and of your own modules. If something changes before it runs, it does not run, and has to be asked for again.
+Exactly what was asked: the task, the hosts, the variables, `--sudo`, and the version of the files, of `hosts.yaml` for these hosts, and of the modules that are not built in. If something changes before it runs, it does not run, and has to be asked for again. To install, update, disable or enable a [module](../tasks/official.md) that the task uses ends the request at once.
 
 - It runs once, and only if somebody approves in 24 hours.
 - Who asked still has to be able to run it at that moment. If their user was deleted, or can do less, it does not run.

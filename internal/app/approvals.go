@@ -440,6 +440,9 @@ func (a *App) again(ctx context.Context, by Caller, x *store.Approval) (*Planned
 	if closed(err) {
 		return nil, none, stillWaits(err)
 	}
+	if project.NoModule(err) {
+		return nil, none, a.outdate(ctx, by, x, "changed after the request: "+err.Error())
+	}
 	if err != nil { // a file with a mistake, or that is not there
 		return nil, none, Invalid(fmt.Errorf("it cannot run as it is now, so it was not approved: %w", err))
 	}

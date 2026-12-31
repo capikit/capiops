@@ -75,7 +75,7 @@ Conecte o agente [direto no servidor do capiops](../interfaces/ai.md#com-um-serv
 
 ## O que é aprovado
 
-Exatamente o que foi pedido: a tarefa, os servidores, as variáveis, `--sudo`, e a versão dos arquivos, do `hosts.yaml` para esses servidores, e dos seus próprios módulos. Se algo muda antes de rodar, não roda, e é preciso pedir de novo.
+Exatamente o que foi pedido: a tarefa, os servidores, as variáveis, `--sudo`, e a versão dos arquivos, do `hosts.yaml` para esses servidores, e dos módulos que não vêm prontos. Se algo muda antes de rodar, não roda, e é preciso pedir de novo. Instalar, atualizar, desativar ou ativar um [módulo](../tasks/official.md) que a tarefa usa encerra o pedido na hora.
 
 - Roda uma vez, e só se alguém aprovar em 24 horas.
 - Quem pediu ainda precisa poder rodar naquele momento. Se o usuário foi apagado, ou pode menos, não roda.

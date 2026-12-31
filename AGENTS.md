@@ -18,7 +18,7 @@ The one inside never knows about the one outside. They talk only through their A
 
 `cobra` for the commands, `viper` for the settings, `chi` for the routes, `bun` with SQLite for the database, `log/slog` for the log, and SvelteKit with shadcn-svelte for the web interface. Do not take another one for the same job, and do not leave one out because the project is small.
 
-The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/main.go`, which only calls `internal`: the commands of `cobra` are in `internal/cli`, where no other project can import them. A request goes through three:
+The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/main.go`, which only calls `internal`: the commands of `cobra` are in `internal/cli`, where no other project can import them. Only what other people may import goes in `pkg`, as `pkg/sdk`; everything else stays in `internal`. A request goes through three:
 
 | Layer | Does | Does not |
 |---|---|---|
@@ -42,6 +42,10 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **Passwords never go in YAML**, in a log or in an answer. No route gives the value of a secret back.
 - **A step is written in one order**: `name`, the module, and then `if`, `for` and the others. The guides, the templates and what the editor and the web interface write follow it, and a test looks. Whoever writes another way is not refused.
 - **A module has one name inside of the program.** `core.file` is `file`, and one of the project is always `module.NAME`. `ModuleName` (`internal/project/names.go`) settles it when a step is read, so whoever compares names never sees the other form. Who reads the text itself, like the editor, has to call it.
+- **Only the built-in modules are in the program.** The official ones are in `modules/`, always in Go and small, made with `pkg/sdk` and the standard library, and are downloaded when somebody asks. A test looks at the form of each one: its version, what it says of itself and of each option, `--check`, its tests, and its part in `docs/en/tasks/official.md`. No compiled file goes in Git.
+- **What changes the program of an official module needs a new version of it**, also when the change was in `pkg/sdk` or in the version of Go. `make check-modules` says which, and `make raise-modules` raises them. A version that was published never changes: one with a serious defect goes in `modules/defects.yaml`, with the reason.
+- **`pkg/sdk` is a promise.** A module made with an old one works in every newer capiops: `pkg/sdk/testdata` has what they say to each other, and what is there only grows. A name that is public there is not taken away.
+- **Nothing goes to the internet by itself.** Only `cops module list`, `install` and `update` look at the official modules, and the page of the web interface. The editor, `lint` and a run use the last signed list that was kept.
 - **`${{ }}` is not a language.** It has the names of variables, the short list of functions in `internal/data/functions.go` and, only in the text of files, `for` and `if`. No calculations, no functions of the user, no parentheses. A new function has to be needed often and be hard to do in the shell.
 - **Every change has tests.** A fix has one that fails without it. What talks to servers is tried on real containers too.
 - **Every change is looked at for security**: who can call it, what somebody could put in it, and what it can read on this computer.
@@ -53,6 +57,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **The helper that stays in a host is only run after its SHA-256 is checked**, from a directory that nobody else can change (`bootstrap` in `internal/remote`). An open connection is never shared between projects.
 - **Conventional Commits**: `fix(api): keep the order of the hosts`.
 - **The merge that changes `VERSION` is the release.** GitHub builds it and publishes a pre-release. Its owner builds the same files, compares and signs them; the installer (`deploy/install.sh`) takes only what is signed.
+- **The official modules are published apart.** After a merge, GitHub builds the new versions into a pre-release `modules-N`, never the latest one, and never replaces a file. The owner builds the same, compares and signs one list of all of them.
 - **Nobody waits in front of a still terminal.** What takes a while shows it with `internal/steps` (Bubble Tea), and leaves a line of what ended. In a pipe or in a log there is only plain text. Every command has to be useful there, for `grep` and `awk`: no marks or frames, the name first, and `failed` in all that went wrong. A command that shows data takes `-o` (`internal/cli/output.go`), and what it gives there never has a key or a password.
 - **Look for a proven library before writing one**, with a permissive licence.
 - **One binary that needs nothing else**: `CGO_ENABLED=0`.
@@ -69,5 +74,9 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 | run all the checks | `make check` |
 | build the files of a release | `make release VERSION=v1.2.3` |
 | sign a release, for the owner | `make sign-release VERSION=v1.2.3` |
+| try the official modules of this source, before they are published | `make try-modules` |
+| see which official modules need a new version, and raise them | `make check-modules` and `make raise-modules` |
+| build the official modules | `make modules` |
+| sign the list of the official modules, for the owner | `make sign-modules` |
 | look for private data in the commits | `sh scripts/check-private.sh all HEAD` |
 | format | `make fmt` |

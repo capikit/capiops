@@ -640,7 +640,7 @@ O primeiro executa a tarefa de novo só nos servidores onde ela falhou na últim
 
 ## Criar o seu próprio módulo
 
-Quando os passos não bastam, um [módulo](modules.md) seu é um programa, em qualquer linguagem.
+Quando os passos não bastam, um [módulo](modules.md) seu é um programa, em qualquer linguagem. Antes disso, veja se existe um [oficial](official.md).
 
 ## Começar de um modelo
 

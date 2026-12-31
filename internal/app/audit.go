@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/project"
@@ -76,12 +75,7 @@ func signed(ctx context.Context, c store.Change) store.Change {
 
 // oneLine has nothing that could play with a screen or fill the database.
 func oneLine(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsPrint(r) {
-			return r
-		}
-		return ' '
-	}, s)
+	s = project.Plain(s)
 	const most = 4000
 	if r := []rune(s); len(r) > most {
 		s = string(r[:most]) + "…"

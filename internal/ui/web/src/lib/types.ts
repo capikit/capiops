@@ -56,6 +56,30 @@ export type Module = {
 	built_in: boolean;
 	help: string;
 	options?: Option[];
+	/** built in, official, not official (it came in a file) or yours. */
+	source: string;
+	version?: string;
+	disabled?: boolean;
+	changed?: boolean;
+	/** Only in modules.yaml: its files are not here. */
+	missing?: boolean;
+	defect?: string;
+	used_by?: string[];
+	/** An official one that is not installed. */
+	available?: boolean;
+	newer?: string;
+	problem?: string;
+};
+export type ModuleChange = { name: string; from?: string; to?: string; kept?: string };
+/** What a file of modules has: one that nobody signed, or the official ones. */
+export type ModuleFile = {
+	name?: string;
+	version?: string;
+	description?: string;
+	files?: { name: string; size: number; program?: boolean }[];
+	sha256?: string;
+	official?: (Omit<Module, 'built_in' | 'help'> & { description: string })[];
+	changes?: ModuleChange[];
 };
 export type File = { text: string; mark: string; warning?: string };
 export type Result = {

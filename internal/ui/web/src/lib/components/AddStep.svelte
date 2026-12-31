@@ -27,7 +27,8 @@
 		chosen = undefined;
 		search = error = '';
 		get<Module[]>(here('/modules')).then(
-			(m) => (modules = m),
+			// Without the ones that a step cannot use.
+			(m) => (modules = m.filter((x) => !x.disabled && !x.missing)),
 			(e) => (error = message(e))
 		);
 	});

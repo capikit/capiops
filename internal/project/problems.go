@@ -34,7 +34,7 @@ func (e NoSecretError) Error() string {
 // Files are the ones that Problems knows how to read.
 func (p *Project) Files() []string {
 	var out []string
-	for _, name := range []string{HostsFile, config.File} {
+	for _, name := range []string{HostsFile, config.File, ModulesFile} {
 		if exists(filepath.Join(p.Dir, name)) {
 			out = append(out, name)
 		}
@@ -78,6 +78,9 @@ func Problems(dir, name, text string, secrets []string) []Problem {
 		c.add(c.lineOf(config.TaskDirs, 1), checkTaskDirs(dir, []byte(text)))
 	case name == HostsFile:
 		c.hosts(dir)
+	case name == ModulesFile:
+		_, err := parseInstalled([]byte(text))
+		c.add(0, err)
 	case IsTask(dir, name):
 		c.task(dir)
 	case IsModule(name):

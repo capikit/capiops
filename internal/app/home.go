@@ -33,6 +33,8 @@ type Home struct {
 	Conf  string
 	Store *store.Home
 	Vault *vault.Vault
+	// Version is the one of this program, for the modules that need a newer one.
+	Version string
 	// Log gets each change too. Nobody, until a server says where.
 	Log *slog.Logger
 	// Central is the one of a server, where there are other people to approve

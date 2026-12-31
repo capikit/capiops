@@ -51,6 +51,17 @@ func TestSign(t *testing.T) {
 	if _, err := os.Stat("sums.minisig"); err == nil {
 		t.Error("signed without the check")
 	}
+	// The list of the modules says what it is, and nothing else is signed as one.
+	write("list", `{"made":"2026-05-01T10:00:00Z","modules":[{"name":"a"}]}`)
+	write("other", "00  capiops_linux_amd64\n")
+	password := func(string) (string, error) { return "the password", nil }
+	has(run([]string{"modules", "other"}, password), "not a list of modules")
+	if err := run([]string{"modules", "list"}, password); err != nil {
+		t.Fatal(err)
+	}
+	if sig, err := os.ReadFile("list.minisig"); err != nil || !strings.Contains(string(sig), "trusted comment: capiops modules 2026-05-01T10:00:00Z\n") {
+		t.Errorf("%v\n%s", err, sig)
+	}
 	if err := with("the password"); err != nil {
 		t.Fatal(err)
 	}

@@ -107,6 +107,14 @@ func TestGuides(t *testing.T) {
 		for _, program := range programBlock.FindAllStringSubmatch(text, -1) {
 			files[program[2]] = program[1]
 		}
+		if strings.Contains(text, "module.firewall:") {
+			about, err := os.ReadFile(filepath.Join(root, "modules", "firewall", "module.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files["modules/firewall/module.yaml"] = string(about)
+			files["modules/firewall/firewall-amd64"], files["modules/firewall/firewall-arm64"] = "\x7fELF", "\x7fELF"
+		}
 		p, err := Load(write(t, files))
 		if err != nil {
 			t.Fatal(err)

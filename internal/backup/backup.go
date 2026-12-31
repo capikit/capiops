@@ -118,7 +118,7 @@ func temporary(rel string) bool {
 		return strings.HasSuffix(base, Ext)
 	}
 	return base == "lock" || base == files.ServerKey || strings.HasPrefix(base, files.Database) || strings.HasPrefix(base, files.HomeDatabase) ||
-		strings.HasPrefix(base, files.EditPrefix) || strings.HasPrefix(base, Prefix)
+		strings.HasPrefix(base, files.EditPrefix) || strings.HasPrefix(base, files.ModulePrefix) || strings.HasPrefix(base, Prefix)
 }
 
 // add does not follow links: they are kept as links.

@@ -12,7 +12,7 @@
 
 O que pode estar de mais de um jeito precisa de um `state`, que diz **como deve estar** e não o que fazer. Se já está assim, nada acontece.
 
-`cops module show package` mostra as opções de um deles no terminal, e o [editor](../interfaces/editor.md) as completa. Se você precisa de outra coisa, [crie o seu](modules.md).
+`cops module show package` mostra as opções de um deles no terminal, e o [editor](../interfaces/editor.md) as completa. Se você precisa de outra coisa, veja os [módulos oficiais](official.md), ou [crie o seu](modules.md).
 
 Um passo os escreve pelo nome, como em `file:`. `core.file:` é exatamente a mesma coisa, para quem quer deixar claro que ele vem com o capiops. Os [módulos do seu projeto](modules.md) sempre têm `module.` antes do nome, como em `module.kubernetes:`, então os dois nunca se confundem, mesmo com o mesmo nome.
 

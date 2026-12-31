@@ -2,6 +2,7 @@ package helper
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/capikit/capiops/internal/proto"
 )
@@ -20,28 +23,36 @@ import (
 func (s *session) program(e proto.Exec) (changed bool, detail, output string, err error) {
 	sum, ok := e.Programs[runtime.GOARCH]
 	if !ok {
-		if sum, ok = e.Programs[""]; !ok {
+		var script bool
+		if sum, script = e.Programs[""]; !script {
 			return false, "", "", fmt.Errorf("the module has no program for %s hosts", runtime.GOARCH)
 		}
 	}
-	dir, err := os.MkdirTemp(s.base, proto.TempPrefix)
-	if err != nil {
-		return false, "", "", err
-	}
-	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, "module")
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o700)
-	if err != nil {
-		return false, "", "", err
-	}
-	content := make([]byte, 256) // its first line
-	err = s.fetch(sum, file)
-	if err == nil {
-		n, _ := file.ReadAt(content, 0)
-		content = content[:n]
-	}
-	if err = errors.Join(err, file.Close()); err != nil {
-		return false, "", "", err
+	var content []byte // its first line, when it is a script
+	path := s.keptProgram(sum)
+	if path == "" {
+		dir, err := os.MkdirTemp(s.base, proto.TempPrefix)
+		if err != nil {
+			return false, "", "", err
+		}
+		defer os.RemoveAll(dir)
+		path = filepath.Join(dir, "module")
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o700)
+		if err != nil {
+			return false, "", "", err
+		}
+		err = s.fetch(sum, file)
+		if err == nil {
+			content = make([]byte, 256)
+			n, _ := file.ReadAt(content, 0)
+			content = content[:n]
+		}
+		if err = errors.Join(err, file.Close()); err != nil {
+			return false, "", "", err
+		}
+		if ok { // a script is small, and one can look at its own place
+			path = s.keepProgram(sum, path)
+		}
 	}
 
 	ask, err := json.Marshal(map[string]any{
@@ -67,6 +78,55 @@ func (s *session) program(e proto.Exec) (changed bool, detail, output string, er
 		return false, "", output, errors.New("the module ended without an answer")
 	}
 	return said.result.Changed, said.result.Message, output, nil
+}
+
+// A compiled module has a few MB, so it stays next to the helper for the next
+// time. That directory is only of who runs the helper, and was checked by the
+// bootstrap.
+const keptModule = "module-"
+
+// moduleAge is for how long one that nobody uses stays.
+const moduleAge = 7 * 24 * time.Hour
+
+// keptProgram is where the program already is, or nothing. It has to have
+// exactly the content that this step asks for.
+func (s *session) keptProgram(sum string) string {
+	if s.kept == "" || len(sum) != 2*sha256.Size {
+		return ""
+	}
+	path := filepath.Join(s.kept, keptModule+sum)
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	if own, ok := info.Sys().(*syscall.Stat_t); !ok || int(own.Uid) != os.Geteuid() {
+		return ""
+	}
+	if got, err := digest(path); err != nil || got != sum {
+		return ""
+	}
+	now := time.Now()
+	_ = os.Chtimes(path, now, now)
+	return path
+}
+
+// keepProgram moves a program that just came, and says where it is. The ones that were
+// not used for a while go away.
+func (s *session) keepProgram(sum, from string) string {
+	if s.kept == "" {
+		return from
+	}
+	to := filepath.Join(s.kept, keptModule+sum)
+	if err := os.Rename(from, to); err != nil {
+		return from
+	}
+	all, _ := os.ReadDir(s.kept)
+	for _, f := range all {
+		if info, err := f.Info(); err == nil && strings.HasPrefix(f.Name(), keptModule) && time.Since(info.ModTime()) > moduleAge {
+			_ = os.Remove(filepath.Join(s.kept, f.Name()))
+		}
+	}
+	return to
 }
 
 // missing is when "env" did not find the language of the module.

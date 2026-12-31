@@ -252,6 +252,8 @@ type Module struct {
 	Description string           `yaml:"description" help:"What it does."`
 	Params      map[string]Param `yaml:"params" help:"The options that it takes."`
 	Run         string           `yaml:"run" help:"The program, from the module's directory. Required."`
+	Version     string           `yaml:"version" help:"Its version, like 1.0.0. An official one needs it."`
+	Needs       string           `yaml:"needs" help:"The oldest capiops that it works with, like v0.2.0. Only for an official one."`
 	Check       bool             `yaml:"check" help:"The program changes nothing when it gets check: true."` // the program knows how to only look
 	Dir         string           `yaml:"-"`
 }
@@ -262,11 +264,16 @@ type Param struct {
 	Default     *Value `yaml:"default" help:"The value when none is given."`
 }
 
-// module opens the one of a directory of modules/.
+// module opens the one of a directory of modules/, for a step to use it.
 func (p *Project) module(name string) (*Module, error) {
 	if err := p.hasModule(OwnPrefix + name); err != nil {
 		return nil, err
 	}
+	return p.look(name)
+}
+
+// look opens it also when it is disabled, only to show it.
+func (p *Project) look(name string) (*Module, error) {
 	m := &Module{Dir: filepath.Join(p.Dir, "modules", name)}
 	text, err := os.ReadFile(filepath.Join(m.Dir, "module.yaml"))
 	if err == nil {
@@ -283,7 +290,7 @@ func (p *Project) module(name string) (*Module, error) {
 
 func (m *Module) valid(name string) error {
 	if m.Name != name {
-		return fmt.Errorf("modules/%s/module.yaml says `module: %s`; the two names must be the same", name, m.Name)
+		return fmt.Errorf("modules/%s/module.yaml says `module: %s`; the two names must be the same", name, Plain(m.Name))
 	}
 	if m.Run == "" {
 		return fmt.Errorf("modules/%s/module.yaml needs `run`, with the program. To reuse steps, use another task: `task: NAME`", name)

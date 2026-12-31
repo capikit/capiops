@@ -19,7 +19,7 @@ cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 | Saber qué es una opción, una variable o un servidor | `K` con el cursor encima |
 | Ir al módulo, al archivo o al servidor | `gd` |
 
-Al escribir `core.` aparecen solo los módulos incluidos, y con `module.` solo los de tu proyecto.
+Al escribir `core.` aparecen solo los módulos incluidos, y con `module.` solo los de tu proyecto. Uno que está desactivado, o uno [oficial](../tasks/official.md) que no está instalado, aparece como error, con el comando que lo resuelve. Para eso el editor usa la última lista que vio `cops module`, y nunca internet.
 
 Conoce tu proyecto: servidores, grupos, módulos, archivos en `files/`, variables y los nombres de los secretos. Los valores de la caja fuerte nunca se muestran.
 

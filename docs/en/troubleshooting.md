@@ -56,6 +56,12 @@ The mistake is in that line or right after it. It is almost always one space too
 **unknown module "x"**
 The name is misspelled. If it is `module.x`, the directory `modules/x/` with its `module.yaml` is missing.
 
+**"module.x" is an official module that is not in this project**
+Install it with `cops module install x`. If it is in `modules.yaml` and its files are not here, as in a new clone, `cops module install` brings all that the project uses. See [Official modules](tasks/official.md).
+
+**the module "module.x" is disabled in this project**
+Somebody turned it off with `cops module disable x`. To use it again: `cops module enable x`.
+
 **"x" is a module of this project: write module.x**
 The [modules of the project](tasks/modules.md) are always written with `module.`, and the ones that come with capiops are not.
 

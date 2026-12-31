@@ -8,10 +8,14 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/official/officialtest"
 	"github.com/capikit/capiops/internal/project/tasktest"
 )
 
 func TestCompletion(t *testing.T) {
+	g := officialtest.New(t)
+	g.Add("wall", "1.0.0", "", "one")
+	g.Publish(1)
 	home := t.TempDir()
 	dir := filepath.Join(home, "projects", "shop")
 	if err := os.MkdirAll(filepath.Join(dir, "tasks"), 0o755); err != nil {
@@ -56,6 +60,11 @@ func TestCompletion(t *testing.T) {
 		{"run|site|--var|", "porta=\tnow: 80\n:6", ""},
 		{"exec|", "web1\t1.1.1.1", ""},
 		{"config|edit|", "listen\t", ""},
+		{"module|install|", "wall\tIt says one", "file"},
+		{"module|install|wall|", ":4", "wall"},
+		{"module|install|./", "tar.gz", "wall"},
+		{"module|show|", "service\t", "module.wall"},
+		{"module|disable|", ":4", "file"},
 		{"config|edit|listen|", "0.0.0.0:7070\t", ""},
 		{"config|reset|listen|", ":4", "7070"},
 		{"ui|--listen|", "0.0.0.0:7070\t", ""},

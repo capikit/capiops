@@ -24,6 +24,7 @@ No navegador, é a página **Audit** (auditoria). Ela também funciona no seu pr
 - **Projetos:** os novos, os servidores e as identidades em que se confiou, os agendamentos, e uma execução que foi parada.
 - **Aprovações:** o que foi [pedido, aprovado, recusado e retirado](approvals.md), e quando os servidores protegidos mudam. Um pedido que ninguém respondeu a tempo só aparece em `cops approval list`.
 - **Arquivos:** o nome, e a impressão digital da versão de antes e da de depois. O texto, não.
+- **Módulos:** cada um instalado, atualizado, desativado, ativado ou apagado, com a versão.
 - **Configurações:** o valor de antes e o de depois.
 - **Backups:** cada um que foi feito ou restaurado.
 

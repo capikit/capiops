@@ -54,5 +54,7 @@ jobs:
       - name: Publish
         if: env.NEW == 'true'
         run: |
-          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG" --prerelease \
+          # The releases of the official modules are not versions, and the notes start after the last one.
+          last="$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(startswith("v"))][0] // empty')"
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes ${last:+--notes-start-tag "$last"} --title "$TAG" --prerelease \
             dist/release/capiops_* dist/release/SHA256SUMS dist/release/THIRD_PARTY_NOTICES.txt

@@ -22,8 +22,9 @@ var verbs = []string{"list", "show", "create", "edit", "delete",
 	"trust",             // the identity of a host
 	"token",             // of a user
 	"approve", "refuse", // what waits
-	"stop",                                                             // an execution
-	"install", "uninstall", "run", "link", "status", "logs", "restart"} // the server, as in capibox
+	"stop",              // an execution
+	"disable", "enable", // a module, that also has install and update
+	"install", "update", "uninstall", "run", "link", "status", "logs", "restart"} // the server, as in capibox
 
 func TestTree(t *testing.T) {
 	for _, c := range root().Commands() {

@@ -24,6 +24,7 @@ In the browser, it is the page **Audit**. It also works on your own computer, wh
 - **Projects:** new ones, hosts and the identities that were trusted, schedules, and an execution that was stopped.
 - **Approvals:** what was [asked, approved, refused and taken back](approvals.md), and when the protected hosts change. One that nobody answered in time is only in `cops approval list`.
 - **Files:** the name, and the fingerprint of the version before and after. Not the text.
+- **Modules:** each one installed, updated, disabled, enabled or deleted, with its version.
 - **Settings:** the value before and after.
 - **Backups:** each one that was made or restored.
 

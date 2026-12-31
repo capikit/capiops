@@ -33,6 +33,7 @@ type session struct {
 	ctx   context.Context
 	conn  *jsonrpc2.Conn
 	base  string // a folder where programs can run
+	kept  string // the one of the helper that stays, or empty when it does not
 	dir   string // where scripts start; empty is where the helper is
 	check bool
 
@@ -64,7 +65,7 @@ type stream struct {
 // Serve does what it is asked until the input ends, which means that the
 // controller is gone: whatever is still running is stopped. When the network is
 // cut the input does not end, so a long silence means the same.
-func Serve(in io.Reader, out io.WriteCloser, base string) {
+func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	life := &life{Reader: in}
 	in = life
@@ -82,7 +83,7 @@ func Serve(in io.Reader, out io.WriteCloser, base string) {
 		if err := json.Unmarshal(*r.Params, &plan); err != nil {
 			return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeInvalidParams, Message: err.Error()}
 		}
-		s := &session{ctx: ctx, conn: c, base: base, check: plan.Check,
+		s := &session{ctx: ctx, conn: c, base: base, kept: kept, check: plan.Check,
 			marks: map[int]mark{}, saved: map[string]string{}, debts: map[string]bool{}, old: map[int]bool{}}
 		if plan.Trace {
 			s.trace = &trace{}

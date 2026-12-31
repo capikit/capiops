@@ -207,3 +207,20 @@ func TestModuleFields(t *testing.T) {
 		t.Error("a name leads to another module")
 	}
 }
+
+// Somebody who writes an official module that is not here is told how to have it.
+func TestOfficialNames(t *testing.T) {
+	KnowOfficial(func(name string) bool { return name == "wall" || name == "mine" })
+	defer official.Store(nil)
+	for name, want := range map[string]string{
+		"module.wall":  `"module.wall" is an official module that is not in this project. To install it: cops module install wall`,
+		"wall":         `is written module.wall. To install it: cops module install wall`,
+		"core.wall":    `is written module.wall. To install it: cops module install wall`,
+		"mine":         "write module.mine",
+		"module.other": "there is no modules/other/module.yaml",
+	} {
+		if err := UnknownModule(name, []string{"mine"}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

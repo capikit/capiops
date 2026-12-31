@@ -135,6 +135,11 @@ type Project struct {
 
 	sources sources
 	used    used
+	origins struct { // read by Installed
+		once sync.Once
+		all  map[string]Installed
+		err  error
+	}
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)

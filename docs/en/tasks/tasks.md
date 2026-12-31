@@ -640,7 +640,7 @@ The first one runs the task again only on the hosts where it failed the last tim
 
 ## Make your own module
 
-When steps are not enough, a [module](modules.md) of yours is a program, in any language.
+When steps are not enough, a [module](modules.md) of yours is a program, in any language. Before that, see if there is an [official one](official.md).
 
 ## Start from a template
 

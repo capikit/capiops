@@ -33,6 +33,10 @@ const Database = "project.db"
 // EditPrefix starts the folder, inside Private, of a copy that is in an editor.
 const EditPrefix = "edit-"
 
+// ModulePrefix starts the folder, inside Private, of a module on its way in or
+// out of modules/.
+const ModulePrefix = "module-"
+
 // Lock makes who also wants to change a file of the project wait. The system
 // opens the lock by itself when a program dies.
 func Lock(dir string) (unlock func(), err error) {

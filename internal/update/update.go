@@ -227,6 +227,15 @@ func get(ctx context.Context, address string, limit int64) ([]byte, error) {
 	return getThrough(ctx, address, limit, nil)
 }
 
+// Asset brings a file of a release of this repository that is not a version of
+// the program. Who asks checks what comes.
+func Asset(ctx context.Context, tag, name string, limit int64) ([]byte, error) {
+	return get(ctx, base(tag)+name, limit)
+}
+
+// ErrMissing is for a file that GitHub does not have.
+var ErrMissing = errors.New("404 Not Found")
+
 func getThrough(ctx context.Context, address string, limit int64, through func(io.Reader, int64) io.Reader) ([]byte, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
@@ -238,6 +247,9 @@ func getThrough(ctx context.Context, address string, limit int64, through func(i
 		return nil, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, ErrMissing
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, errors.New(res.Status)
 	}

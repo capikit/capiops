@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/official"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/capikit/capiops/internal/vault"
@@ -65,6 +66,8 @@ const (
 	CodeUnsaved    = "not_saved"         // it counts until a restart
 	CodeNothing    = "nothing_to_repeat" // and nothing ran
 	CodeWaits      = "waits_for_approval"
+	// The official modules could not be downloaded. All the rest works.
+	CodeOffline = "modules_offline"
 )
 
 type Task struct {
@@ -108,20 +111,6 @@ type Host struct {
 	Read  *time.Time        `json:"read,omitempty"`
 	// Protected is when what runs on it waits for another person to approve it.
 	Protected bool `json:"protected,omitempty"`
-}
-
-type Module struct {
-	Name    string   `json:"name"` // as a step writes it: file, or module.mine for one of the project
-	BuiltIn bool     `json:"built_in"`
-	Help    string   `json:"help"`
-	Options []Option `json:"options,omitempty"`
-}
-
-type Option struct {
-	Name     string   `json:"name"`
-	Help     string   `json:"help"`
-	Values   []string `json:"values,omitempty"` // the ones that make sense, when they are few
-	Required bool     `json:"required,omitempty"`
 }
 
 type Password struct {
@@ -195,6 +184,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.schedules()
 	s.approvals()
 	s.audit()
+	s.modules()
 	on("GET /projects/{project}/hosts", func(r *http.Request) (any, error) {
 		a := at(r)
 		p, err := a.Project()
@@ -257,24 +247,6 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		}
 		return File{Text: text}, nil
 	})
-	on("GET /projects/{project}/modules", func(r *http.Request) (any, error) {
-		a := at(r)
-		p, err := a.Project()
-		if err != nil {
-			return nil, app.Invalid(err)
-		}
-		out := []Module{}
-		for _, f := range p.ModuleFields() {
-			_, own := project.OwnModule(f.Name)
-			m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help}
-			for _, o := range f.Schema.Fields {
-				m.Options = append(m.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: strings.Contains(o.Help, "Required.")})
-			}
-			out = append(out, m)
-		}
-		return out, nil
-	})
-
 	on("GET /projects/{project}/files/*", func(r *http.Request) (any, error) {
 		a := at(r)
 		name := param(r, "*")
@@ -538,6 +510,10 @@ func errorOf(err error) Error {
 		e.Code, e.Status = CodeNoVault, http.StatusConflict
 	case errors.Is(err, vault.ErrPassword):
 		e.Code, e.Status = CodePassword, http.StatusForbidden
+	case errors.Is(err, official.ErrOffline):
+		e.Code, e.Status = CodeOffline, http.StatusBadGateway
+	case errors.Is(err, official.ErrUntrusted):
+		e.Code, e.Status = "untrusted", http.StatusConflict
 	case errors.Is(err, project.ErrConflict):
 		e.Code, e.Status = "conflict", http.StatusConflict
 	case errors.As(err, &waits):

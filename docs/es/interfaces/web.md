@@ -31,7 +31,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Tasks (tareas) | Crear, editar y ejecutar. Cada tarea tiene sus pasos, su YAML y su historial. Los errores de todo el proyecto aparecen arriba, como en `cops lint` |
 | Schedules (programación) | Solo en [un servidor](../server/server.md): qué [se ejecuta solo](../server/schedules.md), y cuándo |
 | Approvals (aprobaciones) | Solo en [un servidor](../server/server.md): lo que espera a [otra persona](../server/approvals.md), para aprobar o rechazar |
-| Modules (módulos) | Qué hace cada módulo, con sus opciones |
+| Modules (módulos) | Qué hace cada módulo, con sus opciones. Un administrador instala, actualiza, desactiva y borra allí los [oficiales](../tasks/official.md), o envía uno en un archivo |
 | Hosts (servidores) | Ver la lista, añadir uno con un formulario, ejecutar un comando en todos o en un grupo, editar `hosts.yaml`. Cada servidor tiene su propia página: el sistema, la memoria, el disco, lo que se ejecutó allí y las tareas para él |
 | Vault (caja fuerte) | Crear, abrir, guardar, cambiar y borrar contraseñas. Los valores nunca se muestran |
 | Settings (ajustes) | Los del proyecto, y su copia de seguridad |

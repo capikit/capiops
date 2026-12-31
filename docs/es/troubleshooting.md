@@ -56,6 +56,12 @@ El error está en esa línea o justo después. Casi siempre es un espacio de má
 **unknown module "x"** (módulo desconocido)
 El nombre está mal escrito. Si es `module.x`, falta la carpeta `modules/x/` con su `module.yaml`.
 
+**"module.x" is an official module that is not in this project** ("module.x" es un módulo oficial que no está en este proyecto)
+Instálalo con `cops module install x`. Si está en `modules.yaml` y sus archivos no están aquí, como en un clon nuevo, `cops module install` trae todo lo que usa el proyecto. Mira [Módulos oficiales](tasks/official.md).
+
+**the module "module.x" is disabled in this project** ("module.x" está desactivado en este proyecto)
+Alguien lo desactivó con `cops module disable x`. Para usarlo otra vez: `cops module enable x`.
+
 **"x" is a module of this project: write module.x** ("x" es un módulo de este proyecto: escribe module.x)
 Los [módulos del proyecto](tasks/modules.md) siempre se escriben con `module.`, y los que vienen con capiops, no.
 

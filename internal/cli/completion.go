@@ -69,16 +69,6 @@ func (o *options) hostNames() complete {
 	}))
 }
 
-func (o *options) moduleNames() complete {
-	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-		all, _ := c.modules(ctx)
-		for _, m := range all {
-			out = append(out, item(m.Name, m.Help))
-		}
-		return out
-	}))
-}
-
 type complete = func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective)
 
 // names asks the API of the project. Without a project, or with a broken file,

@@ -640,7 +640,7 @@ El primero ejecuta la tarea otra vez solo en los servidores donde falló la últ
 
 ## Crear tu propio módulo
 
-Cuando los pasos no bastan, un [módulo](modules.md) tuyo es un programa, en cualquier lenguaje.
+Cuando los pasos no bastan, un [módulo](modules.md) tuyo es un programa, en cualquier lenguaje. Antes de eso, mira si hay uno [oficial](official.md).
 
 ## Empezar desde una plantilla
 

@@ -75,7 +75,7 @@ Conecta el agente [al propio servidor de capiops](../interfaces/ai.md#con-un-ser
 
 ## Qué se aprueba
 
-Exactamente lo que se pidió: la tarea, los servidores, las variables, `--sudo`, y la versión de los archivos, de `hosts.yaml` para esos servidores, y de tus propios módulos. Si algo cambia antes de ejecutarse, no se ejecuta, y hay que pedirlo otra vez.
+Exactamente lo que se pidió: la tarea, los servidores, las variables, `--sudo`, y la versión de los archivos, de `hosts.yaml` para esos servidores, y de los módulos que no vienen incluidos. Si algo cambia antes de ejecutarse, no se ejecuta, y hay que pedirlo otra vez. Instalar, actualizar, desactivar o activar un [módulo](../tasks/official.md) que usa la tarea termina la petición en el momento.
 
 - Se ejecuta una vez, y solo si alguien aprueba en 24 horas.
 - Quien lo pidió tiene que poder ejecutarlo todavía en ese momento. Si su usuario se borró, o puede menos, no se ejecuta.

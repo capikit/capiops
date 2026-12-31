@@ -31,7 +31,7 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
 | Schedules | Only in [a server](../server/server.md): what [runs by itself](../server/schedules.md), and when |
 | Approvals | Only in [a server](../server/server.md): what waits for [another person](../server/approvals.md), to approve or refuse |
-| Modules | What each module does, with its options |
+| Modules | What each module does, with its options. An admin installs, updates, disables and deletes the [official ones](../tasks/official.md) there, or sends one in a file |
 | Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
 | Vault | Create, open, save, change and delete passwords. The values are never shown |
 | Settings | The ones of the project, and its backup |
