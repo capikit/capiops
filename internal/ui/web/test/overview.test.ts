@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { habits, names, troubles, until } from '../src/lib/overview.ts';
-import type { Host, HostSummary, Run, Task } from '../src/lib/types.ts';
+import { names, troubles, until } from '../src/lib/overview.ts';
+import type { Host, HostSummary, Run } from '../src/lib/types.ts';
 
 const now = Date.parse('2026-01-15T12:00:00Z');
 const host = (name: string, facts?: Record<string, string>) =>
@@ -61,16 +61,6 @@ test('names in a sentence', () => {
 	expect(names(['a'])).toBe('a');
 	expect(names(['a', 'b', 'c'])).toBe('a, b and c');
 	expect(names(['a', 'b', 'c', 'd', 'e'])).toBe('a, b and 3 more');
-});
-
-test('the tasks that run most come first', () => {
-	const tasks = ['disk', 'site', 'new'].map((name) => ({ name }) as Task);
-	const runs = [run(3, {}, { task: 'site' }), run(2, {}), run(1, {}, { task: 'disk' })];
-	expect(habits(tasks, runs).map((h) => [h.task.name, h.times])).toEqual([
-		['site', 2],
-		['disk', 1],
-		['new', 0]
-	]);
 });
 
 test('when the next one is', () => {

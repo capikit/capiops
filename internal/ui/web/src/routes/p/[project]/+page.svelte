@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Play from '@lucide/svelte/icons/play';
@@ -9,23 +8,24 @@
 	import { get } from '#lib/api.js';
 	import { askedBy, whatOf } from '#lib/approval.js';
 	import { counting } from '#lib/execution.js';
-	import { canRun, condition, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
-	import { ago, many, runBy, runName } from '#lib/format.js';
-	import { here, link } from '#lib/here.js';
-	import { habits, names, troubles, until } from '#lib/overview.js';
+	import { condition, fleet, light, readProject, readRuns, runsOfTask } from '#lib/fleet.svelte.js';
+	import { ago, runBy, runName } from '#lib/format.js';
+	import { here, link, project } from '#lib/here.js';
+	import { groupsOf } from '#lib/places.js';
+	import { names, troubles, until } from '#lib/overview.js';
 	import { placeOfProblem } from '#lib/problems.js';
 	import { ask, commands, isAdmin, session } from '#lib/session.svelte.js';
 	import type { Schedule } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import CommandLine from '#lib/components/CommandLine.svelte';
-	import HostTable from '#lib/components/HostTable.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import Page from '#lib/components/Page.svelte';
+	import PlaceCard from '#lib/components/PlaceCard.svelte';
 	import RunList from '#lib/components/RunList.svelte';
 	import Section from '#lib/components/Section.svelte';
-	import StateDot from '#lib/components/StateDot.svelte';
+	import StateDot, { type Tone } from '#lib/components/StateDot.svelte';
 
 	// In the order of what somebody needs first: what is wrong, what waits for
 	// a person, what runs now, and then how things are.
@@ -66,11 +66,64 @@
 			.sort((a, b) => a.bad - b.bad)
 			.map((x) => x.h)
 	);
-	const tasks = $derived(
-		habits(fleet.tasks ?? [], runs)
-			.filter((x) => canRun(x.task))
-			.slice(0, 5)
+	/** A place of the menu, for its card. */
+	function of(path: string) {
+		const p = groupsOf(project())
+			.flatMap((g) => g.places)
+			.find((x) => x.path === path)!;
+		return { href: link(path), icon: p.icon, label: p.label, help: `${p.help}.` };
+	}
+	const tally = (list: { tone: Tone; n: number; label: string }[]) =>
+		list.filter((x) => x.n).map((x) => ({ tone: x.tone, label: `${x.n} ${x.label}` }));
+	const hostStates = $derived.by(() => {
+		const now = hosts.map((h) => condition(h.name).light);
+		const n = (light: string) => now.filter((x) => x === light).length;
+		return tally([
+			{ tone: 'ok', n: n('ok'), label: 'well' },
+			{ tone: 'busy', n: n('running'), label: 'running' },
+			{ tone: 'bad', n: n('failed'), label: 'with a problem' },
+			{ tone: 'off', n: n('unknown'), label: 'not used yet' }
+		]);
+	});
+	const taskStates = $derived.by(() => {
+		const list = (fleet.tasks ?? []).map((t) => {
+			const last = t.name ? runsOfTask(t.name)[0] : undefined;
+			return t.error ? 'failed' : last ? light(last) : 'never';
+		});
+		const n = (...lights: string[]) => list.filter((x) => lights.includes(x)).length;
+		return tally([
+			{ tone: 'ok', n: n('ok', 'changed'), label: 'worked' },
+			{ tone: 'busy', n: n('running'), label: 'running' },
+			{ tone: 'bad', n: n('failed'), label: 'failed' },
+			{ tone: 'off', n: n('never', 'stopped'), label: 'not run yet' }
+		]);
+	});
+	const today = $derived(
+		runs.filter((r) => r.state !== 'missed' && clock - Date.parse(r.started) < 24 * 3600e3)
 	);
+	const runStates = $derived.by(() => {
+		const n = (...lights: string[]) => today.filter((r) => lights.includes(light(r))).length;
+		return tally([
+			{ tone: 'ok', n: n('ok', 'changed'), label: 'worked' },
+			{ tone: 'busy', n: n('running'), label: 'running' },
+			{ tone: 'bad', n: n('failed'), label: 'failed' },
+			{ tone: 'off', n: n('stopped'), label: 'stopped' }
+		]);
+	});
+
+	let modules = $state<number>();
+	let secrets = $state<number>();
+	$effect(() => {
+		get<unknown[]>(here('/modules')).then(
+			(m) => (modules = m.length),
+			() => {}
+		);
+		if (isAdmin())
+			get<unknown[]>(here('/secrets')).then(
+				(x) => (secrets = x.length),
+				() => (secrets = 0)
+			);
+	});
 
 	let schedules = $state<Schedule[]>();
 	$effect(() => {
@@ -87,7 +140,6 @@
 			.sort((a, b) => Date.parse(a.next!) - Date.parse(b.next!))
 			.slice(0, 4)
 	);
-	const stopped = (s: Schedule) => s.approval && s.approval.state !== 'approved';
 
 	const again = () => (readProject(), readRuns());
 	const box = 'divide-y overflow-hidden rounded-xl border bg-card';
@@ -108,7 +160,12 @@
 	<Button onclick={() => ask({})}><SquareTerminal data-icon="inline-start" /> Run a command</Button>
 {/snippet}
 
-<Page title="Overview" actions={well} tools={fleet.hosts?.length && isAdmin() ? tools : undefined}>
+<Page
+	title="Overview"
+	about={hosts.length ? 'What needs you, and what this project has.' : undefined}
+	actions={well}
+	tools={fleet.hosts?.length && isAdmin() ? tools : undefined}
+>
 	<LoadFailed text={fleet.error} retry={again} class="mb-6" />
 	{#if !ready}
 		{#if !fleet.error}{@render waiting()}{/if}
@@ -210,121 +267,65 @@
 				</Section>
 			{/if}
 
-			<div class="grid gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_18rem]">
-				<div class="flex min-w-0 flex-col gap-7">
-					<Section
-						title="Hosts"
-						href={link('/hosts')}
-						more={hosts.length > FEW ? `All ${hosts.length}` : ''}
-					>
-						<HostTable hosts={hosts.slice(0, FEW)} />
-					</Section>
-					<Section
-						title="Last executions"
-						href={link('/executions')}
-						more={runs.length ? 'All' : ''}
-					>
-						{#if runs.length}
-							<RunList runs={runs.slice(0, 6)} />
-						{:else}
-							<div
-								class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-dashed p-5"
-							>
-								<p class="min-w-56 flex-1 text-sm text-pretty text-muted-foreground">
-									Nothing has run here yet. Start with a command that only looks: it also reads the
-									system, the memory and the disk of each host.
-								</p>
-								{#if isAdmin()}
-									<Button
-										variant="outline"
-										onclick={() => ask({ command: 'uptime', hosts: ['all'] })}
-									>
-										<Play data-icon="inline-start" /> Try with uptime
-									</Button>
-								{/if}
-							</div>
-						{/if}
-					</Section>
-				</div>
-				<div class="flex min-w-0 flex-col gap-7">
-					{#if tasks.length}
-						<Section title="Tasks that run most" href={link('/tasks')} more="All">
-							<ul class={box}>
-								{#each tasks as { task, times, last } (task.name)}
-									<li class="flex min-h-14 items-center gap-2 py-2 pr-2 pl-4">
-										<div class="min-w-0 flex-1">
-											<a
-												href={link(`/tasks/${encodeURIComponent(task.name)}`)}
-												class="touch-area relative block truncate text-sm font-medium hover:underline"
-											>
-												{task.name}
-											</a>
-											<p class="truncate text-xs text-muted-foreground">
-												{last
-													? `${many(times, 'time')}, last ${ago(last.started)}`
-													: 'It has not run yet'}
-											</p>
-										</div>
-										<Button
-											variant="outline"
-											size="icon"
-											aria-label="Run {task.name}"
-											onclick={() => ask({ task })}
-										>
-											<Play />
-										</Button>
-									</li>
-								{/each}
-							</ul>
-						</Section>
-					{:else if fleet.tasks?.length === 0 && isAdmin()}
-						<Section title="Tasks">
-							<div class="flex flex-col items-start gap-4 rounded-xl border border-dashed p-5">
-								<p class="text-sm text-pretty text-muted-foreground">
-									A task is what you do more than once, written step by step.
-								</p>
-								<Button variant="outline" href={link('/tasks')}>Create a task</Button>
-							</div>
-						</Section>
-					{/if}
-					{#if next.length}
-						<Section title="Next schedules" href={link('/schedules')} more="All">
-							<ul class={box}>
-								{#each next as s (s.name)}
-									<li class="flex min-h-14 items-center gap-3 px-4 py-2">
-										<CalendarClock
-											class="size-4 shrink-0 text-muted-foreground"
-											aria-hidden="true"
-										/>
-										<span class="min-w-0 flex-1">
-											<span class="block truncate text-sm font-medium">{s.name}</span>
-											<span class="block truncate text-xs text-muted-foreground">{s.when}</span>
-										</span>
-										<span class="shrink-0 text-xs">
-											{#if stopped(s)}
-												<StateDot tone="off" label="Not approved" />
-											{:else}
-												{until(s.next!, clock)}
-											{/if}
-										</span>
-									</li>
-								{/each}
-							</ul>
-						</Section>
+			<Section title="Every day">
+				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					<PlaceCard {...of('/hosts')} count={hosts.length} states={hostStates} />
+					<PlaceCard {...of('/tasks')} count={fleet.tasks!.length} states={taskStates} />
+					<PlaceCard
+						{...of('/executions')}
+						count={today.length}
+						states={runStates}
+						none="in the last 24 hours"
+					/>
+					{#if session.me?.central}
+						<PlaceCard
+							{...of('/approvals')}
+							count={fleet.waiting.length}
+							states={[{ tone: 'busy', label: 'waiting' }]}
+							none="waiting"
+						/>
+						<PlaceCard
+							{...of('/schedules')}
+							count={schedules?.length}
+							states={next[0]
+								? [{ tone: 'off', label: `next ${until(next[0].next!, clock)}` }]
+								: []}
+						/>
 					{/if}
 				</div>
-			</div>
+			</Section>
+			<Section title="What they use">
+				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+					<PlaceCard {...of('/modules')} brief count={modules} />
+					{#if isAdmin()}<PlaceCard {...of('/vault')} brief count={secrets} />{/if}
+				</div>
+			</Section>
+			{#if runs.length}
+				<Section title="Last executions" href={link('/executions')} more="All">
+					<RunList runs={runs.slice(0, 5)} />
+				</Section>
+			{:else if isAdmin()}
+				<Section title="Last executions">
+					<div
+						class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-dashed p-5"
+					>
+						<p class="min-w-56 flex-1 text-sm text-pretty text-muted-foreground">
+							Nothing has run here yet. Start with a command that only looks: it also reads the
+							system, the memory and the disk of each host.
+						</p>
+						<Button variant="outline" onclick={() => ask({ command: 'uptime', hosts: ['all'] })}>
+							<Play data-icon="inline-start" /> Try with uptime
+						</Button>
+					</div>
+				</Section>
+			{/if}
 		</div>
 	{/if}
 </Page>
 
 {#snippet waiting()}
-	<div class="grid gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_18rem]" aria-hidden="true">
-		<div class="flex flex-col gap-7">
-			<div><Skeleton class="mb-2.5 h-5 w-16" /><Skeleton class="h-64 rounded-xl" /></div>
-			<div><Skeleton class="mb-2.5 h-5 w-28" /><Skeleton class="h-56 rounded-xl" /></div>
-		</div>
-		<div><Skeleton class="mb-2.5 h-5 w-36" /><Skeleton class="h-72 rounded-xl" /></div>
+	<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+		{#each [1, 2, 3] as i (i)}<Skeleton class="h-32 rounded-lg" />{/each}
 	</div>
 	<p class="sr-only" role="status">Loading</p>
 {/snippet}
