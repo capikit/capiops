@@ -17,7 +17,15 @@ export const session = $state({
 	arrived: false
 });
 
-export type Asked = { task?: Task; hosts?: string[]; command?: string };
+export type Asked = {
+	task?: Task;
+	hosts?: string[];
+	command?: string;
+	/** The hosts are the ones of an old execution: only names of hosts, and some can be gone. */
+	old?: boolean;
+	/** What to say at the top, instead of the usual. */
+	about?: string;
+};
 
 /** Opens the window to run a task, or a command when there is none. */
 export function ask(what: Asked) {

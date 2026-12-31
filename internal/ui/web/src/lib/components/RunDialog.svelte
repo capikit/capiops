@@ -3,9 +3,10 @@
 	import { get, api, message, withVault } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { many, reach } from '#lib/format.js';
+	import { stillThere } from '#lib/history.js';
 	import { reachable, readRuns } from '#lib/fleet.svelte.js';
-	import { checks, commands, isAdmin } from '#lib/session.svelte.js';
-	import type { Host, RunRequest, Task } from '#lib/types.js';
+	import { checks, commands, isAdmin, type Asked } from '#lib/session.svelte.js';
+	import type { Host, RunRequest } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -13,14 +14,17 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import HostPicker from './HostPicker.svelte';
 	import Panel from './Panel.svelte';
+	import Problem from './Problem.svelte';
 
 	// A task, or a command when there is none.
 	let {
 		open = $bindable(),
 		task,
 		hosts: first = [],
-		command: again = ''
-	}: { open: boolean; task?: Task; hosts?: string[]; command?: string } = $props();
+		command: again = '',
+		old = false,
+		about
+	}: { open: boolean } & Asked = $props();
 
 	let hosts = $state<Host[]>([]);
 	let targets = $state<string[]>([]);
@@ -29,6 +33,7 @@
 	let sudo = $state(false);
 	let trace = $state(false);
 	let password = $state('');
+	let missing = $state('');
 	let error = $state('');
 	let busy = $state(false);
 
@@ -41,21 +46,37 @@
 
 	$effect(() => {
 		if (!open) return;
-		targets = [...(first.length ? first : (task?.hosts ?? []))];
+		let late = false;
+		hosts = []; // nothing runs before it is known which hosts there are now
+		targets = [...(first.length || old ? first : (task?.hosts ?? []))];
 		vars = {};
 		if (again) command = again;
 		sudo = task?.sudo ?? false;
-		password = error = '';
+		password = error = missing = '';
 		get<Host[]>(here('/hosts')).then(
 			(h) => {
+				if (late) return;
 				hosts = h;
+				if (old) {
+					const { can, gone, refused } = stillThere(targets, h, reachable(h));
+					targets = can;
+					missing = [
+						gone.length && `Not in hosts.yaml anymore: ${gone.join(', ')}.`,
+						refused.length && `You cannot run on: ${refused.join(', ')}.`,
+						(gone.length || refused.length) && 'Nothing will run there.'
+					]
+						.filter(Boolean)
+						.join(' ');
+					return;
+				}
 				const can = reachable(h);
 				// What they cannot reach leaves the choice, and a group becomes its hosts.
 				if (reach(h, targets).some((x) => !can.includes(x)))
 					targets = reach(can, targets).map((x) => x.name);
 			},
-			(e) => (error = message(e))
+			(e) => late || (error = message(e))
 		);
+		return () => (late = true);
 	});
 
 	async function run(check: boolean) {
@@ -96,7 +117,7 @@
 	{error}
 	bind:open
 	title={task ? `Run ${task.name}` : 'Run a command'}
-	about={task ? 'See first what would change, or run it at once.' : undefined}
+	about={about ?? (task ? 'See first what would change, or run it at once.' : undefined)}
 	onsubmit={() => run(!!task)}
 >
 	{#if !task}
@@ -118,6 +139,7 @@
 		<legend class="mb-2 text-sm font-medium">
 			Where <span class="font-normal text-muted-foreground">· {many(reached, 'host')}</span>
 		</legend>
+		<Problem text={missing} warning />
 		<HostPicker {hosts} only={mine} bind:value={targets} />
 	</fieldset>
 	{#if asked.length}
