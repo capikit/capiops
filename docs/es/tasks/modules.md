@@ -44,7 +44,9 @@ answer true "new line"
 
 Un paso lo usa con `module.` y el nombre de su carpeta: `module.setting:`. En `module.yaml` va solo el nombre, sin `module.`. Puede ser incluso el nombre de uno [que ya viene listo](builtin.md): `module.file:` es el tuyo, y `file:` es el de capiops.
 
-El programa se ejecuta **en el servidor** y desaparece de allí cuando termina.
+El programa se ejecuta **en el servidor**. Desaparece de allí cuando termina, o algún tiempo después cuando es [compilado](module-spec.md#el-programa).
+
+Esta guía tiene lo que necesita la mayoría de los módulos. [El protocolo](module-spec.md) tiene cada detalle, y cómo hacer un SDK para otro lenguaje.
 
 ### Qué recibe
 
@@ -71,7 +73,7 @@ Si salió mal:
 {"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"the file does not exist"}}
 ```
 
-Todo lo que no es la respuesta pasa a ser la salida del paso, así que usa `echo` y `print` con libertad. Un código de salida distinto de cero también es un fallo.
+Todo lo que no es un mensaje como estos pasa a ser la salida del paso, así que usa `echo` y `print` con libertad. Un código de salida distinto de cero también es un fallo.
 
 ### `--check`
 

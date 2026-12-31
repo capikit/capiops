@@ -143,6 +143,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/official`, `internal/app/modules.go` | A lista assinada dos módulos oficiais e os arquivos deles: como são baixados, conferidos e abertos. `internal/project/installed.go` cuida do `modules.yaml` |
 | `modules` | O código dos [módulos oficiais](tasks/official.md#fazer-um-módulo-oficial). Ele não está no programa |
 | `pkg/sdk` | O que um módulo em Go importa, também em outro repositório. Só fica em `pkg` o que os outros podem importar |
+| `scripts/conformance` | Os casos que mostram que um SDK, em qualquer linguagem, segue [o protocolo dos módulos](tasks/module-spec.md) |
 | `internal/app` | O lugar com todos os projetos, um projeto aberto e as execuções dele |
 | `internal/app/schedules.go`, `internal/when` | O que um servidor do capiops roda sozinho, e as frases que dizem a hora. `internal/store/schedules.go` guarda tudo no banco de dados do projeto |
 | `internal/app/approvals.go` | O que espera outra pessoa. Tudo o que roda passa por `begin` em `runs.go`, que olha ali. `internal/store/approvals.go` guarda os pedidos no banco de dados do projeto |

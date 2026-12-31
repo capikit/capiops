@@ -1,0 +1,310 @@
+{
+  "protocol": 1,
+  "cases": [
+    {
+      "name": "file: it creates one",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"file","params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {"a": "hello"},
+      "result": {"changed": true, "message": "created {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "file: nothing to do is not a change",
+      "before": {"a": "hello"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"file","params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {"a": "hello"},
+      "result": {"changed": false, "message": "", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "file: it changes one",
+      "before": {"a": "old"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"file","params":{"path":"{dir}/a","text":"new","state":"present"}}},
+      "after": {"a": "new"},
+      "result": {"changed": true, "message": "changed {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "file: it deletes one",
+      "before": {"a": "old"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"file","params":{"path":"{dir}/a","text":"","state":"absent"}}},
+      "after": {},
+      "result": {"changed": true, "message": "deleted {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "check: it says that it would create one, and does not",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":true,"part":"file","params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {},
+      "result": {"changed": true, "message": "created {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "check: it says that it would change one, and does not",
+      "before": {"a": "old"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":true,"part":"file","params":{"path":"{dir}/a","text":"new","state":"present"}}},
+      "after": {"a": "old"},
+      "result": {"changed": true, "message": "changed {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "check: it says that it would delete one, and does not",
+      "before": {"a": "old"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":true,"part":"file","params":{"path":"{dir}/a","text":"","state":"absent"}}},
+      "after": {"a": "old"},
+      "result": {"changed": true, "message": "deleted {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "check: nothing to do is not a change",
+      "before": {"a": "hello"},
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":true,"part":"file","params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {"a": "hello"},
+      "result": {"changed": false, "message": "", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "file: what the system refuses is an error",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"file","params":{"path":"{dir}/none/a","text":"hello","state":"present"}}},
+      "after": {},
+      "error": [],
+      "exit": 1
+    },
+    {
+      "name": "request: without a part",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {"a": "hello"},
+      "result": {"changed": true, "message": "created {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "request: a part that the module does not have",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"other","params":{}}},
+      "after": {},
+      "error": ["other"],
+      "exit": 1
+    },
+    {
+      "name": "request: fields that nobody knows, in another order",
+      "stdin": {"new":[1,{"a":null}],"params":{"later":{"b":2},"params":{"state":"present","text":"hello","path":"{dir}/a"},"part":"file","check":false},"method":"run","id":1,"jsonrpc":"2.0"},
+      "after": {"a": "hello"},
+      "result": {"changed": true, "message": "created {dir}/a", "data": {"path": "{dir}/a"}},
+      "exit": 0
+    },
+    {
+      "name": "request: the answer has the id that came, a number",
+      "stdin": {"jsonrpc":"2.0","id":7,"method":"run","params":{"check":false,"part":"options","params":{}}},
+      "after": {},
+      "result": {"changed": false, "message": ""},
+      "exit": 0
+    },
+    {
+      "name": "request: the answer has the id that came, a text",
+      "stdin": {"jsonrpc":"2.0","id":"x-7","method":"run","params":{"check":false,"part":"talk","params":{"say":"","fail":"the disk is full"}}},
+      "after": {},
+      "progress": [{"message": "copying", "percent": 40}, {"message": "almost done"}],
+      "error": ["the disk is full"],
+      "exit": 1
+    },
+    {
+      "name": "request: something that is not one",
+      "stdin": "hello\n",
+      "after": {},
+      "error": [],
+      "exit": 1
+    },
+    {
+      "name": "request: nothing at all",
+      "stdin": "",
+      "after": {},
+      "error": [],
+      "exit": 1
+    },
+    {
+      "name": "options: one of each type",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"text":"hello","number":"-3","flag":"true","size":"4GB","list":"[\"a\",\"b\"]","map":"{\"a\":\"x\"}"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"text": "hello", "number": -3, "flag": true, "size": 4294967296, "list": ["a", "b"], "map": {"a": "x"}}},
+      "exit": 0
+    },
+    {
+      "name": "options: what was not given comes empty",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"text":"","number":"","flag":"false","size":"","list":"","map":""}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"flag": false}},
+      "exit": 0
+    },
+    {
+      "name": "options: a text stays as it was written",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"text":" 007 \u003ca\u003e \"q\" \\ $HOME é 🦫\n\tend "}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"text": " 007 <a> \"q\" \\ $HOME é 🦫\n\tend "}},
+      "exit": 0
+    },
+    {
+      "name": "options: a text of 100,000 letters",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"text":"{long}"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"text": "{long}"}},
+      "exit": 0
+    },
+    {
+      "name": "options: a list of simple values, all of them texts as they were written",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[80,\"443\",1.10,true,12345678901234567890]"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"list": ["80", "443", "1.10", "true", "12345678901234567890"]}},
+      "exit": 0
+    },
+    {
+      "name": "options: a list written as a text with commas",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"80, 443"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"list": ["80", "443"]}},
+      "exit": 0
+    },
+    {
+      "name": "options: a list with only one text",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"80"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"list": ["80"]}},
+      "exit": 0
+    },
+    {
+      "name": "options: an empty list",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[]"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"list": []}},
+      "exit": 0
+    },
+    {
+      "name": "options: a map of simple values, all of them texts as they were written",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"map":"{\"a\":1.10,\"b\":\"z\",\"c\":false,\"d\":null}"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"map": {"a": "1.10", "b": "z", "c": "false", "d": ""}}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 512MB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"512MB"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 536870912}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 4G",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4G"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 4294967296}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 4 GiB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4 GiB"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 4294967296}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 1.5gb",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"1.5gb"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 1610612736}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 1K",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"1K"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 1024}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 2TB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"2TB"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"size": 2199023255552}},
+      "exit": 0
+    },
+    {
+      "name": "options: the size 4",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size 4 cats",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4 cats"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size GB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"GB"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size -1GB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"-1GB"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size 1,5GB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"1,5GB"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size 4GBs",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4GBs"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size 4PB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"4PB"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: the size 99999999999TB",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"size":"99999999999TB"}}},
+      "after": {},
+      "error": ["size"],
+      "exit": 1
+    },
+    {
+      "name": "options: all that is wrong is said at once",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"number":"two","flag":"yes","size":"4","list":"[\"1","map":"{\"a\":[1]}"}}},
+      "after": {},
+      "error": ["number", "flag", "size", "list", "map"],
+      "exit": 1
+    },
+    {
+      "name": "output: what is not a message, with no line ending, and then the progress",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"talk","params":{"say":"one\n{\"a\":1}\ntwo","fail":""}}},
+      "after": {},
+      "output": ["one", "{\"a\":1}", "two"],
+      "progress": [{"message": "copying", "percent": 40}, {"message": "almost done"}],
+      "result": {"changed": false, "message": ""},
+      "exit": 0
+    },
+    {
+      "name": "output: an error after it",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"talk","params":{"say":"one","fail":"the disk is full: \"/srv\"\nno space"}}},
+      "after": {},
+      "output": ["one"],
+      "progress": [{"message": "copying", "percent": 40}, {"message": "almost done"}],
+      "error": ["the disk is full: \"/srv\"\nno space"],
+      "exit": 1
+    }
+  ]
+}

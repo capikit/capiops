@@ -1,0 +1,36 @@
+# The example that everyone who writes an SDK makes with it, to try it with the
+# cases of cases.json. What it has to do is in docs/en/tasks/module-spec.md.
+module: example
+description: Only to try an SDK
+parts:
+  file:
+    description: Makes a file have a text, or not exist
+    params:
+      path: { required: true, description: Where the file is }
+      text: { description: All that it has }
+      state: { values: [present, absent], default: present, description: Whether it exists }
+    returns:
+      path: Where the file is
+  options:
+    description: Gives back its options, and changes nothing
+    params:
+      text: { description: Any text }
+      number: { type: number, description: A whole number }
+      flag: { type: bool, description: True or false }
+      size: { type: size, description: A size like 4GB }
+      list: { type: list, description: Some texts }
+      map: { type: map, description: Names and values }
+    returns:
+      text: The text
+      number: The number
+      flag: True or false
+      size: The size in bytes
+      list: The texts
+      map: The names and values, all of them texts
+  talk:
+    description: Says what it is doing, and then ends or fails
+    params:
+      say: { description: Written to the output without a line ending }
+      fail: { description: The message of the error }
+run: example
+check: true

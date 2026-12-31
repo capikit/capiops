@@ -143,6 +143,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/official`, `internal/app/modules.go` | The signed list of the official modules and their files: how they are downloaded, checked and opened. `internal/project/installed.go` has `modules.yaml` |
 | `modules` | The code of the [official modules](tasks/official.md#make-an-official-one). It is not in the program |
 | `pkg/sdk` | What a module in Go imports, also in another repository. Only what others may import is in `pkg` |
+| `scripts/conformance` | The cases that show that an SDK, in any language, follows [the protocol of the modules](tasks/module-spec.md) |
 | `internal/app` | The home with all projects, an open project and its executions |
 | `internal/app/schedules.go`, `internal/when` | What a server runs by itself, and the sentences that say the time. `internal/store/schedules.go` keeps them in the database of the project |
 | `internal/app/approvals.go` | What waits for another person. Everything that runs goes through `begin` in `runs.go`, that looks there. `internal/store/approvals.go` keeps the requests in the database of the project |

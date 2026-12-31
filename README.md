@@ -248,6 +248,7 @@ One Go program, with the web interface (SvelteKit) and the small program that it
 - [Built-in modules](docs/en/tasks/builtin.md): packages, services, files, users and the rest.
 - [Official modules](docs/en/tasks/official.md): the firewall and others, that you install only when you need them.
 - [Your own modules](docs/en/tasks/modules.md): in any language.
+- [The protocol of the modules](docs/en/tasks/module-spec.md): every detail, and how to make an SDK for another language.
 - [Recipes](docs/en/tasks/recipes.md): examples ready to copy.
 
 **Other ways to use it**
@@ -506,6 +507,7 @@ Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele env
 - [Módulos prontos](docs/ptbr/tasks/builtin.md): pacotes, serviços, arquivos, usuários e o resto.
 - [Módulos oficiais](docs/ptbr/tasks/official.md): o firewall e outros, que você só instala quando precisa.
 - [Seus próprios módulos](docs/ptbr/tasks/modules.md): em qualquer linguagem.
+- [O protocolo dos módulos](docs/ptbr/tasks/module-spec.md): cada detalhe, e como fazer um SDK para outra linguagem.
 - [Receitas](docs/ptbr/tasks/recipes.md): exemplos prontos para copiar.
 
 **Outros jeitos de usar**
@@ -764,6 +766,7 @@ Un programa en Go, con el panel web (SvelteKit) y el pequeño programa que enví
 - [Módulos incluidos](docs/es/tasks/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
 - [Módulos oficiales](docs/es/tasks/official.md): el firewall y otros, que instalas solo cuando los necesitas.
 - [Tus propios módulos](docs/es/tasks/modules.md): en cualquier lenguaje.
+- [El protocolo de los módulos](docs/es/tasks/module-spec.md): cada detalle, y cómo hacer un SDK para otro lenguaje.
 - [Recetas](docs/es/tasks/recipes.md): ejemplos listos para copiar.
 
 **Otras formas de usarlo**

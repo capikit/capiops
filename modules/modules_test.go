@@ -124,7 +124,7 @@ func form(t *testing.T, name string) {
 }
 
 // The program and the modules only know each other by what is written in
-// docs/en/tasks/modules.md. So a module of anybody, in any language, can do all
+// docs/en/tasks/module-spec.md. So a module of anybody, in any language, can do all
 // that an official one does, and capiops has no rule about any of them.
 func TestTheCoreKnowsNoModule(t *testing.T) {
 	all, err := os.ReadDir(".")

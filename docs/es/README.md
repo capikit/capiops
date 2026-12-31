@@ -16,6 +16,7 @@ Para empezar, sigue [los primeros cinco minutos](../../README.md#los-primeros-ci
 - [Módulos incluidos](tasks/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
 - [Módulos oficiales](tasks/official.md): el firewall, máquinas virtuales y otros, que instalas solo cuando los necesitas.
 - [Tus propios módulos](tasks/modules.md): en cualquier lenguaje.
+- [El protocolo de los módulos](tasks/module-spec.md): cada detalle, y cómo hacer un SDK para otro lenguaje.
 - [Recetas](tasks/recipes.md): ejemplos listos para copiar.
 
 ## Otras formas de usarlo
