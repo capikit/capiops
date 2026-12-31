@@ -1,5 +1,5 @@
 # A capiops server, that Docker keeps open.
-# See docs/docker.md.
+# See docs/en/server/docker.md.
 
 FROM oven/bun:1.5-alpine AS ui
 WORKDIR /src/internal/ui/web

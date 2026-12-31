@@ -1,0 +1,171 @@
+# Por dentro
+
+No necesitas leer esto para usar capiops.
+
+## Qué pasa en un `cops run`
+
+1. Lee los archivos YAML y arma el plan de cada servidor. Un error en los archivos aparece aquí, antes de conectarse.
+2. Abre una conexión por servidor con el `ssh` de tu ordenador, hasta 50 a la vez, o usa la que dejó abierta el último comando.
+3. Por ella inicia un pequeño programa en Go, el **ayudante** (*helper*). Solo lo envían la primera ejecución y la primera de una versión nueva: unos 3 MB por servidor.
+4. Envía todos los pasos de una vez. El ayudante los ejecuta y responde después de cada uno. Un paso que necesita un valor de `save_as` se arma en tu ordenador cuando llega su turno, con las mismas comprobaciones que los demás.
+5. Un archivo va solo a los servidores donde es distinto, en trozos de 512 KB, directo del disco de un lado al disco del otro. Un archivo grande no ocupa más memoria que uno pequeño.
+6. Cada respuesta se guarda en la base de datos, y la pantalla la muestra.
+7. El ayudante termina. La conexión se cierra sola tras un minuto sin uso.
+
+Si se cae la conexión, o con `Ctrl+C`, el ayudante para el script que se estaba ejecutando. La excepción es la instalación de un paquete, que termina antes: pararla a medias puede estropear el servidor.
+
+Funciona en sistemas Linux actuales, en amd64 y arm64.
+
+## El ayudante que se queda
+
+Es un archivo, no un servicio: nada está en marcha cuando capiops no está haciendo algo. Se queda en `/tmp/.capiops-UID` (o en `/var/tmp`, o en la carpeta personal, cuando no se pueden ejecutar programas en `/tmp`), unos 8 MB por cada usuario que entra, hasta que el sistema limpia esa carpeta, cosa que muchos hacen al arrancar.
+
+Antes de usarlo, el servidor calcula su SHA-256, y tiene que ser el que dice tu ordenador. La carpeta tiene que ser de quien lo ejecuta, estar cerrada para todos los demás y estar en un lugar donde nadie más pueda poner otra con el mismo nombre. Con `sudo`, root tiene el suyo, que el usuario no puede cambiar. Si algo de esto no está bien, el ayudante se envía otra vez, y cuando no hay un lugar seguro se usa una vez y se borra.
+
+El [ajuste](projects/settings.md) `keep_helper: false` lo borra al final de cada ejecución, y también el que ya estaba allí.
+
+## La conexión que queda abierta
+
+Es el `ControlMaster` de `ssh`, durante un minuto desde el último comando (`ssh_seconds`, y 0 lo desactiva). Su socket está en una carpeta que solo abre tu usuario. Mientras está abierta, un programa que se ejecuta con tu usuario puede entrar en ese servidor sin la contraseña, igual que con un `ssh-agent`.
+
+Cada proyecto tiene sus propias conexiones, incluso al mismo servidor. Si tu `~/.ssh/config` tiene un `ControlPath` para el servidor, se usa el tuyo. Cuando una conexión abierta no responde en 10 segundos, se hace otra. `cops ssh` siempre abre la suya.
+
+## Qué hay en las carpetas
+
+En `~/.local/share/capiops` están `projects/`, con los [proyectos](projects/projects.md) y los enlaces a los que están en otro lugar, y `.capiops/`, con la clave cerrada y, en un servidor central, los usuarios (`home.db`), las identidades de los servidores que confirmaste (`known_hosts`) y el certificado. Los ajustes de todos los proyectos están en `~/.config/capiops/config.yaml`.
+
+En la carpeta de un proyecto:
+
+```
+hosts.yaml          hosts, groups and variables
+config.yaml         the settings, if you changed any
+tasks/              the tasks, as many as you want in each file
+templates/          your own starts for new tasks
+files/              files that they send
+modules/            your own modules
+.capiops/           the SQLite database (secrets and history), outside Git
+```
+
+## La caja fuerte
+
+La contraseña maestra se convierte en una clave con Argon2id (64 MiB, tres pasadas). Esa clave abre otra, aleatoria, en `home.db`. Esta segunda abre la clave de cada proyecto, también aleatoria, que cierra cada valor con AES-256-GCM. Por eso cambiar la contraseña maestra no toca los proyectos. Cuando un proyecto va solo en una copia de seguridad, su clave se vuelve a cerrar en el lugar al que llega. La salida de los comandos se guarda de la misma forma.
+
+En [un servidor](projects/vault.md#en-un-servidor), la contraseña es una clave aleatoria de ese ordenador (`internal/vault/server.go`), y `params` en `home.db` lo indica. Una copia de `home.db` para una copia de seguridad se vuelve a cerrar con la contraseña de esa copia de seguridad.
+
+## La API
+
+Todas las interfaces pasan por las mismas rutas. La terminal las llama dentro del programa, sin abrir un puerto. Para usarla desde fuera:
+
+```bash
+cops ui
+```
+
+Escucha en `127.0.0.1:7070` y siempre pide un token, porque ejecuta comandos en servidores. Usa el del enlace que muestra, que cambia cada vez. En [un servidor](server/server.md), usa una [clave](server/users.md#claves-para-programas). La dirección es el [ajuste](projects/settings.md) `listen`.
+
+En el mismo puerto, este ordenador puede usar HTTP. A quien viene de fuera solo se le atiende por HTTPS.
+
+```bash
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" "http://127.0.0.1:7070/api/v1/reference?format=markdown"
+```
+
+Esa muestra todas las rutas: qué hace cada una y el rol que necesita. Sin `format=markdown` es JSON, y trae además los campos que recibe cada ruta y un ejemplo del cuerpo. `q=vault` muestra solo las que tratan de eso. `GET /api/v1` es la misma lista.
+
+`GET /api/v1/health` dice si capiops está en marcha, sin token. Con uno, dice también la versión, que en las demás respuestas viene en la cabecera `X-Capiops-Version`.
+
+Un error tiene un estado de 400 o más, y siempre la misma forma: el mensaje es para leer, y el código es para los programas.
+
+```json
+{"error": {"code": "not_found", "message": "tasks/site.yaml: not found"}}
+```
+
+Un navegador no guarda la clave: la cambia por una cookie, y cada petición que cambia algo envía también la cabecera `X-Requested-With: capiops`, cosa que otro sitio no puede hacer.
+
+Ejecuta un comando y síguelo, con el `id` que responde la primera petición:
+
+```bash
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" -d '{"command": "uptime", "hosts": ["all"]}' http://127.0.0.1:7070/api/v1/projects/shop/runs
+curl -N -H "Authorization: Bearer $CAPIOPS_TOKEN" http://127.0.0.1:7070/api/v1/projects/shop/runs/12/events
+```
+
+Las de todos los proyectos:
+
+| Ruta, en `/api/v1` | Qué hace |
+|---|---|
+| `GET /reference` | La lista de todas las rutas |
+| `GET /health` | Si está en marcha |
+| `GET /status` | Dónde están el programa, los datos y los ajustes |
+| `GET` y `POST /projects` | Los proyectos que puedes ver, y uno nuevo |
+| `POST /backup`, `POST /restore` | Todos los proyectos en un archivo, o uno con `project`, y de vuelta |
+| `GET /vault`, `POST /vault`, `POST /vault/open`, `PUT /vault/password`, `GET /vault/suggestion` | La contraseña maestra |
+| `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | De quién es la clave, y la sesión de un navegador |
+| `GET` y `POST /api-keys`, `DELETE /api-keys/{id}` | Tus [claves](server/users.md#claves-para-programas) |
+| `GET /users`, `POST /users`, `PUT` y `DELETE /users/{name}`, `POST /users/{name}/token` | Los [usuarios](server/users.md) |
+| `GET /settings`, `PUT /settings/{name}` | Los ajustes de todos los proyectos |
+
+Las de un proyecto, en `/api/v1/projects/{project}`:
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /hosts`, `/tasks`, `/modules` | Lo que tiene el proyecto |
+| `POST /hosts/identity`, `POST /hosts` | Quién es un servidor, y un servidor nuevo en `hosts.yaml` |
+| `GET` y `PUT /hosts/{host}/identity` | Quién es un servidor de `hosts.yaml`, y que una persona confía en él |
+| `GET /templates`, `/templates/{name}?as=NEW` | Las plantillas para tareas nuevas |
+| `GET /files/{name}`, `PUT /files/{name}` | Lee y escribe `hosts.yaml`, `config.yaml` y las tareas |
+| `GET /check` | Los errores en los archivos del proyecto |
+| `POST /editor/problems`, `/editor/complete`, `/editor/help` | Los errores, las sugerencias y la ayuda para un texto que aún no se guardó |
+| `POST /plan` | Comprueba una petición sin conectarse a nada |
+| `POST /runs` | Ejecuta `{"task": "site"}` o `{"command": "uptime", "hosts": ["web"]}` |
+| `GET /runs`, `/runs/{id}` | Las ejecuciones |
+| `GET /runs/{id}/events` | Los pasos, en vivo (eventos enviados por el servidor, *server-sent events*) |
+| `POST /runs/{id}/cancel` | La para |
+| `GET /secrets`, `PUT` y `DELETE /secrets/{name}` | Los secretos, sin los valores |
+| `GET /settings`, `PUT /settings/{name}` | Los ajustes del proyecto |
+
+Como todo se lee de la misma base de datos, una ejecución aparece en vivo en todas partes, venga de donde venga.
+
+## El código
+
+| Carpeta | Papel |
+|---|---|
+| `cmd` | El inicio de cada programa, y nada más: `cmd/cops`, y `cmd/helper`, que capiops envía a los servidores |
+| `internal/api` | El punto de encuentro: las rutas, su lista en `reference.go`, y el cliente que las llama con red o sin ella |
+| `internal/cli` | La terminal: lee las opciones, llama a la API y muestra la respuesta. Todo comando nuevo va dentro de una de las partes de `tree.go` |
+| `internal/cli/server.go`, `internal/service` | El [servidor central](server/server.md): cómo se instala, y el servicio de systemd |
+| `internal/cli/{contexts,dial,login}.go` | Un servidor central, usado desde otro ordenador: los accesos guardados, el certificado que confirmó una persona, y la entrada por el navegador (`internal/api/terminal.go`) |
+| `internal/steps` | Un trabajo que tarda un rato: qué hace ahora, una barra cuando se sabe el tamaño, y una línea con lo que terminó. Lo usan todos los comandos que hacen esperar a una persona, y en una tubería es texto simple |
+| `internal/cli/{style,ask,live}.go` | Los colores, las preguntas y la vista en vivo, con las bibliotecas de [Charm](https://charm.land): Lip Gloss, Huh y Bubble Tea. Solo para una persona delante de una terminal |
+| `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |
+| `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
+| `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
+| `internal/config` | `config.yaml`, y quién avisa cuando cambia |
+| `internal/files` | El bloqueo y la escritura de archivos |
+| `internal/lan` | El puerto: HTTP para este ordenador, HTTPS para la red |
+| `internal/helper/facts.go`, `internal/project/host.go` | Lo que se lee de cada servidor, y el nombre y la ayuda de cada valor |
+| `internal/project` | Lee los archivos YAML y arma el plan |
+| `internal/project/problems.go`, `quality.go` | Los errores de un archivo, para `lint`, los editores, el panel web y los agentes. Las reglas con nombre están en `quality.go` |
+| `internal/lang`, `internal/lsp` | La ayuda para los editores. Las opciones salen de los mismos tipos que leen los archivos |
+| `internal/api/agents.go`, `internal/app/agents.go` | Cómo entra un agente en un servidor por el navegador (OAuth 2.1 con PKCE), sus claves, y `/api/v1/mcp` |
+| `internal/api/mcp.go`, `internal/cli/mcp.go` | Las herramientas para un [agente de IA](interfaces/ai.md), hechas de peticiones a la API, y el comando que inicia. Los proyectos quedan abiertos entre una llamada y otra, para que siga lo que se está ejecutando |
+| `internal/core` | El único lugar que ejecuta cosas en los servidores |
+| `internal/remote` | La conexión SSH y el envío del ayudante |
+| `internal/helper`, `cmd/helper` | Lo que se ejecuta en el servidor |
+| `internal/proto` | Lo que se dicen los dos lados, en JSON-RPC |
+| `internal/store` | La base de datos, con un archivo para cada tabla. El esquema está en `migrations/` |
+| `internal/update`, `internal/cli/update.go` | `cops update`: busca una versión, comprueba quién la firmó y la pone en su lugar |
+| `internal/vault` | La caja fuerte |
+
+Los colores del panel web están al principio de `internal/ui/web/src/routes/layout.css`. Para ver en vivo los cambios que le hagas, deja un `cops ui` abierto y ejecuta `bun --bun run dev` en `internal/ui/web`.
+
+`make check` ejecuta las pruebas, vet, la comprobación del formato y los tipos del panel web. Los ejemplos YAML de estas guías también se prueban.
+
+## Versiones
+
+Una versión es un pull request que solo cambia el archivo `VERSION`, por ejemplo a `0.1.0`. Después de juntarlo, GitHub compila los programas y publica una versión previa, que el instalador todavía no acepta. Entonces, quien es responsable del proyecto ejecuta en su propio ordenador:
+
+```bash
+make sign-release VERSION=v0.1.0
+```
+
+Pide la contraseña de la clave, compila los mismos archivos, los compara con los publicados, firma sus sumas y marca la versión como la más reciente. La clave es una para toda la familia: `~/.config/capikit/release.key`, o el archivo que indica `CAPIKIT_RELEASE_KEY`.
+
+`go run ./scripts/release-sign new` crea una clave, y pone su mitad pública en el instalador y en el programa: guarda las dos cosas en un commit. Lo que se instaló antes solo confía en la clave que conoce, así que tras cambiar de clave hay que instalarlo una vez más con la línea del README. Para firmar sin teclear, ten la contraseña en `CAPIKIT_RELEASE_PASSWORD`.

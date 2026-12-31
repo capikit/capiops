@@ -1,6 +1,6 @@
 # AGENTS.md
 
-For everyone who changes the code of **capiops**, people and AI agents. Read this first, then [docs/internals.md](docs/internals.md), which says where each thing is. A change that alters a rule, a command or where something is corrects this file too.
+For everyone who changes the code of **capiops**, people and AI agents. Read this first, then [docs/en/internals.md](docs/en/internals.md), which says where each thing is. A change that alters a rule, a command or where something is corrects this file too.
 
 ## What capiops is
 
@@ -44,7 +44,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **Every change has tests.** A fix has one that fails without it. What talks to servers is tried on real containers too.
 - **Every change is looked at for security**: who can call it, what somebody could put in it, and what it can read on this computer.
 - **Every screen that a change touches is used at 1280 px and at 390 px**, in the light and in the dark theme. Its components are the ones of shadcn-svelte, and nothing opens from the right side.
-- **The docs move with the code**: `README.md`, `docs/` and the help of the commands. The YAML of the guides is tested. `README.md` has three languages, English, Portuguese and Spanish: change the three together. It names no other product but the ones of the family, and its pictures (`docs/images`, dark theme, 1280 × 720) come from a project with made-up servers.
+- **The docs move with the code**: `README.md`, `docs/` and the help of the commands. The YAML of the guides is tested. `README.md` and the guides (`docs/en`, `docs/ptbr`, `docs/es`) have three languages: change the three together. The guides have the same files, headings, links and code in all of them, and `docs/docs_test.go` checks it. The program is only in English. It names no other product but the ones of the family, and its pictures (`docs/images`, dark theme, 1280 × 720) come from a project with made-up servers.
 - **The mascot is the one of the family**, and is never drawn again: [brand/README.md](brand/README.md).
 - **The repository is public**: no real name of a server, address, e-mail, home folder or password in code, tests, docs or commit messages. `main` only takes pull requests that pass the checks.
 - **On a host, root never trusts a path that another user can change**: go through `internal/helper/place.go`.

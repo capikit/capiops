@@ -83,7 +83,7 @@ func Installed() bool {
 // Ready says what is missing to install it.
 func Ready() error {
 	if _, err := os.Stat("/run/systemd/system"); err != nil {
-		return errors.New("this computer has no systemd to keep the server open. Use Docker, as in docs/docker.md")
+		return errors.New("this computer has no systemd to keep the server open. Use Docker, as in docs/en/server/docker.md")
 	}
 	if os.Geteuid() != 0 {
 		return errors.New("only root installs a service: run it with sudo")

@@ -1,0 +1,36 @@
+# Guías
+
+Para empezar, sigue [los primeros cinco minutos](../../README.md#los-primeros-cinco-minutos). Después:
+
+## Proyectos
+
+- [Proyectos](projects/projects.md): dónde están, y la contraseña que los abre.
+- [Servidores](projects/hosts.md): direcciones, grupos, claves y variables.
+- [Caja fuerte](projects/vault.md): contraseñas, sin repetirlas ni dejarlas en archivos.
+- [Ajustes](projects/settings.md): las opciones y dónde están.
+- [Copia de seguridad](projects/backup.md): un archivo cifrado, y cómo recuperarlo.
+
+## Tareas
+
+- [Tareas](tasks/tasks.md): los pasos, las condiciones y cómo leer el resultado.
+- [Módulos incluidos](tasks/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
+- [Tus propios módulos](tasks/modules.md): en cualquier lenguaje.
+- [Recetas](tasks/recipes.md): ejemplos listos para copiar.
+
+## Otras formas de usarlo
+
+- [Panel web](interfaces/web.md): desde el navegador y el móvil.
+- [Editor](interfaces/editor.md): errores y sugerencias en Neovim y otros.
+- [Con un agente de IA](interfaces/ai.md): escribe tareas y las ejecuta, como tú.
+
+## En un servidor
+
+- [En un servidor](server/server.md): instalarlo, y usarlo desde cualquier terminal.
+- [Usuarios](server/users.md): quién más puede entrar, y qué puede hacer cada uno.
+- [Programación](server/schedules.md): tareas que ejecuta solo.
+- [Con Docker](server/docker.md): el servidor en un contenedor.
+
+## Cuando lo necesites
+
+- [Problemas](troubleshooting.md): qué significa cada error.
+- [Por dentro](internals.md): cómo funciona, la API y el código.

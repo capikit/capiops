@@ -12,4 +12,4 @@ capiops is maintained by one person, so there is no fixed deadline. Security pro
 
 There is no release yet: only the newest code of `main` gets fixes, and anything can still change.
 
-How secrets are kept is in [docs/vault.md](docs/vault.md), and who can do what is in [docs/users.md](docs/users.md).
+How secrets are kept is in [Vault](docs/en/projects/vault.md), and who can do what is in [Users](docs/en/server/users.md).

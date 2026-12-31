@@ -1,5 +1,5 @@
 ## Your hosts. Remove the "# " at the start of the lines that you want to use.
-## Every option: docs/hosts.md, in the capiops repository.
+## Every option: docs/en/projects/hosts.md, in the capiops repository.
 
 ## You choose the name (web1).
 # hosts:
