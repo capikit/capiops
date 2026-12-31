@@ -163,7 +163,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/update`, `internal/cli/update.go` | `cops update`: busca una versión, comprueba quién la firmó y la pone en su lugar |
 | `internal/vault` | La caja fuerte |
 
-Los colores del panel web están al principio de `internal/ui/web/src/routes/layout.css`. Para ver en vivo los cambios que le hagas, deja un `cops ui` abierto y ejecuta `bun --bun run dev` en `internal/ui/web`.
+Los colores del panel web están al principio de `internal/ui/web/src/routes/layout.css`. Ninguna pantalla tiene un color propio, y `test/colours.test.ts` lo revisa. El menú está en `src/lib/places.ts`, y lo que dicen Overview y la página de una ejecución está en `src/lib/overview.ts` y `src/lib/execution.ts`, aparte de la pantalla, con pruebas. Para ver en vivo los cambios que le hagas, deja un `cops ui` abierto y ejecuta `bun --bun run dev` en `internal/ui/web`.
 
 `make check` ejecuta las pruebas, vet, la comprobación del formato y los tipos del panel web. Los ejemplos YAML de estas guías también se prueban.
 

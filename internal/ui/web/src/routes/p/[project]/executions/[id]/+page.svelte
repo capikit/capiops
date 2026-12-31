@@ -1,19 +1,32 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { api, follow, get, message, waitsAs, withVault } from '#lib/api.js';
-	import { cut } from '#lib/audit.js';
+	import Check from '@lucide/svelte/icons/check';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Square from '@lucide/svelte/icons/square';
+	import { api, ApiError, follow, get, message, waitsAs, withVault } from '#lib/api.js';
+	import { endOf, hasMore, inOrder, isHalt, tally, verdict, type End } from '#lib/execution.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
-	import { colors, many, outcome, runBy, runName, took, when, words } from '#lib/format.js';
+	import { many, runName, when } from '#lib/format.js';
 	import { unfinished } from '#lib/history.js';
 	import { ask, checks, commands, isAdmin, isOperator, session } from '#lib/session.svelte.js';
 	import type { Began, Event, Run, Task } from '#lib/types.js';
+	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import ExecutionFacts from '#lib/components/ExecutionFacts.svelte';
+	import ExecutionHost from '#lib/components/ExecutionHost.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import Mascot from '#lib/components/Mascot.svelte';
+	import Output from '#lib/components/Output.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
+	import StateDot from '#lib/components/StateDot.svelte';
 
 	const id = $derived(Number(page.params.id));
 	/** The one that this check is about, when it came from there. */
@@ -21,10 +34,16 @@
 	let run = $state<Run>();
 	let events = $state<Record<string, Event[]>>({});
 	let doing = $state<Record<string, Began & { at: number }>>({});
+	/** Its hosts, in the order that they had when the page was opened. */
+	let order = $state<string[]>([]);
+	/** The events that already were there have come. */
+	let ready = $state(false);
 	let clock = $state(Date.now());
-	let folded = $state<Record<string, boolean>>({});
-	let onlyFailed = $state(false);
-	let error = $state('');
+	let opened = $state<Record<string, boolean>>({});
+	let only = $state<End>();
+	let failed = $state(''); // to load
+	let missing = $state(false);
+	let error = $state(''); // of a button
 	let busy = $state(false);
 	let again = $state(0);
 	let behind = $state(true);
@@ -33,29 +52,46 @@
 		const n = id;
 		void again;
 		const stop = new AbortController();
-		run = undefined;
+		// What the list knows of it comes at once, and the rest in a moment.
+		const known = untrack(() => fleet.runs?.find((r) => r.id === n));
+		run = known;
+		order = known ? inOrder(known) : [];
 		events = {};
 		doing = {};
-		folded = {};
-		onlyFailed = busy = false;
-		error = '';
+		opened = {};
+		only = undefined;
+		ready = busy = missing = false;
+		failed = error = '';
 		(async () => {
 			try {
 				const first = await get<Run>(here(`/runs/${n}`));
 				if (stop.signal.aborted) return;
 				run = first;
+				order = inOrder(first);
+				const live = first.state === 'running';
+				ready = live;
+				// What has ended is shown all at once, and not line by line.
+				const past: Record<string, Event[]> = {};
 				const last = await follow(
 					n,
-					(e) => (events[e.host] = [...(events[e.host] ?? []), e]),
+					(e) => {
+						if (isHalt(e)) return;
+						if (live) events[e.host] = [...(events[e.host] ?? []), e];
+						else (past[e.host] ??= []).push(e);
+					},
 					stop.signal,
 					(b) => {
 						clock = Date.now();
 						doing[b.host] = { ...b, at: clock - b.for_ns / 1e6 };
 					}
 				);
+				if (!live) events = past;
 				run = last;
+				ready = true;
 			} catch (e) {
-				if (!stop.signal.aborted) error = message(e);
+				if (stop.signal.aborted) return;
+				missing = e instanceof ApiError && e.code === 'not_found';
+				if (!missing) failed = message(e);
 			}
 		})();
 		return () => stop.abort();
@@ -74,75 +110,51 @@
 			: undefined;
 
 	const isCommand = $derived(run?.task === 'exec');
-	const word = $derived(words(run?.check ?? false));
-	const failed = (host: string) =>
-		(events[host] ?? []).some((e) => e.error || e.result?.status === 'failed');
-	const failures = $derived((run?.hosts ?? []).filter(failed).length);
-	const shown = $derived((run?.hosts ?? []).filter((h) => !onlyFailed || failed(h)));
-	const nothing = $derived(
-		!!run?.check &&
-			!failures &&
-			Object.values(events)
-				.flat()
-				.every((e) => e.result?.status === 'ok' || e.result?.status === 'skipped')
+	const end = $derived(
+		Object.fromEntries(
+			(run?.hosts ?? []).map((h) => [h, endOf(run!, h, events[h] ?? [], now(h))])
+		) as Record<string, End>
 	);
-	// What matters is open by itself: a failure, a command, few hosts.
-	const isOpen = (host: string) =>
-		!(folded[host] ?? !(failed(host) || isCommand || (run?.hosts.length ?? 0) <= 3));
+	const n = $derived(tally(Object.values(end)));
+	const result = $derived(run && verdict(run, n));
+	const shown = $derived(order.filter((h) => !only || !n[only] || end[h] === only));
 
-	function progress(host: string) {
-		const mine = events[host] ?? [];
-		if (mine.some((e) => e.error)) return 'failed';
-		if (failed(host))
-			return `failed at step ${mine.findIndex((e) => e.result?.status === 'failed') + 1}`;
-		const end = run?.summary?.hosts.find((h) => h.host === host);
-		if (end?.failed) return 'failed';
-		if (end?.not_run) return 'not run';
-		if (end && isCommand) return took(end.took_ns);
-		if (end) {
-			const n = mine.filter((e) => e.result?.status === 'changed').length;
-			if (!n && mine.some((e) => e.result?.status === 'ran')) return 'ok';
-			if (!n && mine.some((e) => e.result?.status === 'unknown')) return 'would run';
-			if (!n) return run?.check ? 'nothing would change' : 'nothing changed';
-			return run?.check ? `${n} would change` : `${n} changed`;
-		}
-		if (run?.state === 'lost') return 'stopped';
-		return mine.length
-			? `step ${Math.min(mine.length + 1, run!.steps)} of ${run!.steps}`
-			: run!.steps > 1
-				? `step 1 of ${run!.steps}`
-				: 'running';
-	}
+	// What matters opens by itself: what failed, up to some, and all when they are few.
+	const FEW = 5;
+	$effect(() => {
+		if (!ready || !run) return;
+		const few = run.hosts.length <= (isCommand ? FEW : 3);
+		const bad = order.filter((h) => end[h] === 'failed');
+		untrack(() => {
+			if (few) for (const h of order) opened[h] ??= true;
+			let left = FEW - bad.filter((h) => opened[h] !== undefined).length;
+			for (const h of bad) if (left > 0 && opened[h] === undefined) ((opened[h] = true), left--);
+		});
+	});
+	const folds = $derived(shown.filter((h) => run && hasMore(run, h, events[h] ?? [], now(h))));
+	const anyOpen = $derived(folds.some((h) => opened[h]));
 
-	const hidden = $derived(
-		Object.values(events)
-			.flat()
-			.some((e) => e.no_output)
-	);
-	const kept = $derived(
-		Object.values(events)
-			.flat()
-			.some((e) => e.sealed)
-	);
+	const flat = $derived(Object.values(events).flat());
+	const hidden = $derived(flat.some((e) => e.no_output));
+	const kept = $derived(flat.some((e) => e.sealed));
+	const traced = $derived(flat.some((e) => e.trace || e.way));
 
 	async function unlock() {
 		if (await new Promise<boolean>((done) => (session.unlock = done))) again++;
 	}
 
-	const traced = $derived(
-		Object.values(events)
-			.flat()
-			.some((e) => e.trace || e.way)
-	);
 	// The text of a command, unless a part of it is missing.
 	const command = $derived.by(() => {
-		const name = Object.values(events).flat()[0]?.result?.name ?? '';
+		const name = flat[0]?.result?.name ?? '';
 		return commands.get(id) ?? (isCommand && !/\*\*\*|…$/.test(name) ? name : '');
 	});
+	const name = $derived(run ? (isCommand && command) || runName(run) : `Execution ${id}`);
+	const LONG = 80;
+	const long = $derived(isCommand && (name.length > LONG || name.includes('\n')));
 
 	const allowed = (hosts?: string[]) =>
 		isAdmin() || (fleet.tasks ?? []).some((t) => t.name === run?.task && canRun(t, hosts));
-	const canRepeat = $derived(allowed(run?.hosts));
+	const canRepeat = $derived(!!run && allowed(run.hosts));
 	// Of this execution, which can be older than the last one of the task.
 	const left = $derived(unfinished(run));
 
@@ -199,234 +211,154 @@
 </script>
 
 <Page
-	title={run ? runName(run) : `Execution ${id}`}
-	about={run
-		? `#${run.id} · ${when(run.started)} · ${outcome(run).text}${run.summary ? ' in ' + took(run.summary.took_ns) : ''}${runBy(run) ? ' · by ' + runBy(run) : ''}`
-		: undefined}
+	title={long ? name.split('\n')[0].slice(0, LONG) + '…' : name}
 	back={link(request ? `/approvals/${request}` : '/executions')}
-	bar={run ? bar : undefined}
+	section={request ? `Request ${request}` : undefined}
+	actions={run ? state : undefined}
+	tools={run ? tools : undefined}
 >
-	{#snippet actions()}
-		{#if run?.check}<Badge variant="secondary" class="mt-2">check only</Badge>{/if}
-	{/snippet}
-	<Problem text={error} />
-	{#if hidden}
-		<div class="mb-3 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm">
-			{#if kept}
-				<p class="flex-1">The output of the commands is in the vault.</p>
-				{#if isAdmin('all')}
-					<Button variant="outline" size="sm" onclick={unlock}>Open the vault</Button>
+	{#if missing}
+		<div class="flex flex-col items-start gap-4">
+			<Mascot pose="oops" class="w-32" />
+			<p class="max-w-prose text-[15px] text-muted-foreground">
+				There is no execution with this number. The oldest ones leave the history.
+			</p>
+			<Button href={link('/executions')}>See the executions</Button>
+		</div>
+	{:else}
+		<div class="flex flex-col gap-6">
+			<LoadFailed text={failed} retry={() => again++} />
+			{#if error}<Problem text={error} />{/if}
+			{#if run}
+				<ExecutionFacts {run} {n} {clock} bind:only />
+				{#if long}<Output text={name} />{/if}
+				{#if run.state === 'missed'}
+					<Alert.Root>
+						<Alert.Title>Nothing ran at {when(run.started)}</Alert.Title>
+						<Alert.Description class="wrap-anywhere">{run.note}</Alert.Description>
+					</Alert.Root>
 				{:else}
-					<p>An admin of all projects has to open it.</p>
-				{/if}
-			{:else}
-				<p>
-					The output was not saved, because the vault was not open at the time. It only showed up
-					where the execution started.
-				</p>
-			{/if}
-		</div>
-	{/if}
-	{#if nothing && run?.state === 'ended'}
-		<p class="mb-3 rounded-md border px-3 py-2 text-sm">
-			Nothing to change: everything is already as you asked.
-		</p>
-	{/if}
-	{#if traced || (failures && run && run.hosts.length > 1)}
-		<div class="mb-3 flex flex-wrap gap-2">
-			{#if failures && run && run.hosts.length > 1}
-				<Button
-					variant="outline"
-					size="sm"
-					aria-pressed={onlyFailed}
-					onclick={() => (onlyFailed = !onlyFailed)}
-				>
-					{onlyFailed ? 'Show all' : `Show only failed (${failures})`}
-				</Button>
-			{/if}
-			{#if traced}
-				<Button variant="outline" size="sm" onclick={() => (behind = !behind)}>
-					{behind ? 'Hide the commands' : 'Show the commands'}
-				</Button>
-			{/if}
-		</div>
-	{/if}
-	{#if run?.state === 'missed'}
-		<p class="rounded-md border px-3 py-2 text-sm wrap-anywhere">
-			Nothing ran at {when(run.started)}: {run.note}
-		</p>
-	{/if}
-	<ul class="divide-y rounded-lg border bg-card {run?.state === 'missed' ? 'hidden' : ''}">
-		{#each shown as host (host)}
-			{const mine = $derived(events[host] ?? [])}
-			{const bad = $derived(failed(host))}
-			{const at = $derived(now(host))}
-			<li>
-				<button
-					type="button"
-					aria-expanded={isOpen(host)}
-					onclick={() => (folded[host] = isOpen(host))}
-					class="grid min-h-14 w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-3 text-left hover:bg-accent md:grid-cols-[10rem_1fr_9rem_auto]"
-				>
-					<span class="truncate font-medium">{host}</span>
-					<span
-						class="text-right text-sm md:order-3 {bad
-							? 'font-medium text-destructive'
-							: 'text-muted-foreground'}"
-					>
-						{progress(host)}
-					</span>
-					<span class="col-span-2 flex gap-1 md:order-2 md:col-span-1" aria-hidden="true">
-						{#each mine as e (e.id)}
-							<span
-								class="h-2 flex-1 rounded-sm {e.result
-									? colors[e.result.status]
-									: 'bg-destructive'}"
-							></span>
-						{/each}
-						{#if run?.state === 'running' || bad}
-							{#each { length: Math.max(0, (run?.steps ?? 0) - mine.length) } as _, i (i)}
-								<span class="h-2 flex-1 rounded-sm bg-todo"></span>
-							{/each}
-						{/if}
-					</span>
-					<ChevronDown
-						class="hidden size-4 text-muted-foreground transition-transform md:order-4 md:block {isOpen(
-							host
-						)
-							? 'rotate-180'
-							: ''}"
-					/>
-				</button>
-				{#if isOpen(host)}
-					<ol class="space-y-3 px-3 pt-1 pb-4">
-						{#each mine as e (e.id)}
-							<li class="text-sm">
-								{@render told(e.way)}
-								{#if e.result}
-									{const r = $derived(e.result)}
-									{#if isCommand}
-										<p class="font-mono text-xs break-words text-muted-foreground">$ {r.name}</p>
-									{:else}
-										<div
-											class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 md:grid-cols-[auto_5.5rem_minmax(0,1fr)_minmax(0,1.2fr)_6.5rem]"
-										>
-											<span
-												class="mt-1.5 size-2 shrink-0 rounded-sm {colors[r.status]}"
-												aria-hidden="true"
-											></span>
-											<span class="contents max-md:block max-md:min-w-0">
-												<span class="text-muted-foreground">{r.module}</span>
-												<span class="wrap-anywhere">{r.name === r.module ? '' : r.name}</span>
-											</span>
-											<span
-												class="wrap-anywhere max-md:order-last max-md:col-span-2 max-md:col-start-2 {r.status ===
-												'failed'
-													? 'text-destructive'
-													: 'text-muted-foreground'}"
-											>
-												{r.detail}
-											</span>
-											<span
-												class="text-right {r.status === 'failed'
-													? 'font-medium text-destructive'
-													: r.status === 'changed'
-														? 'text-changed'
-														: 'text-muted-foreground'}"
-											>
-												{word[r.status]}
-											</span>
-										</div>
-									{/if}
-									{@render told(e.trace)}
-									{#if r.output}
-										<pre
-											class="mt-1 max-h-96 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">{r.output}</pre>
-									{:else if isCommand && !e.no_output}
-										<p class="text-muted-foreground">Ended without writing anything.</p>
-									{/if}
+					{#if hidden}
+						<Alert.Root>
+							<KeyRound />
+							<Alert.Title>
+								{kept ? 'The output of the commands is in the vault' : 'The output was not saved'}
+							</Alert.Title>
+							<Alert.Description>
+								{#if !kept}
+									The vault was not open at the time. It only showed up where the execution started.
+								{:else if isAdmin('all')}
+									<Button variant="outline" size="sm" class="mt-2" onclick={unlock}>
+										Open the vault
+									</Button>
 								{:else}
-									<p class="break-words text-destructive">{e.error}</p>
+									An admin of all projects has to open it.
 								{/if}
-							</li>
-						{/each}
-						{#if at}
-							<li class="flex gap-2 text-sm text-muted-foreground">
-								<span class="min-w-0 flex-1 wrap-anywhere">
-									{isCommand ? 'Running' : `Now: ${at.name}`}
-								</span>
-								{#if clock - at.at >= 1000}
-									<span class="tabular-nums">{Math.floor((clock - at.at) / 1000)}s</span>
-								{/if}
-							</li>
-						{:else if !mine.length}
-							<li class="text-sm text-muted-foreground">
-								{run?.state === 'running'
-									? 'Waiting for the first answer.'
-									: run?.summary?.hosts.some((h) => h.host === host && h.not_run)
-										? 'Nothing was done here: a host of an earlier batch failed.'
-										: 'No answer.'}
-							</li>
+							</Alert.Description>
+						</Alert.Root>
+					{/if}
+					<section aria-labelledby="hosts">
+						<div class="mb-2.5 flex min-h-8 flex-wrap items-center gap-2">
+							<h2 id="hosts" class="mr-auto text-sm font-semibold">
+								{shown.length < order.length
+									? `${shown.length} of ${many(order.length, 'host')}`
+									: many(order.length, 'host')}
+							</h2>
+							{#if traced}
+								<Button variant="ghost" size="sm" onclick={() => (behind = !behind)}>
+									{behind ? 'Hide the commands' : 'Show the commands'}
+								</Button>
+							{/if}
+							{#if ready && folds.length > 1}
+								<Button
+									variant="ghost"
+									size="sm"
+									onclick={() => {
+										const to = !anyOpen;
+										for (const h of shown) opened[h] = to;
+									}}
+								>
+									{anyOpen ? 'Close all' : 'Open all'}
+								</Button>
+							{/if}
+						</div>
+						{#if ready}
+							<ul class="divide-y overflow-hidden rounded-xl border bg-card">
+								{#each shown as host (host)}
+									<ExecutionHost
+										{run}
+										{host}
+										events={events[host] ?? []}
+										end={end[host]}
+										at={now(host)}
+										{clock}
+										open={!!opened[host]}
+										onopen={(o) => (opened[host] = o)}
+										alone={order.length === 1}
+										{behind}
+									/>
+								{/each}
+							</ul>
+						{:else if !failed}
+							<div class="divide-y rounded-xl border bg-card" aria-hidden="true">
+								{#each order.slice(0, 12) as h (h)}
+									<div class="flex h-12 items-center gap-6 px-4">
+										<Skeleton class="h-4 w-24 bg-accent" /><Skeleton
+											class="h-1.5 max-w-md flex-1 bg-accent"
+										/>
+									</div>
+								{/each}
+							</div>
 						{/if}
-					</ol>
+					</section>
 				{/if}
-			</li>
-		{/each}
-	</ul>
-	{#if run?.approval}
-		<p class="mt-3 text-sm">
-			Approved by {run.approved_by || 'the owner'}, in the
-			<a
-				href={link(`/approvals/${run.approval}`)}
-				class="underline underline-offset-4 hover:text-muted-foreground"
-			>
-				request #{run.approval}
-			</a>
-		</p>
-	{/if}
-	{#if run?.files?.length}
-		<p class="mt-3 text-xs wrap-anywhere text-muted-foreground">
-			Made of
-			{#each run.files as f, i (f.file + f.mark)}{i ? ', ' : ''}{f.file}
-				<span class="font-mono" title={f.mark}>{cut(f.mark)}</span>{/each}
-		</p>
+			{:else if !failed}
+				<Skeleton class="h-36 rounded-xl" />
+				<Skeleton class="h-48 rounded-xl" />
+				<p class="sr-only" role="status">Loading</p>
+			{/if}
+		</div>
 	{/if}
 </Page>
 
-{#snippet told(texts?: string[])}
-	{#if texts && behind}
-		<pre
-			class="my-1 border-l-2 pl-3 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground">{texts.join(
-				'\n'
-			)}</pre>
+{#snippet state()}
+	{#if result}
+		<span class="flex items-center gap-3" aria-live="polite">
+			<StateDot tone={result.tone} label={result.text} />
+			{#if run?.check}<Badge variant="secondary">check only, nothing was changed</Badge>{/if}
+		</span>
 	{/if}
 {/snippet}
 
-{#snippet bar()}
+{#snippet repeatAll(main: boolean)}
+	<Button variant={main ? 'default' : 'outline'} onclick={() => repeat()}>
+		{#if main}<RotateCcw data-icon="inline-start" />{/if}
+		{run?.state === 'missed' ? 'Run now' : main ? 'Run again' : 'Run again on all'}
+	</Button>
+{/snippet}
+
+{#snippet tools()}
 	{#if run?.state === 'running'}
 		{#if isAdmin() || (isOperator() && run.by === session.me?.name)}
 			<Button variant="outline" onclick={cancel} disabled={busy}>
-				{busy ? 'Stopping' : 'Stop'}
+				{#if busy}<Spinner data-icon="inline-start" /> Stopping{:else}<Square
+						data-icon="inline-start"
+					/> Stop{/if}
 			</Button>
 		{/if}
 	{:else if run && request}
 		<Button href={link(`/approvals/${request}`)}>Back to the request</Button>
-	{:else if run}
-		{#if !isCommand}
-			<Button variant="outline" href={link(`/tasks/${encodeURIComponent(run.task)}`)}>
-				See the task
-			</Button>
-		{/if}
-		{#if canRepeat}<Button variant="outline" onclick={() => repeat()}>
-				{run.state === 'missed' ? 'Run now' : 'Run again'}
-			</Button>{/if}
-		{#if left.length && allowed(left)}
-			<Button variant="outline" onclick={() => repeat(left)}>Run again where it failed</Button>
-		{/if}
-		{#if run.check && checks.has(id) && !nothing && !failures}
-			<Button onclick={apply} disabled={busy}>
-				Apply on {many(run.hosts.length, 'host')}
-			</Button>
-		{/if}
+	{:else if run?.check && checks.has(id) && n.changed && !n.failed}
+		<Button onclick={apply} disabled={busy}>
+			<Check data-icon="inline-start" /> Apply on {many(run.hosts.length, 'host')}
+		</Button>
+		{#if canRepeat}{@render repeatAll(false)}{/if}
+	{:else if left.length && allowed(left)}
+		<Button onclick={() => repeat(left)}>
+			<RotateCcw data-icon="inline-start" /> Run again where it {n.failed ? 'failed' : 'stopped'}
+		</Button>
+		{#if canRepeat}{@render repeatAll(false)}{/if}
+	{:else if canRepeat}
+		{@render repeatAll(true)}
 	{/if}
 {/snippet}

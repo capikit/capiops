@@ -163,7 +163,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/update`, `internal/cli/update.go` | O `cops update`: encontra uma versão, confere quem a assinou e a coloca no lugar |
 | `internal/vault` | O cofre |
 
-As cores do painel web ficam no começo de `internal/ui/web/src/routes/layout.css`. Para ver ao vivo o que você muda nele, deixe um `cops ui` aberto e rode `bun --bun run dev` em `internal/ui/web`.
+As cores do painel web ficam no começo de `internal/ui/web/src/routes/layout.css`. Nenhuma tela tem uma cor própria, e o `test/colours.test.ts` confere. O menu está em `src/lib/places.ts`, e o que a Overview e a página de uma execução dizem está em `src/lib/overview.ts` e `src/lib/execution.ts`, separado da tela, com testes. Para ver ao vivo o que você muda nele, deixe um `cops ui` aberto e rode `bun --bun run dev` em `internal/ui/web`.
 
 `make check` roda os testes, o vet, a verificação de formatação e os tipos do painel web. Os exemplos de YAML destes guias também são testados.
 

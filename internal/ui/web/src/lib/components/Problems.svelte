@@ -1,16 +1,7 @@
 <script lang="ts">
 	import { fleet } from '#lib/fleet.svelte.js';
 	import { many } from '#lib/format.js';
-	import { link } from '#lib/here.js';
-	import type { Problem } from '#lib/types.js';
-
-	/** Where a problem can be fixed, if it can be here. */
-	function place(p: Problem) {
-		if (p.file === 'hosts.yaml') return link(`/hosts/edit?line=${p.line}`);
-		if (p.file === 'config.yaml') return link('/settings');
-		const t = fleet.tasks?.findLast((t) => t.file === p.file && t.line <= p.line);
-		return t && link(`/tasks/${encodeURIComponent(t.name || t.file)}?line=${p.line}`);
-	}
+	import { placeOfProblem } from '#lib/problems.js';
 </script>
 
 {#if fleet.problems.length}
@@ -20,7 +11,7 @@
 		</h2>
 		<ul>
 			{#each fleet.problems as p, i (i)}
-				{const href = $derived(place(p))}
+				{const href = $derived(placeOfProblem(p))}
 				<li>
 					<svelte:element
 						this={href ? 'a' : 'div'}

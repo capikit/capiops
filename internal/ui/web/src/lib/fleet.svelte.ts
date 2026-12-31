@@ -1,8 +1,8 @@
 import { get, message } from './api';
-import { reach } from './format';
+import { reach, halted, silent } from './format';
 import { here, project } from './here';
 import { checks, commands, isAdmin, isOperator, places, session } from './session.svelte';
-import type { Approval, Host, HostSummary, Me, Problem, Run, Task } from './types';
+import type { Approval, Host, Me, Problem, Run, Task } from './types';
 
 /** What the project has and what has run, kept up to date for every page. */
 export const fleet = $state({
@@ -91,14 +91,15 @@ async function readWaiting(late: () => boolean) {
 }
 
 /** Missed is a time of a schedule when nothing ran: neither good nor bad. */
-export type Light = 'ok' | 'changed' | 'failed' | 'running' | 'missed';
+export type Light = 'ok' | 'changed' | 'failed' | 'stopped' | 'running' | 'missed';
 
 /** How a run ended in a host, or in all of them. */
 export function light(run: Run, host?: string): Light {
 	if (run.state === 'running' || run.state === 'missed') return run.state;
 	if (!run.summary) return 'failed';
 	const ends = run.summary.hosts.filter((h) => !host || h.host === host);
-	if (!ends.length || ends.some((h) => h.failed)) return 'failed';
+	if (!ends.length || ends.some((h) => h.failed && !halted(h))) return 'failed';
+	if (ends.some(halted)) return 'stopped';
 	return !run.check && ends.some((h) => h.changed) ? 'changed' : 'ok';
 }
 
@@ -112,9 +113,6 @@ export const runsOf = (host: string) =>
 	);
 export const runsOfTask = (task: string) => real().filter((r) => r.task === task);
 
-/** It could not even start there. */
-const silent = (h: HostSummary) => h.failed && !h.ok && !h.changed && !h.ran && !h.skipped;
-
 export type Condition = { light: 'ok' | 'failed' | 'running' | 'unknown'; text: string; run?: Run };
 
 /** How a host is, as far as the last run there knows. */
@@ -124,6 +122,7 @@ export function condition(host: string): Condition {
 	if (run.state === 'running') return { light: 'running', text: 'Running now', run };
 	const end = run.summary?.hosts.find((h) => h.host === host);
 	if (!end) return { light: 'failed', text: 'Stopped halfway', run };
+	if (halted(end)) return { light: 'unknown', text: 'Stopped before the end', run };
 	if (silent(end)) return { light: 'failed', text: end.error || 'No answer', run };
 	if (end.failed) return { light: 'failed', text: `Failed: ${end.error || run.task}`, run };
 	return { light: 'ok', text: 'Working', run };
@@ -140,10 +139,4 @@ export function canRun(task?: Task, on?: string[]) {
 	const targets = on ?? task.hosts ?? [];
 	const mine = reachable();
 	return mine.length > 0 && (!targets.length || reach(mine, targets).length > 0);
-}
-
-/** How much of the disk is in use, from 0 to 100. */
-export function diskUse(h: Host) {
-	const all = Number(h.facts?.disk_mb);
-	return all ? Math.round(100 - (Number(h.facts?.disk_free_mb) / all) * 100) : undefined;
 }

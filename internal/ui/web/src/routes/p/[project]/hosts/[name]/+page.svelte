@@ -6,10 +6,10 @@
 	import ShieldQuestion from '@lucide/svelte/icons/shield-question-mark';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 	import { toast } from 'svelte-sonner';
-	import { canRun, condition, diskUse, fleet, runsOf } from '#lib/fleet.svelte.js';
+	import { canRun, condition, fleet, runsOf } from '#lib/fleet.svelte.js';
 	import { api, get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
-	import { address, ago, gb, many, reach } from '#lib/format.js';
+	import { address, ago, gb, many, reach, diskUse } from '#lib/format.js';
 	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import type { Identity } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';

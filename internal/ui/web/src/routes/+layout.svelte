@@ -1,37 +1,27 @@
 <script lang="ts">
 	import './layout.css';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import Blocks from '@lucide/svelte/icons/blocks';
-	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
-	import KeyRound from '@lucide/svelte/icons/key-round';
-	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
-	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
-	import ListChecks from '@lucide/svelte/icons/list-checks';
-	import Play from '@lucide/svelte/icons/play';
-	import ScrollText from '@lucide/svelte/icons/scroll-text';
-	import Search from '@lucide/svelte/icons/search';
-	import Server from '@lucide/svelte/icons/server';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import Settings from '@lucide/svelte/icons/settings';
-	import Users from '@lucide/svelte/icons/users';
 	import { ModeWatcher } from 'mode-watcher';
+	import favicon from '#lib/assets/favicon.svg';
 	import { get } from '#lib/api.js';
 	import { enter, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
-	import { runName } from '#lib/format.js';
-	import { link, linkIn, project } from '#lib/here.js';
+	import { project } from '#lib/here.js';
+	import { pageFade } from '#lib/motion.js';
+	import { groupsOf, hrefOf } from '#lib/places.js';
 	import { isAdmin, seesAudit, session, start } from '#lib/session.svelte.js';
 	import type { Project } from '#lib/types.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import Lamp from '#lib/components/Lamp.svelte';
-	import Logo from '#lib/components/Logo.svelte';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import Mascot from '#lib/components/Mascot.svelte';
 	import Palette from '#lib/components/Palette.svelte';
-	import Problem from '#lib/components/Problem.svelte';
+	import PhoneBar from '#lib/components/PhoneBar.svelte';
+	import Rail from '#lib/components/Rail.svelte';
 	import RunDialog from '#lib/components/RunDialog.svelte';
 	import SignIn from '#lib/components/SignIn.svelte';
+	import TopBar from '#lib/components/TopBar.svelte';
 	import UnlockDialog from '#lib/components/UnlockDialog.svelte';
 
 	let { children } = $props();
@@ -46,70 +36,23 @@
 			});
 	}
 	afterNavigate(hideToken);
+	onNavigate(pageFade);
 
-	type Place = {
-		href: string;
-		label: string;
-		icon: typeof Play;
-		count?: () => number | undefined;
-		/** Not in the bar of the phone, where only five fit. */
-		wide?: boolean;
-		/** The others have nothing to do there. */
-		admin?: boolean;
-		/** Only in a server, where there are more people. */
-		central?: boolean;
-		/** Also of who is an admin of only some projects. */
-		audit?: boolean;
-	};
-	const inProject: Place[][] = [
-		[
-			{ href: '/', label: 'Overview', icon: LayoutDashboard },
-			{ href: '/executions', label: 'Executions', icon: Play },
-			{
-				href: '/approvals',
-				label: 'Approvals',
-				icon: ShieldCheck,
-				wide: true,
-				central: true,
-				count: () => fleet.waiting.length
-			}
-		],
-		[
-			{ href: '/hosts', label: 'Hosts', icon: Server, count: () => fleet.hosts?.length },
-			{ href: '/tasks', label: 'Tasks', icon: ListChecks, count: () => fleet.tasks?.length },
-			{ href: '/schedules', label: 'Schedules', icon: CalendarClock, wide: true, central: true },
-			{ href: '/modules', label: 'Modules', icon: Blocks, wide: true }
-		],
-		[
-			{ href: '/vault', label: 'Vault', icon: KeyRound, admin: true },
-			{ href: '/settings', label: 'Settings', icon: Settings, wide: true }
-		]
-	];
-	const ofAll: Place[][] = [
-		[
-			{ href: '/', label: 'Projects', icon: LayoutGrid },
-			{ href: '/users', label: 'Users', icon: Users, admin: true, central: true },
-			{ href: '/audit', label: 'Audit', icon: ScrollText, audit: true },
-			{ href: '/settings', label: 'Settings', icon: Settings }
-		]
-	];
 	const now = $derived(project());
 	const groups = $derived(
-		(now ? inProject : ofAll).map((g) =>
-			g
-				.filter(
-					(p) =>
-						(!p.audit || seesAudit()) &&
-						(!p.admin || isAdmin()) &&
-						(!p.central || session.me?.central)
-				)
-				.map((p) => ({ ...p, href: now ? linkIn(now, p.href) : p.href }))
-		)
+		groupsOf(now).map((g) => ({
+			...g,
+			places: g.places.filter(
+				(p) =>
+					(!p.audit || seesAudit()) &&
+					(!p.admin || isAdmin()) &&
+					(!p.central || session.me?.central)
+			)
+		}))
 	);
-	const home = $derived(now ? linkIn(now) : '/');
-	const running = $derived((fleet.runs ?? []).filter((r) => r.state === 'running'));
-	const here = (href: string) =>
-		href === home ? page.url.pathname === home : page.url.pathname.startsWith(href);
+	const places = $derived(
+		groups.flatMap((g) => g.places).map((p) => ({ href: hrefOf(now, p), label: p.label }))
+	);
 
 	let projects = $state<Project[]>([]);
 	$effect(() => {
@@ -130,94 +73,42 @@
 	});
 </script>
 
+<!-- Its address changes with the picture, because browsers keep an old icon for long. -->
+<svelte:head><link rel="icon" href={favicon} /></svelte:head>
+
 <svelte:window
 	onhashchange={() => start().then(hideToken)}
 	onfocus={() => session.open && readProject()}
 />
-<ModeWatcher />
-<Toaster position="top-center" />
+<ModeWatcher defaultMode="dark" />
+<Toaster position="bottom-center" />
 
-{#if session.open && session.me}
-	<div
-		class="flex min-h-dvh flex-col [--nav:calc(3.75rem+env(safe-area-inset-bottom))] md:flex-row [@media(max-height:480px)]:[--nav:0px]"
-	>
-		<main class="flex min-w-0 flex-1 flex-col pb-(--nav) md:order-2 md:pb-0">
-			<!-- Another project is another page, even when the address looks the same. -->
-			{#key now}{@render children()}{/key}
-		</main>
-		<nav
-			aria-label="Main"
-			class="fixed inset-x-0 bottom-0 z-20 flex h-(--nav) overflow-hidden border-t bg-card pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:order-1 md:h-dvh md:w-56 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 [@media(max-height:480px)]:max-md:hidden"
+<!-- A window that opens or closes moves the focus by itself: only the
+     keyboard's focus shows what a button is for. -->
+<Tooltip.Provider delayDuration={300} ignoreNonKeyboardFocus>
+	{#if session.open && session.me}
+		<div
+			class="flex min-h-dvh flex-col [--nav:calc(3.75rem+env(safe-area-inset-bottom))] md:[--nav:0px] [@media(max-height:480px)]:[--nav:0px]"
 		>
-			<a href="/" class="hidden min-w-0 items-center gap-2.5 px-2 pt-1 pb-4 font-semibold md:flex">
-				<Logo class="size-8" /> capiops
-			</a>
-			{#if now}
-				<div class="mb-2 hidden md:block">
-					<Select.Root type="single" value={now} onValueChange={(v) => goto(v ? linkIn(v) : '/')}>
-						<Select.Trigger class="w-full" aria-label="Project">
-							<span class="truncate">{now}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each projects as p (p.name)}
-								<Select.Item value={p.name} class="min-h-10">{p.name}</Select.Item>
-							{/each}
-							<Select.Separator />
-							<Select.Item value="" class="min-h-10">All projects</Select.Item>
-						</Select.Content>
-					</Select.Root>
-				</div>
-			{/if}
-			{#if now}
-				<Button
-					variant="outline"
-					class="mb-3 hidden justify-start font-normal text-muted-foreground md:flex"
-					onclick={() => (session.searching = true)}
-				>
-					<Search /> Search
-					<kbd class="ml-auto font-sans text-xs">Ctrl K</kbd>
-				</Button>
-			{/if}
-			{#each groups as group, i (i)}
-				{#if i}<hr class="my-2 hidden md:block" />{/if}
-				{#each group as p (p.href)}
-					<a
-						href={p.href}
-						aria-current={here(p.href) ? 'page' : undefined}
-						class="{p.wide
-							? 'hidden md:flex'
-							: 'flex'} flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground aria-[current]:font-medium aria-[current]:text-foreground md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:py-2 md:text-sm md:hover:bg-accent md:aria-[current]:bg-accent [&[aria-current]_svg]:text-changed"
-					>
-						<p.icon class="size-5 md:size-4" aria-hidden="true" />
-						{p.label}
-						{#if p.count?.()}
-							<span class="ml-auto hidden font-normal text-muted-foreground tabular-nums md:inline">
-								{p.count()}
-							</span>
-						{/if}
-					</a>
-				{/each}
-			{/each}
-			{#if running.length}
-				<div class="mt-auto hidden md:block">
-					<p class="px-3 pb-1 text-sm text-muted-foreground">Running now</p>
-					{#each running.slice(0, 4) as r (r.id)}
-						<a
-							href={link(`/executions/${r.id}`)}
-							class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-accent"
-						>
-							<Lamp light="running" /> <span class="truncate">{runName(r)}</span>
-						</a>
-					{/each}
-				</div>
-			{/if}
-		</nav>
-	</div>
-	<RunDialog bind:open={session.isAsking} {...session.asking} />
-	<Palette places={groups.flat()} {projects} />
-	<UnlockDialog />
-{:else if session.open}
-	<main class="mx-auto max-w-sm p-6"><Problem text={fleet.error} /></main>
-{:else if session.open === false}
-	<SignIn />
-{/if}
+			<TopBar {projects} />
+			<div class="flex flex-1">
+				<Rail {groups} />
+				<main class="flex min-w-0 flex-1 flex-col pb-(--nav)">
+					<!-- Another project is another page, even when the address looks the same. -->
+					{#key now}{@render children()}{/key}
+				</main>
+			</div>
+			<PhoneBar {groups} />
+		</div>
+		<RunDialog bind:open={session.isAsking} {...session.asking} />
+		<Palette {places} {projects} />
+		<UnlockDialog />
+	{:else if session.open && fleet.error}
+		<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
+			<Mascot pose="oops" class="w-32" />
+			<LoadFailed text={fleet.error} retry={() => (readProject(), readRuns())} />
+		</main>
+	{:else if session.open === false}
+		<SignIn />
+	{/if}
+</Tooltip.Provider>

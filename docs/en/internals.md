@@ -163,7 +163,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/update`, `internal/cli/update.go` | `cops update`: finds a release, checks who signed it and puts it in place |
 | `internal/vault` | The vault |
 
-The colors of the web interface are at the start of `internal/ui/web/src/routes/layout.css`. To see your changes to it live, leave a `cops ui` open and run `bun --bun run dev` in `internal/ui/web`.
+The colors of the web interface are at the start of `internal/ui/web/src/routes/layout.css`. No screen has a color of its own, and `test/colours.test.ts` looks. The menu is in `src/lib/places.ts`, and what the Overview and the page of an execution say is in `src/lib/overview.ts` and `src/lib/execution.ts`, apart from the screen, with tests. To see your changes to it live, leave a `cops ui` open and run `bun --bun run dev` in `internal/ui/web`.
 
 `make check` runs the tests, vet, the formatting check and the types of the web interface. The YAML examples in these guides are tested too.
 
