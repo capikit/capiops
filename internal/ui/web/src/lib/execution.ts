@@ -1,5 +1,5 @@
 import type { Began, Event, Run, Status } from './types';
-import { HALTED, halted, many, silent } from './format';
+import { many, silent } from './format';
 
 /** How an execution is in one host. */
 export type End = 'failed' | 'stopped' | 'running' | 'changed' | 'ok' | 'waiting' | 'not_run';
@@ -8,13 +8,11 @@ export const ends: End[] = ['failed', 'stopped', 'changed', 'ok', 'running', 'wa
 /** What needs somebody first. */
 const urgent: End[] = ['failed', 'stopped', 'not_run', 'changed', 'ok'];
 
-/** What is told when a person stops it is not a step. */
-export const isHalt = (e: Event) => !e.result && e.error === HALTED;
 const statusOf = (e: Event): Status => e.result?.status ?? 'failed';
 
 export function endOf(run: Run, host: string, events: Event[], at?: Began): End {
 	const end = run.summary?.hosts.find((h) => h.host === host);
-	if ((end && halted(end)) || events.some(isHalt)) return 'stopped';
+	if (end?.stopped || events.some((e) => e.stopped)) return 'stopped';
 	if (events.some((e) => statusOf(e) === 'failed')) return 'failed';
 	if (end?.failed) return 'failed';
 	if (end?.not_run) return 'not_run';

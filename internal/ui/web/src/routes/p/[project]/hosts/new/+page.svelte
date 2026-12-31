@@ -1,5 +1,7 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { onDestroy } from 'svelte';
 	import { api, follow, get, message, withVault } from '#lib/api.js';
 	import { fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
@@ -12,6 +14,9 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import MasterPassword from '#lib/components/MasterPassword.svelte';
 	import IdentityCheck from '#lib/components/IdentityCheck.svelte';
+	import CommandLine from '#lib/components/CommandLine.svelte';
+	import LeaveGuard from '#lib/components/LeaveGuard.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 
@@ -143,6 +148,22 @@
 		}
 	}
 
+	/** Something was typed and the host was not added yet. */
+	const typed = $derived(
+		step !== 'test' && [name, address, password, sudo, groups].some((v) => v.trim())
+	);
+	const steps: [Step, string][] = [
+		['form', 'How to reach it'],
+		['identity', 'Is it yours?'],
+		['test', 'Test']
+	];
+	const at = $derived(
+		Math.max(
+			steps.findIndex(([s]) => s === step),
+			0
+		)
+	);
+
 	function another() {
 		name = address = groups = error = '';
 		identity = test = undefined;
@@ -157,203 +178,221 @@
 		: ''}
 	back={link('/hosts')}
 >
-	<div class="max-w-md space-y-6 pb-6">
-		{#if !isAdmin()}
-			<p class="text-muted-foreground">Only an admin adds hosts.</p>
-		{:else if step === 'form'}
-			<form
-				class="space-y-5"
-				onsubmit={(e) => {
-					e.preventDefault();
-					look();
-				}}
-			>
-				<div class="space-y-2">
-					<Label for="host-name">Name, as you want to call it</Label>
-					<Input
-						id="host-name"
-						bind:value={name}
-						placeholder="web1"
-						pattern="[A-Za-z0-9_\-]+"
-						autocapitalize="off"
-						autocomplete="off"
-						required
-					/>
-				</div>
-				<div class="space-y-2">
-					<Label for="host-address">Address</Label>
-					<Input
-						id="host-address"
-						bind:value={address}
-						placeholder="192.0.2.10 or web1.example.com"
-						autocapitalize="off"
-						autocomplete="off"
-						spellcheck={false}
-						required
-					/>
-				</div>
-				<div class="space-y-2">
-					<Label for="host-user">User</Label>
-					<Input
-						id="host-user"
-						bind:value={user}
-						autocapitalize="off"
-						autocomplete="off"
-						spellcheck={false}
-						required
-					/>
-				</div>
-				<fieldset>
-					<legend class="mb-2 text-sm font-medium">How do you get in?</legend>
-					<div class="grid grid-cols-2 gap-2">
-						<Button
-							variant="outline"
-							aria-pressed={way === 'password'}
-							onclick={() => (way = 'password')}
-						>
-							With a password
-						</Button>
-						<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
-							With an SSH key
-						</Button>
+	{#if !isAdmin()}
+		<Nothing title="Only an admin of this project adds hosts">
+			<Button variant="outline" href={link('/hosts')}>See the hosts</Button>
+		</Nothing>
+	{:else}
+		<ol class="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Steps">
+			{#each steps as [key, label], i (key)}
+				<li
+					class={['flex items-center gap-2', i === at ? 'font-medium' : 'text-muted-foreground']}
+					aria-current={i === at ? 'step' : undefined}
+				>
+					<span class="grid size-5 place-items-center rounded-full border text-xs tabular-nums">
+						{#if i < at}<Check class="size-3" aria-label="Done" />{:else}{i + 1}{/if}
+					</span>
+					{label}
+				</li>
+			{/each}
+		</ol>
+		<div class="max-w-xl space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+			{#if step === 'form'}
+				<form
+					class="space-y-5"
+					onsubmit={(e) => {
+						e.preventDefault();
+						look();
+					}}
+				>
+					<div class="grid gap-5 sm:grid-cols-2">
+						<div class="space-y-2">
+							<Label for="host-name">Name</Label>
+							<Input
+								id="host-name"
+								bind:value={name}
+								placeholder="web1"
+								pattern="[A-Za-z0-9_\-]+"
+								autocapitalize="off"
+								autocomplete="off"
+								required
+							/>
+						</div>
+						<div class="space-y-2">
+							<Label for="host-address">Address</Label>
+							<Input
+								id="host-address"
+								bind:value={address}
+								placeholder="192.0.2.10"
+								autocapitalize="off"
+								autocomplete="off"
+								spellcheck={false}
+								required
+							/>
+						</div>
 					</div>
-				</fieldset>
-				{#if way === 'password'}
 					<div class="space-y-2">
-						<Label for="host-password">Password of {user || 'the user'}</Label>
+						<Label for="host-user">User</Label>
 						<Input
-							id="host-password"
-							type="password"
-							bind:value={password}
-							autocomplete="off"
-							required
-						/>
-						<p class="text-sm text-muted-foreground">
-							It is saved encrypted, in the vault, and never shown again.
-						</p>
-					</div>
-				{:else}
-					<div class="space-y-2 text-sm text-muted-foreground">
-						{#if serverKey}
-							<p>
-								The server has a key of its own. Put this line in
-								<code>~/.ssh/authorized_keys</code> of {user || 'the user'}, there:
-							</p>
-							<code
-								class="block rounded-md bg-muted px-3 py-2 wrap-anywhere text-foreground select-all"
-							>
-								{serverKey}
-							</code>
-						{:else if session.me?.central}
-							<p>The key of the server, which an admin of all projects sees in Settings.</p>
-						{:else}
-							<p>
-								The key that <code>ssh</code> already uses on this computer. capiops does not keep it.
-							</p>
-						{/if}
-					</div>
-				{/if}
-				{#if user !== 'root'}
-					<div class="space-y-2">
-						<Label for="host-sudo">Password of sudo, if it asks for one</Label>
-						<Input id="host-sudo" type="password" bind:value={sudo} autocomplete="off" />
-					</div>
-				{/if}
-				{#if more}
-					<div class="space-y-2">
-						<Label for="host-port">SSH port</Label>
-						<Input id="host-port" bind:value={port} inputmode="numeric" pattern="[0-9]+" />
-					</div>
-					<div class="space-y-2">
-						<Label for="host-groups">Groups, separated by spaces</Label>
-						<Input
-							id="host-groups"
-							bind:value={groups}
-							placeholder="web production"
+							id="host-user"
+							bind:value={user}
 							autocapitalize="off"
 							autocomplete="off"
+							spellcheck={false}
+							required
 						/>
 					</div>
-				{:else}
-					<Button variant="link" class="h-auto p-0" onclick={() => (more = true)}>
-						Port and groups
-					</Button>
+					<fieldset>
+						<legend class="mb-2 text-sm font-medium">How do you get in?</legend>
+						<div class="grid grid-cols-2 gap-2">
+							<Button
+								variant="outline"
+								aria-pressed={way === 'password'}
+								onclick={() => (way = 'password')}
+							>
+								With a password
+							</Button>
+							<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
+								With an SSH key
+							</Button>
+						</div>
+					</fieldset>
+					{#if way === 'password'}
+						<div class="space-y-2">
+							<Label for="host-password">Password of {user || 'the user'}</Label>
+							<Input
+								id="host-password"
+								type="password"
+								bind:value={password}
+								autocomplete="off"
+								required
+							/>
+							<p class="text-xs text-muted-foreground">
+								It is saved encrypted, in the vault, and never shown again.
+							</p>
+						</div>
+					{:else}
+						<div class="space-y-2 text-sm text-muted-foreground">
+							{#if serverKey}
+								<p>
+									The server has a key of its own. Put this line in
+									<code>~/.ssh/authorized_keys</code> of {user || 'the user'}, there:
+								</p>
+								<CommandLine command={serverKey} />
+							{:else if session.me?.central}
+								<p>The key of the server, which an admin of all projects sees in Settings.</p>
+							{:else}
+								<p>
+									The key that <code>ssh</code> already uses on this computer. capiops does not keep it.
+								</p>
+							{/if}
+						</div>
+					{/if}
+					{#if user !== 'root'}
+						<div class="space-y-2">
+							<Label for="host-sudo">Password of sudo, if it asks for one</Label>
+							<Input id="host-sudo" type="password" bind:value={sudo} autocomplete="off" />
+						</div>
+					{/if}
+					{#if more}
+						<div class="grid gap-5 sm:grid-cols-[8rem_1fr]">
+							<div class="space-y-2">
+								<Label for="host-port">SSH port</Label>
+								<Input id="host-port" bind:value={port} inputmode="numeric" pattern="[0-9]+" />
+							</div>
+							<div class="space-y-2">
+								<Label for="host-groups">Groups, separated by spaces</Label>
+								<Input
+									id="host-groups"
+									bind:value={groups}
+									placeholder="web production"
+									autocapitalize="off"
+									autocomplete="off"
+								/>
+							</div>
+						</div>
+					{:else}
+						<Button variant="ghost" size="sm" class="-ml-2" onclick={() => (more = true)}>
+							<Plus data-icon="inline-start" /> Port and groups
+						</Button>
+					{/if}
+					<div class="space-y-3">
+						<Problem text={error} />
+						<div class="flex flex-wrap gap-2">
+							<Button type="submit" disabled={busy}>
+								{#if busy}<Spinner /> Looking for it{:else}Continue{/if}
+							</Button>
+							{#if silent}
+								<Button
+									variant="outline"
+									disabled={busy}
+									onclick={() => ((identity = undefined), busily(add))}
+								>
+									Add it anyway
+								</Button>
+							{/if}
+						</div>
+					</div>
+				</form>
+			{:else if step === 'master'}
+				<div class="space-y-1">
+					<h2 class="text-[15px] font-semibold">First, a master password</h2>
+					<MasterPassword done={() => ((step = 'form'), look())} />
+				</div>
+			{:else if step === 'identity' && identity}
+				<IdentityCheck {identity} name={address} />
+				<Problem text={error} />
+				<div class="flex flex-wrap gap-2">
+					{#if !identity.changed}
+						<Button disabled={busy} onclick={() => busily(add)}>Yes, it is mine</Button>
+					{/if}
+					<Button variant="outline" onclick={() => ((step = 'form'), (error = ''))}>Back</Button>
+				</div>
+			{:else}
+				{#if test?.ok}
+					<div class="flex gap-3">
+						<CircleCheck class="mt-0.5 size-5 shrink-0 text-done" aria-hidden="true" />
+						<div class="space-y-1">
+							<h2 class="text-[15px] font-semibold">It works</h2>
+							<p class="text-sm text-muted-foreground">
+								capiops got in, and the next commands are already fast. The host says:
+							</p>
+						</div>
+					</div>
+				{:else if test}
+					<Problem text={hint(test.text)} />
+				{:else if waits}
+					<p>
+						The host was added. It is protected, so the connection was not tried: run a command
+						there, and another person approves it.
+					</p>
+				{:else if !identity}
+					<p>The host was added. It did not answer yet: test it when it is on.</p>
+				{:else if !error}
+					<p class="flex items-center gap-2 text-muted-foreground"><Spinner /> Testing {name}</p>
+				{/if}
+				{#if test?.text}
+					<pre
+						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test.text}</pre>
 				{/if}
 				<Problem text={error} />
 				<div class="flex flex-wrap gap-2">
-					<Button type="submit" disabled={busy}>
-						{#if busy}<Spinner /> Looking for it{:else}Continue{/if}
-					</Button>
-					{#if silent}
-						<Button
-							variant="outline"
-							disabled={busy}
-							onclick={() => ((identity = undefined), busily(add))}
-						>
-							Add it anyway
+					{#if test?.ok || waits}
+						<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
+						<Button variant="outline" onclick={another}>Add another</Button>
+					{:else if test || error || !identity}
+						<Button onclick={tryIt}>Test again</Button>
+						<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
+							Edit the host
 						</Button>
+						{#if way === 'password'}
+							<Button variant="ghost" href={link('/vault')}>Change the password</Button>
+						{/if}
 					{/if}
 				</div>
-			</form>
-		{:else if step === 'master'}
-			<div class="space-y-1">
-				<h2 class="font-medium">First, a master password</h2>
-				<MasterPassword done={() => ((step = 'form'), look())} />
-			</div>
-		{:else if step === 'identity' && identity}
-			<IdentityCheck {identity} name={address} />
-			<Problem text={error} />
-			<div class="flex flex-wrap gap-2">
-				{#if !identity.changed}
-					<Button disabled={busy} onclick={() => busily(add)}>Yes, it is mine</Button>
-				{/if}
-				<Button variant="outline" onclick={() => ((step = 'form'), (error = ''))}>Back</Button>
-			</div>
-		{:else}
-			{#if test?.ok}
-				<div class="flex gap-3">
-					<CircleCheck class="mt-0.5 size-5 shrink-0 text-done" aria-hidden="true" />
-					<div class="space-y-1">
-						<h2 class="font-medium">It works</h2>
-						<p class="text-sm text-muted-foreground">
-							capiops got in, and the next commands are already fast. The host says:
-						</p>
-					</div>
-				</div>
-			{:else if test}
-				<Problem text={hint(test.text)} />
-			{:else if waits}
-				<p>
-					The host was added. It is protected, so the connection was not tried: run a command there,
-					and another person approves it.
-				</p>
-			{:else if !identity}
-				<p>The host was added. It did not answer yet: test it when it is on.</p>
-			{:else if !error}
-				<p class="flex items-center gap-2 text-muted-foreground"><Spinner /> Testing {name}</p>
 			{/if}
-			{#if test?.text}
-				<pre
-					class="rounded-md bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test.text}</pre>
-			{/if}
-			<Problem text={error} />
-			<div class="flex flex-wrap gap-2">
-				{#if test?.ok}
-					<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
-					<Button variant="outline" onclick={another}>Add another</Button>
-				{:else if waits}
-					<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
-					<Button variant="outline" onclick={another}>Add another</Button>
-				{:else if test || error || !identity}
-					<Button onclick={tryIt}>Test again</Button>
-					<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
-						Edit the host
-					</Button>
-					{#if way === 'password'}
-						<Button variant="ghost" href={link('/vault')}>Change the password</Button>
-					{/if}
-				{/if}
-			</div>
-		{/if}
-	</div>
+		</div>
+	{/if}
 </Page>
+
+<LeaveGuard dirty={typed} about="The host was not added, and what you typed will be lost." />

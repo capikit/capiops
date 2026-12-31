@@ -2,7 +2,8 @@
 	import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 	import { yaml } from '@codemirror/lang-yaml';
 	import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
-	import { EditorState } from '@codemirror/state';
+	import { unifiedMergeView } from '@codemirror/merge';
+	import { Compartment, EditorState } from '@codemirror/state';
 	import { completionKeymap } from '@codemirror/autocomplete';
 	import { EditorView, keymap, lineNumbers, tooltips } from '@codemirror/view';
 	import { tags } from '@lezer/highlight';
@@ -13,6 +14,7 @@
 	let {
 		value = $bindable(),
 		label,
+		other,
 		readonly = false,
 		onsave,
 		onproblems = () => {}
@@ -20,13 +22,16 @@
 		value: string;
 		/** The file, like tasks/site.yaml. */
 		label: string;
+		/** Another text of the same file: what is different from it is marked. */
+		other?: string;
 		readonly?: boolean;
 		onsave: () => void;
 		onproblems?: (p: Problem[]) => void;
 	} = $props();
 
 	let box: HTMLDivElement;
-	let view: EditorView | undefined;
+	let view = $state.raw<EditorView>();
+	const comparing = new Compartment();
 
 	const theme = EditorView.theme({
 		'&': { backgroundColor: 'transparent', color: 'var(--foreground)', fontSize: '14px' },
@@ -83,9 +88,42 @@
 			textUnderlineOffset: '4px'
 		},
 		'.cm-lintRange-warning': { textDecorationColor: 'var(--warning)' },
+		'& .cm-changedLine, & .cm-inlineChangedLine': {
+			backgroundColor: 'color-mix(in oklch, var(--changed) 9%, transparent) !important'
+		},
+		'& .cm-changedText': {
+			background: 'color-mix(in oklch, var(--changed) 20%, transparent) !important'
+		},
+		'& .cm-deletedChunk': {
+			backgroundColor: 'color-mix(in oklch, var(--destructive) 9%, transparent) !important',
+			paddingLeft: '6px'
+		},
+		'& .cm-deletedChunk .cm-deletedText': {
+			background: 'color-mix(in oklch, var(--destructive) 22%, transparent) !important'
+		},
+		'& .cm-deletedLine, & .cm-deletedLine del, & .cm-insertedLine': { textDecoration: 'none' },
+		'& .cm-changedLineGutter': { background: 'var(--changed) !important' },
+		'& .cm-deletedLineGutter': { background: 'var(--destructive) !important' },
+		'& .cm-deletedChunk .cm-chunkButtons': {
+			insetInlineEnd: '6px',
+			top: '2px',
+			display: 'flex',
+			gap: '6px'
+		},
+		'& .cm-chunkButtons button': {
+			font: '500 12px var(--font-sans)',
+			color: 'var(--foreground)',
+			background: 'var(--popover)',
+			border: '1px solid var(--border)',
+			borderRadius: 'var(--radius)',
+			padding: '3px 8px',
+			margin: '0'
+		},
 		'.cm-about': { display: 'none' },
 		'@media (max-width: 640px)': {
 			'.cm-tooltip.cm-completionInfo': { display: 'none' },
+			// The buttons go over the text only where there is room beside it.
+			'& .cm-deletedChunk': { paddingTop: '44px' },
 			'.cm-about': {
 				display: 'block',
 				overflow: 'hidden',
@@ -96,7 +134,8 @@
 			}
 		},
 		'@media (pointer: coarse)': {
-			'.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '11px 12px' }
+			'.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '11px 12px' },
+			'& .cm-chunkButtons button': { padding: '9px 12px' }
 		}
 	});
 	const colors = HighlightStyle.define([
@@ -123,6 +162,7 @@
 								() => label,
 								(p) => onproblems(p)
 							),
+					comparing.of([]),
 					theme,
 					syntaxHighlighting(colors),
 					keymap.of([
@@ -147,6 +187,25 @@
 		if (view && value !== view.state.doc.toString()) {
 			view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
 		}
+	});
+
+	const words = { accept: 'Keep mine', reject: 'Use the saved one' };
+	$effect(() => {
+		const against =
+			other === undefined
+				? []
+				: unifiedMergeView({
+						original: other,
+						mergeControls: (type, action) => {
+							const b = document.createElement('button');
+							b.type = 'button';
+							b.textContent = words[type];
+							b.onmousedown = action;
+							b.onclick = (e) => e.detail || action(e); // from the keyboard
+							return b;
+						}
+					});
+		view?.dispatch({ effects: comparing.reconfigure(against) });
 	});
 
 	/**
@@ -180,7 +239,4 @@
 	}
 </script>
 
-<div
-	bind:this={box}
-	class="overflow-hidden rounded-lg border bg-card py-2 focus-within:border-ring"
-></div>
+<div bind:this={box} class="overflow-hidden rounded-b-xl py-2"></div>

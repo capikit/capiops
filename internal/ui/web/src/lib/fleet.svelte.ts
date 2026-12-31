@@ -1,5 +1,5 @@
 import { get, message } from './api';
-import { reach, halted, silent } from './format';
+import { reach, silent } from './format';
 import { here, project } from './here';
 import { checks, commands, isAdmin, isOperator, places, session } from './session.svelte';
 import type { Approval, Host, Me, Problem, Run, Task } from './types';
@@ -98,8 +98,8 @@ export function light(run: Run, host?: string): Light {
 	if (run.state === 'running' || run.state === 'missed') return run.state;
 	if (!run.summary) return 'failed';
 	const ends = run.summary.hosts.filter((h) => !host || h.host === host);
-	if (!ends.length || ends.some((h) => h.failed && !halted(h))) return 'failed';
-	if (ends.some(halted)) return 'stopped';
+	if (!ends.length || ends.some((h) => h.failed)) return 'failed';
+	if (ends.some((h) => h.stopped)) return 'stopped';
 	return !run.check && ends.some((h) => h.changed) ? 'changed' : 'ok';
 }
 
@@ -122,7 +122,7 @@ export function condition(host: string): Condition {
 	if (run.state === 'running') return { light: 'running', text: 'Running now', run };
 	const end = run.summary?.hosts.find((h) => h.host === host);
 	if (!end) return { light: 'failed', text: 'Stopped halfway', run };
-	if (halted(end)) return { light: 'unknown', text: 'Stopped before the end', run };
+	if (end.stopped) return { light: 'unknown', text: 'Stopped before the end', run };
 	if (silent(end)) return { light: 'failed', text: end.error || 'No answer', run };
 	if (end.failed) return { light: 'failed', text: `Failed: ${end.error || run.task}`, run };
 	return { light: 'ok', text: 'Working', run };

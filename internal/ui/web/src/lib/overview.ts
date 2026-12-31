@@ -1,5 +1,5 @@
 import type { Host, HostSummary, Run, Task } from './types';
-import { diskUse, halted, many, runName, silent } from './format';
+import { diskUse, many, runName, silent } from './format';
 
 /** Something that somebody should look at. */
 export type Trouble = {
@@ -43,7 +43,7 @@ export function troubles(hosts: Host[], runs: Run[], now = Date.now()): Trouble[
 	// Where it was not reached, or a person stopped it, it says nothing of the host.
 	const there = (r: Run) => (h: Host) => {
 		const end = endOf(r, h.name);
-		return r.hosts.includes(h.name) && !(end && (end.not_run || halted(end)));
+		return r.hosts.includes(h.name) && !(end && (end.not_run || end.stopped));
 	};
 	const out: Trouble[] = [];
 
