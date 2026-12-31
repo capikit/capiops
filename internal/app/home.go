@@ -162,6 +162,13 @@ func (h *Home) Kept(name string) bool {
 	return err != nil
 }
 
+// GoneError is a project of the list whose directory was moved or deleted.
+type GoneError struct{ Name, Dir string }
+
+func (e *GoneError) Error() string {
+	return fmt.Sprintf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list: `cops project delete %s`", e.Name, e.Dir, e.Name, e.Name)
+}
+
 // Where is the directory of a project, also of one that is a link.
 func (h *Home) Where(name string) (string, error) {
 	all, err := h.Projects()
@@ -181,7 +188,7 @@ func (h *Home) Where(name string) (string, error) {
 		_, err = os.Stat(filepath.Join(dir, project.HostsFile))
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list: `cops project delete %s`", name, to, name, name)
+		return "", &GoneError{Name: name, Dir: to}
 	}
 	return dir, err
 }
@@ -279,18 +286,27 @@ func (h *Home) Create(name, dir string) error {
 		}
 		return start(at)
 	}
-	_, err := os.Lstat(at)
+	dir, err := whole(dir)
+	if err != nil {
+		return Invalid(err)
+	}
+	_, err = os.Lstat(at)
 	taken := err == nil
-	if _, err := os.Stat(at); err == nil {
-		return ErrProjectTaken
+	if taken {
+		// Before anything is made in dir: a no leaves nothing behind.
+		var gone *GoneError
+		if _, err := h.Where(name); !errors.As(err, &gone) {
+			return ErrProjectTaken
+		}
+		// In its new place or, after being deleted, again in the same one.
+		if !used(dir) && resolved(dir) != gone.Dir {
+			return Invalid(gone)
+		}
 	}
 	if dir, err = h.outside(dir); err != nil {
 		return Invalid(err)
 	}
 	if taken {
-		if !h.moved(name, dir) {
-			return ErrProjectTaken
-		}
 		if err := os.Remove(at); err != nil {
 			return err
 		}
@@ -311,14 +327,39 @@ func (h *Home) owns(dir, name string) bool {
 	return dir == h.at(name) || dir == filepath.Join(h.Dir, name)
 }
 
-// moved says whether dir has a project that was used, when the one with this
-// name is not where it was: then it is the same one, in its new place.
-func (h *Home) moved(name, dir string) bool {
-	if _, err := os.Stat(h.at(name)); !errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
+// used says whether dir has a project that already ran something: one that is not
+// where it was is then the same one, in its new place.
+func used(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, files.Private, files.Database))
 	return err == nil
+}
+
+// resolved is dir without links, also when it does not exist yet.
+func resolved(dir string) string {
+	rest := ""
+	for {
+		if to, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(to, rest)
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return filepath.Join(dir, rest)
+		}
+		dir, rest = up, filepath.Join(filepath.Base(dir), rest)
+	}
+}
+
+// whole is the path that a person wrote, from the root.
+func whole(dir string) (string, error) {
+	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
+		if user, err := os.UserHomeDir(); err == nil && user != "" {
+			dir = filepath.Join(resolved(user), rest)
+		}
+	}
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("write the whole path of the directory, like ~/work/servers or /srv/servers, and not %q", dir)
+	}
+	return filepath.Clean(dir), nil
 }
 
 // start writes what a project does not have yet.
@@ -348,20 +389,13 @@ func write(path, text string) error {
 	return errors.Join(err, f.Close())
 }
 
-// outside makes the directory that a person chose for a project, when it can be
-// one, and gives its real path.
+// outside makes the directory that a person chose for a project, from whole, when
+// it can be one, and gives its real path.
 func (h *Home) outside(dir string) (string, error) {
 	user, _ := os.UserHomeDir()
 	if real, err := filepath.EvalSymlinks(user); err == nil {
 		user = real
 	}
-	if rest, ok := strings.CutPrefix(dir, "~/"); ok && user != "" {
-		dir = filepath.Join(user, rest)
-	}
-	if !filepath.IsAbs(dir) {
-		return "", fmt.Errorf("write the whole path of the directory, like ~/work/servers or /srv/servers, and not %q", dir)
-	}
-	dir = filepath.Clean(dir)
 	if err := h.fits(dir, user); err != nil {
 		return "", err
 	}

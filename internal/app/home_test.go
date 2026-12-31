@@ -110,8 +110,14 @@ func TestProjectThatIsGone(t *testing.T) {
 	}
 	// Another project does not take its name, and what it had.
 	save(t, filepath.Join(user, "new", project.HostsFile), "")
-	if err := h.Create("mine", filepath.Join(user, "new")); !errors.Is(err, ErrProjectTaken) {
+	if err := h.Create("mine", filepath.Join(user, "new")); err == nil || !strings.Contains(err.Error(), "not in "+mine+" anymore") {
 		t.Error(err)
+	}
+	if err := h.Create("mine", filepath.Join(user, "newer")); err == nil {
+		t.Error("another place took the name")
+	}
+	if _, err := os.Stat(filepath.Join(user, "newer")); err == nil {
+		t.Error("a directory was left behind")
 	}
 	// A backup without it would be a surprise on the day that it is needed.
 	if _, err := h.Backup(t.Context(), "a long password", ""); err == nil {
@@ -122,6 +128,27 @@ func TestProjectThatIsGone(t *testing.T) {
 	}
 	if all, _ := h.Projects(); len(all) != 0 {
 		t.Error(all)
+	}
+}
+
+// One whose directory was deleted can be made again in the same place, also when
+// the directory is there and empty.
+func TestProjectMadeAgain(t *testing.T) {
+	h, user := newHome(t)
+	mine := filepath.Join(user, "mine")
+	for _, again := range []func() error{
+		func() error { return os.RemoveAll(mine) },
+		func() error { return errors.Join(os.RemoveAll(mine), os.Mkdir(mine, 0o755)) },
+	} {
+		if err := errors.Join(h.Create("mine", mine), again(), h.Create("mine", mine)); err != nil {
+			t.Fatal(err)
+		}
+		if dir, err := h.Where("mine"); dir != mine || err != nil {
+			t.Error(dir, err)
+		}
+		if err := os.RemoveAll(mine); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
