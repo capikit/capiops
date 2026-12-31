@@ -120,7 +120,7 @@ func Open(ctx context.Context, h *project.Host, o Options) (*Conn, error) {
 		if o.Trace != nil {
 			o.Trace("the open connection does not answer anymore: making another")
 		}
-		leave(ctx, socket)
+		leave(ctx, socket, "stop")
 		return start(ctx, h, o, socket, false)
 	}
 	return c, err
@@ -204,6 +204,9 @@ if [ "$(id -u)" = 0 ]; then sh -c "$s"; else ` + sudo + ` sh -c "$s"; fi`
 	line, err := waitFor(r, proto.Hello)
 	if !timer.Stop() {
 		_ = c.Close()
+		if socket != "" { // ssh would wait for that shell, also after this program let it go
+			leave(ctx, socket, "exit")
+		}
 		return nil, errors.New("the host let us in, but its shell did not answer in time")
 	}
 	if err != nil {
