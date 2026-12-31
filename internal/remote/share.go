@@ -89,11 +89,11 @@ func isOpen(socket string) bool {
 	return err == nil && info.Mode()&fs.ModeSocket != 0
 }
 
-// leave stops using a shared connection that does not answer. Whoever is still
-// in it is not stopped.
-func leave(ctx context.Context, socket string) {
+// leave stops using a shared connection that does not answer. With stop, whoever
+// is still in it goes on, and with exit it ends for all.
+func leave(ctx context.Context, socket, how string) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(ctx, "ssh", "-O", "stop", "-o", "ControlPath="+strings.ReplaceAll(socket, "%", "%%"), "--", "host").Run()
+	_ = exec.CommandContext(ctx, "ssh", "-O", how, "-o", "ControlPath="+strings.ReplaceAll(socket, "%", "%%"), "--", "host").Run()
 	_ = os.Remove(socket) // when it is of a program that is gone
 }
