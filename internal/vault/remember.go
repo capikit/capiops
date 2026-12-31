@@ -49,6 +49,23 @@ func (v *Vault) Recall(ctx context.Context, minutes int) {
 	}
 }
 
+// Close closes it now, here and for every terminal, until somebody gives the
+// master password again. The one of a server opens by itself, so it stays open.
+func (v *Vault) Close(ctx context.Context) error {
+	p, _, err := v.sealed(ctx)
+	if err != nil {
+		return err
+	}
+	if p.Server || v.key != "" {
+		return ErrAlone
+	}
+	v.Forget(ctx)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.data, v.raw, v.password, v.recalled = nil, nil, "", false
+	return nil
+}
+
 // Forget closes it now, for every terminal.
 func (v *Vault) Forget(ctx context.Context) {
 	if name := v.keyName(ctx); name != "" {

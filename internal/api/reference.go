@@ -187,6 +187,7 @@ var endpoints = []Endpoint{
 	{Group: "Vault", Method: "GET", Path: "/vault/suggestion", Summary: "A good master password, that is not kept anywhere: six words."},
 	{Group: "Vault", Method: "POST", Path: "/vault", Summary: "Creates the vault.", Fields: passFields, Body: aPassword},
 	{Group: "Vault", Method: "POST", Path: "/vault/open", Summary: "Opens the vault, until capiops closes, or for the time in the settings.", Fields: passFields, Body: aPassword},
+	{Group: "Vault", Method: "POST", Path: "/vault/close", Summary: "Closes the vault now, here and for the terminals of this computer, until somebody gives the master password again. The one of a server is always open."},
 	{Group: "Vault", Method: "PUT", Path: "/vault/password", Summary: "Changes the master password of the open vault. A server has none.", Fields: map[string]string{"password": "The new one."}, Body: aPassword},
 	{Group: "Vault", Method: "GET", Path: inProject + "/secrets", Summary: "The names of the secrets. No route gives a value back."},
 	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Summary: "Saves a secret.", Fields: map[string]string{"value": "What to keep."}, Body: Value{Value: "SECRET"}},

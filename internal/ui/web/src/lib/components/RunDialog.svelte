@@ -34,6 +34,8 @@
 	let vars = $state<Record<string, string>>({});
 	let sudo = $state(false);
 	let trace = $state(false);
+	/** How many hosts at the same time. Empty, it is the setting. */
+	let forks = $state<number | null>();
 	let password = $state('');
 	let reason = $state('');
 	let missing = $state('');
@@ -57,6 +59,7 @@
 		if (again) command = again;
 		sudo = task?.sudo ?? false;
 		password = reason = error = missing = '';
+		forks = undefined;
 		get<Host[]>(here('/hosts')).then(
 			(h) => {
 				if (late) return;
@@ -93,6 +96,7 @@
 			trace,
 			sudo_password: sudo ? password : '',
 			reason: waits.length ? reason : '',
+			...(forks && reached > 1 && { forks }),
 			...(task
 				? {
 						task: task.name,
@@ -196,6 +200,22 @@
 		<Label class="min-h-11 font-normal md:min-h-0">
 			<Checkbox bind:checked={trace} /> Show each command that runs on the hosts
 		</Label>
+		{#if reached > 1}
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				<Label for="forks" class="font-normal">Hosts at the same time</Label>
+				<Input
+					id="forks"
+					type="number"
+					bind:value={forks}
+					min={1}
+					step={1}
+					inputmode="numeric"
+					placeholder="as in the settings"
+					class="w-44"
+					autocomplete="off"
+				/>
+			</div>
+		{/if}
 	</div>
 	{#if waits.length}
 		<div class="space-y-2 border-t pt-4">

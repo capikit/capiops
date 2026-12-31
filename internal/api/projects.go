@@ -46,6 +46,7 @@ func (s *server) projects() {
 			one := Project{Name: name, Role: c.Role, On: c.On, Runs: c.Tasks}
 			// Where things are in this computer is of who looks after all of it.
 			all := caller(r).Everywhere().Role.Includes(app.Admin)
+			one.Kept = all && h.Kept(name)
 			a, err := h.Project(name)
 			if err != nil {
 				// The others are still there.

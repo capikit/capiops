@@ -40,6 +40,7 @@ var unaudited = map[string]string{
 	"POST " + inProject + "/editor/help":          "only looks",
 	"POST " + inProject + "/hosts/identity":       "only looks",
 	"POST /vault/open":                            "only who has the password does it, and nothing else changes",
+	"POST /vault/close":                           "nothing is lost: who has the password opens it again",
 	"POST /auth/login":                            "a browser of who already has a key",
 	"POST /auth/logout":                           "a browser of who already has a key",
 	"POST /auth/link":                             "a browser of who already has a key",

@@ -399,3 +399,31 @@ func TestDebtsStay(t *testing.T) {
 	do("3", false, "ok ran ran")
 	do("4", false, "ok ran skipped")
 }
+
+func TestCloseVault(t *testing.T) {
+	fakeSSH(t)
+	ctx, c := t.Context(), client(t, newProject(t), "")
+	closeIt := func() error { return home(c).Do(ctx, http.MethodPost, "/vault/close", nil, nil) }
+	if err := closeIt(); code(err) != CodeNoVault {
+		t.Errorf("no vault: %v", err)
+	}
+	pass := Password{"a good master password"}
+	if err := home(c).Do(ctx, http.MethodPost, "/vault", pass, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := closeIt(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"2"}, nil); code(err) != CodeLocked {
+		t.Errorf("closed: %v", err)
+	}
+	if err := home(c).Do(ctx, http.MethodPost, "/vault/open", pass, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"2"}, nil); err != nil {
+		t.Errorf("open again: %v", err)
+	}
+}

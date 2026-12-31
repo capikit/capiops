@@ -222,6 +222,8 @@ export type RunRequest = {
 	trace?: boolean;
 	sudo?: boolean;
 	sudo_password?: string;
+	/** How many hosts at the same time, instead of the setting. */
+	forks?: number;
 	/** For who approves it, on protected hosts. */
 	reason?: string;
 };
@@ -245,6 +247,8 @@ export type Project = {
 	tasks: number;
 	/** Where it is, only for an admin of all projects. */
 	dir?: string;
+	/** Its files are only in the data of capiops, so it stays in the list. */
+	kept?: boolean;
 	/** Its files have a mistake. */
 	error?: string;
 	/** How many requests have no answer yet. */

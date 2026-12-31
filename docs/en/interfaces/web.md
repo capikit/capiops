@@ -26,16 +26,16 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 
 | Screen | What for |
 |---|---|
-| Overview | What needs you first: what failed and where, what waits for approval and what is running. Then how each host is, the last executions, and the tasks that run most, to run with one click |
+| Overview | What needs you first: what failed and where, what waits for approval and what is running. Then a card for each part of the project, with how it is, and the last executions |
 | Executions | Search what has run, see only one task or only what failed or changed, follow it live, stop it, run it again, on all its hosts or [only where it failed](../tasks/tasks.md#only-where-it-failed) |
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
 | Schedules | Only in [a server](../server/server.md): what [runs by itself](../server/schedules.md), and when |
 | Approvals | Only in [a server](../server/server.md): what waits for [another person](../server/approvals.md), to approve or refuse: what would run and where, what it would change, and what is different since the last time |
 | Modules | What each module does, with its options. An admin installs, updates, disables and deletes the [official ones](../tasks/official.md) there, or sends one in a file |
 | Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`, open one in a terminal. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
-| Vault | Create, open, save, change and delete passwords. The values are never shown |
+| Vault | Create, open and close it, and save, change and delete passwords. The values are never shown |
 | Settings | The ones of the project, and its backup |
-| Projects | How each one ended the last time, and what waits for approval. Create one, restore a backup |
+| Projects | How each one ended the last time, and what waits for approval. Create one, take one out of the list without deleting its files, restore a backup |
 | General settings | The settings of all projects, and their backup |
 | Users, and your keys | Only in [a server](../server/server.md): who else can come in, and [in which projects](../server/users.md#in-which-projects) |
 | Audit | Only for an admin: [who changed what](../server/audit.md), when and from where |
@@ -134,4 +134,4 @@ The link that `cops ui` shows has a token, and whoever has it commands your serv
 - Each time that you open it there is a new one, and the one before does not work anymore.
 - The browser changes the token for a cookie, that no script of a page can read. It ends with `cops ui`, or when the browser closes. **Sign out**, in the menu of your account at the top, ends it before.
 - In [a server](../server/server.md), each [user](../server/users.md) has a token, and the browser stays signed in for 30 days. There, `cops ui` opens the page with a link that works only once.
-- A vault that you open on the screen stays open until `cops ui` ends.
+- A vault that you open on the screen stays open until you press **Close the vault**, in its page, or until `cops ui` ends. That button also closes it for your terminals.

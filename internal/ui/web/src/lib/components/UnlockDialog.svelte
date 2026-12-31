@@ -38,7 +38,7 @@
 	title="Open the vault"
 	about={session.me?.central
 		? 'It is the last time: from now on, this server opens it alone.'
-		: 'It stays open until you close cops ui.'}
+		: 'It stays open until you close it, in the page of the vault, or end cops ui.'}
 	{error}
 	onsubmit={unlock}
 >
