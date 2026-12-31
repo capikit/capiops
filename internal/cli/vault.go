@@ -166,7 +166,7 @@ func vaultCmd(o *options) *cobra.Command {
 				for _, s := range secrets {
 					rows = append(rows, []string{s.Name, s.Updated.Local().Format("2006-01-02 15:04")})
 				}
-				return o.list(secrets, rows)
+				return o.list(secrets, rows, "No secrets yet. Save one with `cops vault set NAME`")
 			}),
 		},
 		&cobra.Command{

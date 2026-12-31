@@ -65,7 +65,7 @@ func userCmd(o *options) *cobra.Command {
 						name, used = "", ""
 					}
 				}
-				return o.list(users, rows)
+				return o.list(users, rows, "No users yet. Make one with `cops user create NAME`")
 			}),
 		},
 		flags(&cobra.Command{

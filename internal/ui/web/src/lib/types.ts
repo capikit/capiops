@@ -74,6 +74,15 @@ export type Event = {
 	/** How the connection went. */
 	way?: string[];
 };
+/** The step that a host is at. */
+export type Began = {
+	host: string;
+	name: string;
+	module: string;
+	/** How many steps it ended before this one. */
+	before: number;
+	for_ns: number;
+};
 export type HostSummary = {
 	host: string;
 	ok: number;

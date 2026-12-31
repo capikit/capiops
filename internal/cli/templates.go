@@ -33,7 +33,7 @@ func templateCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{t.Name, from, about})
 				}
-				return o.list(all, rows)
+				return o.list(all, rows, "")
 			}),
 		},
 		&cobra.Command{

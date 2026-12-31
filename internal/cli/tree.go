@@ -23,6 +23,17 @@ const (
 	groupServer  = "server"
 )
 
+// What `cops` alone says: the whole list is too much for the first day.
+const (
+	firstSteps = `  cops init shop                      make a project, which is a directory
+  cops host create web1 192.0.2.10    add a server to it
+  cops ui                             do everything in the browser`
+	nextSteps = `  cops exec web1 -- uptime            run a command there
+  cops template list                  tasks that are ready to use
+  cops run TASK --check               see what a task would change
+  cops run TASK                       run it`
+)
+
 func tree(o *options) *cobra.Command {
 	cobra.EnableCommandSorting = false // the order below is the one that helps
 	c := &cobra.Command{
@@ -31,7 +42,15 @@ func tree(o *options) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.ArbitraryArgs,
-		RunE:          onlyGroup,
+		Example:       firstSteps,
+		RunE: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return onlyGroup(c, args)
+			}
+			_, err := fmt.Fprintf(c.OutOrStdout(), "%s.\n\n%s\n%s\n\n%s\n%s\n\nEverything it does: cops --help\n", c.Short,
+				o.paint(title, "To begin:"), firstSteps, o.paint(title, "And then:"), nextSteps)
+			return err
+		},
 	}
 	c.AddGroup(
 		&cobra.Group{ID: groupAct, Title: "On the hosts:"},

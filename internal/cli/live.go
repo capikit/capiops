@@ -12,6 +12,7 @@ import (
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/proto"
 	"github.com/capikit/capiops/internal/store"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // liveHosts is how many hosts at work are shown at the same time.
@@ -27,7 +28,8 @@ type live struct {
 	bar      progress.Model
 	steps    map[string]int // that each host has ended
 	over     map[string]bool
-	last     map[string]string // the step that each host has just ended
+	now      map[string]app.Began
+	since    map[string]time.Time // when that step began, by this clock
 	stopping bool
 	done     bool
 	width    int
@@ -36,7 +38,7 @@ type live struct {
 type liveEnd struct{}
 
 func newLive(run store.Run, mine bool, stop func()) *live {
-	return &live{run: run, mine: mine, stop: stop, steps: map[string]int{}, over: map[string]bool{}, last: map[string]string{}, width: 80,
+	return &live{run: run, mine: mine, stop: stop, steps: map[string]int{}, over: map[string]bool{}, now: map[string]app.Began{}, since: map[string]time.Time{}, width: 80,
 		spin: spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(accent)),
 		bar: progress.New(progress.WithWidth(30), progress.WithoutPercentage(), progress.WithFillCharacters('━', '─'),
 			progress.WithColors(accent.GetForeground()))}
@@ -47,14 +49,13 @@ func (l *live) Init() tea.Cmd { return l.spin.Tick }
 func (l *live) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case app.Event:
-		if msg.Result != nil {
-			l.last[msg.Host] = strings.TrimSpace(msg.Result.Module + " " + strings.TrimPrefix(msg.Result.Name, msg.Result.Module))
-		}
 		if msg.Error != "" || msg.Result.Status == proto.Failed && !msg.Result.More {
 			l.over[msg.Host] = true
 		} else if l.steps[msg.Host]++; l.steps[msg.Host] >= l.run.Steps {
 			l.over[msg.Host] = true
 		}
+	case app.Began:
+		l.now[msg.Host], l.since[msg.Host] = msg, time.Now().Add(-msg.For)
 	case liveEnd:
 		l.done = true
 		return l, tea.Quit
@@ -83,17 +84,13 @@ func (l *live) View() tea.View {
 	// First the ones that have begun: the others may be waiting for their turn.
 	for _, begun := range []bool{true, false} {
 		for _, h := range l.run.Hosts {
-			if l.over[h] || (l.steps[h] > 0) != begun {
+			if l.over[h] || l.begun(h) != begun {
 				continue
 			}
 			if working++; working > liveHosts {
 				continue
 			}
-			what := "waiting for the first answer"
-			if l.run.Steps > 1 && begun {
-				what = fmt.Sprintf("step %d of %d", min(l.steps[h]+1, l.run.Steps), l.run.Steps) + ", after " + tame(firstOf(l.last[h]))
-			}
-			lines = append(lines, l.spin.View()+" "+strong.Render(pad(h, 14))+" "+faint.Render(what))
+			lines = append(lines, l.spin.View()+" "+strong.Render(pad(h, 14))+" "+l.doing(h))
 		}
 	}
 	if working > liveHosts {
@@ -128,8 +125,36 @@ func (l *live) View() tea.View {
 	return tea.NewView(strings.Join(lines, "\n"))
 }
 
+func (l *live) begun(host string) bool {
+	_, now := l.now[host]
+	return now || l.steps[host] > 0
+}
+
+// doing says where a host is. The name of the step is only known in the program
+// that runs the task, and it can arrive before the end of the one before it.
+func (l *live) doing(host string) string {
+	if !l.begun(host) {
+		return faint.Render("waiting for the first answer")
+	}
+	now, known := l.now[host]
+	known = known && now.Before == l.steps[host]
+	what := "running"
+	if l.run.Steps > 1 {
+		what = fmt.Sprintf("step %d of %d", min(l.steps[host]+1, l.run.Steps), l.run.Steps)
+		if known {
+			what += ": " + tame(firstOf(now.Name))
+		}
+	}
+	if took := time.Since(l.since[host]); known && took >= time.Second {
+		// A long name gives its place to the time, which is what moves.
+		end := "   " + took.Truncate(time.Second).String()
+		return faint.Render(ansi.Truncate(what, max(l.width-lipgloss.Width(pad(host, 14))-3-len(end), 0), "…")) + end
+	}
+	return faint.Render(what)
+}
+
 // startLive takes the terminal until end is called.
-func (s *screen) startLive(l *live) (on func(app.Event), end func()) {
+func (s *screen) startLive(l *live) (on func(app.Event), began func(app.Began), end func()) {
 	p := tea.NewProgram(l, tea.WithOutput(s.file), tea.WithoutSignalHandler())
 	finished := make(chan struct{})
 	go func() {
@@ -141,7 +166,7 @@ func (s *screen) startLive(l *live) (on func(app.Event), end func()) {
 				p.Println(text)
 			}
 			p.Send(e)
-		}, func() {
+		}, func(b app.Began) { p.Send(b) }, func() {
 			p.Send(liveEnd{})
 			<-finished
 		}

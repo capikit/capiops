@@ -7,7 +7,7 @@
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { colors, many, outcome, runBy, runName, took, when, words } from '#lib/format.js';
 	import { ask, checks, commands, isAdmin, isOperator, session } from '#lib/session.svelte.js';
-	import type { Event, Run, Task, Vault } from '#lib/types.js';
+	import type { Began, Event, Run, Task, Vault } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Page from '#lib/components/Page.svelte';
@@ -16,6 +16,8 @@
 	const id = $derived(Number(page.params.id));
 	let run = $state<Run>();
 	let events = $state<Record<string, Event[]>>({});
+	let doing = $state<Record<string, Began & { at: number }>>({});
+	let clock = $state(Date.now());
 	let folded = $state<Record<string, boolean>>({});
 	let onlyFailed = $state(false);
 	let error = $state('');
@@ -30,6 +32,7 @@
 		const stop = new AbortController();
 		run = undefined;
 		events = {};
+		doing = {};
 		folded = {};
 		onlyFailed = busy = false;
 		error = '';
@@ -43,7 +46,11 @@
 				const last = await follow(
 					n,
 					(e) => (events[e.host] = [...(events[e.host] ?? []), e]),
-					stop.signal
+					stop.signal,
+					(b) => {
+						clock = Date.now();
+						doing[b.host] = { ...b, at: clock - b.for_ns / 1e6 };
+					}
 				);
 				run = last;
 			} catch (e) {
@@ -52,6 +59,18 @@
 		})();
 		return () => stop.abort();
 	});
+
+	// How long the step at work is taking.
+	$effect(() => {
+		if (run?.state !== 'running') return;
+		const timer = setInterval(() => (clock = Date.now()), 1000);
+		return () => clearInterval(timer);
+	});
+	// The step can begin here before the end of the one before it arrives.
+	const now = (host: string) =>
+		run?.state === 'running' && doing[host]?.before === (events[host] ?? []).length
+			? doing[host]
+			: undefined;
 
 	const isCommand = $derived(run?.task === 'exec');
 	const word = $derived(words(run?.check ?? false));
@@ -223,6 +242,7 @@
 		{#each shown as host (host)}
 			{const mine = $derived(events[host] ?? [])}
 			{const bad = $derived(failed(host))}
+			{const at = $derived(now(host))}
 			<li>
 				<button
 					type="button"
@@ -311,15 +331,25 @@
 									<p class="break-words text-destructive">{e.error}</p>
 								{/if}
 							</li>
-						{:else}
+						{/each}
+						{#if at}
+							<li class="flex gap-2 text-sm text-muted-foreground">
+								<span class="min-w-0 flex-1 wrap-anywhere">
+									{isCommand ? 'Running' : `Now: ${at.name}`}
+								</span>
+								{#if clock - at.at >= 1000}
+									<span class="tabular-nums">{Math.floor((clock - at.at) / 1000)}s</span>
+								{/if}
+							</li>
+						{:else if !mine.length}
 							<li class="text-sm text-muted-foreground">
 								{run?.state === 'running'
-									? 'Running.'
+									? 'Waiting for the first answer.'
 									: run?.summary?.hosts.some((h) => h.host === host && h.not_run)
 										? 'Nothing was done here: a host of an earlier batch failed.'
 										: 'No answer.'}
 							</li>
-						{/each}
+						{/if}
 					</ol>
 				{/if}
 			</li>

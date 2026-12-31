@@ -445,7 +445,7 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 		stop = func() { _ = c.Do(watch, http.MethodPost, fmt.Sprintf("/runs/%d/cancel", id), nil, nil) }
 	}
 	defer context.AfterFunc(ctx, stop)()
-	on, end := s.event, func() {}
+	on, began, end := s.event, func(app.Began) {}, func() {}
 	if s.fancy {
 		var run store.Run
 		if err := c.Do(ctx, http.MethodGet, fmt.Sprintf("/runs/%d", id), nil, &run); err != nil {
@@ -453,10 +453,10 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 		}
 		s.begin(run.Hosts, run.Steps)
 		if run.State == store.Running && fancy(os.Stdin) {
-			on, end = s.startLive(newLive(run, mine, stop))
+			on, began, end = s.startLive(newLive(run, mine, stop))
 		}
 	}
-	run, err := c.Follow(watch, fmt.Sprintf("/runs/%d/events", id), on)
+	run, err := c.Watch(watch, fmt.Sprintf("/runs/%d/events", id), on, began)
 	end()
 	switch {
 	case watch.Err() != nil && !mine:

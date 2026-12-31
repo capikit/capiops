@@ -107,9 +107,13 @@ func (o *options) paint(style lipgloss.Style, s string) string {
 }
 
 // list shows rows, whose first one is the header, or the data behind them.
-func (o *options) list(data any, rows [][]string) error {
+func (o *options) list(data any, rows [][]string, empty string) error {
 	if o.data() {
 		return o.write(data)
+	}
+	if o.pretty() && len(rows) == 1 && empty != "" {
+		fmt.Println(empty)
+		return nil
 	}
 	showTable(os.Stdout, o.pretty(), rows)
 	return nil

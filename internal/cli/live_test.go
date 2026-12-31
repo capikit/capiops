@@ -68,3 +68,31 @@ func TestTame(t *testing.T) {
 		}
 	}
 }
+
+// The step at work comes with its time, and only when it is the one that the
+// events have reached.
+func TestLiveStep(t *testing.T) {
+	l := newLive(store.Run{Hosts: []string{"a"}, Steps: 3, Started: time.Now()}, true, func() {})
+	began := func(name string, before int, took time.Duration) {
+		l.Update(app.Began{Host: "a", Began: proto.Began{Name: name}, Before: before, For: took})
+	}
+	see := func(want, not string) {
+		t.Helper()
+		line, _, _ := strings.Cut(ansi.Strip(l.View().Content), "\n")
+		if !strings.Contains(line, want) || not != "" && strings.Contains(line, not) {
+			t.Errorf("%q, and not %q, in %q", want, not, line)
+		}
+	}
+	see("waiting for the first answer", "")
+	began("install nginx", 0, 12*time.Second)
+	see("step 1 of 3: install nginx   12s", "waiting")
+	began("install nginx", 0, 125*time.Second)
+	see("install nginx   2m5s", "")
+	began("config", 1, 0) // its event comes before the end of the first
+	see("step 1 of 3", "config")
+	l.Update(app.Event{Event: core.Event{Host: "a", Result: &proto.Result{Status: proto.OK}}})
+	see("step 2 of 3: config", "0")
+	l.Update(tea.WindowSizeMsg{Width: 40})
+	began(strings.Repeat("long ", 20), 1, 5*time.Second)
+	see("…   5s", "")
+}

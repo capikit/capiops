@@ -74,6 +74,9 @@ func initCmd(o *options) *cobra.Command {
   modules/      your own modules
 `, name, tilde(made))
 				}
+				if missing != nil && temporary(made) {
+					fmt.Fprintf(cmd.ErrOrStderr(), "\nwarning: %s is a temporary directory, that Linux can empty when it restarts.\nFor a project to keep, use another place, like your home directory.\n", tilde(made))
+				}
 				fmt.Fprintln(out)
 				if here, err := os.Getwd(); (err != nil || !same(here, made)) && !strings.ContainsAny(made, " '\"$`\\") {
 					fmt.Fprintf(out, "Go into it with `cd %s`. ", tilde(made))
@@ -86,6 +89,16 @@ func initCmd(o *options) *cobra.Command {
 	c.Flags().StringVar(&name, "name", "", "the `name` of the project (default: the one of the directory)")
 	_ = c.RegisterFlagCompletionFunc("name", cobra.NoFileCompletions)
 	return c
+}
+
+// temporary says whether the system can empty this directory by itself.
+func temporary(dir string) bool {
+	for _, at := range []string{os.TempDir(), "/tmp", "/var/tmp"} {
+		if in, err := filepath.Rel(at, dir); err == nil && filepath.IsLocal(in) {
+			return true
+		}
+	}
+	return false
 }
 
 // initThere makes a project in the server, where this directory means

@@ -9,7 +9,7 @@ Ejecuta `cops host trust NAME`, o pulsa **See its identity** (ver su identidad) 
 Lo mismo: se instaló de nuevo, o no es tu servidor. Si tienes la certeza de que es lo primero, ejecuta el comando que muestra el mensaje, que olvida la anterior, e inténtalo otra vez.
 
 **the host did not accept your SSH key or password** (el servidor no aceptó tu clave SSH o tu contraseña)
-Prueba `ssh user@address`. Si funciona ahí y no aquí, revisa `user`, `port` y `key` en `hosts.yaml`. Si tu clave tiene contraseña, usa `ssh-agent` o el `key_password` [de la caja fuerte](projects/vault.md).
+Prueba `ssh user@address`. Si pide una contraseña, tu clave todavía no está ahí: `ssh-copy-id user@address` la pone. Si funciona ahí y no aquí, revisa `user`, `port` y `key` en `hosts.yaml`. Si tu clave tiene contraseña, usa `ssh-agent` o el `key_password` [de la caja fuerte](projects/vault.md).
 
 **address not found** (no se encontró la dirección)
 El `address` está mal, o el nombre no está en tu `~/.ssh/config`.

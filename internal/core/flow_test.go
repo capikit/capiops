@@ -133,6 +133,11 @@ steps:
 	early := "\n  - {name: a, run: {script: cat " + d + "/new, read_only: true}, save_as: n}\n  - {name: b, if: " + d + "/new, run: id}\n  - {name: c, file: {path: " + d + "/c, content: '${{ saved.n }}', state: present}}"
 	flow(t, true, "steps:\n  - file: {path: "+d+"/new, content: x, state: present}"+early, "changed", "unknown a (cannot be known before", "unknown b (cannot be known before", "unknown c (needs saved.n")
 	flow(t, true, "steps:"+early, "failed a")
+	// A program that is not there yet is not told as a mistake.
+	soon := flow(t, true, "steps:\n  - file: {path: "+d+"/new, content: x, state: present}\n  - {name: a, run: {script: no-such-program, read_only: true}}", "changed", "unknown a (cannot be known before")
+	if soon[1].Output != "" {
+		t.Errorf("%q", soon[1].Output)
+	}
 	for script, said := range map[string]string{
 		"no-such-program 2>&1 | cut -c1-9": "code 127", "head -c 6000000 /dev/zero | tr '\\0' a": "more than 5 MB", `printf '\377'`: "not text",
 	} {

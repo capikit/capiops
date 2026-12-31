@@ -244,6 +244,9 @@ func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
 	case st.Empty:
 		res.Status, res.Detail = proto.Skipped, "the list is empty"
 	default:
+		if err := s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module}); err != nil {
+			return nothing, false, err
+		}
 		res.Status, res.Detail, res.Output = s.step(st)
 		if slices.ContainsFunc(st.IfChanged, func(id int) bool { return s.old[id] }) {
 			res.Detail = strings.TrimPrefix(res.Detail+", pending from an earlier run", ", ")
@@ -442,6 +445,9 @@ func (s *session) step(st proto.Step) (proto.Status, string, string) {
 			return proto.OK, detail, output
 		}
 		if err != nil && s.ahead {
+			if code := exitError(0); errors.As(err, &code) && code == 127 {
+				output = "" // "command not found" looks like a mistake, and it is not one yet
+			}
 			return proto.Unknown, tooEarly, output
 		}
 		if err == nil && st.Run.Creates == "" {

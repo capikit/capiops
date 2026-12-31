@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
@@ -76,6 +77,9 @@ func hostCreateCmd(o *options) *cobra.Command {
 					fmt.Printf("%s gets in with its own SSH key. If it is not there yet, put this line in the ~/.ssh/authorized_keys\nof %s:\n\n  %s\n\n", c.at.Name, in.Name, st.SSHKey)
 				}
 			}
+			if failed != nil && !password && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key") {
+				fmt.Printf("\nTo get in with your SSH key, %s has to know it. If it takes a password, this puts it there:\n\n  %s\n\n", in.Name, copyKey(in))
+			}
 			if failed != nil {
 				return fmt.Errorf("the host was added, but the test did not work: %w. Test it again with `cops exec %s -- uptime`", failed, in.Name)
 			}
@@ -94,6 +98,18 @@ func hostCreateCmd(o *options) *cobra.Command {
 	f.BoolVarP(&yes, "yes", "y", false, "trust the identity that the server shows, without asking")
 	c.MarkFlagsMutuallyExclusive("trust", "no-check", "yes")
 	return c
+}
+
+// copyKey is the command of ssh that teaches the key of a person to a host.
+func copyKey(h app.NewHost) string {
+	line := "ssh-copy-id "
+	if h.Port != 0 {
+		line += fmt.Sprintf("-p %d ", h.Port)
+	}
+	if h.User != "" {
+		line += h.User + "@"
+	}
+	return line + h.Address
 }
 
 func hostTrustCmd(o *options) *cobra.Command {
