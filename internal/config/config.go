@@ -167,14 +167,91 @@ func Settings(s Scope, dir string) ([]Setting, error) {
 	return out, nil
 }
 
+// sections are the parts of the file, in the order of who opens it for the
+// first time: what is changed most comes first.
+var sections = []struct {
+	title string
+	names []string
+}{
+	{"Executions", []string{Forks, KeepRuns}},
+	{"SSH connection", []string{SSHConfig, SSHSeconds, KeepHelper}},
+	{"Tasks", []string{TaskDirs, LintIgnore}},
+	{"Web interface and server", []string{Listen, LogLevel}},
+	{"AI agents", []string{Agents}},
+	{"Vault", []string{VaultMinutes}},
+}
+
+// examples are of the settings whose default does not show how to write them.
+var examples = map[string]string{
+	SSHConfig:  "~/work/ssh_config",
+	TaskDirs:   "[~/shared/tasks, /srv/tasks]",
+	LintIgnore: "[" + RulePipe + ", " + RuleUnused + "]",
+	Listen:     "0.0.0.0:7070",
+}
+
+// more is what helps to choose a value, for who is reading the file with time.
+var more = map[string]string{
+	Forks:      "With more, a task ends sooner when there are many hosts, and uses more of this computer.",
+	KeepRuns:   "The oldest ones are deleted when a new one starts.",
+	SSHConfig:  "Useful when the hosts of this project have a file only for them.",
+	SSHSeconds: "While it is open, the next command does not have to connect again, so it is faster.",
+	Listen:     "On the network, everybody still needs a token to get in.",
+}
+
+const ruler = "## ----------------------------------------------------------------------------\n"
+
 // Template is a file with every option at its default, all of them as comments.
 func Template(s Scope) string {
 	var b strings.Builder
-	b.WriteString("## Settings of capiops. Remove the \"# \" of a line to change it, or use `cops config edit`\n## or the web interface. What is open uses the new value right away.\n")
-	for _, o := range of(s) {
-		fmt.Fprintf(&b, "\n## %s\n# %s: %s\n", o.help, o.name, scalar(o.value))
+	about := "Settings of this project"
+	if s == Home {
+		about = "Settings of capiops, for all projects"
+	}
+	b.WriteString(ruler + "## " + about + "\n" + ruler + `##
+## Every setting is here, with its default value. To change one, take out the
+## "# " at the start of its line and write the new value, or use the command:
+##
+##     cops config edit NAME VALUE
+##
+## It counts right away: there is nothing to restart. The lines with ## are only
+## explanations.
+`)
+	for _, part := range sections {
+		first := true
+		for _, name := range part.names {
+			o, err := find(s, name)
+			if err != nil {
+				continue // of the other file
+			}
+			if first {
+				b.WriteString("\n\n" + ruler + "## " + part.title + "\n" + ruler)
+				first = false
+			}
+			b.WriteString("\n" + wrapped(strings.TrimSpace(o.help+". "+more[name])))
+			if all := o.values(); len(all) > 0 {
+				b.WriteString("## Values:  " + strings.Join(all, ", ") + "\n")
+			}
+			if x := examples[name]; x != "" {
+				b.WriteString("## Example: " + name + ": " + x + "\n")
+			}
+			fmt.Fprintf(&b, "# %s: %s\n", o.name, scalar(o.value))
+		}
 	}
 	return b.String()
+}
+
+// wrapped is a text as comments that fit in a terminal.
+func wrapped(text string) string {
+	var b strings.Builder
+	line := "##"
+	for word := range strings.FieldsSeq(text) {
+		if len(line)+1+len(word) > 80 {
+			b.WriteString(line + "\n")
+			line = "##"
+		}
+		line += " " + word
+	}
+	return b.String() + line + "\n"
 }
 
 // Check refuses a file with something that is not known or not valid.

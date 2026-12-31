@@ -192,3 +192,28 @@ func TestScopes(t *testing.T) {
 		}
 	}
 }
+
+// Each option is in one section of the file, and the lines fit in a terminal.
+func TestTemplate(t *testing.T) {
+	for _, o := range options {
+		if n := strings.Count(Template(o.scope), "\n# "+o.name+": "); n != 1 {
+			t.Errorf("%s is %d times in the file: put it in one of the sections", o.name, n)
+		}
+	}
+	for _, s := range []Scope{Project, Home} {
+		for line := range strings.SplitSeq(Template(s), "\n") {
+			if len(line) > 80 {
+				t.Errorf("long: %s", line)
+			}
+		}
+	}
+	for name, x := range examples {
+		o, err := find(ScopeOf(name), name)
+		if err == nil {
+			_, err = read(o.scope, []byte(name+": "+x))
+		}
+		if err != nil {
+			t.Errorf("the example of %s: %v", name, err)
+		}
+	}
+}

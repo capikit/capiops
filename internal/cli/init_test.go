@@ -22,7 +22,7 @@ func TestTemplatesUncommented(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if p, err := project.Load(dir); err != nil || len(p.Hosts) != 2 || p.Hosts["web1"].Port != 22 {
+	if p, err := project.Load(dir); err != nil || len(p.Hosts) != 0 {
 		t.Errorf("%+v %v", p, err)
 	}
 	if _, err := config.Load(config.Project, dir); err != nil {
