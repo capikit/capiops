@@ -626,6 +626,7 @@ Use em uma tarefa que cria máquinas, para adicionar cada uma aos servidores do 
 | `name` | O nome do servidor no projeto. Obrigatória |
 | `state` | `present` (existe) ou `absent` (não existe). Obrigatória |
 | `address` | O IP ou o domínio. Sem esta opção, é usado o nome |
+| `access` | O nome da credencial do [cofre](../projects/vault.md) para entrar. Não pode ir junto com `key` |
 | `user`, `port`, `key` | Como entrar por SSH, igual ao `hosts.yaml` |
 | `groups` | Os grupos do servidor. Senhas e variáveis vão em um grupo, e não aqui |
 | `trust` | `true` aceita a identidade de uma máquina que acabou de ser criada. Leia abaixo antes de usar |

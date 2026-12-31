@@ -21,11 +21,11 @@ capiops pide la contraseña maestra y deja un archivo como `capiops-2026-01-31-0
 | Qué va | Detalles |
 |---|---|
 | Los proyectos | Todo lo que hay en la carpeta de cada uno, [esté donde esté](projects.md#dónde-está-cada-cosa): servidores, tareas, archivos, plantillas y módulos |
-| El historial y las contraseñas guardadas | Las contraseñas siguen cifradas |
+| El historial y la [caja fuerte](vault.md) | Las contraseñas, las claves SSH y los tokens que guardaste siguen cifrados |
 | Los ajustes | También las identidades de los servidores que confirmaste y el certificado del [panel web](../interfaces/web.md) |
 | Los usuarios, sus claves y la [auditoría](../server/audit.md) | Las claves siguen funcionando. La copia de un solo proyecto no tiene esta parte |
 
-**Tus claves SSH no van en la copia**, ni tampoco el resto de `~/.ssh`, porque no están en los proyectos. Ten una copia de ellas en otro lugar, o quizá no puedas entrar en los servidores.
+**Las claves SSH de `~/.ssh` no van en la copia**, porque no están en los proyectos. Si tus servidores usan una de ellas, ten una copia en otro lugar, o [guárdala en la caja fuerte](vault.md#guardar-uno-que-ya-tienes). Sin ella, quizá no puedas entrar en los servidores.
 
 Hay dos cosas más que quedan fuera. Si un proyecto tiene un enlace a un archivo que está fuera de él, solo se guarda el enlace, y no el archivo. Las copias anteriores que estén dentro de un proyecto tampoco se guardan.
 
@@ -41,7 +41,7 @@ Para traer un solo proyecto, añade `--project shop`. En el navegador, usa **Res
 
 ### En un ordenador nuevo
 
-Si capiops todavía no se usó allí, vienen también los usuarios, los ajustes y la contraseña maestra, y todo queda como estaba. Si el ordenador nuevo es un servidor de capiops, mantiene los ajustes que ya tiene, como su dirección. Recuerda volver a poner también tu clave SSH.
+Si capiops todavía no se usó allí, vienen también los usuarios, los ajustes y la contraseña maestra, y todo queda como estaba. Si el ordenador nuevo es un servidor de capiops, mantiene los ajustes que ya tiene, como su dirección. Si tus servidores usan una clave de `~/.ssh`, vuelve a ponerla también.
 
 ### Donde ya usas capiops
 
@@ -78,12 +78,12 @@ Si usas un [servidor de capiops](../server/server.md), los comandos son los mism
 
 Lo que cambia es la contraseña. Un servidor no tiene contraseña maestra, así que **eliges una para cada copia de seguridad**, de al menos 10 caracteres. Solo abre ese archivo.
 
-Lo que pasa con las contraseñas guardadas depende de dónde restauras la copia:
+Lo que pasa con la caja fuerte depende de dónde restauras la copia:
 
-- **En otro servidor de capiops,** quedan protegidas por la clave de ese servidor.
+- **En otro servidor de capiops,** queda protegida por la clave de ese servidor.
 - **En tu ordenador,** si capiops todavía no se usó allí, la contraseña de la copia se convierte en tu contraseña maestra.
 
-La copia no tiene la clave del servidor ni su clave SSH.
+Los servidores con [`access`](hosts.md#cómo-entra-capiops) funcionan al momento, porque su credencial viene con la caja fuerte. La copia no tiene la clave que abre la caja fuerte del servidor de capiops, ni la clave SSH del propio servidor.
 
 ## Sin capiops
 

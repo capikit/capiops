@@ -626,6 +626,7 @@ Use it in a task that creates machines, to add each new one to the hosts of the 
 | `name` | The name of the host in the project. Required |
 | `state` | `present` or `absent`. Required |
 | `address` | The IP or the domain. Without this option, the name is used |
+| `access` | The name of the credential of the [vault](../projects/vault.md) to get in with. It cannot go together with `key` |
 | `user`, `port`, `key` | How to get in by SSH, as in `hosts.yaml` |
 | `groups` | The groups of the host. Passwords and variables go in a group, and not here |
 | `trust` | `true` accepts the identity of a machine that was created just now. Read below before you use it |

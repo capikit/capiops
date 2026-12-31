@@ -136,10 +136,9 @@ cops vault set production_2 --kind ssh_key --user deploy --generate
   hosts: all
   steps:
     - name: the new key gets in too
-      lines:
-        path: /home/deploy/.ssh/authorized_keys
-        content: ${{ vault.production_2.public_key }}
-        state: present
+      run: |
+        key="${{ vault.production_2.public_key }}"
+        grep -qxF "$key" ~/.ssh/authorized_keys || echo "$key" >> ~/.ssh/authorized_keys
 ```
 
 **3. Change the name in `hosts.yaml`,** to `access: production_2`, and see if all of them answer, with `cops exec all -- uptime`.
