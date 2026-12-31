@@ -100,7 +100,7 @@ func ReadModule(text []byte) (*Module, error) {
 		return nil, err
 	}
 	if !hostName.MatchString(m.Name) || len(m.Name) > 64 {
-		return nil, fmt.Errorf("module.yaml: `module: %s` is not a good name: use lowercase letters, numbers and -", m.Name)
+		return nil, fmt.Errorf("module.yaml: `module: %s` is not a good name: use letters, numbers, -, _ and ., with a letter or a number first, and up to 64", Plain(m.Name))
 	}
 	return m, m.valid(m.Name)
 }
