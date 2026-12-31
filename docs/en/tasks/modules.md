@@ -129,7 +129,7 @@ A module can give values to the next steps, like the path of a file that it crea
 {"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
 ```
 
-The task keeps them with [`save_as`](tasks.md#save_as). With `save_as: page`, the next steps use `${{ saved.page.path }}`. A value can also be a number, a list or a group.
+The task keeps them with [`save_as`](tasks.md#save_as). With `save_as: page`, the next steps use `${{ saved.page.path }}`. A value can also be a number, a list or a group. If a task uses a name that is not in `returns`, `cops lint` and the editor show the error, and nothing runs. When a value may not come, use `default`, as in `${{ saved.page.path | default('') }}`.
 
 With `--check`, if the module would change something, the values do not exist yet. The steps that need them say so.
 
