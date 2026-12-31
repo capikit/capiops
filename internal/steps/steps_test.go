@@ -10,6 +10,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -61,5 +62,19 @@ func TestMoving(t *testing.T) {
 	}
 	if m.Update(over{}); see() != "" {
 		t.Error("something is left at the end")
+	}
+}
+
+// What is to be typed never has the colour of an error.
+func TestAccentIsNeverRed(t *testing.T) {
+	for _, env := range [][]string{{"TERM=xterm"}, {"TERM=linux"}, {"TERM=xterm-256color"}, {"TERM=xterm", "COLORTERM=truecolor"}} {
+		var b strings.Builder
+		w := &colorprofile.Writer{Forward: &b, Profile: colorprofile.Env(env)}
+		if _, err := w.WriteString(accentFor(env).Render("Next")); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.String(); !strings.Contains(got, "\x1b[") || strings.Contains(got, "[31m") || strings.Contains(got, "[91m") {
+			t.Errorf("%v: %q", env, got)
+		}
 	}
 }

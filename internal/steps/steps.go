@@ -20,7 +20,16 @@ import (
 )
 
 // Accent is the caramel of the web interface, readable on light and dark.
-var Accent = lipgloss.NewStyle().Foreground(lipgloss.Color("#e07b2c"))
+var Accent = accentFor(os.Environ())
+
+// accentFor is cyan where there are only 16 colours, as in a container that does
+// not know its terminal: the nearest to the caramel is the red of what failed.
+func accentFor(env []string) lipgloss.Style {
+	if colorprofile.Env(env) <= colorprofile.ANSI {
+		return lipgloss.NewStyle().Foreground(lipgloss.Cyan)
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color("#e07b2c"))
+}
 
 var (
 	faint = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)

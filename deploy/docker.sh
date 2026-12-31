@@ -12,7 +12,8 @@ cops() {
 	# A question needs a terminal, and a pipe cannot have one.
 	if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
 	if [ -d "$HOME/.ssh" ]; then ssh=(--mount "type=bind,src=$HOME/.ssh,dst=/data/.ssh,readonly"); fi
-	docker run --rm "${tty[@]}" --network host \
+	# TERM and COLORTERM say which colors this terminal has.
+	docker run --rm "${tty[@]}" -e TERM -e COLORTERM --network host \
 		-v capiops-cli:/data "${ssh[@]}" \
 		-v "$PWD:$PWD" -w "$PWD" \
 		ghcr.io/capikit/capiops:latest "$@"
