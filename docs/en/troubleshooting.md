@@ -9,7 +9,7 @@ Run `cops host trust NAME`, or press **See its identity** in the page of the hos
 The same: it was installed again, or it is not your server. If you are sure that it is the first, run the command that the message shows, which forgets the old one, and try again.
 
 **the host did not accept your SSH key or password**
-Try `ssh user@address`. If it works there and not here, check `user`, `port` and `key` in `hosts.yaml`. If your key has a password, use `ssh-agent` or the `key_password` [from the vault](projects/vault.md).
+Try `ssh user@address`. If it asks for a password, your key is not there yet: `ssh-copy-id user@address` puts it there. If it works there and not here, check `user`, `port` and `key` in `hosts.yaml`. If your key has a password, use `ssh-agent` or the `key_password` [from the vault](projects/vault.md).
 
 **address not found**
 The `address` is wrong, or the name is not in your `~/.ssh/config`.

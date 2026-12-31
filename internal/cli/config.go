@@ -34,7 +34,7 @@ func configCmd(o *options) *cobra.Command {
 				}
 				rows = append(rows, []string{s.Name, value, map[config.Scope]string{config.Home: "all projects", config.Project: "this one"}[s.Scope], s.Help})
 			}
-			return o.list(all, rows)
+			return o.list(all, rows, "")
 		}),
 	}
 	set := func(ctx context.Context, c *client, name, value string) error {
@@ -153,7 +153,11 @@ func (c *client) edit(ctx context.Context, name, template string, ready bool) er
 			return err
 		}
 		if string(text) == f.Text && (f.Mark != "" || !ready) {
-			fmt.Println("Nothing changed.")
+			if f.Mark == "" {
+				fmt.Printf("The example stayed as it was, so %s was not created.\n", name)
+			} else {
+				fmt.Printf("Nothing changed in %s.\n", name)
+			}
 			return nil
 		}
 		var saved api.File

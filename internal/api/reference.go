@@ -116,7 +116,7 @@ var endpoints = []Endpoint{
 
 	{Group: "Executions", Method: "POST", Path: inProject + "/runs", Access: app.Operator, Summary: "Runs a task or a command, and answers with the id of the execution at once.",
 		Fields: runFields, Body: app.RunRequest{Command: "uptime", Hosts: []string{"all"}}},
-	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}/events", Access: app.Viewer, Summary: "Follows an execution (server-sent events): a step for each result, and end with the summary.",
+	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}/events", Access: app.Viewer, Summary: "Follows an execution (server-sent events): began when a host starts a step, step for each result, and end with the summary.",
 		Query: map[string]string{"after": "Only the events after this id."}},
 	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}", Access: app.Viewer, Summary: "An execution, with its summary when it has ended."},
 	{Group: "Executions", Method: "GET", Path: inProject + "/runs", Access: app.Viewer, Summary: "The last executions, the newest first.",

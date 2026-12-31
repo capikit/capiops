@@ -222,7 +222,7 @@ func (h *Home) Project(name string) (*App, error) {
 	if err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}}
+	a := &App{Name: name, Dir: dir, Store: s, Vault: h.Vault.Of(s), home: h, file: file, ctx: h.ctx, outputs: map[int64]string{}, traces: map[int64][2][]string{}, began: map[int64]map[string]Began{}}
 	h.open[name] = a
 	return a, nil
 }

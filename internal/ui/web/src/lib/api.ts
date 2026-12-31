@@ -1,6 +1,6 @@
 import { isAdmin, session, signedOut } from './session.svelte';
 import { here } from './here';
-import type { Event, Run } from './types';
+import type { Began, Event, Run } from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -84,7 +84,8 @@ export async function withVault<T>(what: () => Promise<T>): Promise<T | undefine
 export async function follow(
 	id: number,
 	on: (e: Event) => void,
-	signal: AbortSignal
+	signal: AbortSignal,
+	began: (b: Began) => void = () => {}
 ): Promise<Run> {
 	let after = 0;
 	for (;;) {
@@ -102,6 +103,10 @@ export async function follow(
 					const data = JSON.parse(/^data: (.*)$/m.exec(part)?.[1] ?? 'null');
 					if (kind === 'end') return data;
 					if (kind === 'error') throw new ApiError(data.error.message, data.error.code);
+					if (kind === 'began') {
+						began(data);
+						continue;
+					}
 					after = data.id;
 					on(data);
 				}

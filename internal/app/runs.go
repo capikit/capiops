@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/capikit/capiops/internal/config"
@@ -40,6 +42,17 @@ type Event struct {
 	core.Event
 	// NoOutput says that there was an output and it was not kept.
 	NoOutput bool `json:"no_output,omitempty"`
+}
+
+// Began is the step that a host is at. It is told to who follows the run, and it
+// is not part of what happened.
+type Began struct {
+	Host string `json:"host"`
+	proto.Began
+	Before int           `json:"before"` // the steps that it ended before this one
+	For    time.Duration `json:"for_ns"` // since it began, as the clocks can differ
+
+	at time.Time
 }
 
 // Plan checks a request without connecting to anything.
@@ -144,6 +157,19 @@ func (a *App) run(id int64, job *core.Job, sealed bool) {
 
 	// What is saved about a run does not stop with it.
 	keep := context.WithoutCancel(ctx)
+	job.OnBegan = func(host string, step proto.Began, before int) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.began[id] == nil {
+			a.began[id] = map[string]Began{}
+		}
+		a.began[id][host] = Began{Host: host, Began: step, Before: before, at: time.Now()}
+	}
+	defer func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		delete(a.began, id)
+	}()
 	var mine []int64
 	sum := job.Run(ctx, func(e core.Event) {
 		event, err := a.save(keep, id, e, sealed)
@@ -247,8 +273,10 @@ func (a *App) output(ctx context.Context, run int64, row store.Event) (string, b
 }
 
 // Follow calls on for each event from after on, as they happen, until the run
-// ends. The run can belong to another program.
-func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error) (*store.Run, error) {
+// ends. began is told the step that each host is at, if this program is the one
+// that runs it: the run can belong to another.
+func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error, began func(Began) error) (*store.Run, error) {
+	told := map[string]time.Time{}
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -273,10 +301,26 @@ func (a *App) Follow(ctx context.Context, id, after int64, on func(Event) error)
 		if run.State != store.Running {
 			return run, nil
 		}
+		for _, b := range a.at(id) {
+			if told[b.Host].Equal(b.at) {
+				continue
+			}
+			told[b.Host] = b.at
+			b.For = time.Since(b.at)
+			if err := began(b); err != nil {
+				return nil, err
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-tick.C:
 		}
 	}
+}
+
+func (a *App) at(run int64) []Began {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Collect(maps.Values(a.began[run]))
 }

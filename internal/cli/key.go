@@ -47,7 +47,7 @@ func keyCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{k.Name, k.Prefix, access, lastUsed(k.Used)})
 				}
-				return o.list(keys, rows)
+				return o.list(keys, rows, "No API keys yet. Make one with `cops key create NAME`")
 			}),
 		},
 		create,

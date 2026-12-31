@@ -431,7 +431,8 @@ func (s *server) follow(w http.ResponseWriter, r *http.Request) {
 		}
 		return flush.Flush()
 	}
-	run, err := a.Follow(r.Context(), id, after, func(e app.Event) error { return send("step", e.ID, e) })
+	run, err := a.Follow(r.Context(), id, after, func(e app.Event) error { return send("step", e.ID, e) },
+		func(b app.Began) error { return send("began", 0, b) })
 	if err != nil {
 		if r.Context().Err() == nil {
 			_ = send("error", 0, Error{Message: err.Error(), Code: "internal"})

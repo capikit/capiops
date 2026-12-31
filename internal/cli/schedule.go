@@ -106,7 +106,7 @@ func scheduleCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{x.Name, x.Task, x.When, nextOf(x), last})
 				}
-				return o.list(all, rows)
+				return o.list(all, rows, "No schedules yet. Make one with `cops schedule create NAME`")
 			}),
 		},
 		&cobra.Command{
@@ -131,7 +131,7 @@ func scheduleCmd(o *options) *cobra.Command {
 						rows = append(rows, []string{"why", x.Last.Note})
 					}
 				}
-				return o.list(x, rows)
+				return o.list(x, rows, "")
 			}),
 		},
 		flags(&cobra.Command{

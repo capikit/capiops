@@ -103,3 +103,22 @@ func TestHostCreateTests(t *testing.T) {
 		t.Errorf("%q %v", print, err)
 	}
 }
+
+func TestCopyKey(t *testing.T) {
+	for want, h := range map[string]app.NewHost{
+		"ssh-copy-id 192.0.2.1":              {Address: "192.0.2.1"},
+		"ssh-copy-id -p 2222 root@192.0.2.1": {Address: "192.0.2.1", Port: 2222, User: "root"},
+	} {
+		if got := copyKey(h); got != want {
+			t.Errorf("%q, and not %q", got, want)
+		}
+	}
+}
+
+func TestTemporary(t *testing.T) {
+	for dir, want := range map[string]bool{"/tmp/shop": true, "/tmp": true, "/home/user/shop": false, "/tmpx/shop": false} {
+		if temporary(dir) != want {
+			t.Errorf("%s: not %v", dir, want)
+		}
+	}
+}

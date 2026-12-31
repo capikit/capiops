@@ -33,7 +33,7 @@ func hostCmd(o *options) *cobra.Command {
 				for _, h := range hosts {
 					rows = append(rows, []string{h.Name, address(h), strings.Join(h.Groups, ", ")})
 				}
-				return o.list(hosts, rows)
+				return o.list(hosts, rows, "No hosts yet. Add one with `cops host create NAME ADDRESS`")
 			}),
 		},
 		&cobra.Command{
@@ -119,7 +119,7 @@ func taskCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{t.Name, t.File, strings.Join(t.Hosts, ", "), about})
 				}
-				return o.list(tasks, rows)
+				return o.list(tasks, rows, "No tasks yet. Make one with `cops task create NAME`")
 			}),
 		},
 		&cobra.Command{
@@ -208,7 +208,7 @@ func moduleCmd(o *options) *cobra.Command {
 				for _, m := range all {
 					rows = append(rows, []string{m.Name, map[bool]string{true: "built in", false: "yours"}[m.BuiltIn], m.Help})
 				}
-				return o.list(all, rows)
+				return o.list(all, rows, "")
 			}),
 		},
 		&cobra.Command{
@@ -338,7 +338,7 @@ func (o *options) listExecutions(ctx context.Context, c *client, _ []string) err
 		}
 		rows = append(rows, row)
 	}
-	return o.list(runs, rows)
+	return o.list(runs, rows, "No executions yet. Run something with `cops exec all -- uptime`")
 }
 
 // result is how a run ended, in a few words.

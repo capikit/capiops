@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -173,5 +174,35 @@ func TestInterrupt(t *testing.T) {
 	time.Sleep(400 * time.Millisecond)
 	if two, _ := os.ReadFile(alive); string(one) != string(two) {
 		t.Error("the script is still running")
+	}
+}
+
+// Who watches knows the step at work, with the secrets out of its name.
+func TestBegan(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, project.HostsFile), "hosts: {a: }")
+	if err := os.Mkdir(filepath.Join(dir, "tasks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "tasks/t.yaml"), tasktest.List("tasks/t.yaml", "hosts: a\nsteps:\n  - name: uses ${{ vault.x }}\n    run: 'true'\n  - name: not this one\n    run: 'true'\n    if: 'false'\n  - name: here\n    run: 'true'\n    here: true\n"))
+	p, err := project.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := p.Task("t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := Prepare(p, Request{Task: tk, Remote: remote.Options{Command: local}, Secret: func(string) (string, error) { return "s3nh4-longa", nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	job.OnBegan = func(host string, step proto.Began, before int) {
+		got = append(got, fmt.Sprint(host, " ", step.Name, " ", before))
+	}
+	job.Run(t.Context(), func(Event) {})
+	if want := "a uses *** 0, a here 2"; strings.Join(got, ", ") != want {
+		t.Errorf("%q, and not %q", strings.Join(got, ", "), want)
 	}
 }

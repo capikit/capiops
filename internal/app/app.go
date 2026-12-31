@@ -31,9 +31,10 @@ type App struct {
 	runs sync.WaitGroup
 
 	mu      sync.Mutex
-	outputs map[int64]string      // by event, of the runs of this program that could not be sealed
-	traces  map[int64][2][]string // by event. They are never saved
-	seen    *remote.Identity      // the last one that was asked for
+	outputs map[int64]string           // by event, of the runs of this program that could not be sealed
+	traces  map[int64][2][]string      // by event. They are never saved
+	began   map[int64]map[string]Began // the step that each host is at, by run of this program
+	seen    *remote.Identity           // the last one that was asked for
 }
 
 func (a *App) close() error {

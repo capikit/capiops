@@ -7,7 +7,7 @@ You do not need to read this to use capiops.
 1. It reads the YAML files and builds the plan of each host. A mistake in the files shows up here, before connecting.
 2. It opens one connection per host with the `ssh` of your computer, up to 50 at the same time, or uses the one that the last command left open.
 3. Through it, it starts a small program in Go, the **helper**. Only the first execution, and the first of a new version, sends it: about 3 MB for each host.
-4. It sends all the steps at once. The helper runs them and answers after each one. A step that needs a value from `save_as` is built on your computer when its turn comes, with the same checks as the others.
+4. It sends all the steps at once. The helper runs them, and says when each one begins and how it ended. A step that needs a value from `save_as` is built on your computer when its turn comes, with the same checks as the others.
 5. A file goes only to the hosts where it is different, in pieces of 512 KB, straight from the disk of one side to the disk of the other. A large file does not take more memory than a small one.
 6. Each answer is saved in the database, and the screen shows it.
 7. The helper ends. The connection closes by itself after a minute without use.

@@ -96,6 +96,10 @@ type Job struct {
 	Hosts []string
 	Steps int // in each server, with the ones inside modules
 
+	// OnBegan is told when a host begins a step, and how many it ended before.
+	// It can be nil, and it can be called by many hosts at once.
+	OnBegan func(host string, step proto.Began, before int)
+
 	forks   int
 	turns   []int // how many hosts in each batch
 	hosts   []*project.Host
@@ -217,6 +221,7 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 			hs := &sum.Hosts[i]
 			hs.Host = h.Name
 			start := time.Now()
+			ended := 0
 			var behind []string // the connection, until there is a result to go with
 			access := j.access[i]
 			if j.trace {
@@ -232,9 +237,15 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 				res.Trace, behind = nil, nil
 				res.Name, res.Detail, res.Output = hide.in(res.Name), hide.in(res.Detail), hide.in(res.Output)
 				hs.count(res)
+				ended++
 				mu.Lock()
 				defer mu.Unlock()
 				on(Event{Host: h.Name, Result: res, Trace: told, Way: way})
+			}, func(step proto.Began) {
+				if j.OnBegan != nil {
+					step.Name = brief(hide.in(step.Name))
+					j.OnBegan(h.Name, step, ended)
+				}
 			}, func(d proto.Debt) {
 				if j.onDebt != nil {
 					j.onDebt(h.Name, d)
@@ -317,7 +328,7 @@ func (h *HostSummary) count(r *proto.Result) {
 	}
 }
 
-func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Options, on func(*proto.Result), onDebt func(proto.Debt), onFacts func(map[string]string), here func(proto.HereRequest) (proto.Result, *string)) error {
+func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Options, on func(*proto.Result), onBegan func(proto.Began), onDebt func(proto.Debt), onFacts func(map[string]string), here func(proto.HereRequest) (proto.Result, *string)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -346,6 +357,13 @@ func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Op
 				on(&res)
 			}
 			return nil, nil
+		case proto.MethodBegan:
+			var step proto.Began
+			if err := json.Unmarshal(*r.Params, &step); err != nil {
+				return nil, err
+			}
+			onBegan(step)
+			return nil, nil
 		case proto.MethodDebt:
 			var d proto.Debt
 			if err := json.Unmarshal(*r.Params, &d); err != nil {
@@ -365,6 +383,8 @@ func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Op
 			if err := json.Unmarshal(*r.Params, &ask); err != nil {
 				return nil, err
 			}
+			stub := b.Stub(ask.ID)
+			onBegan(proto.Began{Name: stub.Name, Module: stub.Module})
 			res, value := here(ask)
 			mu.Lock()
 			defer mu.Unlock()

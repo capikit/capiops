@@ -30,6 +30,7 @@ const (
 // File and Build.
 const (
 	MethodRun    = "run"
+	MethodBegan  = "began"
 	MethodResult = "result"
 	MethodFile   = "file"
 	MethodBuild  = "build"
@@ -309,6 +310,13 @@ type HereRequest struct {
 type HereResult struct {
 	Status Status  `json:"status"`
 	Value  *string `json:"value,omitempty"`
+}
+
+// Began says which step a host is at. Only who is watching needs it, so it is
+// never saved.
+type Began struct {
+	Name   string `json:"name"`
+	Module string `json:"module"`
 }
 
 // Debt begins or ends.

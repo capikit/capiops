@@ -117,13 +117,18 @@ var errCut = errors.New("the API stopped answering in the middle of the executio
 // Follow calls on for each event of a run, until it ends. On a network it
 // connects again, because the run goes on without who watches it.
 func (c *Client) Follow(ctx context.Context, path string, on func(app.Event)) (*store.Run, error) {
+	return c.Watch(ctx, path, on, func(app.Began) {})
+}
+
+// Watch is Follow that also tells the step that each host is at.
+func (c *Client) Watch(ctx context.Context, path string, on func(app.Event), began func(app.Began)) (*store.Run, error) {
 	var last int64
 	for tries := 0; ; tries++ {
 		before := last
 		run, err := c.follow(ctx, fmt.Sprintf("%s?after=%d", path, last), func(e app.Event) {
 			last = e.ID
 			on(e)
-		})
+		}, began)
 		if last != before {
 			tries = 0
 		}
@@ -141,7 +146,7 @@ func (c *Client) Follow(ctx context.Context, path string, on func(app.Event)) (*
 
 var retry = 2 * time.Second
 
-func (c *Client) follow(ctx context.Context, path string, on func(app.Event)) (*store.Run, error) {
+func (c *Client) follow(ctx context.Context, path string, on func(app.Event), began func(app.Began)) (*store.Run, error) {
 	res, err := c.send(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
@@ -169,6 +174,12 @@ func (c *Client) follow(ctx context.Context, path string, on func(app.Event)) (*
 				return nil, err
 			}
 			on(e)
+		case "began":
+			var b app.Began
+			if err := json.Unmarshal([]byte(data), &b); err != nil {
+				return nil, err
+			}
+			began(b)
 		case "end":
 			var run store.Run
 			return &run, json.Unmarshal([]byte(data), &run)

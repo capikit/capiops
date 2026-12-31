@@ -7,7 +7,7 @@ No necesitas leer esto para usar capiops.
 1. Lee los archivos YAML y arma el plan de cada servidor. Un error en los archivos aparece aquí, antes de conectarse.
 2. Abre una conexión por servidor con el `ssh` de tu ordenador, hasta 50 a la vez, o usa la que dejó abierta el último comando.
 3. Por ella inicia un pequeño programa en Go, el **ayudante** (*helper*). Solo lo envían la primera ejecución y la primera de una versión nueva: unos 3 MB por servidor.
-4. Envía todos los pasos de una vez. El ayudante los ejecuta y responde después de cada uno. Un paso que necesita un valor de `save_as` se arma en tu ordenador cuando llega su turno, con las mismas comprobaciones que los demás.
+4. Envía todos los pasos de una vez. El ayudante los ejecuta, y avisa cuando empieza cada uno y cómo terminó. Un paso que necesita un valor de `save_as` se arma en tu ordenador cuando llega su turno, con las mismas comprobaciones que los demás.
 5. Un archivo va solo a los servidores donde es distinto, en trozos de 512 KB, directo del disco de un lado al disco del otro. Un archivo grande no ocupa más memoria que uno pequeño.
 6. Cada respuesta se guarda en la base de datos, y la pantalla la muestra.
 7. El ayudante termina. La conexión se cierra sola tras un minuto sin uso.

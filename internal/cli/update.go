@@ -74,7 +74,7 @@ func updateCmd(o *options) *cobra.Command {
 				data = append(data, release{r.Version, r.Published, r.URL, r.Version == version})
 				rows = append(rows, []string{mark, r.Version, r.Published.Local().Format(time.DateOnly), r.URL})
 			}
-			return o.list(data, rows)
+			return o.list(data, rows, "")
 		},
 	})
 	return c
