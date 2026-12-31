@@ -24,6 +24,7 @@ Para começar, siga [os primeiros cinco minutos](../../README.md#os-primeiros-ci
 - [Painel web](interfaces/web.md): pelo navegador e pelo celular.
 - [Terminal](interfaces/terminal.md): todos os comandos, e como escolher o jeito que eles escrevem, para você ou para outro programa.
 - [Editor](interfaces/editor.md): erros e sugestões no Neovim e em outros.
+- [Sem instalar](interfaces/docker.md): o mesmo comando, com Docker.
 - [Com um agente de IA](interfaces/ai.md): ele escreve e executa tarefas, como você.
 
 ## Em um servidor
