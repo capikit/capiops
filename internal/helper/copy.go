@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -55,7 +56,7 @@ func (s *session) copy(c proto.Copy) (changed bool, detail string, err error) {
 		if gid < 0 {
 			gid = int(st.Gid)
 		}
-		if sum, err = digest(at.path); err != nil {
+		if sum, err = digest(s.ctx, at.path); err != nil {
 			return false, "", err
 		}
 	}
@@ -177,14 +178,14 @@ func (s *session) fetch(sum string, to io.Writer) error {
 	return nil
 }
 
-func digest(path string) (string, error) {
+func digest(ctx context.Context, path string) (string, error) {
 	f, err := openHere(path)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(h, whileLasts{ctx, f}); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil

@@ -116,7 +116,7 @@ func (s *session) progress(st proto.Step) func(proto.ModuleProgress) {
 		}
 		last = time.Now()
 		if p.Message = strings.TrimSpace(p.Message); p.Message != "" || p.Percent != nil { // the step goes on even if nobody hears it
-			_ = s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module, Doing: p.Message, Percent: p.Percent})
+			_ = s.conn.Notify(s.line, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module, Doing: p.Message, Percent: p.Percent})
 		}
 	}
 }
@@ -143,7 +143,7 @@ func (s *session) keptProgram(sum string) string {
 	if own, ok := info.Sys().(*syscall.Stat_t); !ok || int(own.Uid) != os.Geteuid() {
 		return ""
 	}
-	if got, err := digest(path); err != nil || got != sum {
+	if got, err := digest(s.ctx, path); err != nil || got != sum {
 		return ""
 	}
 	now := time.Now()

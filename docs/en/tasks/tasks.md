@@ -335,6 +335,7 @@ A password has to be used as it is, without the [functions](#change-a-value) tha
 | Use the output of a command later | [`save_as`](#save_as) |
 | Do a step on my own computer | [`here`](#here) |
 | Run it even if a step before it failed | [`always`](#always) |
+| Stop it if it takes too long | [`time_limit`](#time_limit) |
 
 They all go below the module, and a step can have more than one.
 
@@ -554,6 +555,41 @@ The task still counts as failed, with the reason of the first failure. When noth
 - If it needs a value of a step that did not run, it fails and says which one.
 - With `for`, an item that fails does not stop the next ones.
 - In a task that another one calls, it runs only if that task had started.
+
+### time_limit
+
+A command that gets stuck would leave the task waiting forever. With `time_limit`, you say how long the step can take:
+
+```yaml
+# tasks/example-time-limit.yaml
+- name: example-time-limit
+  hosts: web
+  steps:
+    - name: update the database
+      run: /opt/app/migrate.sh
+      time_limit: 10m
+```
+
+Write a number and its unit: `30s`, `10m`, `2h`, or together, like `1h30m`. Without this option, the step has no limit.
+
+When the time ends, capiops asks everything that the step started to stop, and 5 seconds later it kills what is still there. The step fails on that host, with this message, and the rest is as in any other failure: only the steps with [`always`](#always) still run.
+
+```
+it did not end in 10m, the time_limit of this step, and was stopped
+```
+
+The time is for everything that the step does:
+
+| In a step with | The time is for |
+|---|---|
+| `if` | The test and the step |
+| `for` | All the items together. The ones that are left do not run |
+| `task` | All the steps of that task together. The ones with `always` still run, and they have the same time once more |
+
+- It works with every module, also with `here` and with `--check`.
+- Do not confuse it with the `timeout` of [`http`](builtin.md#http) and [`wait`](builtin.md#wait), which is an option of those modules, in seconds.
+- With `package`, give it plenty of time. Stopping an installation halfway can leave the packages of the host broken.
+- What the step only asked another program to do is not stopped, like a service that systemd is starting or a container of Docker.
 
 ## Try it on one host first
 

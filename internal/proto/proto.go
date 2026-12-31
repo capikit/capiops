@@ -68,6 +68,7 @@ type Step struct {
 	IfFields  []Field           `json:"if_fields,omitempty"`  // the saved values that it needs
 	IfChanged []int             `json:"if_changed,omitempty"` // runs only when one of these steps changed something
 	Always    bool              `json:"always,omitempty"`     // also when one before it failed
+	Limit     *Limit            `json:"limit,omitempty"`      // of all that it does, with its group
 	Follows   string            `json:"follows,omitempty"`    // their names
 	Env       map[string]string `json:"env,omitempty"`
 	Save      string            `json:"save,omitempty"` // the place where the output of this one goes
@@ -110,6 +111,14 @@ type Step struct {
 	Exec      *Exec      `json:"exec,omitempty"`
 	Group     []Step     `json:"group,omitempty"`
 	Return    *Return    `json:"return,omitempty"` // of the group
+}
+
+// Limit is how long something can take. It is never a date: the clocks of the two
+// computers can be different.
+type Limit struct {
+	Text string        `json:"text"` // as it was written, like 10m
+	Time time.Duration `json:"time_ns"`
+	Of   string        `json:"of,omitempty"` // in a HereRequest, whose time it is
 }
 
 // Return is what a task gives back at its end. Without Value, some of it is
@@ -321,13 +330,14 @@ type BuildRequest struct {
 }
 
 // HereRequest asks for a step with Here. Ahead is that --check already saw
-// something that would change.
+// something that would change. Limit has only the time that is left.
 type HereRequest struct {
 	ID    int               `json:"id"`
 	Saved map[string]string `json:"saved"`
 	Ahead bool              `json:"ahead,omitempty"`
 	Bad   bool              `json:"bad,omitempty"`   // a step already failed
 	After int               `json:"after,omitempty"` // steps after this one that run anyway
+	Limit *Limit            `json:"limit,omitempty"`
 }
 
 // HereResult is only what the helper needs to go on. Value is nil when nothing

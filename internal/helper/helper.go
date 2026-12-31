@@ -30,7 +30,8 @@ import (
 const maxOutput = 256 << 10
 
 type session struct {
-	ctx   context.Context
+	ctx   context.Context // of the step that runs now, which can have a limit
+	line  context.Context // of the connection
 	conn  *jsonrpc2.Conn
 	base  string // a folder where programs can run
 	kept  string // the one of the helper that stays, or empty when it does not
@@ -46,6 +47,9 @@ type session struct {
 	bad   bool              // a step failed: only the ones with always run
 	after int               // how many of those there are after this step
 	left  int               // items of the loop whose if said no
+
+	limits  []*limit // of the step that runs now, and of the ones around it
+	release func()   // of ctx
 }
 
 // mark is what matters for if_changed.
@@ -83,12 +87,13 @@ func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 		if err := json.Unmarshal(*r.Params, &plan); err != nil {
 			return nil, &jsonrpc2.Error{Code: jsonrpc2.CodeInvalidParams, Message: err.Error()}
 		}
-		s := &session{ctx: ctx, conn: c, base: base, kept: kept, check: plan.Check,
+		s := &session{line: ctx, conn: c, base: base, kept: kept, check: plan.Check,
 			marks: map[int]mark{}, saved: map[string]string{}, debts: map[string]bool{}, old: map[int]bool{}}
 		if plan.Trace {
 			s.trace = &trace{}
-			s.ctx = context.WithValue(ctx, tracing{}, s.trace)
+			s.line = context.WithValue(ctx, tracing{}, s.trace)
 		}
+		s.within()
 		about := facts()
 		for k, v := range about {
 			s.saved["host."+k] = v
@@ -96,7 +101,7 @@ func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 		if err := c.Notify(ctx, proto.MethodFacts, about); err != nil {
 			return nil, err
 		}
-		_, _, err := s.list(plan.Steps)
+		_, _, err := s.list(plan.Steps, nil)
 		return struct{}{}, err
 	})
 	quiet := jsonrpc2.SetLogger(log.New(io.Discard, "", 0))
@@ -108,7 +113,7 @@ func Serve(in io.Reader, out io.WriteCloser, base, kept string) {
 	case <-life.gone(ctx):
 		cancel()
 		// Not for long: what still wants to tell something waits for the network.
-		for end := time.Now().Add(5 * time.Second); busy.Load() > 0 && time.Now().Before(end); {
+		for end := time.Now().Add(5 * time.Second); busy.Load() > 0 && (holding.Load() > 0 || time.Now().Before(end)); {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
@@ -177,14 +182,19 @@ func (b background) Handle(ctx context.Context, c *jsonrpc2.Conn, r *jsonrpc2.Re
 }
 
 // list runs steps in order. After a failure, only the ones with always. The
-// error is only for a broken connection.
-func (s *session) list(steps []proto.Step) (did mark, ok bool, err error) {
+// error is only for a broken connection. own is the limit of the loop whose
+// items these are.
+func (s *session) list(steps []proto.Step, own *limit) (did mark, ok bool, err error) {
 	ok = true
+	over := false // the time ended
 	outside := s.after
 	defer func() { s.after = outside }()
 	for i, st := range steps {
-		if !ok && !st.Always {
+		if (!ok || over) && !st.Always {
 			continue
+		}
+		if own != nil && (own.again || !ok && s.passed() == own) {
+			break // the time was for all the items
 		}
 		s.after = outside
 		for _, next := range steps[i+1:] {
@@ -192,8 +202,36 @@ func (s *session) list(steps []proto.Step) (did mark, ok bool, err error) {
 				s.after++
 			}
 		}
-		if s.ctx.Err() != nil {
+		if s.line.Err() != nil {
 			return did, false, errors.New("connection closed")
+		}
+		if l := s.passed(); l != nil && ok && !over { // between two steps
+			over = true
+			res := proto.Result{ID: l.of.ID, Name: l.of.Name, Module: l.of.Module}
+			res.Status, res.Detail = s.inTime(l.of, proto.Failed, "")
+			if ok = res.Status != proto.Failed; ok {
+				did = max(did, perhaps)
+			}
+			if err := s.tell(res); err != nil {
+				return did, false, err
+			}
+			if !st.Always || own == l {
+				continue
+			}
+		}
+		if own != nil {
+			own.item = st.ID
+		}
+		if s.passed() != nil {
+			s.renew()
+		}
+		if l := s.passed(); l != nil {
+			res := proto.Result{ID: st.ID, Name: st.Name, Module: st.Module, Status: proto.Failed,
+				Detail: fmt.Sprintf("it did not run, because there was no time left: %s is the time_limit of %s", l.Text, l.whose(st))}
+			if ok = false; s.tell(res) != nil {
+				return did, false, errors.New("connection closed")
+			}
+			continue
 		}
 		got, good, err := s.one(st)
 		if err != nil {
@@ -203,7 +241,7 @@ func (s *session) list(steps []proto.Step) (did mark, ok bool, err error) {
 		if !good {
 			ok, s.bad = false, true
 		}
-		if !ok {
+		if !ok || over {
 			continue // others that wait for the same step may not have run
 		}
 		for _, name := range st.Settles {
@@ -220,7 +258,7 @@ func (s *session) tell(res proto.Result) error {
 	res.Trace = s.trace.take()
 	s.bad = s.bad || res.Status == proto.Failed
 	res.More = s.bad && s.after > 0
-	return s.conn.Notify(s.ctx, proto.MethodResult, res)
+	return s.conn.Notify(s.line, proto.MethodResult, res)
 }
 
 // debt tells the controller at once, so not even a broken connection loses it.
@@ -229,7 +267,7 @@ func (s *session) debt(name string, owed bool) error {
 		return nil
 	}
 	s.debts[name] = owed
-	return s.conn.Notify(s.ctx, proto.MethodDebt, proto.Debt{Name: name, Owed: owed})
+	return s.conn.Notify(s.line, proto.MethodDebt, proto.Debt{Name: name, Owed: owed})
 }
 
 func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
@@ -241,6 +279,11 @@ func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
 			s.marks[st.ID], s.debts[st.Owes] = acted, true
 		}
 	}()
+	var own *limit
+	if st.Limit != nil {
+		defer s.begin(st, *st.Limit)()
+		own = s.limits[len(s.limits)-1]
+	}
 	start := time.Now()
 	res := proto.Result{ID: st.ID, Name: st.Name, Module: st.Module}
 	stop, err := s.gate(st, &res)
@@ -248,9 +291,10 @@ func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
 		return nothing, false, err
 	}
 	if !stop && st.Here {
-		// The controller does it and reports it.
+		// The controller does it and reports it, also when its time ends: here
+		// nobody else counts, or there would be two answers.
 		var got proto.HereResult
-		if err := s.conn.Call(s.ctx, proto.MethodHere, proto.HereRequest{ID: st.ID, Saved: s.saved, Ahead: s.ahead, Bad: s.bad, After: s.after}, &got); err != nil {
+		if err := s.conn.Call(s.line, proto.MethodHere, proto.HereRequest{ID: st.ID, Saved: s.saved, Ahead: s.ahead, Bad: s.bad, After: s.after, Limit: s.timeLeft(st)}, &got); err != nil {
 			return nothing, false, err
 		}
 		if got.Value != nil && st.Save != "" {
@@ -290,7 +334,10 @@ func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
 	if !stop && st.Group != nil {
 		before := s.left
 		s.left = 0
-		did, ok, err := s.list(st.Group) // which report by themselves
+		if len(st.Group) == 0 || !st.Group[0].Item {
+			own = nil // it is a task
+		}
+		did, ok, err := s.list(st.Group, own) // which report by themselves
 		left := s.left
 		s.left = before
 		if left > 0 && err == nil {
@@ -314,10 +361,11 @@ func (s *session) one(st proto.Step) (did mark, ok bool, err error) {
 	case st.Empty:
 		res.Status, res.Detail = proto.Skipped, "the list is empty"
 	default:
-		if err := s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module}); err != nil {
+		if err := s.conn.Notify(s.line, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module}); err != nil {
 			return nothing, false, err
 		}
 		res.Status, res.Detail, res.Output = s.step(st)
+		res.Status, res.Detail = s.inTime(st, res.Status, res.Detail)
 		if slices.ContainsFunc(st.IfChanged, func(id int) bool { return s.old[id] }) {
 			res.Detail = strings.TrimPrefix(res.Detail+", pending from an earlier run", ", ")
 		}
@@ -403,6 +451,12 @@ func (s *session) gate(st proto.Step, res *proto.Result) (stop bool, err error) 
 			return end(proto.Failed, "the condition could not be checked: "+err.Error())
 		}
 		err = s.script(st.If, env, true, out, out)
+		if s.line.Err() != nil {
+			return true, s.line.Err()
+		}
+		if status, why := s.inTime(st, proto.OK, ""); status != proto.OK {
+			return end(status, why)
+		}
 		var code exitError
 		if err != nil && !errors.As(err, &code) {
 			return end(proto.Failed, err.Error())
@@ -410,8 +464,6 @@ func (s *session) gate(st proto.Step, res *proto.Result) (stop bool, err error) 
 		lines := strings.Split(out.String(), "\n")
 		said := shellPrefix.ReplaceAllString(lines[len(lines)-1], "")
 		switch {
-		case s.ctx.Err() != nil:
-			return true, s.ctx.Err()
 		case s.ahead && (code == 126 || code == 127):
 			return end(proto.Unknown, tooEarly)
 		case code < 0 || code == 126 || code == 127: // it is not a "no": it did not even run
@@ -434,7 +486,7 @@ var shellPrefix = regexp.MustCompile(`^(ba)?sh: (\S+ )?\d+: `)
 
 func (s *session) build(st proto.Step) (out proto.Step, err error) {
 	s.trace.add("asked your computer for the rest of the step, which needs a saved value")
-	return out, s.conn.Call(s.ctx, proto.MethodBuild, proto.BuildRequest{ID: st.ID, Saved: s.saved}, &out)
+	return out, s.conn.Call(s.line, proto.MethodBuild, proto.BuildRequest{ID: st.ID, Saved: s.saved}, &out)
 }
 
 // missing is the first of these saved values that is not known, in --check.
@@ -678,11 +730,12 @@ func execute(ctx context.Context, env map[string]string, in io.Reader, out, errs
 	// Its own process group, so that stopping it also stops what it started.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.SysProcAttr.Credential, _ = ctx.Value(asUser{}).(*syscall.Credential)
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.Cancel = func() error { return stopAll(ctx, cmd.Process.Pid) }
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, errs
 	start := time.Now()
 	err := cmd.Run()
+	refused(ctx, err)
 	defer func() { traced(ctx).ran(ctx, start, env, name, args, failed) }()
 	var exit *exec.ExitError
 	switch {

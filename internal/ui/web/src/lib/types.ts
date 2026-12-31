@@ -50,6 +50,7 @@ export type Step = {
 	here?: boolean;
 	once?: boolean;
 	always?: boolean;
+	time_limit?: string;
 	line: number;
 };
 export type Option = { name: string; help: string; values?: string[]; required?: boolean };

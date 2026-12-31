@@ -51,7 +51,8 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 		return false, "", "", errors.New("no known package manager found")
 	}
 
-	all := context.WithoutCancel(s.ctx)
+	all, done := s.lasting()
+	defer done()
 	absent, latest := p.State == "removed", p.State == "latest"
 	var todo, old, fine []string
 	before := map[string]string{}
@@ -66,13 +67,13 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 			fine = append(fine, name)
 		}
 	}
-	verb, done, how, cmd := "install", "installed", "already there", m.install
+	verb, past, how, cmd := "install", "installed", "already there", m.install
 	if absent {
-		verb, done, how, cmd = "remove", "removed", "not there", m.remove
+		verb, past, how, cmd = "remove", "removed", "not there", m.remove
 	}
 	if len(todo) > 0 {
 		names := " " + strings.Join(todo, ", ")
-		detail = s.did(done+names, verb+names) + s.rest(fine, how)
+		detail = s.did(past+names, verb+names) + s.rest(fine, how)
 	}
 	if len(todo) == 0 && !latest {
 		return false, "", "", nil
@@ -85,7 +86,8 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 	}
 
 	// Not tied to the connection: stopping a package manager halfway can leave
-	// the server's package database broken.
+	// the server's package database broken. Only a time_limit, that somebody
+	// wrote, stops it.
 	env := map[string]string{"DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"}
 	run := func(c []string, names ...string) (string, error) {
 		return command(all, env, c[0], append(c[1:len(c):len(c)], names...)...)
@@ -108,7 +110,7 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 			todo = m.real(all, todo)
 		}
 		output, err = run(cmd, todo...)
-		if err != nil && p.State == "installed" && m.refresh != nil {
+		if err != nil && all.Err() == nil && p.State == "installed" && m.refresh != nil {
 			// Usually an old package list: update it and try once more.
 			if err := refresh(); err != nil {
 				return false, "", output, err

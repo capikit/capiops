@@ -335,6 +335,7 @@ Uma senha precisa ser usada como está, sem as [funções](#mudar-um-valor) que 
 | Usar a saída de um comando mais tarde | [`save_as`](#save_as) |
 | Fazer um passo no meu próprio computador | [`here`](#here) |
 | Rodar mesmo se um passo anterior falhou | [`always`](#always) |
+| Parar se demorar demais | [`time_limit`](#time_limit) |
 
 Todos ficam abaixo do módulo, e um passo pode ter mais de um.
 
@@ -554,6 +555,41 @@ A tarefa continua contando como falha, com o motivo da primeira falha. Quando na
 - Se precisa de um valor de um passo que não rodou, ele falha e diz qual.
 - Com `for`, um item que falha não impede os próximos.
 - Em uma tarefa chamada por outra, ele só roda se aquela tarefa tinha começado.
+
+### time_limit
+
+Um comando travado deixaria a tarefa esperando para sempre. Com `time_limit`, você diz quanto tempo o passo pode levar:
+
+```yaml
+# tasks/example-time-limit.yaml
+- name: example-time-limit
+  hosts: web
+  steps:
+    - name: update the database
+      run: /opt/app/migrate.sh
+      time_limit: 10m
+```
+
+Escreva um número e a unidade: `30s`, `10m`, `2h`, ou juntos, como `1h30m`. Sem essa opção, o passo não tem limite.
+
+Quando o tempo acaba, o capiops pede para parar tudo o que o passo iniciou e, 5 segundos depois, encerra à força o que ainda estiver lá. O passo falha naquele servidor, com a mensagem abaixo, e o resto é como em qualquer falha: só os passos com [`always`](#always) ainda rodam.
+
+```
+it did not end in 10m, the time_limit of this step, and was stopped
+```
+
+O tempo vale para tudo o que o passo faz:
+
+| Em um passo com | O tempo é para |
+|---|---|
+| `if` | O teste e o passo |
+| `for` | Todos os itens juntos. Os que faltarem não rodam |
+| `task` | Todos os passos daquela tarefa juntos. Os que têm `always` ainda rodam, e ganham o mesmo tempo mais uma vez |
+
+- Funciona com todos os módulos, e também com `here` e com `--check`.
+- Não confunda com o `timeout` de [`http`](builtin.md#http) e de [`wait`](builtin.md#wait), que é uma opção desses módulos, em segundos.
+- Com `package`, dê tempo de sobra. Parar uma instalação no meio pode deixar os pacotes do servidor quebrados.
+- O que o passo só pediu para outro programa fazer não para, como um serviço que o systemd está iniciando ou um contêiner do Docker.
 
 ## Testar primeiro em um servidor
 

@@ -204,6 +204,9 @@ func (b *builder) list(steps []Step, sc scope) ([]proto.Step, scope, error) {
 			return nil, sc, fmt.Errorf("line %d (%s): %w", s.Line, s.Module, err)
 		}
 		built.Always = s.Always
+		if s.limit > 0 {
+			built.Limit = &proto.Limit{Text: s.TimeLimit, Time: s.limit}
+		}
 		ch.at = append(ch.at, len(out))
 		out = append(out, built)
 	}

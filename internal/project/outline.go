@@ -19,6 +19,7 @@ type Outline struct {
 	Here      bool   `json:"here,omitempty"`
 	Once      bool   `json:"once,omitempty"`
 	Always    bool   `json:"always,omitempty"`
+	TimeLimit string `json:"time_limit,omitempty"`
 	Line      int    `json:"line"`
 }
 
@@ -27,7 +28,7 @@ func (t *Task) Outline() []Outline {
 	out := make([]Outline, 0, len(t.Steps))
 	for i := range t.Steps {
 		s := &t.Steps[i]
-		o := Outline{Name: s.Name, Module: s.Module, If: s.If, IfChanged: s.IfChanged, SaveAs: s.SaveAs, Here: s.Here, Once: s.Once, Always: s.Always, Line: s.Line}
+		o := Outline{Name: s.Name, Module: s.Module, If: s.If, IfChanged: s.IfChanged, SaveAs: s.SaveAs, Here: s.Here, Once: s.Once, Always: s.Always, TimeLimit: s.TimeLimit, Line: s.Line}
 		if s.For != nil {
 			o.For = s.For.text
 		}

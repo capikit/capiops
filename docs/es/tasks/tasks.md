@@ -335,6 +335,7 @@ Una contraseña se tiene que usar tal cual, sin las [funciones](#cambiar-un-valo
 | Usar más tarde la salida de un comando | [`save_as`](#save_as) |
 | Hacer un paso en mi propio ordenador | [`here`](#here) |
 | Ejecutarlo aunque haya fallado un paso anterior | [`always`](#always) |
+| Detenerlo si tarda demasiado | [`time_limit`](#time_limit) |
 
 Todos van debajo del módulo, y un paso puede tener más de uno.
 
@@ -554,6 +555,41 @@ La tarea sigue contando como fallida, con el motivo del primer fallo. Cuando nad
 - Si necesita un valor de un paso que no se ejecutó, falla y dice cuál.
 - Con `for`, un elemento que falla no detiene los siguientes.
 - En una tarea llamada por otra, se ejecuta solo si esa tarea había empezado.
+
+### time_limit
+
+Un comando atascado dejaría la tarea esperando para siempre. Con `time_limit` dices cuánto puede tardar el paso:
+
+```yaml
+# tasks/example-time-limit.yaml
+- name: example-time-limit
+  hosts: web
+  steps:
+    - name: update the database
+      run: /opt/app/migrate.sh
+      time_limit: 10m
+```
+
+Escribe un número y su unidad: `30s`, `10m`, `2h`, o juntos, como `1h30m`. Sin esta opción, el paso no tiene límite.
+
+Cuando se acaba el tiempo, capiops pide que se detenga todo lo que el paso puso en marcha y, 5 segundos después, termina a la fuerza lo que siga ahí. El paso falla en ese servidor, con este mensaje, y lo demás es como en cualquier otro fallo: solo se ejecutan todavía los pasos con [`always`](#always).
+
+```
+it did not end in 10m, the time_limit of this step, and was stopped
+```
+
+El tiempo cuenta para todo lo que hace el paso:
+
+| En un paso con | El tiempo es para |
+|---|---|
+| `if` | La prueba y el paso |
+| `for` | Todos los elementos juntos. Los que falten no se ejecutan |
+| `task` | Todos los pasos de esa tarea juntos. Los que tienen `always` se ejecutan de todos modos, y disponen del mismo tiempo una vez más |
+
+- Funciona con todos los módulos, y también con `here` y con `--check`.
+- No lo confundas con el `timeout` de [`http`](builtin.md#http) y de [`wait`](builtin.md#wait), que es una opción de esos módulos, en segundos.
+- Con `package`, dale tiempo de sobra. Parar una instalación a medias puede dejar rotos los paquetes del servidor.
+- Lo que el paso solo le pidió a otro programa no se detiene, como un servicio que systemd está arrancando o un contenedor de Docker.
 
 ## Probar primero en un servidor
 

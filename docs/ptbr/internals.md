@@ -12,7 +12,7 @@ Você não precisa ler isto para usar o capiops.
 6. Cada resposta é salva no banco de dados, e a tela mostra.
 7. O helper termina. A conexão fecha sozinha depois de um minuto sem uso.
 
-Se a conexão cair, ou com `Ctrl+C`, o helper para o script que estava rodando. A exceção é a instalação de um pacote, que termina primeiro: parar no meio pode quebrar o servidor.
+Se a conexão cair, ou com `Ctrl+C`, o helper para o script que estava rodando. A exceção é a instalação de um pacote, que termina primeiro: parar no meio pode quebrar o servidor. Só um [`time_limit`](tasks/tasks.md#time_limit) do passo a interrompe.
 
 Funciona nos sistemas Linux atuais, em amd64 e arm64.
 
