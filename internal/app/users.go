@@ -36,6 +36,7 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err err
 	if err != nil {
 		return "", err
 	}
+	h.out.set(outUser(u.Name), false) // there was one with this name before
 	return token, nil
 }
 
@@ -60,13 +61,18 @@ func (h *Home) DeleteUser(ctx context.Context, name string) error {
 		return err
 	}
 	c := store.Change{Action: "user delete", Target: name, Before: accessText(before)}
-	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.DeleteUser(ctx, name) })
+	return h.takingBack(ctx, c, outUser(name), func(ctx context.Context) error { return h.Store.DeleteUser(ctx, name) })
 }
 
 // RenewToken gives a user another key, and all of the ones before stop working.
 func (h *Home) RenewToken(ctx context.Context, name string) (token string, err error) {
 	token, k := newKey(name, firstKey, false)
-	err = h.changing(ctx, store.Change{Action: "user token", Target: name}, func(ctx context.Context) error { return h.Store.ReplaceKeys(ctx, k, Hash(token)) })
+	c, replace := store.Change{Action: "user token", Target: name}, func(ctx context.Context) error { return h.Store.ReplaceKeys(ctx, k, Hash(token)) }
+	if who, _ := ctx.Value(askerKey{}).(Asker); who.Name == name {
+		err = h.changing(ctx, c, replace) // without the new one, they could not come in to try again
+	} else {
+		err = h.takingBack(ctx, c, outUser(name), replace)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -185,7 +191,12 @@ func (a *App) Cancel(ctx context.Context, by Caller, id int64) error {
 	if !by.Role.Includes(Admin) && (!by.Role.Includes(Operator) || run.By != by.Name) {
 		return denied("only who started it, or an admin, can stop it")
 	}
-	if err := a.Store.CancelRun(ctx, id); err != nil || run.State != store.Running {
+	a.mu.Lock()
+	stop := a.stops[id]
+	a.mu.Unlock()
+	if stop != nil { // at once, also when nothing can be written
+		stop()
+	} else if err := a.Store.CancelRun(ctx, id); err != nil || run.State != store.Running {
 		return err
 	}
 	return a.changed(ctx, store.Change{Action: "execution stop", Target: strconv.FormatInt(id, 10), Detail: cmp.Or(run.Task, "exec")})

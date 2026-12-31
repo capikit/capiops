@@ -41,6 +41,8 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestRoles(t *testing.T) {
 	fakeSSH(t)
 	t.Setenv(vault.EnvPassword, "")
+	mostWrong = 1000 // it tries one in each route
+	t.Cleanup(func() { mostWrong = 60 })
 	ctx, dir := t.Context(), filepath.Join(t.TempDir(), "projects", "p")
 	mark := filepath.Join(t.TempDir(), "broken")
 	if err := os.MkdirAll(filepath.Join(dir, "tasks"), 0o755); err != nil {

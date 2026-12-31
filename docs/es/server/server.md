@@ -97,6 +97,13 @@ Haz una [copia de seguridad](../projects/backup.md) de vez en cuando, en otro or
 
 Para llevar los proyectos que tienes en tu ordenador, haz aquí una copia de seguridad de ellos, y restáurala allí: `cops backup shop.age --context local` y `cops restore shop.age`.
 
+### Memoria, disco y tiempo
+
+- **Memoria.** Una copia de seguridad necesita unos 450 MB libres mientras se hace o se restaura, por la forma en que se protege su contraseña. Solo se hace una a la vez, y las otras esperan. En un servidor con menos de 1 GB, hazla cuando no se ejecute nada más.
+- **Un disco lleno.** Nada nuevo empieza y nada se cambia, porque no se podría guardar. Quien ya entró todavía ve el historial y para lo que se está ejecutando, en el navegador y en la terminal, pero nadie nuevo entra por el navegador. Cómo terminó una tarea se guarda cuando vuelve a haber espacio. Si le quitas el acceso a alguien, termina en el momento, pero la respuesta dice que no se pudo guardar: libera espacio y hazlo otra vez, porque después de reiniciar ese acceso funcionaría.
+- **Tiempo.** Un paso no tiene límite de tiempo, así que uno que espera algo que nunca llega se queda ahí. Para parar la ejecución: `cops execution stop 42`, con su número en `cops execution list`, o el botón en el navegador. Para un comando que se puede colgar, pon el límite en él: `timeout 10m ./deploy.sh`.
+- **Una red cortada.** El host nota que el servidor ya no está, y para el paso en unos 2 minutos.
+
 ## Ejecuta tareas sin nadie delante
 
 Está siempre encendido, así que puede ejecutar una tarea cada noche: [Programación](schedules.md).

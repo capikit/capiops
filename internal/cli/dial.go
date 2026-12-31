@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,32 @@ func (x login) dial() *api.Client {
 		// The key goes to this address and to no other.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+// encrypted is the same address with https, when the server sends there who comes
+// without it, as in a container, where nobody is on the same computer. Nothing of
+// the person goes in the question. It follows to no other address.
+func encrypted(ctx context.Context, server string) (string, error) {
+	if !strings.HasPrefix(server, "http://") {
+		return server, nil
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, server+"/", nil)
+	if err != nil {
+		return "", err
+	}
+	res, err := login{Server: server}.dial().HTTP.Do(r)
+	if err != nil {
+		return server, nil //nolint:nilerr // the next request says why
+	}
+	defer res.Body.Close()
+	to, err := res.Location()
+	if err != nil || to.Host == r.URL.Host && to.Scheme == "http" {
+		return server, nil //nolint:nilerr // it sends nowhere else
+	}
+	if to.Scheme == "https" && to.Host == r.URL.Host {
+		return "https://" + to.Host, nil
+	}
+	return "", fmt.Errorf("%s sends to another address. If that one is your server, write it: cops login %s", server, strconv.Quote(to.Scheme+"://"+to.Host))
 }
 
 func fingerprint(c *x509.Certificate) string {

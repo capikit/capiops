@@ -431,7 +431,10 @@ func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Op
 	})
 	rpc := jsonrpc2.NewConn(ctx, jsonrpc2.NewPlainObjectStream(stream{c, c.WriteCloser}), answer,
 		jsonrpc2.SetLogger(log.New(io.Discard, "", 0)))
+	done := make(chan struct{})
+	go sayAlive(ctx, rpc, done)
 	err = rpc.Call(ctx, proto.MethodRun, b.Plan, &struct{}{})
+	close(done)
 	mu.Lock()
 	over = true
 	mu.Unlock()
@@ -444,6 +447,24 @@ func runHost(ctx context.Context, h *project.Host, b *project.Built, o remote.Op
 		return fmt.Errorf("the connection dropped: %s", said)
 	}
 	return errors.New("the connection dropped")
+}
+
+// sayAlive tells the host, until the end, that somebody is here.
+func sayAlive(ctx context.Context, rpc *jsonrpc2.Conn, done <-chan struct{}) {
+	tick := time.NewTicker(proto.Alive)
+	defer tick.Stop()
+	for {
+		if rpc.Notify(ctx, proto.MethodAlive, struct{}{}) != nil {
+			return
+		}
+		select {
+		case <-done:
+			return
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 type stream struct {
