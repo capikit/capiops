@@ -79,7 +79,8 @@ func statusCmd(o *options) *cobra.Command {
 			s := o.say()
 			s.fields(placesOf(st, "nothing there yet"))
 			s.print("\n")
-			s.text("%s", noProject)
+			why := noneYet().Error()
+			s.text("%s.", strings.ToUpper(why[:1])+why[1:])
 			return nil
 		},
 	}
@@ -136,7 +137,8 @@ func (c *client) status(ctx context.Context, o *options) error {
 	s.fields(rows)
 	if len(all) == 0 {
 		s.print("\n")
-		s.text("%s", noProject)
+		why := noneYet().Error()
+		s.text("%s.", strings.ToUpper(why[:1])+why[1:])
 		return nil
 	}
 	// The question of which one is for the commands that need it.

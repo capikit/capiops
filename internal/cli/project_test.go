@@ -63,6 +63,8 @@ func TestWhichProject(t *testing.T) {
 		}
 	}
 	check(user, "", "", "cops init")
+	// The list can be lost, or never have been in this computer.
+	check(loose, "", "", loose+" is not in your list yet")
 	if app.IsHome(mine) {
 		t.Error("looking made a home")
 	}
