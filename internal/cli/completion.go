@@ -142,8 +142,11 @@ func (o *options) targets() complete {
 		if len(hosts) == 0 {
 			return nil
 		}
-		before := typed[:strings.LastIndex(typed, ",")+1]
+		before := typed[:strings.LastIndexAny(typed, ",+")+1]
 		used := strings.Split(before, ",")
+		if strings.HasSuffix(before, "+") { // what counts is this combination
+			used = strings.Split(used[len(used)-1], "+")
+		}
 		add := func(name, about string) {
 			if !slices.Contains(used, name) {
 				out = append(out, item(before+name, about))

@@ -71,6 +71,26 @@ cops exec all -- uptime
 
 A resposta fica abaixo do nome do servidor, com o resultado e o tempo no fim. Com mais de um servidor, uma resposta de uma linha fica ao lado do nome, para você comparar. Em um pipe ou em um arquivo, toda linha começa com o nome: `cops exec all -- cat /etc/os-release | grep web1`.
 
+Um servidor pode estar em vários grupos, e o grupo não precisa ser criado antes: escreva um nome em `groups` e ele passa a existir. Por isso, eles também servem de **etiquetas** (tags), como `production`, `brazil` ou `customer-a`:
+
+```yaml
+# hosts.yaml
+hosts:
+  web1: { address: 192.0.2.10, groups: [web, production] }
+  web2: { address: 192.0.2.11, groups: [web, test] }
+  db1: { address: 192.0.2.20, groups: [db, production] }
+```
+
+Com vírgula, vale para quem está em **qualquer um** deles. Com `+`, só para quem está em **todos**:
+
+```bash
+cops exec web,production -- uptime   # web1, web2 and db1
+cops exec web+production -- uptime   # only web1
+cops run site --on web+production
+```
+
+O `hosts:` de uma tarefa também aceita o `+`.
+
 ## Variáveis
 
 ```yaml

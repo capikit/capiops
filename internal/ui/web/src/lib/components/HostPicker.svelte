@@ -21,6 +21,8 @@
 			.filter((g) => hosts.every((h) => !h.groups.includes(g) || names.has(h.name)))
 			.sort()
 	);
+	// What a task asks for, like web+production: seen, so it can be taken out.
+	const both = $derived(value.filter((v) => v.includes('+') && !groups.includes(v)));
 	const shown = $derived(
 		only.filter(
 			(h) => value.includes(h.name) || h.name.toLowerCase().includes(search.toLowerCase())
@@ -49,6 +51,7 @@
 	<div class="flex flex-wrap gap-2">
 		{#if only.length === hosts.length}{@render chip('all', 'All')}{/if}
 		{#each groups as g (g)}{@render chip(g, `group ${g}`)}{/each}
+		{#each both as b (b)}{@render chip(b, b)}{/each}
 	</div>
 	{#if hosts.length > 12}
 		<Input bind:value={search} placeholder="Search hosts" aria-label="Search hosts" />

@@ -70,13 +70,12 @@ export function system(h: Host) {
 		.join(' · ');
 }
 
-/** The hosts that a choice of names, groups and "all" reaches. */
+/** The hosts that a choice of names, groups and "all" reaches. web+production is who is in both. */
 export function reach(hosts: Host[], targets: string[]) {
-	return hosts.filter(
-		(h) =>
-			targets.includes('all') ||
-			targets.includes(h.name) ||
-			h.groups.some((g) => targets.includes(g))
+	const is = (h: Host, name: string) =>
+		name === 'all' || name === h.name || h.groups.includes(name);
+	return hosts.filter((h) =>
+		targets.some((t) => is(h, t) || t.split('+').every((name) => is(h, name.trim())))
 	);
 }
 
