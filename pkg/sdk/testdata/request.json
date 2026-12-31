@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"method":"run","params":{"check":true,"params":{"path":"/srv/x","ports":"[80,\"443\"]"}}}
