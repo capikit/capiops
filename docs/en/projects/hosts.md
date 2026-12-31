@@ -6,7 +6,7 @@ The easy way is **Add a host**, in the [web interface](../interfaces/web.md), or
 cops host create web1 192.0.2.10 --user root --group web
 ```
 
-It shows the identity of the server, for you to confirm, writes it in `hosts.yaml`, in the directory of the project, and tests the connection. The test leaves the host ready, so the next commands are already fast. If the server is off now, add `--no-check`. If you get in with a password, add `--ask-password`: it goes encrypted to the [vault](vault.md). You can also write the file yourself, and then confirm each one with `cops host trust NAME`:
+It shows the identity of the server, for you to confirm, writes it in `hosts.yaml`, in the directory of the project, and tests the connection. The test leaves the host ready, so the next commands are already fast. To not be asked, add `--yes`: it trusts the identity that the server shows, without anybody comparing it, so keep it for a server that you have just made or a network that you trust. If you know the identity already, `--trust FINGERPRINT` compares it for you. If the server is off now, add `--no-check`. If you get in with a password, add `--ask-password`: it goes encrypted to the [vault](vault.md). You can also write the file yourself, and then confirm each one with `cops host trust NAME`:
 
 ```yaml
 # hosts.yaml
