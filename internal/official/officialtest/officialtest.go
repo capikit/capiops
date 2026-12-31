@@ -15,6 +15,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,8 +42,13 @@ func New(t *testing.T) *GitHub {
 		t.Fatal(err)
 	}
 	g := &GitHub{t: t, Files: map[string][]byte{}, Key: private}
+	// As GitHub does, the same address goes on giving what it gave before.
+	var given sync.Map
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, ok := g.Files[path.Base(r.URL.Path)]
+		if old, had := given.LoadOrStore(r.URL.String(), b); had && ok && path.Base(r.URL.Path) == official.ListFile {
+			b = old.([]byte)
+		}
 		if g.Off || !ok || !strings.Contains(r.URL.Path, "/releases/download/modules") {
 			http.NotFound(w, r)
 			return
