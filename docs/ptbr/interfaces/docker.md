@@ -34,7 +34,7 @@ cops ui
 | `--mount` com `~/.ssh` e `readonly` | Ele usa as suas chaves SSH e o seu `~/.ssh/config`, sem poder mudar nada neles |
 | `-v capiops-cli:/data` | O cofre e a lista de projetos ficam em um volume do Docker, de um comando para o outro |
 | `--network host` | Ele alcança os mesmos servidores que o seu computador |
-| `tty` | Ele pode fazer perguntas no terminal, e também funciona em um pipe, como em `cops host list \| grep web` |
+| `input` | Ele pode fazer perguntas no terminal, e também funciona em um pipe, como em `cops host list \| grep web` |
 | `-e TERM -e COLORTERM` | Ele sabe quais cores o seu terminal tem |
 | `--entrypoint cops` | Ele roda só o comando que você digitou. Sozinha, a imagem inicia um servidor |
 

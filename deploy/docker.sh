@@ -8,13 +8,14 @@
 # shellcheck shell=bash
 
 cops() {
-	local tty=(-i) ssh=()
-	# A question needs a terminal, and a pipe cannot have one.
-	if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
+	local input=() ssh=()
+	# A question needs the whole terminal. With only the keyboard of one, as in
+	# source <(cops completion zsh), reading it would stop the terminal.
+	if [ ! -t 0 ]; then input=(-i); elif [ -t 1 ]; then input=(-it); fi
 	if [ -d "$HOME/.ssh" ]; then ssh=(--mount "type=bind,src=$HOME/.ssh,dst=/data/.ssh,readonly"); fi
 	# TERM and COLORTERM say which colors this terminal has.
 	# Without the entrypoint said here, cops alone would start a server.
-	docker run --rm --entrypoint cops "${tty[@]}" -e TERM -e COLORTERM --network host \
+	docker run --rm --entrypoint cops "${input[@]}" -e TERM -e COLORTERM --network host \
 		-v capiops-cli:/data "${ssh[@]}" \
 		-v "$PWD:$PWD" -w "$PWD" \
 		ghcr.io/capikit/capiops:latest "$@"
