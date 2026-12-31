@@ -163,7 +163,11 @@ func (sc scope) foresee(s Step) error {
 	text := s.Name + "\n" + textsOf(&s.Args)
 	for _, m := range reference.FindAllStringSubmatch(text, -1) {
 		if word, _, _ := strings.Cut(m[1], " "); m[1] != "" && !slices.Contains(blockWords, word) {
-			if _, err := parseRef(m[1]); err != nil {
+			r, err := parseRef(m[1])
+			if err == nil {
+				err = sc.declared(r)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -173,7 +177,8 @@ func (sc scope) foresee(s Step) error {
 			continue
 		}
 		if _, err := sc.expand("${{ " + name + " }}"); err != nil && !data.Lacks(err) {
-			if _, late := isLate(err); !late {
+			var field fieldError // seen above, with its functions
+			if _, late := isLate(err); !late && !errors.As(err, &field) {
 				return err
 			}
 		}

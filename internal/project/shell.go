@@ -111,6 +111,9 @@ func (sc scope) script(text, prefix string) (shellText, error) {
 // fillIn finds the value now, or says where the host has it.
 func (sc scope) fillIn(out *shellText, r ref, name string, number bool) error {
 	if base, path := sc.base(r.name); sc.saved[base] != "" {
+		if err := sc.declared(r); err != nil {
+			return err
+		}
 		out.fields = append(out.fields, proto.Field{Name: name, From: base, Place: sc.saved[base], Path: path, Calls: r.calls, Number: number})
 		return nil
 	}

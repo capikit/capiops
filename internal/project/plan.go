@@ -68,15 +68,16 @@ type scope struct {
 	task   *Task
 	inside []*Task // the ones that called it, and itself
 
-	saved   map[string]string // what only the host knows, each with its place
-	values  map[string]string // of the builder
-	quiet   map[string]bool   // has a secret: only for the script that mentions it
-	remote  map[string]bool   // came from the host
-	touched *bool             // something remote was just used
-	path    string            // of the tasks around, for the debts
-	trail   string            // of the tasks around, for the names
-	label   string            // of the item of the loop
-	here    bool              // on the computer of capiops
+	saved   map[string]string   // what only the host knows, each with its place
+	values  map[string]string   // of the builder
+	known   map[string][]string // the names inside of what is saved, by place
+	quiet   map[string]bool     // has a secret: only for the script that mentions it
+	remote  map[string]bool     // came from the host
+	touched *bool               // something remote was just used
+	path    string              // of the tasks around, for the debts
+	trail   string              // of the tasks around, for the names
+	label   string              // of the item of the loop
+	here    bool                // on the computer of capiops
 }
 
 type builtIn struct {
@@ -144,7 +145,7 @@ func (p *Project) build(t *Task, host, given Vars, secret Secrets, check bool, w
 	}
 	b := &builder{project: p, files: map[string]Source{}, late: map[int]func() (proto.Step, error){},
 		values: map[string]string{}, keys: map[string]int{}, owed: map[string]bool{}, fixed: map[int]bool{}, here: map[int]*proto.Step{}, check: check, tasks: map[string]*Task{}, watch: w}
-	sc := scope{vars: join(host, t.Vars, given), host: host, secret: secret, dir: Around(p.Dir, t.File), task: t, inside: []*Task{t}, values: b.values, touched: new(bool),
+	sc := scope{vars: join(host, t.Vars, given), host: host, secret: secret, dir: Around(p.Dir, t.File), task: t, inside: []*Task{t}, values: b.values, known: map[string][]string{}, touched: new(bool),
 		final: map[string]bool{}, quiet: map[string]bool{}, remote: map[string]bool{}, saved: readings()}
 	out, end, err := b.list(t.Steps, sc)
 	if err == nil {
@@ -189,6 +190,9 @@ func (b *builder) list(steps []Step, sc scope) ([]proto.Step, scope, error) {
 				}
 			}
 			built.Save, built.SaveName = mine[s.SaveAs], s.SaveAs
+			if err == nil {
+				sc.keeps(built.Save, b.gives(s, sc))
+			}
 		}
 		ch.steps = append(ch.steps, s)
 		if err != nil {

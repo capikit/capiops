@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -125,6 +126,9 @@ func (sc scope) open(r ref, gaps bool) (string, error) {
 		return sc.secret.Get(s)
 	}
 	v, err := sc.value(r.name)
+	if _, late := isLate(err); late && !gaps {
+		err = cmp.Or(sc.declared(r), err)
+	}
 	if data.Lacks(err) && (gaps || len(r.calls) > 0 && r.calls[0].Name == "default") {
 		v, err = "", nil
 	}

@@ -129,7 +129,7 @@ Um módulo pode entregar valores para os próximos passos, como o caminho de um 
 {"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
 ```
 
-A tarefa guarda esses valores com [`save_as`](tasks.md#save_as). Com `save_as: page`, os próximos passos usam `${{ saved.page.path }}`. Um valor também pode ser um número, uma lista ou um grupo.
+A tarefa guarda esses valores com [`save_as`](tasks.md#save_as). Com `save_as: page`, os próximos passos usam `${{ saved.page.path }}`. Um valor também pode ser um número, uma lista ou um grupo. Se uma tarefa usa um nome que não está em `returns`, o `cops lint` e o editor mostram o erro, e nada roda. Quando um valor pode não vir, use `default`, como em `${{ saved.page.path | default('') }}`.
 
 Com `--check`, se o módulo fosse mudar algo, os valores ainda não existem. Os passos que precisam deles avisam.
 
