@@ -1,8 +1,12 @@
 // @ts-nocheck: run with `bun test`, whose types svelte-check does not load.
 import { expect, mock, test } from 'bun:test';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 mock.module('$app/state', () => ({ page: { params: {} } }));
 const {
+	asAccess,
 	dayIn,
 	ending,
 	hostsOf,
@@ -53,9 +57,14 @@ test('a place leads to where it is', () => {
 		use('file', 'files/a.conf', { file: 'files/a.conf' })
 	];
 	expect(placesOf(secret({ uses }), 'demo')).toEqual([
-		{ label: 'my site', about: 'Task', href: '/p/demo/tasks/my%20site' },
-		{ label: 'web', about: 'Group of hosts', href: '/p/demo/hosts/edit?file=hosts.yaml&line=4' },
-		{ label: 'files/a.conf', about: 'File' }
+		{ kind: 'task', label: 'my site', about: 'Task', href: '/p/demo/tasks/my%20site' },
+		{
+			kind: 'group',
+			label: 'web',
+			about: 'Group of hosts',
+			href: '/p/demo/hosts/edit?file=hosts.yaml&line=4'
+		},
+		{ kind: 'file', label: 'files/a.conf', about: 'File' }
 	]);
 });
 
@@ -74,6 +83,36 @@ test('what ended, or is about to, is said', () => {
 	});
 });
 
+test('the command lets a key in once, and closes the files to the others', async () => {
+	const home = mkdtempSync(path.join(tmpdir(), 'let-in-'));
+	const file = path.join(home, '.ssh/authorized_keys');
+	const run = (key: string) =>
+		Bun.spawnSync(['sh', '-c', letIn(key)], { env: { HOME: home, PATH: process.env.PATH } })
+			.exitCode;
+	expect(run("ssh-ed25519 AAAA it's")).toBe(0);
+	writeFileSync(file, 'ssh-ed25519 BBBB without its last line');
+	expect([run('ssh-ed25519 CCCC'), run('ssh-ed25519 CCCC')]).toEqual([0, 0]);
+	expect(readFileSync(file, 'utf8')).toBe(
+		'ssh-ed25519 BBBB without its last line\nssh-ed25519 CCCC\n'
+	);
+	expect([home + '/.ssh', file].map((f) => (statSync(f).mode & 0o777).toString(8))).toEqual([
+		'700',
+		'600'
+	]);
+});
+
+test('only what gets in with a key stops when it is another', () => {
+	const s = asAccess(
+		secret({ uses: [use('task', 'site'), use('group', 'web', { as: 'access' })] })
+	);
+	expect(placesOf(s, 'demo').map((p) => p.label)).toEqual(['web']);
+	// The list of the hosts can be older than what the vault says.
+	const late = asAccess(
+		secret({ uses: [use('host', 'late1', { as: 'access' }), use('host', 'db')] })
+	);
+	expect(hostsOf(late, [])).toEqual(['late1']);
+});
+
 test('a day is the one of the clock of capiops', () => {
 	expect(dayIn('2030-02-01T02:59:59Z', '-03:00')).toBe('2030-01-31');
 	expect(dayIn('2030-01-31T18:29:59Z', '+05:30')).toBe('2030-01-31');
@@ -81,7 +120,7 @@ test('a day is the one of the clock of capiops', () => {
 });
 
 test('the command that lets a key in is one line, whatever the key says', () => {
-	expect(letIn('ssh-ed25519 AAAA capiops\n')).toContain("'ssh-ed25519 AAAA capiops' >> ~/.ssh/");
+	expect(letIn('ssh-ed25519 AAAA capiops\n')).toStartWith("k='ssh-ed25519 AAAA capiops'; ");
 	expect(letIn("ssh-ed25519 AAAA it's")).toContain(`'ssh-ed25519 AAAA it'\\''s'`);
 	expect(letIn('ssh-ed25519 AAAA\n')).not.toContain('\n');
 });

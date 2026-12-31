@@ -35,7 +35,7 @@ export function hostsOf(s: Secret, hosts: Host[]): string[] {
 	return [...new Set(names)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
-export type UsedIn = { label: string; about: string; href?: string };
+export type UsedIn = { kind: string; label: string; about: string; href?: string };
 const others: Record<string, string> = {
 	defaults: 'All the hosts that choose nothing else',
 	vars: 'The variables of all the hosts',
@@ -46,12 +46,12 @@ export function placesOf(s: Secret, project: string): UsedIn[] {
 	const out = new Map<string, UsedIn>();
 	for (const u of s.uses) {
 		if (u.kind === 'host') continue;
-		const one = placeOf(u, project);
+		const one = { kind: u.kind, ...placeOf(u, project) };
 		out.set(one.about + ' ' + one.label, one);
 	}
 	return [...out.values()];
 }
-function placeOf(u: SecretUse, project: string): UsedIn {
+function placeOf(u: SecretUse, project: string): Omit<UsedIn, 'kind'> {
 	const name = encodeURIComponent(u.name ?? '');
 	const file = encodeURIComponent(u.file ?? '');
 	switch (u.kind) {
@@ -114,13 +114,20 @@ export function ending(expires: string | undefined, zone?: string, now = Date.no
 	};
 }
 
+/** The same secret, as far as it gets into hosts: without who only has its value. */
+export const asAccess = (s: Secret): Secret => ({
+	...s,
+	uses: s.uses.filter((u) => u.as === 'access')
+});
+
 /**
- * What lets an SSH key into a host. Safe to run again, and never at the end of a
- * line that is already there.
+ * What lets an SSH key into a host, in one command. It does not repeat a line
+ * that is there, and never writes at the end of another one.
  */
 export function letIn(publicKey: string) {
 	const key = publicKey.trim().replaceAll("'", `'\\''`);
-	return `mkdir -p -m 700 ~/.ssh && printf '\\n%s\\n' '${key}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
+	const file = '~/.ssh/authorized_keys';
+	return `k='${key}'; mkdir -p ~/.ssh && chmod 700 ~/.ssh && { grep -qsxF "$k" ${file} || printf '\\n%s\\n' "$k" >> ${file}; } && chmod 600 ${file}`;
 }
 
 /** How a file writes it: to get into a host, and in a task. */

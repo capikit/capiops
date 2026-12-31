@@ -46,7 +46,7 @@
 					{
 						value: '',
 						label: "The server's own key",
-						about: 'Nothing to save. Every project of this server can use it',
+						about: 'Every project of this server can use it',
 						find: '',
 						warning: ''
 					}
@@ -60,10 +60,17 @@
 <fieldset>
 	<legend class="mb-2 text-sm font-medium">How does capiops get in?</legend>
 	{#if !all.length && create}
-		<p class="mb-3 text-sm text-muted-foreground">
-			A credential is an SSH key, or a user and a password. You save it once, in the vault, and use
-			it in as many hosts as you want.
-		</p>
+		<!-- The way that is good for most people comes first, and does not look like one more option. -->
+		<div class="mb-4 space-y-3 rounded-xl border bg-card p-4">
+			<p class="text-sm text-muted-foreground">
+				A credential is an SSH key, or a user and a password. You save it once, in the vault, and
+				use it in as many hosts as you want.
+			</p>
+			<Button variant="outline" onclick={create}>
+				<Plus data-icon="inline-start" /> Create the first credential
+			</Button>
+		</div>
+		<p class="mb-2 text-sm text-muted-foreground">Or, without saving anything:</p>
 	{/if}
 	<div class="overflow-hidden rounded-xl border bg-card">
 		{#if all.length > MANY}
@@ -100,10 +107,9 @@
 			{/each}
 		</div>
 	</div>
-	{#if create}
+	{#if create && all.length}
 		<Button variant="outline" class="mt-3" onclick={create}>
-			<Plus data-icon="inline-start" />
-			{all.length ? 'New credential' : 'Create the first credential'}
+			<Plus data-icon="inline-start" /> New credential
 		</Button>
 	{/if}
 </fieldset>

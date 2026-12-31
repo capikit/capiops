@@ -11,7 +11,7 @@
 	import { here, link, project } from '#lib/here.js';
 	import { isAdmin, keepsVault } from '#lib/session.svelte.js';
 	import type { Secret } from '#lib/types.js';
-	import { hostsOf, kindOf, placesOf, usage, written } from '#lib/vault.js';
+	import { asAccess, hostsOf, kindOf, placesOf, usage, written, type UsedIn } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import AsDefault from '#lib/components/AsDefault.svelte';
@@ -33,6 +33,12 @@
 	let missing = $state(false);
 	let failed = $state('');
 	let replacing = $state(false);
+	/** Hosts get in with this key, so another in its place is asked about first. */
+	let keeping = $state(false);
+	let another = $state(false);
+	/** The one that was made to take its place, little by little. */
+	let next = $state('');
+	let anyway = $state(false);
 	let editing = $state(false);
 	let deleting = $state(false);
 	/** The second question, for one that is used. */
@@ -69,10 +75,36 @@
 	const usual = $derived(!!secret?.uses.some((u) => u.kind === 'defaults' && u.as === 'access'));
 	const FEW = 12;
 	/** What needs it, by name, for who is about to delete it. */
-	const stops = $derived.by(() => {
-		const all = [...hosts, ...places.map((p) => `${p.label} (${p.about.toLowerCase()})`)];
-		const rest = all.length - 10;
-		return all.slice(0, 10).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
+	const stops = $derived(list(hosts, places));
+	/** Only what gets in with it. */
+	const opens = $derived.by(() => {
+		if (!secret) return [];
+		const s = asAccess(secret);
+		return list(hostsOf(s, fleet.hosts ?? []), placesOf(s, project()));
+	});
+	/** One line for each, and never a wall of them. */
+	function list(names: string[], more: UsedIn[]) {
+		const all = [
+			...names,
+			...more.map((p) =>
+				p.kind === 'defaults' ? p.label : `${p.label} (${p.about.toLowerCase()})`
+			)
+		];
+		const rest = all.length - 8;
+		return rest > 1 ? [...all.slice(0, 8), `and ${rest} more`] : all;
+	}
+
+	function replace() {
+		anyway = false;
+		if (secret?.kind === 'ssh_key' && opens.length) keeping = true;
+		else replacing = true;
+	}
+	/** The work goes on in the page of the new one, once its window closes. */
+	$effect(() => {
+		if (another || !next) return;
+		const to = link(`/vault/${encodeURIComponent(next)}`);
+		next = '';
+		goto(to);
 	});
 
 	async function remove(force: boolean) {
@@ -99,12 +131,18 @@
 	<Button variant="outline" onclick={() => (editing = true)}>
 		<Pencil data-icon="inline-start" /> Edit
 	</Button>
-	<Button variant="outline" onclick={() => (replacing = true)}>
+	<Button variant="outline" onclick={replace}>
 		<RefreshCw data-icon="inline-start" /> Replace
 	</Button>
 	<Button variant="destructive" onclick={() => (used ? (sure = true) : (deleting = true))}>
 		<Trash2 data-icon="inline-start" /> Delete
 	</Button>
+{/snippet}
+
+{#snippet lines(all: string[])}
+	<ul class="my-2 space-y-1 font-medium text-foreground">
+		{#each all as one (one)}<li class="wrap-anywhere">{one}</li>{/each}
+	</ul>
 {/snippet}
 
 {#snippet fact(label: string, text: string, copy = false)}
@@ -281,8 +319,29 @@
 		bind:open={replacing}
 		old={secret}
 		{inside}
-		saved={(s) => ((secret = s), toast.success(`Replaced ${s.name}`))}
+		{anyway}
+		needed={() => load().then(() => (keeping = true))}
+		saved={(s) => {
+			secret = s;
+			// Of a key, the window itself says what comes next.
+			if (s.kind !== 'ssh_key') toast.success(`Replaced ${s.name}`);
+		}}
 	/>
+	<SecretForm bind:open={another} first="ssh_key" saved={(s) => (next = s.name)} />
+	<Confirm
+		bind:open={keeping}
+		title="{name} gets into hosts"
+		action="Make another key"
+		run={async () => void (another = true)}
+		other={{ action: 'Replace anyway', run: () => ((anyway = true), (replacing = true)) }}
+	>
+		<p>Capiops will be locked out of these until they have the new key:</p>
+		{@render lines(opens)}
+		<p>
+			The safe way: make another key with another name, put it on the hosts, and then change them to
+			it.
+		</p>
+	</Confirm>
 	<SecretEdit bind:open={editing} {secret} saved={(s) => (secret = s)} />
 
 	<Confirm
@@ -292,7 +351,8 @@
 		danger
 		run={async () => void (deleting = true)}
 	>
-		Without it, this stops working: {stops}.
+		<p>Without it, these stop working:</p>
+		{@render lines(stops)}
 	</Confirm>
 	<Confirm
 		bind:open={deleting}
@@ -301,8 +361,9 @@
 		danger
 		run={() => remove(used)}
 	>
-		{used ? `${usage(secret, fleet.hosts ?? [])} need it.` : 'Nothing in this project uses it.'} It cannot
-		come back, and nobody can read what it has.
+		{used
+			? `Still in use: ${usage(secret, fleet.hosts ?? []).toLowerCase()}.`
+			: 'Nothing in this project uses it.'} It cannot come back, and nobody can read what it has.
 	</Confirm>
 	<Confirm
 		bind:open={allowing}

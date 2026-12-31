@@ -2,7 +2,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
-	import { api, get, message, withVault } from '#lib/api.js';
+	import { api, ApiError, get, message, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
 	import type { KindInfo, Secret, SecretKind } from '#lib/types.js';
 	import { fieldName, inOrder, kindOf, NAME, wrongSecret } from '#lib/vault.js';
@@ -27,6 +27,9 @@
 		inside = 0,
 		taken = [],
 		forHost = false,
+		first,
+		anyway = false,
+		needed,
 		saved
 	}: {
 		open: boolean;
@@ -38,6 +41,12 @@
 		taken?: string[];
 		/** Only what gets into a host, and the page behind says what comes next. */
 		forHost?: boolean;
+		/** The kind that is chosen already. */
+		first?: SecretKind;
+		/** They know that what gets in with the old key stops. */
+		anyway?: boolean;
+		/** The API says that hosts get in with it, and nobody was asked about that yet. */
+		needed?: () => void;
 		saved: (s: Secret, generated: boolean) => void;
 	} = $props();
 
@@ -61,12 +70,12 @@
 	let brandNew = $state(false);
 
 	function clear() {
-		kind = old?.kind;
+		kind = old?.kind ?? first;
 		name = description = expires = '';
 		values = {};
 		rows = old ? old.hidden.map((n) => ({ name: n, value: '', had: true })) : [];
 		if (!old) rows.push({ name: '', value: '' });
-		make = old?.kind === 'ssh_key';
+		make = kind === 'ssh_key';
 		lines = more = busy = false;
 		wrong = {};
 		made = undefined;
@@ -90,12 +99,15 @@
 	const info = $derived(all?.find((k) => k.kind === kind));
 	/** What there is to fill in. Who gets in, of what is there, is not a value: it is edited apart. */
 	const fields = $derived(
-		(info?.fields ?? []).filter(
-			(f) =>
-				!f.made &&
-				!(make && (f.name === info?.generates || (f.secret && kind === 'ssh_key'))) &&
-				!(old && f.name === 'user')
-		)
+		(info?.fields ?? [])
+			.filter(
+				(f) =>
+					!f.made &&
+					!(make && (f.name === info?.generates || (f.secret && kind === 'ssh_key'))) &&
+					!(old && f.name === 'user')
+			)
+			// What is optional goes after what is not.
+			.sort((a, b) => Number(!!b.required) - Number(!!a.required))
 	);
 	/** The password of a login that nobody sees does not open a host by itself. */
 	const canMake = $derived(!!info?.generates && kind !== 'ssh_key' && !forHost);
@@ -136,7 +148,13 @@
 		const at = here('/secrets/' + encodeURIComponent(old?.name ?? name));
 		busy = true;
 		try {
-			const s = await withVault(() => api<Secret>('PUT', at, body));
+			const put = (force: boolean): Promise<Secret> =>
+				api<Secret>('PUT', at, force ? { ...body, force } : body).catch((e) => {
+					const used = e instanceof ApiError && e.code === 'used';
+					if (used && anyway && !force) return put(true);
+					throw e;
+				});
+			const s = await withVault(() => put(false));
 			if (!s) return;
 			const generated = make;
 			saved(s, generated);
@@ -146,6 +164,10 @@
 			if (s.kind === 'ssh_key' && !forHost) made = s;
 			else open = false;
 		} catch (e) {
+			if (e instanceof ApiError && e.code === 'used' && needed) {
+				open = false;
+				return needed();
+			}
 			wrong = wrongSecret(e, names);
 			if (wrong.description || wrong.expires) more = true;
 		} finally {
@@ -225,9 +247,9 @@
 			{#if old && kind === 'ssh_key' && inside}
 				<Problem
 					warning
-					text="The key of now stops working at once. Capiops only gets into {inside === 1
-						? 'the host'
-						: `the ${inside} hosts`} that use it after you put the new one there."
+					text="The current key stops working at once. Put the new one on {inside === 1
+						? 'the host that uses it'
+						: `the ${inside} hosts that use it`}, or capiops does not get in."
 				/>
 			{/if}
 			{#if !old}
@@ -355,7 +377,7 @@
 							<Button
 								variant="ghost"
 								size="sm"
-								class="-ml-2"
+								class="-ml-2.5"
 								aria-pressed={lines}
 								onclick={() => (lines = !lines)}
 							>
@@ -457,7 +479,7 @@
 			<Button type="submit">Done</Button>
 		{:else}
 			{#if kind && !old}
-				<Button variant="outline" onclick={() => clear()}>Back</Button>
+				<Button variant="outline" onclick={() => (first ? (open = false) : clear())}>Back</Button>
 			{:else}
 				<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
 			{/if}

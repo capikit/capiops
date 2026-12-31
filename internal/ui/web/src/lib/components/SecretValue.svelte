@@ -57,7 +57,7 @@
 			<Button
 				variant="ghost"
 				size="sm"
-				class="-ml-2 w-fit! self-start"
+				class="-ml-2 w-fit! self-start text-foreground"
 				onclick={() => file?.click()}
 			>
 				<FileUp data-icon="inline-start" /> Choose a file

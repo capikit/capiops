@@ -121,7 +121,7 @@
 		const [ended, soon] = [of('ended'), of('soon')];
 		return [
 			...(ended ? [{ tone: 'bad' as const, label: `${ended} ended` }] : []),
-			...(soon ? [{ tone: 'busy' as const, label: `${soon} ending soon` }] : [])
+			...(soon ? [{ tone: 'busy' as const, label: `${soon} ending` }] : [])
 		];
 	});
 	$effect(() => {
