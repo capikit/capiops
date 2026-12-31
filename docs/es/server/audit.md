@@ -37,7 +37,7 @@ Puedes combinar varias de estas opciones:
 |---|---|
 | Personas | Quién registró el servidor, usuarios nuevos, lo que cada uno podía hacer antes y después, invitaciones, cambios de contraseña, claves nuevas, y cada terminal o agente de IA que alguien dejó entrar |
 | Entradas | Quién entró con el navegador, y quién lo intentó con una contraseña o un código equivocado. De muchos intentos seguidos, solo se escribe una parte |
-| Contraseñas | Cambios en la caja fuerte y en la contraseña maestra, y los nombres de lo que se guardó. Nunca un valor, una contraseña, un código o una clave |
+| La caja fuerte | Lo que se creó, cambió o borró, por su nombre, y qué partes cambiaron. También cuándo se abrió o cerró una clave privada a las tareas, cuándo se probó una credencial, y los cambios de la contraseña maestra. Nunca un valor, una contraseña, un código o una clave |
 | Proyectos | Proyectos y servidores nuevos, las identidades de servidores en las que alguien confió, programaciones y ejecuciones que alguien paró |
 | Aprobaciones | Lo que se [pidió, se aprobó, se rechazó y se retiró](approvals.md), y los cambios en los servidores protegidos. Una petición que nadie respondió a tiempo solo aparece en `cops approval list` |
 | Archivos | El nombre y la huella del archivo antes y después, pero no el texto |
@@ -46,6 +46,17 @@ Puedes combinar varias de estas opciones:
 | Copias de seguridad | Cada una que se hizo o se restauró |
 
 Lo que solo lee no queda registrado.
+
+Un cambio en la [caja fuerte](../projects/vault.md) se ve así:
+
+```
+WHAT                    CHANGE
+vault set production    new, ssh_key
+vault set production    changed: private_key (generated)
+vault allow production  the tasks cannot use the private key → the tasks can use the private key
+```
+
+Quién **usó** un secreto no está aquí, sino en el historial: `cops execution show 12` dice los nombres de los que usó la ejecución.
 
 ## Quién puede verla
 

@@ -37,7 +37,7 @@ You can use more than one of these options together:
 |---|---|
 | People | Who registered the server, new users, what each one could do before and after, invitations, changes of password, new keys, and each terminal or AI agent that somebody let in |
 | Sign-ins | Who signed in with a browser, and who tried with a wrong password or code. Many tries in a row are written only in part |
-| Passwords | Changes in the vault and in the master password, and the names of what is saved. Never a value, a password, a code or a key |
+| The vault | What was created, changed or deleted, by its name, and which parts changed. Also when a private key was opened or closed to the tasks, when a credential was tried, and changes of the master password. Never a value, a password, a code or a key |
 | Projects | New projects and hosts, the identities of hosts that somebody trusted, schedules, and executions that somebody stopped |
 | Approvals | What was [asked, approved, refused and taken back](approvals.md), and changes in the protected hosts. A request that nobody answered in time is only in `cops approval list` |
 | Files | The name, and the fingerprint of the file before and after, but not the text |
@@ -46,6 +46,17 @@ You can use more than one of these options together:
 | Backups | Each one that was made or restored |
 
 What only reads is not recorded.
+
+A change in the [vault](../projects/vault.md) looks like this:
+
+```
+WHAT                    CHANGE
+vault set production    new, ssh_key
+vault set production    changed: private_key (generated)
+vault allow production  the tasks cannot use the private key → the tasks can use the private key
+```
+
+Who **used** a secret is not here, but in the history: `cops execution show 12` says the names of the ones that the execution used.
 
 ## Who can see it
 

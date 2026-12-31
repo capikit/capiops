@@ -8,7 +8,7 @@ You sign in with your name and your password. If you only use capiops on your ow
 
 1. **Register the administrator.** The page asks for a code, that [only the terminal of the server shows](../server/server.md), and for the name and the password that you want.
 2. **Create a project**, which only needs a name, like `shop` or `home`.
-3. **Add a server.** capiops shows its identity (a number that no other server has) for you to confirm, and then tests the connection. If something is wrong, you can correct it right there.
+3. **Add a server.** Choose how capiops gets in: with a credential of the [vault](../projects/vault.md), which you can create right there, or with the key of the server itself. Then capiops shows the identity of the machine (a number that no other server has) for you to confirm, and tests the connection. If something is wrong, you can correct it right there.
 
 If you already use capiops on another computer, choose **Restore a backup** instead of creating a project.
 
@@ -53,7 +53,7 @@ These are the screens of a project:
 | Hosts | Add a host, edit `hosts.yaml`, or run a command on all of them or on a group. The page of each host has its system, memory and disk, what ran there and its tasks |
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
 | Modules | See what each module does, with its options. An admin can install, update, disable and delete the [official ones](../tasks/official.md), or send one in a file |
-| Vault | Create, open and close the vault, and save, change or delete passwords. The values are never shown |
+| Vault | Save SSH keys, passwords and other [secrets](../projects/vault.md), see where each one is used and until when it is good, and replace or delete them. The values are never shown. Only for an admin, or who [looks after the vault](../server/users.md#look-after-the-vault) |
 | Settings | Change the settings of the project, and make its backup |
 
 And these are about all the projects:

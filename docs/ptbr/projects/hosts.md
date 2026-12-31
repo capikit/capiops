@@ -7,10 +7,12 @@ Aqui você diz ao capiops de quais servidores ele vai cuidar. Eles ficam em um a
 Na pasta do projeto, escolha um nome para o servidor e informe o endereço:
 
 ```bash
-cops host create web1 192.0.2.10 --user root --group web
+cops host create web1 192.0.2.10 --access production --group web
 ```
 
 O nome (`web1`) é o que aparece na tela e o que você usa nos outros comandos. O grupo é opcional, e ajuda quando você tem [vários servidores](#grupos).
+
+`production` é uma chave SSH do [cofre](vault.md#entrar-nos-servidores-com-uma-chave-ssh), que você cria uma vez para todos os servidores. Se você ainda não tem uma e o seu `ssh` já entra neste servidor, tire o `--access` e diga o usuário, com `--user root`. As outras formas estão em [Como o capiops entra](#como-o-capiops-entra).
 
 Na primeira vez, o capiops mostra a identidade do servidor e pergunta se ele é seu. A identidade é um código que só aquele servidor tem, e serve para você saber que não é outra máquina respondendo no lugar dele. Para comparar, abra o console do servidor, no painel do seu provedor, e rode `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
@@ -30,6 +32,41 @@ Alguns servidores precisam de mais uma opção no comando:
 | Você não quer que ele pergunte | `--yes` |
 
 **Cuidado com o `--yes`:** ele confia na identidade que o servidor mostrar, sem ninguém comparar. Use só em um servidor que você acabou de criar ou em uma rede em que você confia.
+
+## Como o capiops entra
+
+Escreva `access` com o nome de uma credencial do [cofre](vault.md), que é uma chave SSH (`ssh_key`) ou um usuário com senha (`login`). Em `defaults`, uma linha basta para todos os servidores:
+
+```yaml
+# hosts.yaml
+defaults:
+  access: production
+
+hosts:
+  web1: { address: 192.0.2.10 }
+  web2: { address: 192.0.2.11 }
+  db: { address: 192.0.2.20, access: database }
+```
+
+Aqui, `web1` e `web2` usam `production`, e só o `db` usa `database`. Para adicionar um servidor que usa a de `defaults`, você não precisa do `--access`.
+
+Há outras formas, que continuam boas em alguns casos:
+
+| Você escreve | O capiops entra com | Quando usar |
+|---|---|---|
+| `access: production` | Uma credencial do cofre | Quase sempre. Funciona igual no seu computador e em um servidor do capiops, e vai no [backup](backup.md) |
+| Nada | No seu computador, as chaves que o seu `ssh` já usa. Em [um servidor do capiops](../server/server.md), uma chave do próprio servidor, que o `cops status` mostra | Para começar rápido, com servidores em que você já entra |
+| `key: ~/.ssh/my_key` | Um arquivo com uma chave privada, no computador onde está o capiops. Se ela tem senha, escreva em `key_password` | Quando a chave precisa ficar nesse arquivo |
+| `password: ${{ vault.ssh_web1 }}` | Uma senha só deste servidor. O `--ask-password` escreve esta linha para você | Um servidor só, que não aceita chave |
+
+### Quando mais de um lugar diz
+
+- **Vale o mais próximo:** primeiro o servidor, depois os grupos dele, na ordem em que você escreveu, e por fim `defaults`.
+- **Ele vale inteiro.** Se `defaults` tem `access` e um servidor tem `key`, esse servidor usa só a `key` dele. Os dois nunca se misturam.
+- **No mesmo lugar, escolha um.** `access` junto com `key`, `password` ou `key_password` é um erro, e o `cops lint` mostra.
+- **O `user` é à parte.** Vale o `user` mais próximo no `hosts.yaml`. O da credencial só é usado quando ninguém escreveu nenhum. Então, se `defaults` tem `user: admin`, um servidor com um `access` próprio também entra como `admin`.
+- **O `sudo_password` também é à parte,** e pode ir junto com qualquer um deles.
+- **Com `access`, nenhuma outra chave é tentada,** nem as do `~/.ssh/config`. O endereço e a porta continuam vindo de lá.
 
 ## Escrever o arquivo à mão
 
@@ -69,6 +106,7 @@ hosts:
 | Opção | O que é |
 |---|---|
 | `address` | IP ou domínio. Sem essa opção, o capiops usa o nome |
+| `access` | O nome da credencial do cofre [para entrar](#como-o-capiops-entra) |
 | `user` | Usuário do SSH |
 | `port` | Porta do SSH, se não for a 22 |
 | `key` | Arquivo da chave SSH: um caminho dentro do projeto, ou um como `~/.ssh/my_key` |

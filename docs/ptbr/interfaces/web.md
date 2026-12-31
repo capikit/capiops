@@ -8,7 +8,7 @@ Você entra com o seu nome e a sua senha. Se você só usa o capiops no seu pró
 
 1. **Cadastre o administrador.** A página pede um código, que [só o terminal do servidor mostra](../server/server.md), e o nome e a senha que você quer usar.
 2. **Crie um projeto**, que só precisa de um nome, como `shop` ou `home`.
-3. **Adicione um servidor.** O capiops mostra a identidade dele (um número que nenhum outro servidor tem) para você confirmar, e depois testa a conexão. Se algo estiver errado, você corrige ali mesmo.
+3. **Adicione um servidor.** Escolha como o capiops entra: com uma credencial do [cofre](../projects/vault.md), que você pode criar ali mesmo, ou com a chave do próprio servidor do capiops. Depois, ele mostra a identidade da máquina (um número que nenhum outro servidor tem) para você confirmar, e testa a conexão. Se algo estiver errado, você corrige ali mesmo.
 
 Se você já usa o capiops em outro computador, escolha **Restore a backup** (restaurar um backup) em vez de criar um projeto.
 
@@ -53,7 +53,7 @@ Estas são as telas de um projeto:
 | Hosts (servidores) | Adicionar um servidor, editar o `hosts.yaml`, ou rodar um comando em todos ou em um grupo. A página de cada servidor tem o sistema, a memória e o disco, o que rodou ali e as tarefas para ele |
 | Tasks (tarefas) | Criar, editar e rodar. Cada tarefa tem os passos, o YAML e o histórico. Os erros do projeto inteiro aparecem no topo, como no `cops lint` |
 | Modules (módulos) | Ver o que cada módulo faz, com as opções. Um admin pode instalar, atualizar, desativar e apagar os [oficiais](../tasks/official.md), ou enviar um módulo em um arquivo |
-| Vault (cofre) | Criar, abrir e fechar o cofre, e guardar, mudar ou apagar senhas. Os valores nunca são mostrados |
+| Vault (cofre) | Guardar chaves SSH, senhas e outros [segredos](../projects/vault.md), ver onde cada um é usado e até quando vale, e trocar ou apagar. Os valores nunca são mostrados. Só para um admin, ou para quem [cuida do cofre](../server/users.md#cuidar-do-cofre) |
 | Settings (configurações) | Mudar as configurações do projeto, e fazer o backup dele |
 
 E estas valem para todos os projetos:

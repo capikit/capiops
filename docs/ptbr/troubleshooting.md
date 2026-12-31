@@ -24,9 +24,10 @@ Se você tem certeza de que ele foi reinstalado, rode o comando que a mensagem m
 *O servidor não aceitou a sua chave SSH ou senha.* O usuário, a chave ou a senha não é a certa para esse servidor. Para descobrir qual, tente sem o capiops: `ssh user@address`.
 
 - **Se ele pedir uma senha,** a sua chave ainda não está lá. Rode `ssh-copy-id user@address` para colocar.
-- **Se você usa um [servidor do capiops](server/server.md),** a chave é a desse servidor, e não a sua. Um administrador vê essa chave com `cops status`. Coloque essa linha no fim do arquivo `~/.ssh/authorized_keys` do servidor que recusou.
-- **Se funcionar assim e não no capiops,** confira `user`, `port` e `key` no `hosts.yaml`.
-- **Se a sua chave tem senha,** use o `ssh-agent`, ou guarde essa senha no [cofre](projects/vault.md) e use em `key_password`.
+- **Se o servidor tem [`access`](projects/hosts.md#como-o-capiops-entra),** a chave é a do cofre, e não a sua. Veja a parte pública e o usuário dela com `cops vault show NAME`, e [coloque no servidor](projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh). Se alguém trocou essa chave com `--force`, os servidores ainda têm a antiga.
+- **Se você usa um [servidor do capiops](server/server.md) e não há `access`,** a chave é a desse servidor. Um administrador vê essa chave com `cops status`. Coloque essa linha no fim do arquivo `~/.ssh/authorized_keys` do servidor que recusou, ou passe a usar uma [chave do cofre](projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh).
+- **Se funcionar assim e não no capiops,** confira `user`, `port`, `key` e `access` no `hosts.yaml`, também em `defaults`. Um `user` escrito ali vale mais que o da credencial.
+- **Se a sua chave tem senha,** use o `ssh-agent`, ou guarde a chave com a senha dela no [cofre](projects/vault.md#guardar-o-que-você-já-tem) e use em `access`.
 
 ### `address not found`
 
@@ -64,7 +65,7 @@ Espere um minuto e tente de novo. Se isso acontece sempre, desligue com `cops co
 
 ### `the vault is closed: the master password is missing`
 
-*O cofre está fechado: falta a senha mestra.* Algo precisa de uma senha do cofre, e ninguém pôde digitar a senha mestra. Em um terminal, o capiops pede a senha. Em um script, passe a senha com [uma variável](projects/projects.md#sem-digitar).
+*O cofre está fechado: falta a senha mestra.* Algo precisa do cofre, e ninguém pôde digitar a senha mestra. Em um terminal, o capiops pede a senha. Em um script, passe a senha com [uma variável](projects/projects.md#sem-digitar).
 
 ### `that is not the master password of this vault`
 
@@ -76,7 +77,7 @@ Espere um minuto e tente de novo. Se isso acontece sempre, desligue com `cops co
 
 ### `the key of this server is not the one of its vault`
 
-*A chave deste servidor não é a do cofre dele.* Os dados foram copiados de outro servidor, ou a chave se perdeu. Sem essa chave, não dá para abrir as senhas.
+*A chave deste servidor não é a do cofre dele.* Os dados foram copiados de outro servidor, ou a chave se perdeu. Sem essa chave, não dá para abrir o cofre.
 
 1. Mova `/var/lib/capiops` para outro lugar, sem apagar.
 2. Instale o servidor de novo.
@@ -84,7 +85,15 @@ Espere um minuto e tente de novo. Se isso acontece sempre, desligue com `cops co
 
 ### `the secret "x" is not in the vault`
 
-*O segredo "x" não está no cofre.* Um arquivo usa uma senha que não foi guardada, ou que foi guardada com outro nome. Veja os nomes com `cops vault list`. Se estiver faltando, guarde com `cops vault set x`.
+*O segredo "x" não está no cofre.* Um arquivo usa um nome que não foi guardado, que foi guardado de outro jeito ou que foi apagado. Veja os nomes com `cops vault list`. Se estiver faltando, guarde com `cops vault set x`. Quando o nome está em `access`, ele precisa ser uma chave SSH ou um login: `cops vault set x --kind ssh_key --generate`.
+
+### `the secret "x" has more than one field, so say which one`
+
+*O segredo "x" tem mais de um campo, então diga qual.* Ele tem partes, como um usuário e uma senha. Escreva a que você quer, como em `${{ vault.x.password }}`. A mensagem mostra as que existem.
+
+### `private_key of the secret "x" is not for tasks`
+
+*A private_key do segredo "x" não é para tarefas.* Esta chave SSH só entra nos servidores, com `access`. Uma tarefa não consegue ler a chave, para ninguém mostrar na saída. Se a tarefa precisa mesmo de uma chave privada, veja [A chave privada e as tarefas](projects/vault.md#a-chave-privada-e-as-tarefas).
 
 ## Nos arquivos
 

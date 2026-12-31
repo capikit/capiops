@@ -16,6 +16,7 @@ import (
 	"charm.land/huh/v2"
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/vault"
 	"github.com/spf13/cobra"
@@ -31,7 +32,7 @@ type aSecret struct {
 	file, passwordFile               string
 	certificate, chain               string
 	fields                           []string
-	generate, tasks                  bool
+	generate, tasks, force           bool
 }
 
 func kindHelp() (out []string) {
@@ -85,7 +86,7 @@ func vaultSetCmd(o *options) *cobra.Command {
 		if err := cl.ready(ctx); err != nil {
 			return err
 		}
-		name, e := args[0], app.SecretEdit{Kind: secret.Kind(x.kind), Generate: x.generate}
+		name, e := args[0], app.SecretEdit{Kind: secret.Kind(x.kind), Generate: x.generate, Force: x.force}
 		if e.Kind == "" {
 			switch was, err := cl.secret(ctx, name); {
 			case err == nil:
@@ -105,7 +106,23 @@ func vaultSetCmd(o *options) *cobra.Command {
 			return err
 		}
 		var one app.SecretView
-		if err := cl.unlocked(ctx, func() error { return cl.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(name), e, &one) }); err != nil {
+		save := func() error {
+			return cl.unlocked(ctx, func() error { return cl.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(name), e, &one) })
+		}
+		err := save()
+		var used *api.Error
+		if errors.As(err, &used) && used.Code == api.CodeUsed {
+			if !interactive() {
+				return fmt.Errorf("%w. To do it even so: the same command with --force", err)
+			}
+			ok, no := confirm("Lock capiops out of the hosts that use "+name+"?", "They only know the key of now. The safe way is to make another one with another name, put it on the hosts, change `access` to it, and then delete this one.\n\nWhere it is used:\n\n  "+strings.Join(atMost(usedBy(used.Uses)), "\n  "), "Replace it even so")
+			if no != nil || !ok {
+				return cmp.Or(no, errUnchanged)
+			}
+			e.Force = true
+			err = save()
+		}
+		if err != nil {
 			return err
 		}
 		o.say().done("Secret "+name+" saved", string(one.Kind))
@@ -115,6 +132,7 @@ func vaultSetCmd(o *options) *cobra.Command {
 	f := c.Flags()
 	f.StringVar(&x.kind, "kind", "", strings.Join(secret.Names(), ", "))
 	f.BoolVar(&x.generate, "generate", false, "make a key, for an ssh_key, or a password, that nobody sees")
+	f.BoolVar(&x.force, "force", false, "replace the key of an ssh_key without asking, also when hosts get in with it. They only know the one of before")
 	f.StringVar(&x.file, "file", "", "read the value, or the private key, from this `file`")
 	f.StringVar(&x.passwordFile, "password-file", "", "read the password of the private key from this `file`")
 	f.StringVar(&x.certificate, "certificate", "", "the `file` of the certificate")
@@ -346,13 +364,13 @@ func (x *aSecret) readFields(e *app.SecretEdit) error {
 func sayUse(s *say, one *app.SecretView) {
 	if one.Kind == secret.SSHKey {
 		s.print("\n")
-		s.value("Put this line in the ~/.ssh/authorized_keys of the user, in each host:", one.Fields[secret.PublicKey])
+		s.letIn("each host", one.Fields[secret.User], one.Fields[secret.PublicKey])
 	}
 	if info := secret.InfoOf(one.Kind); info != nil && info.Access {
 		s.text("To get in a host with it, in hosts.yaml: `access: %s`", one.Name)
 	}
 	if one.Kind != secret.SSHKey && len(one.Refs) > 0 {
-		s.text("In the YAML files: `${{ vault.%s }}`", strings.Join(one.Refs, " }}`, `${{ vault."))
+		s.text("In a task: `${{ vault.%s }}`", strings.Join(one.Refs, " }}`, `${{ vault."))
 	}
 }
 
@@ -374,7 +392,7 @@ func vaultListCmd(o *options) *cobra.Command {
 			rows := [][]string{{"NAME", "KIND", "USER", "USED BY", "EXPIRES", "UPDATED"}}
 			for _, s := range all {
 				used := "nothing"
-				if n := len(usedBy(s)); n > 0 {
+				if n := len(usedBy(s.Uses)); n > 0 {
 					used = count(n, "place")
 				}
 				rows = append(rows, []string{s.Name, string(s.Kind), cmp.Or(s.Fields[secret.User], "-"), used, cmp.Or(dayOf(s.Expires), "never"), s.Updated.Local().Format("2006-01-02 15:04")})
@@ -392,9 +410,17 @@ func vaultListCmd(o *options) *cobra.Command {
 	}
 }
 
-// usedBy are where a secret is used, each one once.
-func usedBy(s app.SecretView) (out []string) {
-	for _, u := range s.Uses {
+// atMost cuts a long list.
+func atMost(places []string) []string {
+	if len(places) > 10 {
+		return append(places[:10:10], fmt.Sprintf("and %d more", len(places)-10))
+	}
+	return places
+}
+
+// usedBy are the places where a secret is used, each one once.
+func usedBy(uses []project.Use) (out []string) {
+	for _, u := range uses {
 		if p := u.String(); !slices.Contains(out, p) {
 			out = append(out, p)
 		}
@@ -447,7 +473,7 @@ func vaultShowCmd(o *options) *cobra.Command {
 			}
 			s := o.say()
 			s.fields(rows)
-			if where := usedBy(x); len(where) > 0 {
+			if where := usedBy(x.Uses); len(where) > 0 {
 				s.section("Used by")
 				for _, p := range where {
 					s.text("  %s", p)
@@ -480,12 +506,9 @@ func vaultDeleteCmd(o *options) *cobra.Command {
 					return err
 				}
 				about := "This cannot be undone. Nothing uses it."
-				if where := usedBy(x); len(where) > 0 {
+				if where := usedBy(x.Uses); len(where) > 0 {
 					sure = true // that is what is asked
-					if len(where) > 10 {
-						where = append(where[:10], fmt.Sprintf("and %d more", len(where)-10))
-					}
-					about = "This cannot be undone, and what uses it stops working:\n\n  " + strings.Join(where, "\n  ")
+					about = "This cannot be undone, and what uses it stops working:\n\n  " + strings.Join(atMost(where), "\n  ")
 				}
 				ok, err := confirm("Delete "+args[0]+"?", about, "Delete")
 				if err != nil || !ok {

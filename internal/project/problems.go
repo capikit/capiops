@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -31,6 +32,16 @@ type NoSecretError string
 func (e NoSecretError) Error() string {
 	return fmt.Sprintf("the secret %q is not in the vault: save it with `cops vault set %s`", string(e), string(e))
 }
+
+// NoCredentialError is for a name in `access` that is not in the vault.
+type NoCredentialError string
+
+func (e NoCredentialError) Error() string {
+	return fmt.Sprintf("the vault has no credential called %s: make one with `cops vault set %s --kind ssh_key --generate`", string(e), string(e))
+}
+
+// notKnown is what a check has in the place of what is secret.
+const notKnown = "x"
 
 // Files are the ones that Problems knows how to read.
 func (p *Project) Files() []string {
@@ -78,9 +89,9 @@ func Problems(dir, name, text string, secrets []secret.About) []Problem {
 		name, field := secret.Split(ref)
 		one, err := c.secret(name)
 		if err == nil {
-			_, err = one.Refer(field)
+			field, err = one.Refer(field)
 		}
-		return "x", err
+		return cmp.Or(one.Public[field], notKnown), err
 	}
 	switch {
 	case name == config.File:
@@ -233,7 +244,9 @@ func (c *checker) credentials(hosts bool) {
 			continue
 		}
 		one, err := c.secret(u.Secret)
-		if err == nil {
+		if missing := NoSecretError(""); errors.As(err, &missing) {
+			err = NoCredentialError(u.Secret)
+		} else if err == nil {
 			err = one.ForAccess()
 		}
 		c.add(u.Line, err)

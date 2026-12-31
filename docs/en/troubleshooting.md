@@ -24,9 +24,10 @@ If you are sure that it was installed again, run the command that the message sh
 The user, the key or the password is not the right one for this host. To find out which, try without capiops: `ssh user@address`.
 
 - **If it asks for a password,** your key is not there yet. Run `ssh-copy-id user@address` to put it there.
-- **If you use a [capiops server](server/server.md),** the key is the one of that server, and not yours. An admin sees it with `cops status`. Put that line at the end of `~/.ssh/authorized_keys` in the host.
-- **If it works there and not in capiops,** check `user`, `port` and `key` in `hosts.yaml`.
-- **If your key has a password,** use `ssh-agent`, or save that password in the [vault](projects/vault.md) and use it in `key_password`.
+- **If the host has [`access`](projects/hosts.md#how-capiops-gets-in),** the key is the one of the vault, and not yours. See its public part and its user with `cops vault show NAME`, and [put it on the host](projects/vault.md#get-into-the-hosts-with-an-ssh-key). If somebody replaced that key with `--force`, the hosts still have the old one.
+- **If you use a [capiops server](server/server.md) and the host has no `access`,** the key is the one of that server. An admin sees it with `cops status`. Put that line at the end of `~/.ssh/authorized_keys` in the host, or change to a [key of the vault](projects/vault.md#get-into-the-hosts-with-an-ssh-key).
+- **If it works there and not in capiops,** check `user`, `port`, `key` and `access` in `hosts.yaml`, also in `defaults`. A `user` written there wins over the one of the credential.
+- **If your key has a password,** use `ssh-agent`, or save the key with its password in the [vault](projects/vault.md#save-one-that-you-already-have) and use it in `access`.
 
 ### `address not found`
 
@@ -64,7 +65,7 @@ Some systems, like Rocky and Fedora, do not look in `/usr/local/bin` when you us
 
 ### `the vault is closed: the master password is missing`
 
-Something needs a password from the vault, and nobody could type the master password. In a terminal, capiops asks for it. In a script, give it with [a variable](projects/projects.md#without-typing-it).
+Something needs the vault, and nobody could type the master password. In a terminal, capiops asks for it. In a script, give it with [a variable](projects/projects.md#without-typing-it).
 
 ### `that is not the master password of this vault`
 
@@ -76,7 +77,7 @@ You ran the command inside the computer of the capiops server, but only the serv
 
 ### `the key of this server is not the one of its vault`
 
-The data was copied from another server, or the key was lost. Without that key, the passwords cannot be opened.
+The data was copied from another server, or the key was lost. Without that key, the vault cannot be opened.
 
 1. Move `/var/lib/capiops` to another place, and do not delete it.
 2. Install the server again.
@@ -84,7 +85,15 @@ The data was copied from another server, or the key was lost. Without that key, 
 
 ### `the secret "x" is not in the vault`
 
-A file uses a password that was not saved, or was saved with another name. See the names with `cops vault list`. If it is missing, save it with `cops vault set x`.
+A file uses a name that was not saved, that was saved in another way, or that was deleted. See the names with `cops vault list`. If it is missing, save it with `cops vault set x`. When the name is in `access`, it has to be an SSH key or a login: `cops vault set x --kind ssh_key --generate`.
+
+### `the secret "x" has more than one field, so say which one`
+
+The secret has parts, like a user and a password. Write the one that you want, as in `${{ vault.x.password }}`. The message shows the ones that exist.
+
+### `private_key of the secret "x" is not for tasks`
+
+This SSH key only gets into the hosts, with `access`. A task cannot read it, so that nobody prints it. If the task really needs a private key, see [The private key and the tasks](projects/vault.md#the-private-key-and-the-tasks).
 
 ## In the files
 

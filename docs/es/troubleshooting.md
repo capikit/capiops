@@ -24,9 +24,10 @@ Si tienes la certeza de que se reinstaló, ejecuta el comando que muestra el men
 *El servidor no aceptó tu clave SSH o tu contraseña.* El usuario, la clave o la contraseña no es la correcta para ese servidor. Para saber cuál, prueba sin capiops: `ssh user@address`.
 
 - **Si pide una contraseña,** tu clave todavía no está allí. Ejecuta `ssh-copy-id user@address` para ponerla.
-- **Si usas un [servidor de capiops](server/server.md),** la clave es la de ese servidor, y no la tuya. Un administrador la ve con `cops status`. Pon esa línea al final del archivo `~/.ssh/authorized_keys` del servidor que la rechazó.
-- **Si así funciona y en capiops no,** revisa `user`, `port` y `key` en `hosts.yaml`.
-- **Si tu clave tiene contraseña,** usa `ssh-agent`, o guarda esa contraseña en la [caja fuerte](projects/vault.md) y úsala en `key_password`.
+- **Si el servidor tiene [`access`](projects/hosts.md#cómo-entra-capiops),** la clave es la de la caja fuerte, y no la tuya. Mira su parte pública y su usuario con `cops vault show NAME`, y [ponla en el servidor](projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh). Si alguien cambió esa clave con `--force`, los servidores todavía tienen la antigua.
+- **Si usas un [servidor de capiops](server/server.md) y no hay `access`,** la clave es la de ese servidor. Un administrador la ve con `cops status`. Pon esa línea al final del archivo `~/.ssh/authorized_keys` del servidor que la rechazó, o pasa a usar una [clave de la caja fuerte](projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh).
+- **Si así funciona y en capiops no,** revisa `user`, `port`, `key` y `access` en `hosts.yaml`, también en `defaults`. Un `user` escrito allí gana al de la credencial.
+- **Si tu clave tiene contraseña,** usa `ssh-agent`, o guarda la clave con su contraseña en la [caja fuerte](projects/vault.md#guardar-uno-que-ya-tienes) y úsala en `access`.
 
 ### `address not found`
 
@@ -64,7 +65,7 @@ Espera un minuto e inténtalo otra vez. Si te pasa a menudo, desactívalo con `c
 
 ### `the vault is closed: the master password is missing`
 
-*La caja fuerte está cerrada: falta la contraseña maestra.* Algo necesita una contraseña de la caja fuerte, y nadie pudo escribir la contraseña maestra. En una terminal, capiops la pide. En un script, pásala con [una variable](projects/projects.md#sin-teclearla).
+*La caja fuerte está cerrada: falta la contraseña maestra.* Algo necesita la caja fuerte, y nadie pudo escribir la contraseña maestra. En una terminal, capiops la pide. En un script, pásala con [una variable](projects/projects.md#sin-teclearla).
 
 ### `that is not the master password of this vault`
 
@@ -76,7 +77,7 @@ Espera un minuto e inténtalo otra vez. Si te pasa a menudo, desactívalo con `c
 
 ### `the key of this server is not the one of its vault`
 
-*La clave de este servidor no es la de su caja fuerte.* Los datos se copiaron de otro servidor, o se perdió la clave. Sin esa clave, no se pueden abrir las contraseñas.
+*La clave de este servidor no es la de su caja fuerte.* Los datos se copiaron de otro servidor, o se perdió la clave. Sin esa clave, no se puede abrir la caja fuerte.
 
 1. Mueve `/var/lib/capiops` a otro lugar, sin borrarlo.
 2. Instala el servidor de nuevo.
@@ -84,7 +85,15 @@ Espera un minuto e inténtalo otra vez. Si te pasa a menudo, desactívalo con `c
 
 ### `the secret "x" is not in the vault`
 
-*El secreto "x" no está en la caja fuerte.* Un archivo usa una contraseña que no se guardó, o que se guardó con otro nombre. Mira los nombres con `cops vault list`. Si falta, guárdala con `cops vault set x`.
+*El secreto "x" no está en la caja fuerte.* Un archivo usa un nombre que no se guardó, que se guardó de otra forma o que se borró. Mira los nombres con `cops vault list`. Si falta, guárdalo con `cops vault set x`. Cuando el nombre está en `access`, tiene que ser una clave SSH o un login: `cops vault set x --kind ssh_key --generate`.
+
+### `the secret "x" has more than one field, so say which one`
+
+*El secreto "x" tiene más de un campo, así que di cuál.* Tiene partes, como un usuario y una contraseña. Escribe la que quieres, como en `${{ vault.x.password }}`. El mensaje muestra las que existen.
+
+### `private_key of the secret "x" is not for tasks`
+
+*La private_key del secreto "x" no es para tareas.* Esta clave SSH solo entra en los servidores, con `access`. Una tarea no puede leerla, para que nadie la muestre en la salida. Si la tarea necesita de verdad una clave privada, mira [La clave privada y las tareas](projects/vault.md#la-clave-privada-y-las-tareas).
 
 ## En los archivos
 

@@ -198,6 +198,9 @@ func TestAgentManages(t *testing.T) {
 	}
 	must("add_host", map[string]any{"name": "b", "address": "192.0.2.7", "access": "key"}, "Added")
 	must("get_secret", map[string]any{"name": "key"}, `"as":"access"`)
+	if out, ok := ask("set_secret", map[string]any{"name": "key", "generate": true}); ok || !strings.Contains(out, "host b (") || !strings.Contains(out, "a person does it, with `cops vault set key`") {
+		t.Errorf("the key of a host was replaced: %v %s", ok, out)
+	}
 	private, err := secret.NewKey()
 	if err != nil {
 		t.Fatal(err)

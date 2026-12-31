@@ -72,9 +72,9 @@ func TestVaultCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	good("${{ vault.db }}", "v4lue\n", "vault", "set", "db")
+	good("In a task: `${{ vault.db }}`", "v4lue\n", "vault", "set", "db")
 	good("its value is the same", "", "vault", "edit", "db", "--description", "the shop", "--expires", time.Now().AddDate(0, 0, 9).Format(time.DateOnly))
-	good("ssh-ed25519 ", "", "vault", "set", "production", "--kind", "ssh_key", "--user", "deploy", "--generate")
+	good("Open a terminal on each host as deploy, the way you always do. Paste this there, and press Enter:\n\n  k='ssh-ed25519 ", "", "vault", "set", "production", "--kind", "ssh_key", "--user", "deploy", "--generate")
 	good("access: old", "", "vault", "set", "old", "--kind", "ssh_key", "--file", "key", "--password-file", "pass")
 	bad("this key has a password", key, "vault", "set", "locked", "--kind", "ssh_key")
 	bad("not right", key, "vault", "set", "locked", "--kind", "ssh_key", "--password-file", "tasks/use.yaml")
@@ -112,6 +112,8 @@ func TestVaultCommands(t *testing.T) {
 	good("host web8", "", "vault", "show", "production")
 	good("production", "", "host", "show", "web8")
 	good("production", "", "host", "list")
+	bad("host web8 (hosts.yaml). The safe way: make another one with another name, put it on the hosts, change `access` to it, and then delete this one. To do it even so: the same command with --force", "", "vault", "set", "production", "--generate")
+	good("Secret production saved", "", "vault", "set", "production", "--generate", "--force")
 	bad("no credential called nope", "", "host", "create", "web9", "192.0.2.9", "--access", "nope", "--no-check")
 	bad("none of the others can be", "", "host", "create", "web9", "192.0.2.9", "--access", "site", "--ask-password", "--no-check")
 	if out := good("production\tssh_key deploy", "", "__complete", "host", "create", "web9", "192.0.2.9", "--access", ""); strings.Contains(out, "store") {

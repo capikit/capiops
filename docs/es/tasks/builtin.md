@@ -626,6 +626,7 @@ Para poner a alguien en el grupo, usa la opción `groups` de [user](#user).
 | `name` | El nombre del servidor en el proyecto. Obligatoria |
 | `state` | `present` (existe) o `absent` (no existe). Obligatoria |
 | `address` | La IP o el dominio. Sin esta opción, se usa el nombre |
+| `access` | El nombre de la credencial de la [caja fuerte](../projects/vault.md) para entrar. No puede ir junto con `key` |
 | `user`, `port`, `key` | Cómo entrar por SSH, igual que en `hosts.yaml` |
 | `groups` | Los grupos del servidor. Las contraseñas y las variables van en un grupo, y no aquí |
 | `trust` | `true` acepta la identidad de una máquina recién creada. Lee abajo antes de usarla |

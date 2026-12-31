@@ -7,10 +7,12 @@ A host is a server that capiops looks after. Each project keeps its hosts in a f
 In the directory of the project, choose a name for the server and say its address:
 
 ```bash
-cops host create web1 192.0.2.10 --user root --group web
+cops host create web1 192.0.2.10 --access production --group web
 ```
 
 The name (`web1`) is what you will see on the screen and use in the other commands. The group is optional, and it helps when you have [several servers](#groups).
+
+`production` is an SSH key of the [vault](vault.md#get-into-the-hosts-with-an-ssh-key), that you make once for all the hosts. If you do not have one yet and your `ssh` already gets into this server, leave `--access` out and say the user, with `--user root`. The other ways are in [How capiops gets in](#how-capiops-gets-in).
 
 The first time, capiops shows the identity of the server and asks if it is yours. The identity is a code that belongs only to that server, so it tells you that no other machine is answering in its place. To compare it, open the console of the server, in the panel of your provider, and run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
@@ -30,6 +32,41 @@ Some servers need one more option in the command:
 | You do not want to be asked | `--yes` |
 
 **Be careful with `--yes`:** it trusts the identity that the server shows, and nobody compares it. Use it only for a server that you have just made, or in a network that you trust.
+
+## How capiops gets in
+
+Write `access` with the name of a credential of the [vault](vault.md), which is an SSH key (`ssh_key`) or a user with a password (`login`). In `defaults`, one line is enough for all the hosts:
+
+```yaml
+# hosts.yaml
+defaults:
+  access: production
+
+hosts:
+  web1: { address: 192.0.2.10 }
+  web2: { address: 192.0.2.11 }
+  db: { address: 192.0.2.20, access: database }
+```
+
+Here, `web1` and `web2` use `production`, and only `db` uses `database`. To add a host that uses the one of `defaults`, you do not need `--access`.
+
+There are other ways, which are still good in some cases:
+
+| You write | capiops gets in with | When it is good |
+|---|---|---|
+| `access: production` | A credential of the vault | Almost always. It works the same on your computer and on a server, and it goes in the [backup](backup.md) |
+| Nothing | On your computer, the keys that your `ssh` already uses. On [a server](../server/server.md), a key of the server itself, that `cops status` shows | To start quickly with servers where you already get in |
+| `key: ~/.ssh/my_key` | A file with a private key, in the computer where capiops is. If it has a password, write it in `key_password` | When the key has to stay in that file |
+| `password: ${{ vault.ssh_web1 }}` | A password that is only of this host. `--ask-password` writes this line for you | A single host that takes no key |
+
+### When more than one place says it
+
+- **The nearest one wins:** first the host, then its groups, in the order in which you wrote them, and then `defaults`.
+- **It wins as a whole.** If `defaults` has `access` and a host has `key`, that host uses only its `key`. The two are never mixed.
+- **In the same place, choose one.** `access` together with `key`, `password` or `key_password` is a mistake, and `cops lint` shows it.
+- **`user` is apart.** The nearest `user` in `hosts.yaml` counts. The one of the credential is used only when nobody wrote any. So, if `defaults` has `user: admin`, a host with an `access` of its own also gets in as `admin`.
+- **`sudo_password` is apart too,** and can go together with any of them.
+- **With `access`, no other key is tried,** not even the ones of `~/.ssh/config`. The address and the port still come from there.
 
 ## Write the file yourself
 
@@ -69,6 +106,7 @@ hosts:
 | Option | What it is |
 |---|---|
 | `address` | IP or domain. Without it, capiops uses the name |
+| `access` | The name of the credential of the vault [to get in with](#how-capiops-gets-in) |
 | `user` | SSH user |
 | `port` | SSH port, if it is not 22 |
 | `key` | File of the SSH key: a path inside the project, or one like `~/.ssh/my_key` |

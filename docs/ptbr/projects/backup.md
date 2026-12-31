@@ -21,11 +21,11 @@ O capiops pede a senha mestra e deixa um arquivo como `capiops-2026-01-31-0900.t
 | O que vai | Detalhes |
 |---|---|
 | Os projetos | Tudo o que está na pasta de cada um, [onde quer que ela esteja](projects.md#onde-fica-cada-coisa): servidores, tarefas, arquivos, modelos e módulos |
-| O histórico e as senhas guardadas | As senhas continuam criptografadas |
+| O histórico e o [cofre](vault.md) | As senhas, as chaves SSH e os tokens que você guardou continuam criptografados |
 | As configurações | Também as identidades dos servidores que você confirmou e o certificado do [painel web](../interfaces/web.md) |
 | Os usuários, as chaves deles e a [auditoria](../server/audit.md) | As chaves continuam funcionando. O backup de um projeto só não tem esta parte |
 
-**As suas chaves SSH não vão no backup**, nem o resto do `~/.ssh`, porque não ficam nos projetos. Tenha uma cópia delas em outro lugar, ou você pode não conseguir entrar nos servidores.
+**As chaves SSH de `~/.ssh` não vão no backup**, porque não ficam nos projetos. Se os seus servidores usam uma delas, tenha uma cópia em outro lugar, ou [guarde a chave no cofre](vault.md#guardar-o-que-você-já-tem). Sem ela, você pode não conseguir entrar nos servidores.
 
 Mais duas coisas ficam de fora. Se um projeto tem um link para um arquivo que está fora dele, só o link é salvo, e não o arquivo. Os backups antigos que estiverem dentro de um projeto também não são salvos.
 
@@ -41,7 +41,7 @@ Para trazer um projeto só, acrescente `--project shop`. No navegador, use **Res
 
 ### Em um computador novo
 
-Se o capiops ainda não foi usado ali, os usuários, as configurações e a senha mestra vêm também, e tudo fica como era. Se o computador novo for um servidor do capiops, ele mantém as configurações que já tem, como o endereço. Lembre-se de colocar a sua chave SSH de volta também.
+Se o capiops ainda não foi usado ali, os usuários, as configurações e a senha mestra vêm também, e tudo fica como era. Se o computador novo for um servidor do capiops, ele mantém as configurações que já tem, como o endereço. Se os seus servidores usam uma chave de `~/.ssh`, coloque essa chave de volta também.
 
 ### Onde você já usa o capiops
 
@@ -78,12 +78,12 @@ Se você usa um [servidor do capiops](../server/server.md), os comandos são os 
 
 O que muda é a senha. Um servidor não tem senha mestra, então **você escolhe uma para cada backup**, com pelo menos 10 caracteres. Ela abre só aquele arquivo.
 
-O que acontece com as senhas guardadas depende de onde você restaura o backup:
+O que acontece com o cofre depende de onde você restaura o backup:
 
-- **Em outro servidor do capiops,** elas ficam protegidas pela chave daquele servidor.
+- **Em outro servidor do capiops,** ele fica protegido pela chave daquele servidor.
 - **No seu computador,** se o capiops ainda não foi usado ali, a senha do backup vira a sua senha mestra.
 
-O backup não tem a chave do servidor nem a chave SSH dele.
+Os servidores com [`access`](hosts.md#como-o-capiops-entra) funcionam na hora, porque a credencial deles vem com o cofre. O backup não tem a chave que abre o cofre do servidor do capiops, nem a chave SSH do próprio servidor.
 
 ## Sem o capiops
 

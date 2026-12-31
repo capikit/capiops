@@ -37,7 +37,7 @@ Você pode juntar mais de uma destas opções:
 |---|---|
 | Pessoas | Quem cadastrou o servidor, usuários novos, o que cada um podia fazer antes e depois, convites, trocas de senha, chaves novas, e cada terminal ou agente de IA que alguém deixou entrar |
 | Entradas | Quem entrou pelo navegador, e quem tentou com uma senha ou um código errado. De muitas tentativas seguidas, só uma parte é escrita |
-| Senhas | Mudanças no cofre e na senha mestra, e os nomes do que foi guardado. Nunca um valor, uma senha, um código ou uma chave |
+| O cofre | O que foi criado, mudado ou apagado, pelo nome, e quais partes mudaram. Também quando uma chave privada foi liberada ou fechada para as tarefas, quando uma credencial foi testada, e trocas da senha mestra. Nunca um valor, uma senha, um código ou uma chave |
 | Projetos | Projetos e servidores novos, as identidades de servidores em que alguém confiou, agendamentos e execuções que alguém parou |
 | Aprovações | O que foi [pedido, aprovado e recusado, e as desistências](approvals.md), e as mudanças nos servidores protegidos. Um pedido que ninguém respondeu a tempo só aparece em `cops approval list` |
 | Arquivos | O nome e a impressão digital do arquivo antes e depois, mas não o texto |
@@ -46,6 +46,17 @@ Você pode juntar mais de uma destas opções:
 | Backups | Cada um que foi feito ou restaurado |
 
 O que só lê não fica registrado.
+
+Uma mudança no [cofre](../projects/vault.md) aparece assim:
+
+```
+WHAT                    CHANGE
+vault set production    new, ssh_key
+vault set production    changed: private_key (generated)
+vault allow production  the tasks cannot use the private key → the tasks can use the private key
+```
+
+Quem **usou** um segredo não está aqui, e sim no histórico: o `cops execution show 12` diz os nomes dos que a execução usou.
 
 ## Quem pode ver
 
