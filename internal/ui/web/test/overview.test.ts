@@ -6,7 +6,7 @@ const now = Date.parse('2026-01-15T12:00:00Z');
 const host = (name: string, facts?: Record<string, string>) =>
 	({ name, groups: [], facts }) as Host;
 const ok = { ok: 1 };
-const mute = { failed: true, error: 'no route to host' };
+const mute = { failed: true, unmet: true, error: 'no route to host' };
 const bad = { failed: true, ok: 1, error: 'copy: exited with code 1' };
 const stopped = { failed: false, stopped: true, error: 'interrupted' };
 const run = (id: number, ends: Record<string, Partial<HostSummary>>, more: Partial<Run> = {}) =>
@@ -30,7 +30,7 @@ test('nothing is wrong when all ran well, or when nothing ran', () => {
 
 test('hosts with the same cause are one line', () => {
 	expect(titles([web1, web2, web3], [run(1, { web1: mute, web2: mute, web3: ok })])).toEqual([
-		'web1 and web2 do not answer'
+		'Could not connect to web1 and web2'
 	]);
 });
 
@@ -49,7 +49,7 @@ test('what a person stopped is not a problem, and hides none', () => {
 	const halt = run(2, { web1: stopped });
 	expect(titles([web1], [halt])).toEqual([]);
 	expect(titles([web1], [halt, run(1, { web1: bad })])).toEqual(['site failed on web1']);
-	expect(titles([web1], [halt, run(1, { web1: mute })])).toEqual(['web1 does not answer']);
+	expect(titles([web1], [halt, run(1, { web1: mute })])).toEqual(['Could not connect to web1']);
 });
 
 test('a disk that is almost full', () => {
@@ -82,4 +82,9 @@ test('when the next one is', () => {
 		'in 1 day',
 		'in 3 days'
 	]);
+});
+
+test('a first step that fails is not a host without connection', () => {
+	const first = { failed: true, error: 'ready: exited with code 1' };
+	expect(titles([web1], [run(1, { web1: first })])).toEqual(['site failed on web1']);
 });

@@ -100,7 +100,7 @@ export function ago(iso: string) {
 export const gb = (mb?: string) => (mb ? `${(Number(mb) / 1024).toFixed(1)} GB` : '');
 
 /** It could not even start there. */
-export const silent = (h: HostSummary) => h.failed && !h.ok && !h.changed && !h.ran && !h.skipped;
+export const silent = (h: HostSummary) => h.failed && !!h.unmet;
 
 /** How much of the disk is in use, from 0 to 100. */
 export function diskUse(h: Host) {

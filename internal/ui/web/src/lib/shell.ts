@@ -1,0 +1,13 @@
+/** The last message of a terminal. */
+export type ShellEnd = { type: 'exit' | 'error'; code: number | string; message?: string };
+
+const sentence = (s: string) =>
+	s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
+
+/** How it ended, for who was typing there. */
+export function howItEnded(e: ShellEnd) {
+	if (e.type === 'error') return sentence(e.message || 'it was closed');
+	// 255 is of ssh itself: it could not get in, or the connection fell.
+	if (e.code === 255) return 'It could not connect, or the connection fell: the reason is above.';
+	return 'You left the host.';
+}

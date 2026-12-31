@@ -32,7 +32,7 @@ function reasons(ends: (HostSummary | undefined)[]) {
 }
 
 /**
- * What is wrong, from what the executions say: the hosts that did not answer
+ * What is wrong, from what the executions say: the hosts that it could not get into
  * the last time, then the tasks that failed on a host and did not run well
  * there since, then the commands, then the disks that are almost full. The
  * same cause is one line, however many hosts it has. A task that failed more
@@ -52,7 +52,7 @@ export function troubles(hosts: Host[], runs: Run[], now = Date.now()): Trouble[
 	for (const [name, run] of last) {
 		const end = run && endOf(run, name);
 		if (!run || !end || !silent(end)) continue;
-		const why = end.error || 'no answer';
+		const why = end.error || 'no connection';
 		const same = quiet.get(why) ?? { hosts: [], run };
 		same.hosts.push(name);
 		if (run.id > same.run.id) same.run = run;
@@ -62,7 +62,7 @@ export function troubles(hosts: Host[], runs: Run[], now = Date.now()): Trouble[
 	for (const [why, q] of quiet)
 		out.push({
 			key: `host ${why}`,
-			title: `${names(q.hosts)} ${q.hosts.length > 1 ? 'do' : 'does'} not answer`,
+			title: `Could not connect to ${names(q.hosts)}`,
 			why,
 			run: q.run
 		});

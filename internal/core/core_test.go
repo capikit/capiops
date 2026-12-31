@@ -157,6 +157,17 @@ func TestBigFile(t *testing.T) {
 	}
 }
 
+// A step that fails in a host is not a host that cannot be reached.
+func TestUnmet(t *testing.T) {
+	if sum, _ := run(t, t.Context(), "hosts: a\nsteps:\n  - run: exit 1\n", false); !sum.Hosts[0].Failed || sum.Hosts[0].Unmet {
+		t.Errorf("%+v", sum.Hosts[0])
+	}
+	t.Setenv("PATH", t.TempDir()) // where there is no ssh
+	if sum, _ := run(t, t.Context(), "hosts: a\nsteps:\n  - run: exit 1\n", false); !sum.Hosts[0].Failed || !sum.Hosts[0].Unmet {
+		t.Errorf("%+v", sum.Hosts[0])
+	}
+}
+
 // When it was capiops that was closed, nobody stopped the run: it failed.
 func TestClosed(t *testing.T) {
 	ctx, cancel := context.WithTimeoutCause(t.Context(), time.Second, ErrClosed)

@@ -122,6 +122,8 @@ export type HostSummary = {
 	ran: number;
 	skipped: number;
 	failed: boolean;
+	/** It failed before the first step, as when it cannot connect. */
+	unmet?: boolean;
 	/** A person stopped it before the end there: neither the host nor the task is to blame. */
 	stopped?: boolean;
 	/** A host of an earlier batch failed, so this one was left as it was. */

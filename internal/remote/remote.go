@@ -330,6 +330,16 @@ func Terminal(ctx context.Context, h *project.Host, o Options, more []string) (a
 	return append(append([]string{"ssh"}, args...), more...), env
 }
 
+// Shell is Terminal for who is not in front of this computer, in a window of a
+// browser. Nothing that they type is for ssh itself, that would do it here, and
+// a host that nobody confirmed is refused.
+func Shell(ctx context.Context, h *project.Host, o Options) *exec.Cmd {
+	args, env := Terminal(ctx, h, o, []string{"-tt", "-e", "none", "-o", "StrictHostKeyChecking=yes", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no"})
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Env = append(env, "TERM=xterm-256color")
+	return cmd
+}
+
 func sshCommand(ctx context.Context, h *project.Host, script string, o Options, socket string) *exec.Cmd {
 	args := access(h, o)
 	if socket != "" {

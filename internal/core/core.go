@@ -66,6 +66,7 @@ type HostSummary struct {
 	Stopped bool          `json:"stopped,omitempty"` // told to stop before the end, which is not a failure
 	NotRun  bool          `json:"not_run,omitempty"` // a host of an earlier batch did not end well
 	Error   string        `json:"error,omitempty"`
+	Unmet   bool          `json:"unmet,omitempty"` // it failed before the first step, as when it cannot connect
 	Took    time.Duration `json:"took_ns"`
 }
 
@@ -306,7 +307,7 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 				return
 			}
 			if err != nil {
-				hs.Failed, hs.Error = true, hide.in(err.Error())
+				hs.Failed, hs.Unmet, hs.Error = true, ended == 0, hide.in(err.Error())
 				mu.Lock()
 				defer mu.Unlock()
 				on(Event{Host: h.Name, Error: hs.Error, Way: behind})
