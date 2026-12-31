@@ -599,6 +599,9 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 	} else if !s.command || s.fancy { // a program only wants the output
 		s.summary(run.Summary)
 	}
+	if n := run.Summary.Unsaved; n > 0 {
+		fmt.Fprintf(os.Stderr, "warning: %s of this execution could not be saved, as with a full disk, so not all that ran is here\n", count(n, "result"))
+	}
 	if !run.Summary.Well() {
 		return run, errFailed
 	}

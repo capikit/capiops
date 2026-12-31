@@ -158,6 +158,7 @@ func TestFullDisk(t *testing.T) {
 		}
 	}
 	do("CREATE TRIGGER full_runs BEFORE UPDATE OF ended ON runs BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+	do("CREATE TRIGGER full_events BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
 	do("CREATE TRIGGER full_schedules BEFORE UPDATE ON schedules BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
 
 	id, err := a.Start(ctx, RunRequest{Task: "clean", By: Owner.In("shop")})
@@ -172,6 +173,7 @@ func TestFullDisk(t *testing.T) {
 	h.runDue(ctx, first, log)
 	time.Sleep(5 * again)
 	do("DROP TRIGGER full_runs")
+	do("DROP TRIGGER full_events")
 	do("DROP TRIGGER full_schedules")
 
 	h.runDue(ctx, first.Add(2*time.Minute), log)
@@ -179,7 +181,7 @@ func TestFullDisk(t *testing.T) {
 		t.Errorf("%+v %v", all[0].Last, err)
 	}
 	a.runs.Wait()
-	if run, err := a.Store.Run(ctx, id); err != nil || run.State != store.Ended || run.Summary == nil {
+	if run, err := a.Store.Run(ctx, id); err != nil || run.State != store.Ended || run.Summary == nil || run.Summary.Unsaved != 1 {
 		t.Errorf("%+v %v", run, err)
 	}
 }

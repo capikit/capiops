@@ -148,7 +148,7 @@ export type Run = {
 	steps: number;
 	/** The tasks and modules that it was made of, with the fingerprint of each one. */
 	files?: { file: string; mark: string }[];
-	summary?: { took_ns: number; hosts: HostSummary[] };
+	summary?: { took_ns: number; hosts: HostSummary[]; unsaved?: number };
 	/** The request that it waited for, and who said yes: nobody when it was the owner. */
 	approval?: number;
 	approved_by?: string;

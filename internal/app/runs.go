@@ -281,11 +281,17 @@ func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 		delete(a.began, id)
 	}()
 	var mine []int64
+	unsaved := 0
 	sum := job.Run(ctx, func(e core.Event) {
 		event, err := a.save(keep, id, e, sealed)
-		complain(err)
+		if err != nil {
+			complain(err)
+			unsaved++
+			return
+		}
 		mine = append(mine, event)
 	})
+	sum.Unsaved = unsaved
 	a.mu.Lock()
 	delete(a.stops, id)
 	a.mu.Unlock()

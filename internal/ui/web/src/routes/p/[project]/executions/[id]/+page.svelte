@@ -238,6 +238,15 @@
 						<Alert.Description class="wrap-anywhere">{run.note}</Alert.Description>
 					</Alert.Root>
 				{:else}
+					{#if run.summary?.unsaved}
+						<Alert.Root>
+							<Alert.Title>Not all that ran is here</Alert.Title>
+							<Alert.Description>
+								{many(run.summary.unsaved, 'result')} could not be saved, as with a full disk. How each
+								host ended is right.
+							</Alert.Description>
+						</Alert.Root>
+					{/if}
 					{#if hidden}
 						<Alert.Root>
 							<KeyRound />
