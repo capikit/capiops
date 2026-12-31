@@ -106,8 +106,10 @@ func (s *Home) AddUser(ctx context.Context, u User, k Key, hash []byte) (added b
 		if err := setAccess(ctx, tx, u); err != nil {
 			return err
 		}
-		_, err = tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx)
-		return err
+		if _, err = tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
 	})
 	return added && err == nil, err
 }
@@ -122,17 +124,25 @@ func (s *Home) EditUser(ctx context.Context, u User) error {
 		if n == 0 {
 			return ErrNotFound
 		}
-		return setAccess(ctx, tx, u)
+		if err := setAccess(ctx, tx, u); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
 	})
 }
 
 // DeleteUser also deletes their keys.
 func (s *Home) DeleteUser(ctx context.Context, name string) error {
-	return one(s.db.NewDelete().Model(&userRow{Name: name}).WherePK().Exec(ctx))
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := one(tx.NewDelete().Model(&userRow{Name: name}).WherePK().Exec(ctx)); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
+	})
 }
 
-// Adopt brings who can come in, and the key of the vault, from another home. It
-// is for one that has none of that yet.
+// Adopt brings who can come in, the key of the vault and the audit from another
+// home. It is for one that has none of that yet.
 func (s *Home) Adopt(ctx context.Context, from *Home) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		var (
@@ -140,8 +150,9 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 			users  []userRow
 			access []accessRow
 			keys   []keyRow
+			audit  []auditRow
 		)
-		for _, rows := range []any{&vault, &users, &access, &keys} {
+		for _, rows := range []any{&vault, &users, &access, &keys, &audit} {
 			if err := from.db.NewSelect().Model(rows).Scan(ctx); err != nil {
 				return err
 			}
@@ -178,6 +189,14 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 		})
 		for i := range keys {
 			keys[i].ID = 0
+		}
+		for i := range audit {
+			audit[i].ID = 0 // what was done here already stays
+		}
+		for some := range slices.Chunk(audit, 500) {
+			if err := add(len(some), &some); err != nil {
+				return err
+			}
 		}
 		return add(len(keys), &keys)
 	})

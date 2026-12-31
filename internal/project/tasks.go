@@ -203,6 +203,7 @@ func (p *Project) readTask(file, name string) (*Task, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.used.add(file, text)
 	for _, t := range all {
 		if t.Name == name {
 			return t, nil

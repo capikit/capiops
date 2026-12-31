@@ -11,7 +11,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -216,12 +215,11 @@ func (s *server) terminalsInside() {
 		out := TerminalState{Status: Denied}
 		err := s.terminals.answer(param(r, "code"), func(x *terminal) error {
 			if in.Approve {
-				token, err := s.home.AddTerminalKey(r.Context(), caller(r), x.name)
+				token, err := s.home.AddTerminalKey(r.Context(), caller(r), x.name, x.address)
 				if err != nil {
 					return err
 				}
 				x.state.Token, out.Status = token, Approved
-				s.log.Info("a terminal came in", "by", nameOf(caller(r)), "terminal", x.name, "address", x.address)
 			}
 			x.state.Status = out.Status
 			return nil
@@ -231,11 +229,4 @@ func (s *server) terminalsInside() {
 		}
 		return out, err
 	})
-}
-
-func nameOf(w app.Who) string {
-	if w.Owner {
-		return "owner"
-	}
-	return w.Name
 }

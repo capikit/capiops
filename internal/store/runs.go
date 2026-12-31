@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/core"
+	"github.com/capikit/capiops/internal/project"
 	"github.com/uptrace/bun"
 )
 
@@ -26,21 +27,22 @@ const (
 
 type runRow struct {
 	bun.BaseModel `bun:"table:runs,alias:runs"`
-	ID            int64         `bun:",pk,autoincrement"`
-	Task          string        `bun:",notnull"`
-	IsCheck       bool          `bun:",notnull"`
-	Started       int64         `bun:",notnull"`
-	Alive         int64         `bun:",notnull"`
-	Ended         *int64        `bun:","`
-	Cancel        bool          `bun:",notnull"`
-	Hosts         []string      `bun:",notnull,type:text"`
-	Summary       *core.Summary `bun:",type:text"`
-	Steps         int           `bun:",notnull"`
-	ByUser        string        `bun:",notnull"`
-	Agent         bool          `bun:",notnull"`
-	Schedule      string        `bun:",notnull"`
-	Note          string        `bun:",notnull"`
-	Command       string        `bun:",scanonly"`
+	ID            int64          `bun:",pk,autoincrement"`
+	Task          string         `bun:",notnull"`
+	IsCheck       bool           `bun:",notnull"`
+	Started       int64          `bun:",notnull"`
+	Alive         int64          `bun:",notnull"`
+	Ended         *int64         `bun:","`
+	Cancel        bool           `bun:",notnull"`
+	Hosts         []string       `bun:",notnull,type:text"`
+	Summary       *core.Summary  `bun:",type:text"`
+	Steps         int            `bun:",notnull"`
+	Files         []project.Used `bun:",notnull,type:text"`
+	ByUser        string         `bun:",notnull"`
+	Agent         bool           `bun:",notnull"`
+	Schedule      string         `bun:",notnull"`
+	Note          string         `bun:",notnull"`
+	Command       string         `bun:",scanonly"`
 }
 
 type Run struct {
@@ -50,14 +52,15 @@ type Run struct {
 	By      string `json:"by,omitempty"`      // the user, or nobody when it was the owner
 	Agent   bool   `json:"agent,omitempty"`   // an AI agent asked for it, for that one
 	// Schedule is the one that started it, or that should have.
-	Schedule string        `json:"schedule,omitempty"`
-	Note     string        `json:"note,omitempty"` // of what was missed: why
-	Check    bool          `json:"check"`
-	State    State         `json:"state"`
-	Started  time.Time     `json:"started"`
-	Hosts    []string      `json:"hosts"`
-	Steps    int           `json:"steps"`             // expected in each server
-	Summary  *core.Summary `json:"summary,omitempty"` // when it ended
+	Schedule string         `json:"schedule,omitempty"`
+	Note     string         `json:"note,omitempty"` // of what was missed: why
+	Check    bool           `json:"check"`
+	State    State          `json:"state"`
+	Started  time.Time      `json:"started"`
+	Hosts    []string       `json:"hosts"`
+	Steps    int            `json:"steps"`             // expected in each server
+	Files    []project.Used `json:"files,omitempty"`   // the tasks and modules that it was made of
+	Summary  *core.Summary  `json:"summary,omitempty"` // when it ended
 }
 
 // Who is the one that asked for it, to read. Nothing for the owner.
@@ -75,7 +78,7 @@ func (r Run) Who() string {
 
 func runOf(r runRow) Run {
 	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Schedule: r.Schedule, Note: r.Note, Check: r.IsCheck, State: Running,
-		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Summary: r.Summary}
+		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Files: r.Files, Summary: r.Summary}
 	switch {
 	case r.Note != "":
 		out.State = Missed
@@ -90,7 +93,7 @@ func runOf(r runRow) Run {
 // StartRun also forgets the oldest runs, and leaves the last keep.
 func (s *Store) StartRun(ctx context.Context, x Run, keep int) (int64, error) {
 	at := now()
-	return s.addRun(ctx, &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps}, keep)
+	return s.addRun(ctx, &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps, Files: x.Files}, keep)
 }
 
 // MissRun writes down a time when a schedule did not run, and why.
@@ -104,6 +107,9 @@ func (s *Store) MissRun(ctx context.Context, x Schedule, note string, keep int) 
 }
 
 func (s *Store) addRun(ctx context.Context, r *runRow, keep int) (int64, error) {
+	if r.Files == nil {
+		r.Files = []project.Used{}
+	}
 	if _, err := s.db.NewInsert().Model(r).Exec(ctx); err != nil {
 		return 0, err
 	}
@@ -125,6 +131,11 @@ func (s *Store) EndRun(ctx context.Context, id int64, sum *core.Summary) error {
 	at := now()
 	_, err := s.db.NewUpdate().Model(&runRow{ID: id, Ended: &at, Summary: sum}).Column("ended", "summary").WherePK().Exec(ctx)
 	return err
+}
+
+// SetRunFiles is for what a run only read after it began.
+func (s *Store) SetRunFiles(ctx context.Context, id int64, all []project.Used) error {
+	return one(s.db.NewUpdate().Model(&runRow{ID: id, Files: all}).Column("files").WherePK().Exec(ctx))
 }
 
 // selectRuns also gives what a command was, which only its events have.

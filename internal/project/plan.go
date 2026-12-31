@@ -359,6 +359,7 @@ func (b *builder) program(m *Module, sc scope, out *proto.Step) error {
 			return fmt.Errorf("modules/%s/%s has Windows line endings: save it with Linux ones", m.Name, name)
 		}
 		e.Programs[arch] = b.keep(file)
+		b.project.used.mark(m.file(name), file.sum)
 		return nil
 	}
 	if _, err := os.Stat(filepath.Join(m.Dir, m.Run)); err == nil {

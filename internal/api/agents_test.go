@@ -399,7 +399,7 @@ func TestAgentGoesNoFurther(t *testing.T) {
 	key, _ = v.enter(owner, AgentAnswer{Approve: true})
 	set := func(most string) {
 		t.Helper()
-		if err := h.SetSetting(config.Agents, most); err != nil {
+		if err := h.SetSetting(t.Context(), config.Agents, most); err != nil {
 			t.Fatal(err)
 		}
 	}

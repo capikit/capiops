@@ -41,7 +41,7 @@ func (s *server) users() {
 		if err != nil {
 			return nil, err
 		}
-		return nil, h.Store.DeleteKey(r.Context(), caller(r).Name, id)
+		return nil, h.DeleteKey(r.Context(), caller(r), id)
 	})
 	on("GET /auth/me", func(r *http.Request) (any, error) {
 		return me(caller(r), s.central), nil
@@ -78,6 +78,6 @@ func (s *server) users() {
 		return Token{token}, err
 	})
 	on("DELETE /users/{name}", func(r *http.Request) (any, error) {
-		return nil, h.Store.DeleteUser(r.Context(), param(r, "name"))
+		return nil, h.DeleteUser(r.Context(), param(r, "name"))
 	})
 }

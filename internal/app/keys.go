@@ -22,6 +22,8 @@ const KeyPrefix = "cops_"
 // firstKey is the name of the key that goes in the link of a user.
 const firstKey = "link"
 
+const ownerLink = "server link"
+
 // ErrKeyTaken is for the name of a key that exists.
 var ErrKeyTaken = errors.New("there is already a key with this name")
 
@@ -52,6 +54,10 @@ func (h *Home) WhoHas(ctx context.Context, hash []byte) (Who, error) {
 
 // AddKey gives the caller one more key, that does what they do or only looks.
 func (h *Home) AddKey(ctx context.Context, by Who, name string, readOnly bool) (token string, err error) {
+	return h.addKey(ctx, by, name, readOnly, store.Change{Action: "key create"})
+}
+
+func (h *Home) addKey(ctx context.Context, by Who, name string, readOnly bool, c store.Change) (token string, err error) {
 	if err := project.CheckVar(name); err != nil {
 		return "", Invalid(fmt.Errorf("the name of a key: %w", err))
 	}
@@ -63,7 +69,38 @@ func (h *Home) AddKey(ctx context.Context, by Who, name string, readOnly bool) (
 		return "", ErrKeyTaken
 	}
 	token, k := newKey(by.Name, name, readOnly)
-	return token, h.Store.AddKey(ctx, k, Hash(token))
+	if c.Action != ownerLink { // that is always the same one
+		c.Target = name
+	}
+	c.Detail = strings.TrimPrefix(c.Detail+", "+aboutKey(k), ", ")
+	err = h.changing(ctx, c, func(ctx context.Context) error { return h.Store.AddKey(ctx, k, Hash(token)) })
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// aboutKey is only what the list of keys shows.
+func aboutKey(k store.Key) string {
+	about := "starts with " + k.Prefix
+	if k.ReadOnly {
+		about += ", read-only"
+	}
+	return about
+}
+
+// DeleteKey ends one of the caller, by its id.
+func (h *Home) DeleteKey(ctx context.Context, by Who, id int64) error {
+	have, err := h.Store.Keys(ctx, by.Name)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(have, func(k store.Key) bool { return k.ID == id })
+	if i < 0 {
+		return store.ErrNotFound
+	}
+	c := store.Change{Action: "key delete", Target: have[i].Name, Detail: aboutKey(have[i])}
+	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.DeleteKey(ctx, by.Name, id) })
 }
 
 // OwnerLink gives the owner of a server another key to come in, and the one
@@ -80,7 +117,7 @@ func (h *Home) OwnerLink(ctx context.Context) (token string, err error) {
 			}
 		}
 	}
-	return h.AddKey(ctx, Owner, firstKey, false)
+	return h.addKey(ctx, Owner, firstKey, false, store.Change{Action: ownerLink})
 }
 
 const (
@@ -103,13 +140,14 @@ var notInKey = regexp.MustCompile(`[^a-z0-9_]+`)
 
 // AddTerminalKey is AddKey for a terminal that came in through the browser. The
 // computer says its name, so it never takes the place of another key.
-func (h *Home) AddTerminalKey(ctx context.Context, by Who, computer string) (token string, err error) {
+func (h *Home) AddTerminalKey(ctx context.Context, by Who, computer, address string) (token string, err error) {
+	c := store.Change{Action: "terminal allow", Detail: fmt.Sprintf("it says that it is %q, at %s", computer, address)}
 	for {
 		name, err := h.freeName(ctx, by, "terminal", computer)
 		if err != nil {
 			return "", err
 		}
-		if token, err = h.AddKey(ctx, by, name, false); !errors.Is(err, ErrKeyTaken) {
+		if token, err = h.addKey(ctx, by, name, false, c); !errors.Is(err, ErrKeyTaken) {
 			return token, err
 		}
 	}

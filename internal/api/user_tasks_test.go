@@ -252,7 +252,7 @@ func TestAgentTasks(t *testing.T) {
 	}
 	key, _ := v.enter(as(owner.Base, out.Token), AgentAnswer{Approve: true})
 	for _, most := range []string{"admin", "operator"} {
-		if err := h.SetSetting(config.Agents, most); err != nil {
+		if err := h.SetSetting(t.Context(), config.Agents, most); err != nil {
 			t.Fatal(err)
 		}
 		s, err := v.use(key)

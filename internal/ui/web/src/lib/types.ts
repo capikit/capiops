@@ -116,7 +116,27 @@ export type Run = {
 	started: string;
 	hosts: string[];
 	steps: number;
+	/** The tasks and modules that it was made of, with the fingerprint of each one. */
+	files?: { file: string; mark: string }[];
 	summary?: { took_ns: number; hosts: HostSummary[] };
+};
+/** One line of the audit. */
+export type Change = {
+	id: number;
+	at: string;
+	/** The user, or nobody when it was the owner. */
+	by: string;
+	agent?: boolean;
+	address?: string;
+	/** Empty when it is of all of them. */
+	project?: string;
+	/** As in the terminal: user create. */
+	action: string;
+	target?: string;
+	/** Values, or the fingerprints of a file. */
+	before?: string;
+	after?: string;
+	detail?: string;
 };
 /** What makes a task run by itself, in a server. */
 export type Schedule = {

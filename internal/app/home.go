@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -32,6 +33,8 @@ type Home struct {
 	Conf  string
 	Store *store.Home
 	Vault *vault.Vault
+	// Log gets each change too. Nobody, until a server says where.
+	Log *slog.Logger
 
 	ctx  context.Context // of the runs: they outlive the request that started them
 	stop context.CancelFunc
@@ -81,7 +84,7 @@ func OpenHome(dir, conf string) (*Home, error) {
 		return nil, errors.Join(err, s.Close())
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, ctx: ctx, stop: stop, open: map[string]*App{}}, nil
+	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: stop, open: map[string]*App{}}, nil
 }
 
 // hide keeps keys and history out of Git, whatever is done with the directory.
@@ -417,8 +420,12 @@ func SuggestPassword() (string, error) {
 
 func (h *Home) Settings() ([]config.Setting, error) { return settings(config.Home, h.Conf) }
 
-func (h *Home) SetSetting(name, value string) error {
-	return set(config.Home, h.Conf, h.Dir, name, value)
+func (h *Home) SetSetting(ctx context.Context, name, value string) error {
+	c, err := set(config.Home, h.Conf, h.Dir, name, value)
+	if err != nil || c.Before == c.After {
+		return err
+	}
+	return h.changed(ctx, c)
 }
 
 // fresh says whether nobody used it yet. The owner has to come in to restore a

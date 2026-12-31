@@ -20,6 +20,7 @@ Cada backup é aberto e lido até o fim antes de o capiops dizer que está pront
 | O histórico e as senhas guardadas | Aquilo para onde um link dentro de um projeto aponta: só o link vai |
 | As configurações, as identidades dos servidores que você confirmou, e o certificado do [painel web](../interfaces/web.md) | Backups antigos que estejam dentro de um projeto |
 | Os usuários e as chaves deles, que continuam funcionando. Não vão no backup de um projeto só | |
+| A [auditoria](../server/audit.md). Não vai no backup de um projeto só | |
 
 ## Trazer de volta
 
@@ -32,7 +33,7 @@ No navegador, é **Restore a backup** (restaurar um backup), na página dos proj
 **Ele nunca escreve por cima de um projeto.** Se já existe um com o mesmo nome, nada é restaurado: antes, mude o nome da pasta do antigo, ou traga só outro. Se algo der errado no meio do caminho, nada fica para trás. As configurações que um servidor novo já tem, como o endereço dele, ficam. Os projetos voltam para `~/.local/share/capiops/projects`: mova cada um para onde quiser, e rode `cops init` lá.
 
 - **Em um computador onde o capiops ainda não foi usado,** os usuários, as configurações e a senha mestra vêm também. Fica tudo como era. Coloque a sua chave SSH de volta também.
-- **Onde ele já foi usado,** os projetos entram com a senha mestra que você usa ali. Os usuários e as configurações continuam sendo os que você tem.
+- **Onde ele já foi usado,** os projetos entram com a senha mestra que você usa ali. Os usuários e as configurações continuam sendo os que você tem. A auditoria também.
 
 ## A senha
 

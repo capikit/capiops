@@ -80,10 +80,9 @@ func mark(t *testing.T, c *Client) string {
 	return f.Mark
 }
 
-// A host that somebody wrote by hand is trusted only with the fingerprint that a
-// person saw, and only once.
-func TestTrustHost(t *testing.T) {
-	ctx, c := t.Context(), client(t, newProject(t), "")
+// sshServer only says who it is.
+func sshServer(t *testing.T) (port int, fingerprint string) {
+	t.Helper()
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +97,7 @@ func TestTrustHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	t.Cleanup(func() { _ = l.Close() })
 	go func() {
 		for {
 			conn, err := l.Accept()
@@ -109,7 +108,15 @@ func TestTrustHost(t *testing.T) {
 			_ = conn.Close()
 		}
 	}()
-	text := fmt.Sprintf("hosts:\n  web:\n    address: 127.0.0.1\n    port: %d\n", l.Addr().(*net.TCPAddr).Port)
+	return l.Addr().(*net.TCPAddr).Port, ssh.FingerprintSHA256(signer.PublicKey())
+}
+
+// A host that somebody wrote by hand is trusted only with the fingerprint that a
+// person saw, and only once.
+func TestTrustHost(t *testing.T) {
+	ctx, c := t.Context(), client(t, newProject(t), "")
+	port, fingerprint := sshServer(t)
+	text := fmt.Sprintf("hosts:\n  web:\n    address: 127.0.0.1\n    port: %d\n", port)
 	if err := c.Do(ctx, http.MethodPut, "/files/hosts.yaml", File{Text: text, Mark: mark(t, c)}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +129,7 @@ func TestTrustHost(t *testing.T) {
 		return id
 	}
 	id := look()
-	if id.Known || id.Fingerprint != ssh.FingerprintSHA256(signer.PublicKey()) {
+	if id.Known || id.Fingerprint != fingerprint {
 		t.Errorf("%+v", id)
 	}
 	if got := code(c.Do(ctx, http.MethodPut, path, Trust{"SHA256:other"}, nil)); got != "invalid" || look().Known {

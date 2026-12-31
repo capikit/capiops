@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -100,6 +101,10 @@ func (a *App) TrustHost(ctx context.Context, name, fingerprint string) error {
 	if err != nil {
 		return err
 	}
+	return a.trust(ctx, name, id, fingerprint)
+}
+
+func (a *App) trust(ctx context.Context, name string, id remote.Identity, fingerprint string) error {
 	o, err := a.sshOptions()
 	if err != nil {
 		return err
@@ -107,7 +112,10 @@ func (a *App) TrustHost(ctx context.Context, name, fingerprint string) error {
 	if err := remote.Trust(id, o, fingerprint); err != nil {
 		return Invalid(err)
 	}
-	return nil
+	if id.Known {
+		return nil
+	}
+	return a.changed(ctx, store.Change{Action: "host trust", Target: name, After: id.Fingerprint})
 }
 
 func (a *App) host(name string) (*project.Host, error) {
@@ -155,30 +163,38 @@ func (a *App) AddHost(ctx context.Context, n NewHost) error {
 	if err != nil {
 		return Invalid(err)
 	}
-	if n.Trust != "" {
-		o, err := a.sshOptions()
-		if err != nil {
-			return err
+	// Each part has its line. Without one, the host is still added, and said.
+	var lost error
+	missed := func(err error) error {
+		if errors.Is(err, ErrUnrecorded) {
+			lost, err = err, nil
 		}
+		return err
+	}
+	if n.Trust != "" {
 		id, err := a.confirmed(ctx, n)
 		if err != nil {
 			return err
 		}
-		if err := remote.Trust(id, o, n.Trust); err != nil {
-			return Invalid(err)
+		if err := missed(a.trust(ctx, n.Name, id, n.Trust)); err != nil {
+			return err
 		}
 	}
 	// The passwords first: a host without them would not work, and they alone do
 	// no harm.
 	for name, value := range map[string]string{password: n.Password, sudo: n.SudoPassword} {
 		if name != "" {
-			if err := a.Vault.Set(ctx, name, value); err != nil {
+			if err := missed(a.SetSecret(ctx, name, value)); err != nil {
 				return err
 			}
 		}
 	}
-	if _, _, err = project.WriteText(a.Dir, project.HostsFile, written, mark); err != nil && !errors.Is(err, project.ErrConflict) {
-		err = Invalid(err)
+	after, _, err := project.WriteText(a.Dir, project.HostsFile, written, mark)
+	if errors.Is(err, project.ErrConflict) {
+		return err
 	}
-	return err
+	if err != nil {
+		return Invalid(err)
+	}
+	return cmp.Or(a.changed(ctx, store.Change{Action: "host create", Target: n.Name, Before: mark, After: after, Detail: n.Address + ", in " + project.HostsFile}), lost)
 }

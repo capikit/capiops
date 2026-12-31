@@ -101,6 +101,7 @@ Las de todos los proyectos:
 | `GET` y `POST /api-keys`, `DELETE /api-keys/{id}` | Tus [claves](server/users.md#claves-para-programas) |
 | `GET /users`, `POST /users`, `PUT` y `DELETE /users/{name}`, `POST /users/{name}/token` | Los [usuarios](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | Los ajustes de todos los proyectos |
+| `GET /audit` | La [auditoría](server/audit.md): quién cambió qué |
 
 Las de un proyecto, en `/api/v1/projects/{project}`:
 
@@ -137,6 +138,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |
 | `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
 | `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
+| `internal/app/audit.go` | La auditoría. Lo que cambia algo pasa por `changing` o `changed`, y una prueba recorre todas las rutas. `internal/store/audit.go` lo guarda en la base de datos de todos los proyectos |
 | `internal/config` | `config.yaml`, y quién avisa cuando cambia |
 | `internal/files` | El bloqueo y la escritura de archivos |
 | `internal/lan` | El puerto: HTTP para este ordenador, HTTPS para la red |

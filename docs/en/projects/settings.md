@@ -34,7 +34,7 @@ cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"
 
 ## The log
 
-The web interface tells in its terminal, and [a server](../server/server.md) in its log, the executions that start and what goes wrong. With `log_level` you choose how much: `debug` also shows each request, and `warn` and `error` show less. No token or password goes there.
+The web interface tells in its terminal, and [a server](../server/server.md) in its log, the executions that start and what goes wrong. With `log_level` you choose how much: `debug` also shows each request, and `warn` and `error` show less. No token or password goes there. Each change of the [audit](../server/audit.md) is there with any level.
 
 ```bash
 cops config edit log_level debug

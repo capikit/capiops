@@ -24,6 +24,7 @@ type Client struct {
 	Base  string
 	HTTP  *http.Client
 	Token string // for one on the network
+	Agent bool   // an AI agent asks, for who has the token
 	// Writing is told, before anything that is not only to read, in which
 	// project it is.
 	Writing func(project string)
@@ -33,7 +34,18 @@ type Client struct {
 
 // In is a client for the routes of one project, that start after its name.
 func (c *Client) In(project string) *Client {
-	return &Client{Base: c.Base, HTTP: c.HTTP, Token: c.Token, Writing: c.Writing, in: "/projects/" + url.PathEscape(project), project: project}
+	in := *c
+	in.in, in.project = "/projects/"+url.PathEscape(project), project
+	return &in
+}
+
+func (c *Client) byAgent() *Client {
+	if c == nil {
+		return nil
+	}
+	agent := *c
+	agent.Agent = true
+	return &agent
 }
 
 // Local is a client of a handler in this same program: no port, no network.
@@ -205,6 +217,9 @@ func (c *Client) sendAs(ctx context.Context, method, path, kind string, body io.
 	req.Header.Set("Content-Type", kind)
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	if c.Agent {
+		req.Header.Set(AgentHeader, "true")
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {

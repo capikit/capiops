@@ -100,6 +100,6 @@ El programa la envía en cada petición, en la cabecera `Authorization: Bearer c
 
 ## Límites
 
-- En los servidores, todo entra con la clave SSH del servidor central. Quién hizo qué está en el historial de capiops, y no en los registros de cada servidor.
+- En los servidores, todo entra con la clave SSH del servidor central. Quién hizo qué está en el historial y en la [auditoría](audit.md) de capiops, y no en los registros de cada servidor.
 - Un viewer ve las salidas de todas las ejecuciones, de todos los servidores del proyecto.
 - Los usuarios de Linux, dentro de los servidores, son otra cosa: son del módulo [`user`](../tasks/builtin.md).

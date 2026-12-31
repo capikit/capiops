@@ -15,6 +15,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/backup"
+	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/store"
 )
@@ -165,8 +166,22 @@ func TestBackup(t *testing.T) {
 	if u, err := to.Store.Users(ctx); err != nil || len(u) != 1 || u[0].Access[0].Project != "p" || !slices.Equal(u[0].Access[0].Tasks, []string{"lento"}) {
 		t.Errorf("the users: %+v %v", u, err)
 	}
-	if s, err := to.Settings(); err != nil || s[2].Value != "warn" {
+	if s, err := to.Settings(); err != nil || !slices.ContainsFunc(s, func(x config.Setting) bool { return x.Name == config.LogLevel && x.Value == "warn" }) {
 		t.Errorf("the settings: %+v %v", s, err)
+	}
+	// The audit comes with the users that it is about, and goes on.
+	history := func(h *app.Home) (out []string) {
+		all, err := h.Store.Changes(ctx, store.WhichChanges{}, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range all {
+			out = append(out, c.Action+" "+c.Target)
+		}
+		return out
+	}
+	if got := history(to); !slices.Contains(got, "user create maria") || got[0] != "restore users, keys, settings and vault" {
+		t.Errorf("the audit: %q", got)
 	}
 	at := filepath.Join(to.Dir, "projects", "p")
 	if info, err := os.Stat(filepath.Join(at, "modules", "hi")); err != nil || info.Mode().Perm() != 0o755 {
@@ -217,6 +232,9 @@ func TestBackup(t *testing.T) {
 	if u, err := other.Store.Users(ctx); err != nil || len(u) != 0 {
 		t.Errorf("the users of the other home came: %+v %v", u, err)
 	}
+	if got := history(other); !slices.Equal(got, []string{"restore p", "restore second"}) {
+		t.Errorf("the audit of the other home came: %q", got)
+	}
 	// The one that is alone tells nothing about the rest.
 	where := t.TempDir()
 	if err := backup.Extract(bytes.NewReader(alone), password, where); err != nil {
@@ -229,6 +247,9 @@ func TestBackup(t *testing.T) {
 	defer s.Close()
 	if u, err := s.Users(ctx); err != nil || len(u) != 0 {
 		t.Errorf("%+v %v", u, err)
+	}
+	if c, err := s.Changes(ctx, store.WhichChanges{}, 9); err != nil || len(c) != 0 {
+		t.Errorf("%+v %v", c, err)
 	}
 	if _, err := os.Stat(filepath.Join(where, "projects", "second")); err == nil {
 		t.Error("the other project went too")

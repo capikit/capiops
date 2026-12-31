@@ -34,7 +34,7 @@ cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"
 
 ## O log
 
-O painel web mostra no terminal dele, e [um servidor](../server/server.md) no log dele, as execuções que começam e o que dá errado. Com `log_level` você escolhe o quanto: `debug` mostra também cada pedido, e `warn` e `error` mostram menos. Nenhum token ou senha vai para lá.
+O painel web mostra no terminal dele, e [um servidor](../server/server.md) no log dele, as execuções que começam e o que dá errado. Com `log_level` você escolhe o quanto: `debug` mostra também cada pedido, e `warn` e `error` mostram menos. Nenhum token ou senha vai para lá. Cada mudança da [auditoria](../server/audit.md) aparece lá em qualquer nível.
 
 ```bash
 cops config edit log_level debug

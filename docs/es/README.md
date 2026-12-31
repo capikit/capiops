@@ -29,6 +29,7 @@ Para empezar, sigue [los primeros cinco minutos](../../README.md#los-primeros-ci
 - [En un servidor](server/server.md): instalarlo, y usarlo desde cualquier terminal.
 - [Usuarios](server/users.md): quién más puede entrar, y qué puede hacer cada uno.
 - [Programación](server/schedules.md): tareas que ejecuta solo.
+- [Auditoría](server/audit.md): quién cambió qué, cuándo y desde dónde.
 - [Con Docker](server/docker.md): el servidor en un contenedor.
 
 ## Cuando lo necesites

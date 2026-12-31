@@ -72,12 +72,21 @@ func (s *Home) Keys(ctx context.Context, user string) ([]Key, error) {
 }
 
 func (s *Home) AddKey(ctx context.Context, k Key, hash []byte) error {
-	_, err := s.db.NewInsert().Model(rowOf(k, hash)).Exec(ctx)
-	return err
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
+	})
 }
 
 func (s *Home) DeleteKey(ctx context.Context, user string, id int64) error {
-	return one(s.db.NewDelete().Model((*keyRow)(nil)).Where("id = ?", id).Where("coalesce(?, '') = ?", bun.Ident("user"), user).Exec(ctx))
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := one(tx.NewDelete().Model((*keyRow)(nil)).Where("id = ?", id).Where("coalesce(?, '') = ?", bun.Ident("user"), user).Exec(ctx)); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
+	})
 }
 
 // ReplaceKeys leaves a user with only this one.
@@ -89,8 +98,10 @@ func (s *Home) ReplaceKeys(ctx context.Context, k Key, hash []byte) error {
 		if _, err := tx.NewDelete().Model((*keyRow)(nil)).Where("? = ?", bun.Ident("user"), k.User).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx)
-		return err
+		if _, err := tx.NewInsert().Model(rowOf(k, hash)).Exec(ctx); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
 	})
 }
 

@@ -34,7 +34,7 @@ func homeAt(t *testing.T, path string) *Home {
 }
 
 func TestSchema(t *testing.T) {
-	schema(t, homeAt(t, filepath.Join(t.TempDir(), "x.db")).file, (*vaultRow)(nil), (*userRow)(nil), (*accessRow)(nil), (*keyRow)(nil), (*sessionRow)(nil), (*agentRow)(nil), (*grantRow)(nil))
+	schema(t, homeAt(t, filepath.Join(t.TempDir(), "x.db")).file, (*vaultRow)(nil), (*userRow)(nil), (*accessRow)(nil), (*keyRow)(nil), (*sessionRow)(nil), (*agentRow)(nil), (*grantRow)(nil), (*auditRow)(nil))
 	schema(t, at(t, filepath.Join(t.TempDir(), "x.db")).file, (*projectKeyRow)(nil), (*secretRow)(nil), (*runRow)(nil), (*eventRow)(nil), (*factsRow)(nil), (*debtRow)(nil), (*scheduleRow)(nil))
 }
 

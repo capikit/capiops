@@ -23,7 +23,25 @@ const VersionHeader = "X-Capiops-Version"
 type (
 	callerKey struct{}
 	keyKey    struct{} // the hash of what opened the door
+	// addressKey is where a request came from, when it goes on inside of this
+	// program.
+	addressKey struct{}
 )
+
+// AgentHeader is what the MCP says of itself, for the audit. A program can lie
+// here, but only about that: the key still says who it works for.
+const AgentHeader = "X-Capiops-Agent"
+
+// asker is who the audit says that did it. The address is the one of the
+// connection: what a proxy says about others, anybody can say too.
+func asker(r *http.Request) app.Asker {
+	who := caller(r)
+	address, inside := r.Context().Value(addressKey{}).(string)
+	if !inside {
+		address = hostOf(r.RemoteAddr)
+	}
+	return app.Asker{Name: who.Name, Agent: who.Agent || r.Header.Get(AgentHeader) != "", Address: address}
+}
 
 // caller is who asked. Without a Guard before it, this is the program of the
 // owner, inside of which there is no network.
@@ -50,6 +68,7 @@ type Network struct {
 func Serve(h *app.Home, n Network) http.Handler {
 	s := newServer(h, n.Log)
 	s.central = n.Central
+	h.Log = n.Log
 	own := app.Hash(n.Token)
 	whoever := func(ctx context.Context, key []byte) (app.Who, error) {
 		if n.Token != "" && subtle.ConstantTimeCompare(key, own) == 1 {

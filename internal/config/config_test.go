@@ -31,7 +31,7 @@ func content(t *testing.T, dir string) string {
 func TestSetKeepsTheRest(t *testing.T) {
 	dir := write(t, "# meu\nforks: 5   # poucos\n\n\nkeep_runs: \"200\"\n")
 	for _, kv := range [][2]string{{Forks, "9"}, {KeepRuns, "300"}, {SSHConfig, "~/x: #y"}} {
-		if err := Set(Project, dir, dir, kv[0], kv[1]); err != nil {
+		if _, _, err := Set(Project, dir, dir, kv[0], kv[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,7 +43,7 @@ func TestSetKeepsTheRest(t *testing.T) {
 	if err != nil || v.GetInt(Forks) != 9 || v.GetString(SSHConfig) != "~/x: #y" || v.GetInt(KeepRuns) != 300 {
 		t.Errorf("%v %v", v, err)
 	}
-	if err := Set(Project, dir, dir, Forks, ""); err != nil || !strings.Contains(content(t, dir), "forks: 50 # poucos") {
+	if _, _, err := Set(Project, dir, dir, Forks, ""); err != nil || !strings.Contains(content(t, dir), "forks: 50 # poucos") {
 		t.Errorf("back to the default: %v", err)
 	}
 	t.Setenv("CAPIOPS_FORKS", "3")
@@ -58,7 +58,7 @@ func TestSetKeepsTheRest(t *testing.T) {
 
 func TestNewFile(t *testing.T) {
 	dir := t.TempDir()
-	if err := Set(Project, dir, dir, KeepRuns, "7"); err != nil {
+	if _, _, err := Set(Project, dir, dir, KeepRuns, "7"); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Replace(Template(Project), "# keep_runs: 200", "keep_runs: 7", 1); content(t, dir) != want {
@@ -72,12 +72,12 @@ func TestRefuses(t *testing.T) {
 		if _, err := Load(Project, dir); err == nil {
 			t.Errorf("%q was accepted", text)
 		}
-		if err := Set(Project, dir, dir, KeepRuns, "3"); err == nil || content(t, dir) != text {
+		if _, _, err := Set(Project, dir, dir, KeepRuns, "3"); err == nil || content(t, dir) != text {
 			t.Errorf("%q: a broken file was changed: %v", text, err)
 		}
 	}
 	for name, value := range map[string]string{"nada": "1", Forks: "x", Listen: "x:y"} {
-		if err := Set(ScopeOf(name), t.TempDir(), t.TempDir(), name, value); !errors.Is(err, ErrInvalid) {
+		if _, _, err := Set(ScopeOf(name), t.TempDir(), t.TempDir(), name, value); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -91,7 +91,7 @@ func TestSetAtTheSameTime(t *testing.T) {
 	for range 10 {
 		for _, kv := range [][2]string{{Forks, "11"}, {KeepRuns, "22"}, {SSHConfig, "/x/y"}} {
 			wg.Go(func() {
-				if err := Set(Project, dir, dir, kv[0], kv[1]); err != nil {
+				if _, _, err := Set(Project, dir, dir, kv[0], kv[1]); err != nil {
 					t.Error(err)
 				}
 				if _, err := Load(Project, dir); err != nil {
@@ -139,7 +139,7 @@ func TestList(t *testing.T) {
 		"task_dirs: [a,\n  b]\n":                    "",
 	} {
 		dir := write(t, text)
-		err := Set(Project, dir, dir, TaskDirs, " ~/x, /y z ")
+		_, _, err := Set(Project, dir, dir, TaskDirs, " ~/x, /y z ")
 		got, _ := os.ReadFile(filepath.Join(dir, File))
 		if want == "" {
 			if err == nil || string(got) != text {
@@ -154,7 +154,7 @@ func TestList(t *testing.T) {
 		if s := all[slices.IndexFunc(all, func(s Setting) bool { return s.Name == TaskDirs })]; s.Value != "~/x, /y z" || s.Default != "" {
 			t.Errorf("%+v", s)
 		}
-		if err := Set(Project, dir, dir, TaskDirs, ""); err != nil {
+		if _, _, err := Set(Project, dir, dir, TaskDirs, ""); err != nil {
 			t.Error(err)
 		}
 	}
@@ -166,13 +166,13 @@ func TestList(t *testing.T) {
 
 func TestLogLevel(t *testing.T) {
 	dir := t.TempDir()
-	if err := Set(Home, dir, dir, LogLevel, "debug"); err != nil {
+	if _, _, err := Set(Home, dir, dir, LogLevel, "debug"); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := Load(Home, dir); err != nil || v.GetString(LogLevel) != "debug" {
 		t.Error(v, err)
 	}
-	if err := Set(Home, dir, dir, LogLevel, "loud"); err == nil || !strings.Contains(err.Error(), "debug, info, warn, error") {
+	if _, _, err := Set(Home, dir, dir, LogLevel, "loud"); err == nil || !strings.Contains(err.Error(), "debug, info, warn, error") {
 		t.Error(err)
 	}
 }
