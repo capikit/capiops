@@ -22,10 +22,16 @@ import (
 )
 
 // versionCmd is the only way to ask, as in capibox and capiflow.
-func versionCmd() *cobra.Command {
+func versionCmd(o *options) *cobra.Command {
 	return &cobra.Command{
 		Use: "version", Short: "Show the version", Args: takes(),
-		Run: func(cmd *cobra.Command, _ []string) { fmt.Fprintln(cmd.OutOrStdout(), "capiops", version) },
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if o.data() {
+				return o.write(map[string]string{"version": version})
+			}
+			_, err := fmt.Fprintln(cmd.OutOrStdout(), "capiops", version)
+			return err
+		},
 	}
 }
 
@@ -56,12 +62,27 @@ func statusCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if o.data() {
+				return o.write(state{Version: version, Status: st, Projects: []api.Project{}})
+			}
 			out := os.Stdout
 			showPlaces(out, st, "nothing there yet")
 			fmt.Fprintln(out, "\n"+noProject)
 			return nil
 		},
 	}
+}
+
+// state is the data of cops status.
+type state struct {
+	Version string `json:"version"` // of the server, when there is one in use
+	app.Status
+	Server    string        `json:"server,omitempty"` // the address of the one in use
+	You       *app.Who      `json:"you,omitempty"`
+	Vault     vault.Status  `json:"vault"`
+	Interface string        `json:"interface,omitempty"` // where it is open
+	Project   string        `json:"project,omitempty"`   // the one that the commands are about
+	Projects  []api.Project `json:"projects"`
 }
 
 func (c *client) status(ctx context.Context, o *options, out *os.File) error {
@@ -75,13 +96,23 @@ func (c *client) status(ctx context.Context, o *options, out *os.File) error {
 			return err
 		}
 	}
-	showPlaces(out, st, "")
-	line(out, "Vault", vaultState(v), "")
 	conf, err := config.Load(config.Home, c.h.Conf)
 	if err != nil {
 		return err
 	}
 	at, on := serving(ctx, conf.GetString(config.Listen))
+	if o.data() {
+		if !on {
+			at = ""
+		}
+		now, err := (&options{project: o.project, quiet: true}).choose(c.h)
+		if err != nil && o.project != "" {
+			return err
+		}
+		return o.write(state{Version: version, Status: st, Vault: v, Interface: at, Project: now, Projects: all})
+	}
+	showPlaces(out, st, "")
+	line(out, "Vault", vaultState(v), "")
 	if on {
 		line(out, "Interface", "open at "+at, "")
 	} else {
@@ -99,10 +130,10 @@ func (c *client) status(ctx context.Context, o *options, out *os.File) error {
 	if err != nil && o.project != "" {
 		return err
 	}
-	return c.showProjects(out, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
+	return c.showProjects(out, o, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
 }
 
-func (c *client) showProjects(out *os.File, all []api.Project, now, note string) error {
+func (c *client) showProjects(out *os.File, o *options, all []api.Project, now, note string) error {
 	var broken []string
 	marked := false
 	rows := [][]string{{"PROJECT", "HOSTS", "TASKS", "DIRECTORY"}}
@@ -118,7 +149,7 @@ func (c *client) showProjects(out *os.File, all []api.Project, now, note string)
 		rows = append(rows, []string{name, hosts, tasks, dir})
 	}
 	fmt.Fprintln(out)
-	showTable(out, rows)
+	showTable(out, o.output.kind == pretty || o.output.kind == "" && fancy(out), rows)
 	for _, b := range broken {
 		fmt.Fprintln(out, "\n"+b)
 	}
@@ -144,16 +175,20 @@ func (c *client) statusThere(ctx context.Context, o *options, out *os.File) erro
 	if err != nil {
 		return err
 	}
+	var st app.Status
+	mine := c.home.Do(ctx, http.MethodGet, "/status", nil, &st) == nil // only of an admin
+	now := cmp.Or(o.project, c.at.Project)
+	if o.data() {
+		return o.write(state{Version: h.Version, Status: st, Server: c.at.Server, You: &me, Vault: v, Project: now, Projects: all})
+	}
 	line(out, "Server", c.at.Name, c.at.Server)
 	line(out, "Version", h.Version, "here, "+version)
 	line(out, "You are", whoIs(me), "")
 	line(out, "Vault", vaultState(v), "")
-	var st app.Status
-	if err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st); err == nil && st.SSHKey != "" {
+	if mine && st.SSHKey != "" {
 		line(out, "SSH key", st.SSHKey, "")
 	}
-	now := cmp.Or(o.project, c.at.Project)
-	return c.showProjects(out, all, now, "* is the one that the commands are about. For another one: cops use NAME")
+	return c.showProjects(out, o, all, now, "* is the one that the commands are about. For another one: cops use NAME")
 }
 
 func vaultState(v vault.Status) string {

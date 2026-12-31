@@ -31,7 +31,10 @@ func projectCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{p.Name, hosts, last, tilde(p.Dir)})
 				}
-				showTable(os.Stdout, rows)
+				if o.data() {
+					return o.write(all)
+				}
+				showTable(os.Stdout, o.pretty(), rows)
 				for _, b := range broken {
 					fmt.Fprintln(os.Stderr, "\n"+b)
 				}

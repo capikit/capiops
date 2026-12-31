@@ -33,8 +33,7 @@ func hostCmd(o *options) *cobra.Command {
 				for _, h := range hosts {
 					rows = append(rows, []string{h.Name, address(h), strings.Join(h.Groups, ", ")})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(hosts, rows)
 			}),
 		},
 		&cobra.Command{
@@ -50,6 +49,9 @@ func hostCmd(o *options) *cobra.Command {
 					return fmt.Errorf("unknown host %q", args[0])
 				}
 				h := hosts[i]
+				if o.data() {
+					return o.write(h)
+				}
 				rows := [][]string{{"name", h.Name}, {"address", address(h)}}
 				if h.Key != "" {
 					rows = append(rows, []string{"key", h.Key})
@@ -70,7 +72,7 @@ func hostCmd(o *options) *cobra.Command {
 				} else {
 					rows = append(rows, []string{"read", "never: any run on it shows its system here"})
 				}
-				showPairs(os.Stdout, rows)
+				showPairs(os.Stdout, o.pretty(), rows)
 				return nil
 			}),
 		},
@@ -117,8 +119,7 @@ func taskCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{t.Name, t.File, strings.Join(t.Hosts, ", "), about})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(tasks, rows)
 			}),
 		},
 		&cobra.Command{
@@ -207,8 +208,7 @@ func moduleCmd(o *options) *cobra.Command {
 				for _, m := range all {
 					rows = append(rows, []string{m.Name, map[bool]string{true: "built in", false: "yours"}[m.BuiltIn], m.Help})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(all, rows)
 			}),
 		},
 		&cobra.Command{
@@ -222,14 +222,17 @@ func moduleCmd(o *options) *cobra.Command {
 					if m.Name != args[0] {
 						continue
 					}
-					fmt.Printf("%s: %s\n", paint(os.Stdout, title, m.Name), m.Help)
+					if o.data() {
+						return o.write(m)
+					}
+					fmt.Printf("%s: %s\n", o.paint(title, m.Name), m.Help)
 					if len(m.Options) > 0 {
 						fmt.Println()
 						rows := [][]string{{"OPTION", "DESCRIPTION"}}
 						for _, x := range m.Options {
 							rows = append(rows, []string{x.Name, x.Help})
 						}
-						showTable(os.Stdout, rows)
+						showTable(os.Stdout, o.pretty(), rows)
 					}
 					return nil
 				}
@@ -263,6 +266,13 @@ func executionCmd(o *options) *cobra.Command {
 				}
 				run = last[0]
 			}
+			if o.data() {
+				if run.State == store.Missed {
+					return o.write(execution{Run: run, Results: []app.Event{}})
+				}
+				_, err := follow(ctx, c, run.ID, false, o.screen(true, false, run.Check))
+				return err
+			}
 			by := run.Who()
 			if by != "" {
 				by = ", by " + by
@@ -272,7 +282,7 @@ func executionCmd(o *options) *cobra.Command {
 				fmt.Println("It did not run: " + run.Note)
 				return nil
 			}
-			_, err := follow(ctx, c, run.ID, false, newScreen(os.Stdout, o.verbose > 0 || run.Task == "exec", false, run.Check))
+			_, err := follow(ctx, c, run.ID, false, o.screen(o.verbose > 0 || run.Task == "exec", false, run.Check))
 			return err
 		}),
 	}
@@ -280,7 +290,7 @@ func executionCmd(o *options) *cobra.Command {
 	return thing("execution", "What has run, or is running", []string{"history", "watch", "stop"},
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List the last executions", Args: takes(),
-			RunE: o.with(listExecutions),
+			RunE: o.with(o.listExecutions),
 		},
 		show,
 		&cobra.Command{
@@ -296,7 +306,7 @@ func executionCmd(o *options) *cobra.Command {
 	)
 }
 
-func listExecutions(ctx context.Context, c *client, _ []string) error {
+func (o *options) listExecutions(ctx context.Context, c *client, _ []string) error {
 	var runs []store.Run
 	if err := c.Do(ctx, http.MethodGet, "/runs", nil, &runs); err != nil {
 		return err
@@ -328,8 +338,7 @@ func listExecutions(ctx context.Context, c *client, _ []string) error {
 		}
 		rows = append(rows, row)
 	}
-	showTable(os.Stdout, rows)
-	return nil
+	return o.list(runs, rows)
 }
 
 // result is how a run ended, in a few words.

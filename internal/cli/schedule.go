@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 
@@ -107,8 +106,7 @@ func scheduleCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{x.Name, x.Task, x.When, nextOf(x), last})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(all, rows)
 			}),
 		},
 		&cobra.Command{
@@ -133,8 +131,7 @@ func scheduleCmd(o *options) *cobra.Command {
 						rows = append(rows, []string{"why", x.Last.Note})
 					}
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(x, rows)
 			}),
 		},
 		flags(&cobra.Command{

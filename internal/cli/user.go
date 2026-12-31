@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -66,8 +65,7 @@ func userCmd(o *options) *cobra.Command {
 						name, used = "", ""
 					}
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(users, rows)
 			}),
 		},
 		flags(&cobra.Command{

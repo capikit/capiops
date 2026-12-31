@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +45,14 @@ func TestSchedule(t *testing.T) {
 	bad("not a time", "schedule", "create", "nightly", "--task", "backup", "--when", "tomorrow")
 	good("The next time: ", "schedule", "create", "nightly", "--task", "backup", "--when", "every day at 3:00", "--on", "web1", "--var", "days=30", "--var", "to=/srv")
 	good("every day at 3:00", "schedules", "ls")
+	// The data of a server, for other programs, never has the key.
+	for _, line := range []string{"use", "status", "user list", "key list", "schedule list", "schedule show nightly", "project list"} {
+		out, err := typed(t, "", append(strings.Fields(line), "-o", "json")...)
+		if err != nil || !json.Valid([]byte(out)) || strings.Contains(out, ownerToken) {
+			t.Errorf("%s: %q %v", line, out, err)
+		}
+	}
+	good("nightly\n", "schedule", "list", "-o", "jsonpath=$[*].name")
 	bad("say what changes", "schedule", "edit", "nightly")
 	bad("unknown schedule", "schedule", "edit", "other", "--pause")
 	// Only what was said changes.

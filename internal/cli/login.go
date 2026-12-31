@@ -339,6 +339,17 @@ func (o *options) showLogins(ctx context.Context) error {
 	if now != nil && now.fromEnv && l.find(now.Name) == nil {
 		all = append(all, *now)
 	}
+	// Never the key.
+	type server struct {
+		Name    string   `json:"name"`
+		Server  string   `json:"server"`
+		Project string   `json:"project,omitempty"`
+		Current bool     `json:"current"`
+		You     *app.Who `json:"you,omitempty"`
+		Version string   `json:"version,omitempty"`
+		Error   string   `json:"error,omitempty"`
+	}
+	data := make([]server, len(all))
 	rows := make([][]string, len(all))
 	var wg sync.WaitGroup
 	for i, x := range all {
@@ -349,7 +360,7 @@ func (o *options) showLogins(ctx context.Context) error {
 				me app.Who
 				h  api.Health
 			)
-			c, who := x.dial(), ""
+			c, who, ok := x.dial(), "", false
 			switch err := errors.Join(c.Do(ctx, http.MethodGet, "/auth/me", nil, &me), c.Do(ctx, http.MethodGet, "/health", nil, &h)); {
 			case isCode(err, "unauthorized"):
 				who = "the key is not good anymore"
@@ -358,21 +369,30 @@ func (o *options) showLogins(ctx context.Context) error {
 			case err != nil:
 				who = "no answer"
 			default:
-				who = whoIs(me)
+				who, ok = whoIs(me), true
+			}
+			data[i] = server{Name: x.Name, Server: x.Server, Project: x.Project, Version: h.Version}
+			if ok {
+				data[i].You = &me
+			} else {
+				data[i].Error = who
 			}
 			mark := ""
 			if now != nil && now.Name == x.Name || now == nil && l.Current == x.Name {
-				mark = "*"
+				mark, data[i].Current = "*", true
 			}
 			rows[i] = []string{mark, x.Name, x.Server, cmp.Or(x.Project, "-"), who, h.Version}
 		})
 	}
 	wg.Wait()
+	if o.data() {
+		return o.write(data)
+	}
 	if len(all) == 0 {
 		fmt.Println("You did not sign in to any server: everything is in this computer. For a server: cops login ADDRESS")
 		return nil
 	}
-	showTable(os.Stdout, append([][]string{{"", "SERVER", "ADDRESS", "PROJECT", "YOU ARE", "VERSION"}}, rows...))
+	showTable(os.Stdout, o.pretty(), append([][]string{{"", "SERVER", "ADDRESS", "PROJECT", "YOU ARE", "VERSION"}}, rows...))
 	if now == nil && inProject() {
 		fmt.Println("\nThe directory where you are is of a project of this computer, so here the commands are about it.")
 	}
