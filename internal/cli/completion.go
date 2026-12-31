@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
@@ -120,18 +121,43 @@ func item(name, about string) string {
 	return cobra.CompletionWithDesc(name, about)
 }
 
-func (o *options) taskNames() complete {
+// taskNames can leave out the ones that an operator was not given.
+func (o *options) taskNames(toRun bool) complete {
 	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
 		var tasks []api.Task
 		_ = c.Do(ctx, http.MethodGet, "/tasks", nil, &tasks)
 		for _, t := range tasks {
-			if t.Name == "" {
+			if t.Name == "" || toRun && t.NotGiven {
 				continue
 			}
-			out = append(out, item(t.Name, cmp.Or(t.Description, strings.Join(t.Hosts, ", "))))
+			out = append(out, item(t.Name, aboutTask(t)))
 		}
 		return out
 	}))
+}
+
+func aboutTask(t api.Task) string { return cmp.Or(t.Description, strings.Join(t.Hosts, ", ")) }
+
+// taskLists completes a list with commas, as targets does.
+func (o *options) taskLists() complete {
+	list := o.names(func(ctx context.Context, c *client, _ []string, typed string) (out []string) {
+		tasks, _ := c.tasks(ctx)
+		before := typed[:strings.LastIndex(typed, ",")+1]
+		used := strings.Split(before, ",")
+		if before == "" && len(tasks) > 0 {
+			out = append(out, item(app.All, "every task, also the ones made later"))
+		}
+		for _, t := range tasks {
+			if t.Name != "" && t.Name != app.All && !slices.Contains(used, t.Name) {
+				out = append(out, item(before+t.Name, aboutTask(t)))
+			}
+		}
+		return out
+	})
+	return func(cmd *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		out, _ := list(cmd, args, typed)
+		return out, noFiles
+	}
 }
 
 // targets completes a list with commas: "web1,we" offers "web1,web2".

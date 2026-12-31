@@ -44,7 +44,9 @@
 								.map(
 									(a) =>
 										`${a.role} of ${a.project === 'all' ? 'all projects' : a.project}` +
-										(a.role === 'operator' && a.project !== 'all' ? `, on ${a.on?.join(', ')}` : '')
+										(a.role === 'operator' && a.project !== 'all'
+											? `, ${a.tasks?.includes('all') ? 'all the tasks' : `only ${a.tasks?.join(', ')}`} on ${a.on?.join(', ')}`
+											: '')
 								)
 								.join('; ')}.
 						{:else}

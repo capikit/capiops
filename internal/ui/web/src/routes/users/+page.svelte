@@ -9,7 +9,7 @@
 	import { ago } from '#lib/format.js';
 	import { hereIn } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
-	import type { Access, Host, Project, Role, User } from '#lib/types.js';
+	import type { Access, Host, Project, Role, Task, User } from '#lib/types.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -20,10 +20,14 @@
 	import Page from '#lib/components/Page.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import Problem from '#lib/components/Problem.svelte';
+	import TaskPicker from '#lib/components/TaskPicker.svelte';
 
 	const roles: [Role, string][] = [
 		['viewer', 'Sees the hosts, the tasks and what has run, with the outputs.'],
-		['operator', 'Also runs the tasks that exist, only on the hosts that you choose.'],
+		[
+			'operator',
+			'Also runs the tasks that exist: all, or only the ones that you choose, on the hosts that you choose.'
+		],
 		[
 			'admin',
 			'Does everything there: commands, files and passwords. Their tasks can also run commands on the server itself, so give it only to who you trust with all of it.'
@@ -39,6 +43,7 @@
 	let projects = $state<string[]>([]);
 	/** Of each project, to choose where an operator runs. */
 	let hosts = $state<Record<string, Host[]>>({});
+	let tasks = $state<Record<string, string[]>>({});
 	let formError = $state('');
 	let busy = $state(false);
 	let given = $state<{ name: string; token: string }>();
@@ -63,7 +68,13 @@
 	function edit(u?: User) {
 		old = u;
 		name = u?.name ?? '';
-		access = u ? $state.snapshot(u.access).map((a) => ({ ...a, on: a.on ?? [] })) : [];
+		access = u
+			? $state.snapshot(u.access).map((a) => ({
+					...a,
+					on: a.on ?? [],
+					tasks: a.tasks ?? ['all']
+				}))
+			: [];
 		if (!u) more();
 		for (const a of access) read(a.project);
 		formError = '';
@@ -76,13 +87,18 @@
 	/** Another project where they can do something. */
 	function more() {
 		const next = projects.find((p) => free.includes(p)) ?? 'all';
-		access.push({ project: next, role: 'viewer', on: [] });
+		access.push({ project: next, role: 'viewer', on: [], tasks: ['all'] });
 		read(next);
 	}
 
 	async function read(name: string) {
 		if (name === 'all' || hosts[name]) return;
-		hosts[name] = await get<Host[]>(hereIn(name, '/hosts')).catch(() => []);
+		const [h, t] = await Promise.all([
+			get<Host[]>(hereIn(name, '/hosts')).catch(() => []),
+			get<Task[]>(hereIn(name, '/tasks')).catch(() => [])
+		]);
+		hosts[name] = h;
+		tasks[name] = t.map((x) => x.name);
 	}
 
 	async function save() {
@@ -92,7 +108,8 @@
 			access: access.map((a) => ({
 				project: a.project,
 				role: a.role,
-				on: a.role !== 'operator' ? [] : a.project === 'all' ? ['all'] : a.on
+				on: a.role !== 'operator' ? [] : a.project === 'all' ? ['all'] : a.on,
+				...(a.role === 'operator' && { tasks: a.project === 'all' ? ['all'] : a.tasks })
 			}))
 		};
 		try {
@@ -223,7 +240,7 @@
 						type="single"
 						value={a.project}
 						onValueChange={(v) => {
-							access[i] = { project: v, role: a.role, on: [] };
+							access[i] = { project: v, role: a.role, on: [], tasks: ['all'] };
 							read(v);
 						}}
 					>
@@ -273,6 +290,15 @@
 						hosts={hosts[a.project] ?? []}
 						bind:value={() => a.on ?? [], (v) => (access[i].on = v)}
 					/>
+				</div>
+				<div>
+					<p class="mb-2 text-sm font-medium">Tasks they can run</p>
+					{#if tasks[a.project]}
+						<TaskPicker
+							tasks={tasks[a.project]}
+							bind:value={() => a.tasks ?? [], (v) => (access[i].tasks = v)}
+						/>
+					{/if}
 				</div>
 			{/if}
 		</fieldset>

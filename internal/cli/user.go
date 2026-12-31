@@ -19,7 +19,7 @@ import (
 
 var roleHelp = []string{
 	"viewer\tsees the hosts, the tasks and what has run",
-	"operator\talso runs the tasks that exist, where you say",
+	"operator\talso runs the tasks that exist, all or some, where you say",
 	"admin\tdoes everything, like you",
 }
 
@@ -28,13 +28,15 @@ func userCmd(o *options) *cobra.Command {
 		role string
 		all  bool
 	)
-	var on []string
+	var on, tasks []string
 	flags := func(c *cobra.Command) *cobra.Command {
 		c.Flags().StringVar(&role, "role", "", "viewer, operator or admin")
 		c.Flags().Var(hostList{&on}, "on", "where an operator can run: `hosts`, groups or all, with commas")
+		c.Flags().Var(taskList{&tasks}, "tasks", "which `tasks` an operator can run, with commas, or all (default: all)")
 		c.Flags().BoolVar(&all, "all-projects", false, "in every project, also in the ones that you create later")
 		_ = c.RegisterFlagCompletionFunc("role", cobra.FixedCompletions(roleHelp, noFiles))
 		_ = c.RegisterFlagCompletionFunc("on", o.targets())
+		_ = c.RegisterFlagCompletionFunc("tasks", o.taskLists())
 		return c
 	}
 	remove := false
@@ -57,11 +59,11 @@ func userCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "LAST USED"}}
+				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "LAST USED"}}
 				for _, u := range users {
 					name, used := u.Name, lastUsed(u.Used)
 					for _, a := range u.Access {
-						rows = append(rows, []string{name, a.Project, a.Role, places(a), used})
+						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), used})
 						name, used = "", ""
 					}
 				}
@@ -70,7 +72,7 @@ func userCmd(o *options) *cobra.Command {
 		},
 		flags(&cobra.Command{
 			Use: "create NAME", Short: "Create a user, for a person or a device, and show their token", Args: takes("NAME"),
-			Example: "  cops user create phone --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web",
+			Example: "  cops user create phone --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
 				in, err := where(ctx, c)
 				if err != nil {
@@ -85,7 +87,7 @@ func userCmd(o *options) *cobra.Command {
 					}
 				}
 				var out api.Token
-				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on)}}}, &out); err != nil {
+				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks}}}, &out); err != nil {
 					return err
 				}
 				return c.showToken(args[0], out.Token)
@@ -94,10 +96,10 @@ func userCmd(o *options) *cobra.Command {
 		editFlags(&cobra.Command{
 			Use: "edit NAME", Short: "Change what a user can do in a project", Args: takes("NAME"),
 			ValidArgsFunction: o.userNames(),
-			Example:           "  cops user edit maria --on web,db\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
+			Example:           "  cops user edit maria --on web,db\n  cops user edit maria --tasks restart-nginx,check-disk\n  cops user edit maria --tasks all\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				if role == "" && len(on) == 0 && !remove {
-					return fmt.Errorf("say what changes: --role, --on or --no-access")
+				if role == "" && len(on) == 0 && len(tasks) == 0 && !remove {
+					return fmt.Errorf("say what changes: --role, --on, --tasks or --no-access")
 				}
 				in, err := where(ctx, c)
 				if err != nil {
@@ -132,6 +134,9 @@ func userCmd(o *options) *cobra.Command {
 						now.On = nil
 					default:
 						now.On = anywhere(all, now.Role, now.On)
+					}
+					if len(tasks) > 0 || app.Role(now.Role) != app.Operator {
+						now.Tasks = tasks
 					}
 					access = append(access, now)
 				}
@@ -186,6 +191,16 @@ func places(a store.Access) string {
 		return "all"
 	case app.Operator:
 		return strings.Join(a.On, ", ")
+	}
+	return "-"
+}
+
+func given(a store.Access) string {
+	switch app.Role(a.Role) {
+	case app.Admin:
+		return "all"
+	case app.Operator:
+		return strings.Join(a.Tasks, ", ")
 	}
 	return "-"
 }

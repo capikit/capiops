@@ -41,7 +41,7 @@ El agente tiene que confiar en [el certificado que creó el servidor](web.md). G
 
 ### Cuánto puede hacer allí un agente
 
-Nunca hace más que la persona que lo dejó entrar, con su [rol](../server/users.md). El admin también puede poner un límite para todos los agentes:
+Nunca hace más que la persona que lo dejó entrar, con su [rol](../server/users.md), sus servidores y sus tareas. El admin también puede poner un límite para todos los agentes:
 
 ```bash
 cops config edit agents operator

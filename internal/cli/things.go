@@ -117,13 +117,16 @@ func taskCmd(o *options) *cobra.Command {
 					if t.Error != "" {
 						about = "has a mistake: " + t.Error
 					}
+					if t.NotGiven {
+						about = strings.TrimSuffix("not given to you: "+about, ": ")
+					}
 					rows = append(rows, []string{t.Name, t.File, strings.Join(t.Hosts, ", "), about})
 				}
 				return o.list(tasks, rows, "No tasks yet. Make one with `cops task create NAME`")
 			}),
 		},
 		&cobra.Command{
-			Use: "show NAME", Short: "Print a task", Args: takes("NAME"), ValidArgsFunction: o.taskNames(),
+			Use: "show NAME", Short: "Print a task", Args: takes("NAME"), ValidArgsFunction: o.taskNames(false),
 			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 				t, err := c.task(ctx, args[0])
 				if err != nil {
@@ -140,7 +143,7 @@ func taskCmd(o *options) *cobra.Command {
 		},
 		taskCreateCmd(o),
 		&cobra.Command{
-			Use: "edit NAME", Short: "Open a task in your editor", Args: takes("NAME"), ValidArgsFunction: o.taskNames(),
+			Use: "edit NAME", Short: "Open a task in your editor", Args: takes("NAME"), ValidArgsFunction: o.taskNames(false),
 			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 				t, err := c.task(ctx, args[0])
 				if err != nil {
@@ -290,7 +293,7 @@ func executionCmd(o *options) *cobra.Command {
 	list := &cobra.Command{
 		Use: "list [TASK]", Aliases: []string{"ls"}, Short: "List the last executions, of all tasks or of one", Args: takes("[TASK]"),
 		Example:           "  cops execution list\n  cops execution list site --failed",
-		ValidArgsFunction: o.taskNames(),
+		ValidArgsFunction: o.taskNames(false),
 		RunE:              o.with(o.listExecutions),
 	}
 	list.Flags().BoolVar(&o.failed, "failed", false, "only the ones that failed on some host, or stopped without notice")

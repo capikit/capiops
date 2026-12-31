@@ -25,7 +25,7 @@ cops user edit maria --project clinic --no-access
 | | viewer | operator | admin |
 |---|---|---|---|
 | See hosts, tasks, files of the project, executions and their outputs | yes | yes | yes |
-| Run the tasks that exist, on the hosts of `--on` | | yes | yes |
+| Run the tasks that exist, on the hosts of `--on`: all, or [only some](#only-some-tasks) | | yes | yes |
 | Stop an execution | | only their own | yes |
 | Run commands with `exec`, change files and settings | | | yes |
 | Save passwords in the vault, and add hosts | | | yes |
@@ -41,9 +41,28 @@ An operator runs a task as it was written:
 - They give only the variables without a value, and not the ones that have one.
 - They cannot ask for `sudo` in a task that does not have it.
 - They cannot take a file of the server that is outside of the project.
-- A value never becomes a command in `run` or in `cron`. But the operator chooses it, so think of what the task does with a variable without a value: as a path, as the name of a package, inside a file that is a script, or in a command that another shell reads, like `bash -c "..."` and `ssh host "..."`.
+- A value never becomes a command in `run` or in `cron`. But the operator chooses it, so think of what the task does with a variable without a value: as a path, as the name of a package, as the name of another task, inside a file that is a script, or in a command that another shell reads, like `bash -c "..."` and `ssh host "..."`.
 
 A task can use the secrets of the vault without the operator seeing them, but an admin of all projects has to open the vault first.
+
+## Only some tasks
+
+An operator runs all the tasks of the project, also the ones made later. With `--tasks`, only the ones that you say. A support team, for example, restarts the site and looks at the disk, but does not deploy:
+
+```bash
+cops user create maria --project shop --role operator --on web --tasks restart-nginx,check-disk
+cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
+cops user edit maria --project shop --tasks all
+```
+
+The names go with commas, and Tab completes them. In the web interface, choose them in Users. A name with a comma can only be chosen there.
+
+- It is worth the same in the terminal, in the browser, in the API and for an AI agent. The other tasks are seen, but not run.
+- `all` is every task. If one of yours is really called `all`, change its name before you give only that one.
+- A task that runs another one, with [`task:`](../tasks/tasks.md), runs whole, even if the other one is not in the list: whoever wrote it decided that.
+- What counts is the name. If a task changes its name or is deleted, the name stays in the list and allows nothing. **If a new task takes that name, it is allowed.**
+- An operator of all projects runs all the tasks. To choose some, give one project at a time.
+- A [schedule](schedules.md) is made by an admin, so it does not look at the list of anybody.
 
 ## Day to day
 
@@ -51,6 +70,8 @@ A task can use the secrets of the vault without the operator seeing them, but an
 |---|---|
 | See who there is, and when they last came in | `cops user list` |
 | Change where somebody runs | `cops user edit maria --project shop --on web,db` |
+| Change which tasks somebody runs | `cops user edit maria --project shop --tasks check-disk` |
+| Let them run all the tasks again | `cops user edit maria --project shop --tasks all` |
 | Change the role | `cops user edit maria --project shop --role viewer` |
 | Take a project from them | `cops user edit maria --project shop --no-access` |
 | Take back a token that got out, with all of their keys and open browsers | `cops user token maria` |

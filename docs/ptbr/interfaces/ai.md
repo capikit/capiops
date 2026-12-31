@@ -41,7 +41,7 @@ O agente tem que confiar no [certificado que o servidor criou](web.md). Salve o 
 
 ### O quanto um agente pode fazer lá
 
-Ele nunca faz mais do que a pessoa que o deixou entrar, com o [papel](../server/users.md) dela. O admin também pode definir um limite para todos os agentes:
+Ele nunca faz mais do que a pessoa que o deixou entrar, com o [papel](../server/users.md), os servidores e as tarefas dela. O admin também pode definir um limite para todos os agentes:
 
 ```bash
 cops config edit agents operator

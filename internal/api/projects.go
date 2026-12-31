@@ -38,7 +38,7 @@ func (s *server) projects() {
 			if c.Role == "" {
 				continue
 			}
-			one := Project{Name: name, Role: c.Role, On: c.On}
+			one := Project{Name: name, Role: c.Role, On: c.On, Runs: c.Tasks}
 			// Where things are in this computer is of who looks after all of it.
 			all := caller(r).Everywhere().Role.Includes(app.Admin)
 			a, err := h.Project(name)
