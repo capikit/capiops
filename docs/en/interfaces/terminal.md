@@ -54,7 +54,7 @@ You do not need to remember the names. If you leave one out, as in `cops run`, a
 
 Most commands say **the part of the project and what to do with it**, like `cops task list`. The verbs are always the same: `list`, `show`, `create`, `edit` and `delete`. A command about the whole project has only one word, like `run` or `lint`.
 
-The plural and `ls` work too, so `cops hosts ls` is the same as `cops host list`.
+The plural and `ls` work too, so `hosts ls` is the same as `cops host list`.
 
 ## Choose the format of the answer
 

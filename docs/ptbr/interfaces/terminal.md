@@ -54,7 +54,7 @@ Você não precisa decorar os nomes. Se deixar um de fora, como em `cops run`, a
 
 A maioria dos comandos diz **a parte do projeto e o que fazer com ela**, como `cops task list`. Os verbos são sempre os mesmos: `list`, `show`, `create`, `edit` e `delete`. Um comando que vale para o projeto inteiro tem uma palavra só, como `run` ou `lint`.
 
-O plural e o `ls` também funcionam, então `cops hosts ls` faz a mesma coisa que `cops host list`.
+O plural e o `ls` também funcionam, então `hosts ls` faz a mesma coisa que `cops host list`.
 
 ## Escolher o formato da resposta
 
