@@ -132,4 +132,4 @@ cops version
 cops exec web1 -- uname -a
 ```
 
-El primero dice tu versión, y el segundo, si la conexión funciona.
+El primero dice tu versión, con el commit y el día de su código, y el segundo, si la conexión funciona.
