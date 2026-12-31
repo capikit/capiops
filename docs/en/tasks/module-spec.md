@@ -13,7 +13,7 @@ This is **version 1** of the protocol. The messages do not say this number: the 
 - It runs as the user of the task: the one of SSH, or root with `sudo: true`.
 - Nothing is kept from one run to the next. A module MUST look at how the host is now, and MUST answer `changed: false` when there is nothing to do.
 - It MUST NOT count on the directory where it starts, on the name of its own file, or on any other file of its directory in the project: only the program goes to the host.
-- There is no time limit. When a person stops the task, or the connection is lost, the program and all that it started are killed without notice. So the next run MUST be able to go on with work that was left in the middle.
+- There is no time limit, unless the step has a [`time_limit`](tasks.md#time_limit). When it ends, the program and all that it started get SIGTERM, and are killed 5 seconds later. When a person stops the task, or the connection is lost, the program and all that it started are killed without notice. So the next run MUST be able to go on with work that was left in the middle.
 - It MUST NOT ask anything: there is nobody in front of it.
 
 ## The request

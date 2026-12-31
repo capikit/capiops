@@ -158,7 +158,7 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 
 ## Quando algo trava ou o disco enche
 
-**Um passo que nunca termina.** Os passos não têm limite de tempo, então um que espera por algo que nunca chega fica parado ali. Veja o número da execução em `cops execution list` e pare com `cops execution stop 42`, ou use o botão no navegador. Se um comando pode travar, coloque um limite nele, na tarefa: `timeout 10m ./deploy.sh`.
+**Um passo que nunca termina.** Um passo que espera por algo que nunca chega fica parado ali, a não ser que tenha um limite de tempo. Veja o número da execução em `cops execution list` e pare com `cops execution stop 42`, ou use o botão no navegador. Se um comando pode travar, coloque um [`time_limit`](../tasks/tasks.md#time_limit) no passo.
 
 **Uma queda de rede.** Se uma máquina perde a conexão com o servidor do capiops, ela percebe e para o passo em uns 2 minutos.
 

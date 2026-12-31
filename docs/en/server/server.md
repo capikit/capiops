@@ -158,7 +158,7 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 
 ## When something is stuck or full
 
-**A step that never ends.** Steps have no time limit, so one that waits for something that never comes stays there. Find the number of the execution with `cops execution list` and stop it with `cops execution stop 42`, or use the button in the browser. If a command can hang, give it a limit in the task: `timeout 10m ./deploy.sh`.
+**A step that never ends.** A step that waits for something that never comes stays there, unless it has a time limit. Find the number of the execution with `cops execution list` and stop it with `cops execution stop 42`, or use the button in the browser. If a command can hang, give the step a [`time_limit`](../tasks/tasks.md#time_limit).
 
 **A network that is cut.** If a host loses the connection to the server, it notices and stops the step in about 2 minutes.
 
