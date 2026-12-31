@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/capikit/capiops/internal/bundle"
@@ -95,6 +96,24 @@ type Options struct {
 	Trace        func(format string, args ...any) // tells how it went; nil is nobody
 	// Command opens the server. Nil is the ssh program of this computer.
 	Command func(ctx context.Context, h *project.Host, script string) *exec.Cmd
+	// Dir is where the steps start when the host is this computer.
+	Dir string
+}
+
+// here starts the same helper without ssh.
+func here(dir string) func(context.Context, *project.Host, string) *exec.Cmd {
+	return func(ctx context.Context, _ *project.Host, script string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, "sh", "-c", script)
+		cmd.Dir = dir
+		for _, kv := range os.Environ() {
+			if !strings.HasPrefix(kv, "CAPIOPS_") { // the master password can be there
+				cmd.Env = append(cmd.Env, kv)
+			}
+		}
+		// Ctrl+C is for capiops, which tells the helper to stop.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		return cmd
+	}
 }
 
 type Conn struct {
@@ -108,6 +127,9 @@ type Conn struct {
 // that an earlier execution left open is used, and when it does not answer
 // anymore, like after a reboot, a new one is made.
 func Open(ctx context.Context, h *project.Host, o Options) (*Conn, error) {
+	if h.Here && o.Command == nil {
+		o.Command = here(o.Dir)
+	}
 	if o.Command != nil {
 		return start(ctx, h, o, "", false)
 	}

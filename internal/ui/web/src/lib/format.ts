@@ -84,6 +84,10 @@ export function reach(hosts: Host[], targets: string[]) {
 	);
 }
 
+/** Whether a choice has the computer of capiops itself, which is no host of the project. */
+export const reachesHere = (hosts: Host[], targets: string[]) =>
+	targets.includes('here') && !hosts.some((h) => h.name === 'here' || h.groups.includes('here'));
+
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
 	['day', 86400],
 	['hour', 3600],

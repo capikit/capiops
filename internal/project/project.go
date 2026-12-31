@@ -109,6 +109,19 @@ type Host struct {
 	Access  `yaml:",inline"`
 	Groups  []string `yaml:"groups" ref:"group" help:"Groups that it belongs to." json:"groups"`
 	Vars    Vars     `yaml:"vars" help:"Variables of this host only." json:"vars,omitempty"`
+
+	// Here is that it is no host, but the computer where capiops is running.
+	Here bool `yaml:"-" json:"-"`
+}
+
+// Here is the name of this computer in `hosts:`. A host or a group of the project
+// with the same name wins, and `all` never has it.
+const Here = "here"
+
+// IsHere says whether a target is this computer.
+func (p *Project) IsHere(target string) bool {
+	_, group := p.Groups[target]
+	return target == Here && p.Hosts[target] == nil && !group
 }
 
 type Group struct {
@@ -263,7 +276,7 @@ func (p *Project) Select(targets []string) ([]*Host, error) {
 	if err := CheckTargets(targets); err != nil {
 		return nil, err
 	}
-	if len(p.Hosts) == 0 {
+	if len(p.Hosts) == 0 && !slices.ContainsFunc(targets, p.IsHere) {
 		return nil, fmt.Errorf("this project has no hosts yet: add them to %s", HostsFile)
 	}
 	picked, place := map[string]*Host{}, map[string]int{}
@@ -275,6 +288,10 @@ func (p *Project) Select(targets []string) ([]*Host, error) {
 	for i, t := range targets {
 		if h, ok := p.Hosts[t]; ok {
 			pick(i, h)
+			continue
+		}
+		if p.IsHere(t) {
+			pick(i, &Host{Name: Here, Address: "localhost", Here: true})
 			continue
 		}
 		parts, err := p.parts(t)

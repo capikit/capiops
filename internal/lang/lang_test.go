@@ -43,7 +43,7 @@ func TestComplete(t *testing.T) {
 	for _, x := range []struct{ name, text, want, not string }{
 		{"tasks/t.yaml", "‸", "description hosts returns steps sudo vars", "copy"},
 		{"tasks/t.yaml", "hosts: web\n‸", "steps", "hosts"},
-		{"tasks/t.yaml", "hosts: ‸", "all web web1 banco", "steps"},
+		{"tasks/t.yaml", "hosts: ‸", "all here web web1 banco", "steps"},
 		{"tasks/t.yaml", "hosts: [web1, b‸", "banco", ""},
 		{"tasks/t.yaml", "hosts:\n  - ‸", "all web1", "run"},
 		{"tasks/t.yaml", "sudo: ‸", "true false", ""},

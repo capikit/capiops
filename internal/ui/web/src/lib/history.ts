@@ -1,3 +1,4 @@
+import { reachesHere } from './format';
 import type { Host, Run } from './types';
 
 /** Which executions the page shows. It is in its address, so it can be kept and shared. */
@@ -43,9 +44,10 @@ export function unfinished(run?: Run): string[] {
  */
 export function stillThere(names: string[], hosts: Host[], mine: Host[]) {
 	const has = (list: Host[], name: string) => list.some((h) => h.name === name);
+	const local = (name: string) => reachesHere(hosts, [name]);
 	return {
-		can: names.filter((n) => has(mine, n)),
-		gone: names.filter((n) => !has(hosts, n)),
+		can: names.filter((n) => has(mine, n) || local(n)),
+		gone: names.filter((n) => !has(hosts, n) && !local(n)),
 		refused: names.filter((n) => has(hosts, n) && !has(mine, n))
 	};
 }

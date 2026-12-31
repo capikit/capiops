@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { many, reach } from '#lib/format.js';
+	import { many, reach, reachesHere } from '#lib/format.js';
+	import { session } from '#lib/session.svelte.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import type { Host } from '#lib/types.js';
@@ -30,10 +31,23 @@
 		value.includes(name) || name.toLowerCase().includes(search.trim().toLowerCase());
 	// What was already chosen comes first, and nothing moves while it is used.
 	const early = untrack(() => new Set(value));
+	// On a server it is off at first, so it is offered only where it is used already.
+	const local = $derived(
+		reachesHere(hosts, ['here']) && (early.has('here') || (!session.me?.central && like('here')))
+	);
 	const rows = $derived(
 		[
 			...(only.length === hosts.length && hosts.length && like('all')
 				? [{ name: 'all', label: 'All hosts', about: String(hosts.length) }]
+				: []),
+			...(local
+				? [
+						{
+							name: 'here',
+							label: session.me?.central ? 'The server of capiops' : 'This computer',
+							about: 'here, without SSH'
+						}
+					]
 				: []),
 			...[...groups, ...both].filter(like).map((g) => ({
 				name: g,

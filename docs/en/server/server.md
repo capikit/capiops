@@ -75,6 +75,7 @@ One rule: **in the directory of a project, the commands are about that project. 
 - A host behind another one (`ProxyJump`) needs the `~/.ssh/config` of the server, in `/var/lib/capiops/.ssh/config`, and to be confirmed once there: `sudo -Hu capiops ssh NAME`.
 - `cops backup` saves the file in your computer, and `cops restore` sends it.
 - The [vault](../projects/vault.md#on-a-server) is always open there, without a master password.
+- A task with `hosts: here` runs on the server itself, so there it is off. To allow it: `cops config edit run_here true`. A step with `here` is not changed by this.
 - If your connection falls while a task runs, it goes on. To see it again: `cops execution show`.
 
 What you can do is what your [user](users.md) can do. To give access to somebody else, create a user for them instead of sharing yours.

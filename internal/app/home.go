@@ -437,6 +437,11 @@ func SuggestPassword() (string, error) {
 func (h *Home) Settings() ([]config.Setting, error) { return settings(config.Home, h.Conf) }
 
 func (h *Home) SetSetting(ctx context.Context, name, value string) error {
+	if name == config.RunHere && askerOf(ctx).Agent {
+		if server, err := h.guards(ctx); err != nil || server {
+			return cmp.Or(err, denied("an AI agent does not allow tasks on the server itself: a person does it, in the browser or in the terminal"))
+		}
+	}
 	c, err := set(config.Home, h.Conf, h.Dir, name, value)
 	if err != nil || c.Before == c.After {
 		return err

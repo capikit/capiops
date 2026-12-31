@@ -155,9 +155,6 @@ func (o *options) targets() complete {
 	list := o.names(func(ctx context.Context, c *client, _ []string, typed string) (out []string) {
 		var hosts []project.Host
 		_ = c.Do(ctx, http.MethodGet, "/hosts", nil, &hosts)
-		if len(hosts) == 0 {
-			return nil
-		}
 		before := typed[:strings.LastIndexAny(typed, ",+")+1]
 		used := strings.Split(before, ",")
 		if strings.HasSuffix(before, "+") { // what counts is this combination
@@ -168,7 +165,7 @@ func (o *options) targets() complete {
 				out = append(out, item(before+name, about))
 			}
 		}
-		if before == "" {
+		if before == "" && len(hosts) > 0 {
 			add("all", "every host")
 		}
 		groups := map[string]int{}
@@ -176,6 +173,10 @@ func (o *options) targets() complete {
 			for _, g := range h.Groups {
 				groups[g]++
 			}
+		}
+		if _, group := groups[project.Here]; c.at == nil && !strings.HasSuffix(before, "+") && !group &&
+			!slices.ContainsFunc(hosts, func(h project.Host) bool { return h.Name == project.Here }) {
+			add(project.Here, "this computer, without SSH")
 		}
 		for g, n := range groups {
 			add(g, fmt.Sprintf("group of %d", n))

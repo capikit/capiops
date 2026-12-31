@@ -75,6 +75,7 @@ Uma regra só: **na pasta de um projeto, os comandos valem para aquele projeto. 
 - Um servidor que fica atrás de outro (`ProxyJump`) precisa do `~/.ssh/config` do servidor central, em `/var/lib/capiops/.ssh/config`, e de ser confirmado uma vez lá: `sudo -Hu capiops ssh NAME`.
 - `cops backup` salva o arquivo no seu computador, e `cops restore` envia o arquivo para lá.
 - O [cofre](../projects/vault.md#em-um-servidor) está sempre aberto lá, sem senha mestra.
+- Uma tarefa com `hosts: here` roda no próprio servidor central, então lá isso vem desligado. Para permitir: `cops config edit run_here true`. Um passo com `here` não muda com isso.
 - Se a sua conexão cair enquanto uma tarefa roda, ela continua. Para ver de novo: `cops execution show`.
 
 O que você pode fazer é o que o seu [usuário](users.md) pode fazer. Para dar acesso a outra pessoa, crie um usuário para ela em vez de compartilhar o seu.

@@ -8,7 +8,7 @@
 	import { get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, condition, fleet, runsOfTask, type Condition } from '#lib/fleet.svelte.js';
-	import { reach } from '#lib/format.js';
+	import { reach, reachesHere } from '#lib/format.js';
 	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import { addStep } from '#lib/writing.js';
 	import type { File, Task } from '#lib/types.js';
@@ -196,9 +196,11 @@
 					{/if}
 				{:else}
 					<p class="text-sm text-pretty text-muted-foreground">
-						{task?.hosts?.length
-							? `No host is in ${task.hosts.join(', ')} now.`
-							: 'It does not say. Other tasks use it, or you choose the hosts when it runs.'}
+						{reachesHere(fleet.hosts ?? [], task?.hosts ?? [])
+							? `On ${session.me?.central ? 'the server of capiops' : 'this computer'}, without SSH.`
+							: task?.hosts?.length
+								? `No host is in ${task.hosts.join(', ')} now.`
+								: 'It does not say. Other tasks use it, or you choose the hosts when it runs.'}
 					</p>
 				{/if}
 				{#if task?.sudo}
