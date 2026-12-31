@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { get, message } from '#lib/api.js';
 	import { changeText, readWhich, toAsk, whoDid, writeWhich, type Which } from '#lib/audit.js';
 	import { when } from '#lib/format.js';
@@ -11,7 +10,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import Blank from '#lib/components/Blank.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import ListBox, { cell, row, small } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
@@ -67,7 +66,7 @@
 	about="Who changed what, when and from where. What ran on the hosts is in the executions of each project."
 >
 	{#if !seesAudit()}
-		<Blank icon={ScrollText} title="Only an admin sees the audit" />
+		<Nothing title="Only an admin sees the audit" />
 	{:else}
 		<LoadFailed text={error} retry={() => again++} class="mb-6" />
 		<div class="mb-6 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap" role="search">
@@ -180,8 +179,7 @@
 				</div>
 			{/if}
 		{:else if changes}
-			<Blank
-				icon={ScrollText}
+			<Nothing
 				title={query ? 'No change like this' : 'Nothing was changed yet'}
 				text={query
 					? 'Take the filters out, or choose other days.'

@@ -17,7 +17,7 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import Blank from '#lib/components/Blank.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import HostPicker from '#lib/components/HostPicker.svelte';
@@ -186,15 +186,14 @@
 >
 	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if !isAdmin()}
-		<Blank icon={Users} title="Only an admin of all projects sees the users" />
+		<Nothing title="Only an admin of all projects sees the users" />
 	{:else if users?.length === 0}
-		<Blank
-			icon={Users}
+		<Nothing
 			title="Only you come in"
 			text="Create a user for each person, with what they can do in each project. And one for your phone: if you lose it, you delete only that one."
 		>
 			{@render tools()}
-		</Blank>
+		</Nothing>
 	{:else if users}
 		<ListBox label="Users" heads={['User', 'What they can do', 'Last used', '.Actions']}>
 			{#each users as u (u.name)}
@@ -342,7 +341,7 @@
 			</Field.Description>
 			{#if a.role === 'operator' && a.project !== 'all'}
 				<Field.Set class="gap-3">
-					<Field.Legend variant="label" class="mb-0">Where they can run</Field.Legend>
+					<Field.Legend variant="label" class="mb-2">Where they can run</Field.Legend>
 					<HostPicker
 						hosts={hosts[a.project] ?? []}
 						bind:value={() => a.on ?? [], (v) => (access[i].on = v)}
@@ -352,7 +351,7 @@
 					{/if}
 				</Field.Set>
 				<Field.Set class="gap-3">
-					<Field.Legend variant="label" class="mb-0">Tasks they can run</Field.Legend>
+					<Field.Legend variant="label" class="mb-2">Tasks they can run</Field.Legend>
 					{#if tasks[a.project]}
 						<TaskPicker
 							tasks={tasks[a.project]}

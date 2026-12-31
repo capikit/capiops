@@ -190,7 +190,7 @@
 			</FormField>
 		{/if}
 		<Field.Set class="gap-3">
-			<Field.Legend variant="label" class="mb-0">When</Field.Legend>
+			<Field.Legend variant="label" class="mb-2">When</Field.Legend>
 			<Select.Root
 				type="single"
 				value={times.kind}
@@ -275,7 +275,7 @@
 			{#if wrong.when}<Field.Error>{wrong.when}</Field.Error>{/if}
 		</Field.Set>
 		<Field.Set class="gap-3">
-			<Field.Legend variant="label" class="mb-0">Where</Field.Legend>
+			<Field.Legend variant="label" class="mb-2">Where</Field.Legend>
 			{#if chosen?.hosts?.length && !hosts.length}
 				<Field.Description>
 					Where the task says: {chosen.hosts.join(', ')}. Choose here to change it.
@@ -286,7 +286,7 @@
 		</Field.Set>
 		{#if asked.length}
 			<Field.Set class="gap-4">
-				<Field.Legend variant="label" class="mb-0">Variables, only for this schedule</Field.Legend>
+				<Field.Legend variant="label" class="mb-2">Variables, only for this schedule</Field.Legend>
 				<Field.Description>
 					Everybody in the project sees them. A password goes in the vault.
 				</Field.Description>

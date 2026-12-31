@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { get, message } from '#lib/api.js';
 	import { fleet } from '#lib/fleet.svelte.js';
 	import { here, link } from '#lib/here.js';
@@ -7,7 +6,7 @@
 	import type { Approval } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ApprovalList from '#lib/components/ApprovalList.svelte';
-	import Blank from '#lib/components/Blank.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Page from '#lib/components/Page.svelte';
@@ -38,15 +37,14 @@
 >
 	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if all?.length === 0}
-		<Blank
-			icon={ShieldCheck}
+		<Nothing
 			title="Nothing was asked yet"
 			text="Say which hosts are important, like the ones of production. What runs on them waits here until an admin who did not ask for it says yes."
 		>
 			{#if isAdmin()}
 				<Button variant="outline" href={link('/settings')}>Choose the protected hosts</Button>
 			{/if}
-		</Blank>
+		</Nothing>
 	{:else if all}
 		<div class="flex flex-col gap-7">
 			<Section title="Waiting">

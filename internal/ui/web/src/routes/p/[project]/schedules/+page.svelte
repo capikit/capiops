@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Play from '@lucide/svelte/icons/play';
@@ -17,7 +16,7 @@
 	import type { Schedule } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import Blank from '#lib/components/Blank.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
@@ -123,13 +122,12 @@
 	<LoadFailed text={failed} retry={load} class="mb-6" />
 	{#if error}<div class="mb-4"><Problem text={error} /></div>{/if}
 	{#if schedules?.length === 0}
-		<Blank
-			icon={CalendarClock}
+		<Nothing
 			title="Nothing runs by itself yet"
 			text="Choose a task and a time, like a backup every night at 03:00. The server runs it, and how it went stays in the executions."
 		>
 			{#if isAdmin()}{@render tools()}{/if}
-		</Blank>
+		</Nothing>
 	{:else if schedules}
 		<ListBox
 			label="Schedules"

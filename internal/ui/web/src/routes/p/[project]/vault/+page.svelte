@@ -1,5 +1,4 @@
 <script lang="ts">
-	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
 	import LockKeyholeOpen from '@lucide/svelte/icons/lock-keyhole-open';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -16,7 +15,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import Blank from '#lib/components/Blank.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import CopyButton from '#lib/components/CopyButton.svelte';
 	import FormField from '#lib/components/FormField.svelte';
@@ -152,13 +151,9 @@
 >
 	<LoadFailed text={failed} retry={load} class="mb-6" />
 	{#if !isAdmin()}
-		<Blank icon={LockKeyhole} title="Only an admin of the project uses the vault" />
+		<Nothing title="Only an admin of the project uses the vault" />
 	{:else if vault && !vault.exists && !isAdmin('all')}
-		<Blank
-			icon={KeyRound}
-			title="There is no vault yet"
-			text="Who looks after all projects creates it."
-		/>
+		<Nothing title="There is no vault yet" text="Who looks after all projects creates it." />
 	{:else if vault && !vault.exists}
 		<section class="max-w-2xl rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="create">
 			<h2 id="create" class="mb-1 text-[17px] font-semibold tracking-tight">
@@ -167,13 +162,12 @@
 			<MasterPassword done={load} />
 		</section>
 	{:else if vault && !secrets.length}
-		<Blank
-			icon={KeyRound}
+		<Nothing
 			title="No password is saved in this project"
 			text="Save here what a task needs and nobody should read, like the password of a database. In the task goes only its name."
 		>
 			{@render save()}
-		</Blank>
+		</Nothing>
 	{:else if vault}
 		<ListBox label="Passwords" heads={['Name', 'In a task', 'Saved', '.Actions']}>
 			{#each secrets as s (s.name)}

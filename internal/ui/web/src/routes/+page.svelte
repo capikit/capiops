@@ -20,6 +20,7 @@
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import MasterPassword from '#lib/components/MasterPassword.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import Problem from '#lib/components/Problem.svelte';
@@ -202,15 +203,11 @@
 	<Page title="Projects" count={projects?.length} tools={projects && isAdmin() ? tools : undefined}>
 		<LoadFailed text={error} retry={load} class="mb-6" />
 		{#if projects?.length === 0}
-			<div class="flex flex-col items-start gap-4 rounded-xl border bg-card p-5 sm:p-8">
-				<Mascot pose="waving" class="w-24" />
-				<div>
-					<h2 class="text-lg font-semibold">There is no project for you yet</h2>
-					<p class="mt-1 text-sm text-muted-foreground">
-						Ask who gave you the link to let you in one.
-					</p>
-				</div>
-			</div>
+			<Nothing
+				pose="waving"
+				title="There is no project for you yet"
+				text="Ask who gave you the link to let you in one."
+			/>
 		{:else if projects}
 			<ListBox label="Projects" heads={['Project', 'Last execution', 'Hosts and tasks', 'Waiting']}>
 				{#each projects as p (p.name)}
