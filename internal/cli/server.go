@@ -24,6 +24,7 @@ func serverCmd() *cobra.Command {
 	install := &cobra.Command{
 		Use: "install", Short: "Install or update the server in this computer, and leave it always open", Args: takes(),
 		Long: "Install a server in this computer, that keeps the projects, the passwords, the SSH key and the\nhistory. It is a service of systemd, with a user of its own, and its data is in\n" + service.Dir + ".\n\n" +
+			"At the end it shows the address, and a code to register its administrator there. For another code:\n`sudo cops server setup`.\n\n" +
 			"Run it again after changing the program, to update the server.\n\n" +
 			"The server opens all the hosts that it looks after. Leave it on a private network or a VPN, never\nopen to the internet.",
 		Example: "  sudo cops server install\n  sudo cops server install --listen 192.0.2.10:7070",
@@ -72,7 +73,11 @@ func serverCmd() *cobra.Command {
 				if os.Geteuid() != 0 {
 					return errors.New("only root gets this code: run it with sudo")
 				}
-				return service.Do(ctx, os.Stdout, "server", "setup")
+				args := []string{"server", "setup"}
+				if missing {
+					args = append(args, "--missing")
+				}
+				return service.Do(ctx, os.Stdout, args...)
 			})(cmd, nil)
 		},
 	}
