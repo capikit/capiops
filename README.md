@@ -52,6 +52,7 @@ The project is capiops, and the command that you type is `cops`.
 - **Passwords in a vault:** encrypted, and one master password opens the ones of [all your projects](docs/en/projects/projects.md). A server [opens them by itself](docs/en/projects/vault.md#on-a-server). The files have only their names, and the screen and the history show `***`.
 - **A web interface:** the same things on a computer or on a phone, live, with a history of who ran what. On a server, other people can have [a user and a role](docs/en/server/users.md).
 - **Schedules:** a server [runs a task by itself](docs/en/server/schedules.md), every night or whenever you say.
+- **Approvals:** what touches production can [wait until another person approves it](docs/en/server/approvals.md), also when an AI agent asks for it.
 - **Audit:** [who changed what, when and from where](docs/en/server/audit.md), and which version of a task each execution ran.
 - **Backup in one file:** all your projects, encrypted, and [one command to bring them back](docs/en/projects/backup.md).
 - **An API:** everything above through REST, with keys for your programs.
@@ -246,6 +247,7 @@ One Go program, with the web interface (SvelteKit) and the small program that it
 - [On a server](docs/en/server/server.md): install it, and use it from any terminal.
 - [Users](docs/en/server/users.md): who else can come in, and what each one can do.
 - [Schedules](docs/en/server/schedules.md): tasks that it runs by itself.
+- [Approvals](docs/en/server/approvals.md): another person looks before it runs in production.
 - [Audit](docs/en/server/audit.md): who changed what, when and from where.
 - [With Docker](docs/en/server/docker.md): the server in a container.
 
@@ -295,6 +297,7 @@ O projeto é o capiops, e o comando que você digita é `cops`.
 - **Senhas em um cofre:** cifradas, e uma senha mestra só abre as de [todos os seus projetos](docs/ptbr/projects/projects.md). Um servidor [as abre sozinho](docs/ptbr/projects/vault.md#em-um-servidor). Os arquivos têm só os nomes delas, e a tela e o histórico mostram `***`.
 - **Um painel web:** as mesmas coisas no computador ou no celular, ao vivo, com o histórico de quem rodou o quê. Em um servidor, outras pessoas podem ter [um usuário e um papel](docs/ptbr/server/users.md).
 - **Agendamentos:** um servidor [roda uma tarefa sozinho](docs/ptbr/server/schedules.md), toda noite ou quando você disser.
+- **Aprovações:** o que mexe em produção pode [esperar outra pessoa aprovar](docs/ptbr/server/approvals.md), também quando é um agente de IA que pede.
 - **Auditoria:** [quem mudou o quê, quando e de onde](docs/ptbr/server/audit.md), e qual versão de uma tarefa cada execução rodou.
 - **Backup em um arquivo:** todos os seus projetos, cifrados, e [um comando para trazer de volta](docs/ptbr/projects/backup.md).
 - **Uma API:** tudo isso por REST, com chaves para os seus programas.
@@ -489,6 +492,7 @@ Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele env
 - [Em um servidor](docs/ptbr/server/server.md): instalar, e usar de qualquer terminal.
 - [Usuários](docs/ptbr/server/users.md): quem mais pode entrar, e o que cada um pode fazer.
 - [Agendamentos](docs/ptbr/server/schedules.md): tarefas que ele roda sozinho.
+- [Aprovações](docs/ptbr/server/approvals.md): outra pessoa olha antes de rodar em produção.
 - [Auditoria](docs/ptbr/server/audit.md): quem mudou o quê, quando e de onde.
 - [Com Docker](docs/ptbr/server/docker.md): o servidor em um contêiner.
 
@@ -538,6 +542,7 @@ El proyecto es capiops, y el comando que escribes es `cops`.
 - **Contraseñas en una caja fuerte:** cifradas, y una sola contraseña maestra abre las de [todos tus proyectos](docs/es/projects/projects.md). Un servidor [las abre solo](docs/es/projects/vault.md#en-un-servidor). Los archivos solo tienen sus nombres, y la pantalla y el historial muestran `***`.
 - **Un panel web:** lo mismo en el ordenador o en el móvil, en vivo, con el historial de quién ejecutó qué. En un servidor, otras personas pueden tener [un usuario y un rol](docs/es/server/users.md).
 - **Programación:** un servidor [ejecuta una tarea solo](docs/es/server/schedules.md), cada noche o cuando digas.
+- **Aprobaciones:** lo que toca producción puede [esperar a que otra persona lo apruebe](docs/es/server/approvals.md), también cuando lo pide un agente de IA.
 - **Auditoría:** [quién cambió qué, cuándo y desde dónde](docs/es/server/audit.md), y con qué versión de una tarea se hizo cada ejecución.
 - **Copia de seguridad en un archivo:** todos tus proyectos, cifrados, y [un comando para recuperarlos](docs/es/projects/backup.md).
 - **Una API:** todo lo anterior por REST, con claves para tus programas.
@@ -732,6 +737,7 @@ Un programa en Go, con el panel web (SvelteKit) y el pequeño programa que enví
 - [En un servidor](docs/es/server/server.md): instalarlo, y usarlo desde cualquier terminal.
 - [Usuarios](docs/es/server/users.md): quién más puede entrar, y qué puede hacer cada uno.
 - [Programación](docs/es/server/schedules.md): tareas que ejecuta solo.
+- [Aprobaciones](docs/es/server/approvals.md): otra persona mira antes de que se ejecute en producción.
 - [Auditoría](docs/es/server/audit.md): quién cambió qué, cuándo y desde dónde.
 - [Con Docker](docs/es/server/docker.md): el servidor en un contenedor.
 

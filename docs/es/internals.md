@@ -119,6 +119,7 @@ Las de un proyecto, en `/api/v1/projects/{project}`:
 | `GET /runs`, `/runs/{id}` | Las ejecuciones |
 | `GET /runs/{id}/events` | Los pasos, en vivo (eventos enviados por el servidor, *server-sent events*) |
 | `POST /runs/{id}/cancel` | La para |
+| `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | Lo que espera a [otra persona](server/approvals.md). Al ejecutar, `POST /runs` responde 409 con el código `waits_for_approval` y el número, en `approval` |
 | `GET /secrets`, `PUT` y `DELETE /secrets/{name}` | Los secretos, sin los valores |
 | `GET /settings`, `PUT /settings/{name}` | Los ajustes del proyecto |
 
@@ -138,6 +139,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |
 | `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
 | `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
+| `internal/app/approvals.go` | Lo que espera a otra persona. Todo lo que se ejecuta pasa por `begin` en `runs.go`, que mira ahí. `internal/store/approvals.go` guarda las peticiones en la base de datos del proyecto |
 | `internal/app/audit.go` | La auditoría. Lo que cambia algo pasa por `changing` o `changed`, y una prueba recorre todas las rutas. `internal/store/audit.go` lo guarda en la base de datos de todos los proyectos |
 | `internal/config` | `config.yaml`, y quién avisa cuando cambia |
 | `internal/files` | El bloqueo y la escritura de archivos |

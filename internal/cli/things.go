@@ -53,6 +53,9 @@ func hostCmd(o *options) *cobra.Command {
 					return o.write(h)
 				}
 				rows := [][]string{{"name", h.Name}, {"address", address(h)}}
+				if h.Protected {
+					rows = append(rows, []string{"protected", "yes: what runs there waits for approval"})
+				}
 				if h.Key != "" {
 					rows = append(rows, []string{"key", h.Key})
 				}
@@ -279,6 +282,9 @@ func executionCmd(o *options) *cobra.Command {
 			if by != "" {
 				by = ", by " + by
 			}
+			if yes := run.Approver(); yes != "" {
+				by += fmt.Sprintf(", approved by %s (request %d)", yes, run.Approval)
+			}
 			fmt.Printf("Execution %d: %s, %s%s\n", run.ID, run.Task, run.Started.Local().Format("2006-01-02 15:04"), by)
 			if len(run.Files) > 0 {
 				made := make([]string, len(run.Files))
@@ -372,6 +378,14 @@ func (c *client) execution(ctx context.Context, number string) (run store.Run, e
 	return run, err
 }
 
+// shorter is a name that fits in a table.
+func shorter(name string) string {
+	if long := []rune(name); len(long) > 46 {
+		return string(long[:45]) + "…"
+	}
+	return name
+}
+
 func (o *options) listExecutions(ctx context.Context, c *client, args []string) error {
 	query, empty := url.Values{}, "No executions"
 	if len(args) == 1 {
@@ -398,10 +412,7 @@ func (o *options) listExecutions(ctx context.Context, c *client, args []string) 
 	for _, r := range runs {
 		name, took := r.Task, ""
 		if r.Command != "" {
-			name = "exec: " + r.Command
-			if long := []rune(name); len(long) > 46 {
-				name = string(long[:45]) + "…"
-			}
+			name = shorter("exec: " + r.Command)
 		}
 		if r.Check {
 			name += " (check)"

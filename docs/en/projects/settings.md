@@ -3,7 +3,7 @@
 The options live in two files called `config.yaml`, and capiops knows which one each option goes to:
 
 - **In `~/.config/capiops`, for all projects:** where the [web interface](../interfaces/web.md) opens, the log, and how long the vault stays open.
-- **In the directory of a project, only for it:** how many hosts at the same time, how much history stays, the SSH settings, what [stays in the hosts](../internals.md#the-helper-that-stays), and more places with tasks.
+- **In the directory of a project, only for it:** how many hosts at the same time, how much history stays, which hosts wait for an [approval](../server/approvals.md), the SSH settings, what [stays in the hosts](../internals.md#the-helper-that-stays), and more places with tasks.
 
 Every option is in them, explained and commented out: while they are like that, the defaults are used. The first one is created when you change something.
 

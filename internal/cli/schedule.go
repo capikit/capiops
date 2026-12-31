@@ -29,12 +29,14 @@ func scheduleCmd(o *options) *cobra.Command {
 		on, vars    []string
 		always      bool
 		pause, back bool
+		reason      string
 	)
 	flags := func(c *cobra.Command) *cobra.Command {
 		c.Flags().StringVar(&task, "task", "", "the `task` that it runs")
 		c.Flags().StringVar(&at, "when", "", whenHelp)
 		c.Flags().Var(hostList{&on}, "on", "`hosts` or groups, instead of the task's own")
 		c.Flags().StringArrayVar(&vars, "var", nil, "a variable, as `name=value` (can be repeated)")
+		c.Flags().StringVar(&reason, "reason", "", "why, for who approves it, as a `text`: only on protected hosts (see cops approval)")
 		_ = c.RegisterFlagCompletionFunc("task", o.taskNames(false))
 		_ = c.RegisterFlagCompletionFunc("when", cobra.FixedCompletions(whens, noFiles))
 		_ = c.RegisterFlagCompletionFunc("on", o.targets())
@@ -52,7 +54,7 @@ func scheduleCmd(o *options) *cobra.Command {
 			if task == "" && at == "" && len(on)+len(vars) == 0 && !always && !pause && !back {
 				return fmt.Errorf("say what changes: --when, --task, --on, --var, --pause or --resume")
 			}
-			in := api.Schedule{Task: x.Task, When: x.When, Hosts: x.Hosts, Vars: x.Vars, Paused: (x.Paused || pause) && !back}
+			in := api.Schedule{Task: x.Task, When: x.When, Hosts: x.Hosts, Vars: x.Vars, Paused: (x.Paused || pause) && !back, Reason: reason}
 			if task != "" {
 				in.Task = task
 			}
@@ -125,6 +127,9 @@ func scheduleCmd(o *options) *cobra.Command {
 				for _, k := range slices.Sorted(maps.Keys(x.Vars)) {
 					rows = append(rows, []string{"var " + k, x.Vars[k]})
 				}
+				if x.Approval != nil {
+					rows = append(rows, []string{"approval", fmt.Sprintf("%s, request %d", x.Approval.State, x.Approval.ID)})
+				}
 				if x.Last != nil {
 					rows = append(rows, []string{"last", fmt.Sprintf("%s, %s, execution %d", result(*x.Last), x.Last.Started.Local().Format("2006-01-02 15:04"), x.Last.ID)})
 					if x.Last.Note != "" {
@@ -145,7 +150,7 @@ func scheduleCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := c.Do(ctx, http.MethodPost, "/schedules", api.Schedule{Name: args[0], Task: task, When: at, Hosts: on, Vars: some}, nil); err != nil {
+				if err := c.Do(ctx, http.MethodPost, "/schedules", api.Schedule{Name: args[0], Task: task, When: at, Hosts: on, Vars: some, Reason: reason}, nil); err != nil {
 					return err
 				}
 				return c.sayNext(ctx, args[0])
@@ -228,6 +233,10 @@ func (c *client) sayNext(ctx context.Context, name string) error {
 		fmt.Printf("%s is paused. To run it again: cops schedule edit %s --resume\n", name, name)
 		return nil
 	}
+	if x.Approval != nil && x.Approval.State == store.Waiting {
+		fmt.Printf("%s is saved, and does not run before an admin approves it, because it reaches protected hosts.\nTo approve it: cops approval approve %d\n", name, x.Approval.ID)
+		return nil
+	}
 	fmt.Printf("%s runs %s %s. The next time: %s\n", name, x.Task, x.When, nextOf(x))
 	return nil
 }
@@ -243,6 +252,9 @@ func nextOf(x store.Schedule) string {
 	_, there := x.Next.Zone()
 	if _, mine := here.Zone(); there != mine {
 		out += x.Next.Format(" (15:04 in the server)")
+	}
+	if x.Approval != nil && x.Approval.State == store.Waiting {
+		out += ", if it is approved"
 	}
 	return out
 }

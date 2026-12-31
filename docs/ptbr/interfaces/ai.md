@@ -56,6 +56,8 @@ cops config edit agents operator
 
 Vale na hora, também para os agentes que já entraram. O limite é de `/api/v1/mcp`: quem entrou com `cops login` tem uma chave de pessoa, e um agente que usa aquele terminal faz o que a pessoa pode.
 
+Para deixar que ele rode o que quiser, mas olhar você mesmo antes de ele mexer em produção, use as [aprovações](../server/approvals.md).
+
 ## O que ele pode fazer
 
 | Ele pode | Com |
@@ -66,6 +68,7 @@ Vale na hora, também para os agentes que já entraram. O limite é de `/api/v1/
 | Ver o que uma tarefa mudaria | `preview_task` |
 | Executar uma tarefa ou um comando | `run_task`, `run_command`, `stop_execution` |
 | Ver por que algo falhou | `list_executions`, `get_execution` |
+| Ver o que espera uma pessoa, sem aprovar | `list_approvals`, `get_approval` |
 | Fazer uma tarefa rodar sozinha, em um servidor | `list_schedules`, `save_schedule`, `delete_schedule` |
 | Ver os servidores, e adicionar um | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Usar o cofre, sem ver os valores | `list_secrets`, `set_secret`, `delete_secret` |

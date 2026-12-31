@@ -22,6 +22,7 @@ En el navegador, es la página **Audit** (auditoría). También funciona en tu p
 - **Personas:** usuarios, lo que puede hacer cada uno, antes y después, tokens y claves nuevos, y cada terminal o agente de IA que alguien dejó entrar.
 - **Contraseñas:** la bóveda, la contraseña maestra y los nombres de lo que se guarda allí. Nunca un valor, una clave ni un token.
 - **Proyectos:** los nuevos, los servidores y las identidades en las que se confió, la programación, y una ejecución que se detuvo.
+- **Aprobaciones:** lo que se [pidió, aprobó, rechazó y retiró](approvals.md), y cuándo cambian los servidores protegidos. Una petición que nadie respondió a tiempo solo está en `cops approval list`.
 - **Archivos:** el nombre, y la huella de la versión de antes y de la de después. El texto, no.
 - **Ajustes:** el valor de antes y el de después.
 - **Copias de seguridad:** cada una que se hizo o se restauró.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { get, api, message, withVault } from '#lib/api.js';
+	import { get, api, message, waitsAs, withVault } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { many, reach } from '#lib/format.js';
 	import { stillThere } from '#lib/history.js';
@@ -33,11 +33,13 @@
 	let sudo = $state(false);
 	let trace = $state(false);
 	let password = $state('');
+	let reason = $state('');
 	let missing = $state('');
 	let error = $state('');
 	let busy = $state(false);
 
 	const reached = $derived(reach(hosts, targets).length);
+	const waits = $derived(reach(hosts, targets).filter((h) => h.protected));
 	const mine = $derived(reachable(hosts));
 	// An operator gives only the values that the task asks for.
 	const asked = $derived(
@@ -52,7 +54,7 @@
 		vars = {};
 		if (again) command = again;
 		sudo = task?.sudo ?? false;
-		password = error = missing = '';
+		password = reason = error = missing = '';
 		get<Host[]>(here('/hosts')).then(
 			(h) => {
 				if (late) return;
@@ -88,6 +90,7 @@
 			sudo,
 			trace,
 			sudo_password: sudo ? password : '',
+			reason: waits.length ? reason : '',
 			...(task
 				? {
 						task: task.name,
@@ -106,6 +109,12 @@
 			readRuns();
 			await goto(link(`/executions/${started.id}`));
 		} catch (e) {
+			const asked = waitsAs(e);
+			if (asked) {
+				open = false;
+				readRuns();
+				return await goto(link(`/approvals/${asked}`));
+			}
 			error = message(e);
 		} finally {
 			busy = false;
@@ -117,7 +126,10 @@
 	{error}
 	bind:open
 	title={task ? `Run ${task.name}` : 'Run a command'}
-	about={about ?? (task ? 'See first what would change, or run it at once.' : undefined)}
+	about={about ??
+		(task
+			? `See first what would change, or ${waits.length ? 'ask to run it' : 'run it at once'}.`
+			: undefined)}
 	onsubmit={() => run(!!task)}
 >
 	{#if !task}
@@ -175,12 +187,26 @@
 			<Checkbox bind:checked={trace} /> Show each command that runs on the hosts
 		</Label>
 	</div>
+	{#if waits.length}
+		<div class="space-y-2">
+			<p class="text-sm">
+				{waits.length > 3 ? many(waits.length, 'host') : waits.map((h) => h.name).join(', ')}
+				{waits.length === 1 ? 'is' : 'are'} protected: it runs only after another person approves it.
+			</p>
+			<Label for="reason">Why, for who approves it</Label>
+			<Input id="reason" bind:value={reason} maxlength={500} autocomplete="off" />
+		</div>
+	{/if}
 	{#snippet footer()}
 		{#if task}
-			<Button variant="outline" disabled={busy} onclick={() => run(false)}>Run now</Button>
+			<Button variant="outline" disabled={busy} onclick={() => run(false)}>
+				{waits.length ? 'Ask to run it' : 'Run now'}
+			</Button>
 		{/if}
 		<Button type="submit" disabled={busy}>
-			{task ? 'See what would change' : `Run on ${many(reached, 'host')}`}
+			{task
+				? 'See what would change'
+				: `${waits.length ? 'Ask to run' : 'Run'} on ${many(reached, 'host')}`}
 		</Button>
 	{/snippet}
 </Panel>

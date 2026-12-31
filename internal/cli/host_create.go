@@ -65,6 +65,10 @@ func hostCreateCmd(o *options) *cobra.Command {
 			}
 			fmt.Printf("%s added.\n", in.Name)
 			var failed error
+			if !noCheck && c.waitsOn(ctx, in.Name) {
+				fmt.Printf("It is protected, so the connection was not tried. To try it: cops exec %s -- uptime\n", in.Name)
+				return nil
+			}
 			if !noCheck {
 				if failed = c.try(ctx, in.Name, sudo); failed == nil {
 					fmt.Printf("The connection works. Run something there with `cops exec %s -- uptime`.\n", in.Name)
@@ -146,6 +150,13 @@ func hostTrustCmd(o *options) *cobra.Command {
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "trust the identity that it shows, without asking")
 	c.MarkFlagsMutuallyExclusive("trust", "yes")
 	return c
+}
+
+// waitsOn says whether what runs on a host has to be approved.
+func (c *client) waitsOn(ctx context.Context, name string) bool {
+	var plan api.Planned
+	err := c.Do(ctx, http.MethodPost, "/plan", app.RunRequest{Command: "true", Hosts: []string{name}}, &plan)
+	return err == nil && len(plan.Waits) > 0
 }
 
 // try connects to a host, and with sudo when it has a password for that. It

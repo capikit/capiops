@@ -104,6 +104,7 @@
 			{:else}
 				<span class="text-muted-foreground">{now.text}</span>
 			{/if}
+			{#if host.protected}<Badge>protected</Badge>{/if}
 			{#each host.groups as g (g)}<Badge variant="secondary">{g}</Badge>{/each}
 		</div>
 		<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">

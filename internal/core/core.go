@@ -110,7 +110,7 @@ type Job struct {
 	onFacts func(host string, facts map[string]string)
 	dir     string
 	trace   bool
-	files   func() []project.Used
+	project *project.Project
 
 	mu   sync.Mutex
 	once map[string]*shared
@@ -170,7 +170,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 			return nil, err
 		}
 	}
-	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, dir: p.Dir, trace: r.Trace, files: p.Used, once: map[string]*shared{}}
+	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, dir: p.Dir, trace: r.Trace, project: p, once: map[string]*shared{}}
 	for _, h := range hosts {
 		j.Hosts = append(j.Hosts, h.Name)
 	}
@@ -192,7 +192,13 @@ func brief(text string) string {
 
 // Files are the tasks and the modules that it is made of. A step that waits for
 // a value of the host can still add one during the run.
-func (j *Job) Files() []project.Used { return j.files() }
+func (j *Job) Files() []project.Used { return j.project.Used() }
+
+// Exactly is all that decides what it does, for somebody to approve it.
+func (j *Job) Exactly() []project.Used { return j.project.Exactly(j.hosts) }
+
+// Pin makes it fail, instead of using a file that changed after now.
+func (j *Job) Pin() { j.project.Pin() }
 
 // Traced says whether the events have what is done behind the steps.
 func (j *Job) Traced() bool { return j.trace }

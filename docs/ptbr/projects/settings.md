@@ -3,7 +3,7 @@
 As opções ficam em dois arquivos chamados `config.yaml`, e o capiops sabe para qual deles cada opção vai:
 
 - **Em `~/.config/capiops`, para todos os projetos:** onde o [painel web](../interfaces/web.md) abre, o log, e por quanto tempo o cofre fica aberto.
-- **Na pasta de um projeto, só para ele:** quantos servidores ao mesmo tempo, quanto do histórico fica, as configurações do SSH, o que [fica nos servidores](../internals.md#o-helper-que-fica), e mais lugares com tarefas.
+- **Na pasta de um projeto, só para ele:** quantos servidores ao mesmo tempo, quanto do histórico fica, quais servidores esperam uma [aprovação](../server/approvals.md), as configurações do SSH, o que [fica nos servidores](../internals.md#o-helper-que-fica), e mais lugares com tarefas.
 
 Todas as opções estão neles, explicadas, mas desativadas como comentário: enquanto estão assim, valem os padrões. O primeiro é criado quando você muda alguma coisa.
 

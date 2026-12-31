@@ -63,6 +63,7 @@ The names go with commas, and Tab completes them. In the web interface, choose t
 - What counts is the name. If a task changes its name or is deleted, the name stays in the list and allows nothing. **If a new task takes that name, it is allowed.**
 - An operator of all projects runs all the tasks. To choose some, give one project at a time.
 - A [schedule](schedules.md) is made by an admin, so it does not look at the list of anybody.
+- To have somebody look before a task runs on some hosts, use [approvals](approvals.md).
 
 ## Day to day
 

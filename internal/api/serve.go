@@ -68,7 +68,7 @@ type Network struct {
 func Serve(h *app.Home, n Network) http.Handler {
 	s := newServer(h, n.Log)
 	s.central = n.Central
-	h.Log = n.Log
+	h.Log, h.Central = n.Log, n.Central
 	own := app.Hash(n.Token)
 	whoever := func(ctx context.Context, key []byte) (app.Who, error) {
 		if n.Token != "" && subtle.ConstantTimeCompare(key, own) == 1 {

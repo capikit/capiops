@@ -57,6 +57,9 @@ func (b *builder) open(sc scope, from string) (file Source, err error) {
 	if b.made && (!b.turn && (!b.check || err != nil) || b.turn && b.check && err != nil) {
 		return file, lateError{name: from, file: true}
 	}
+	if err == nil && !b.made {
+		err = b.project.send(path, file.sum)
+	}
 	return file, err
 }
 

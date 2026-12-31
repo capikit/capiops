@@ -63,6 +63,7 @@ Os nomes vão separados por vírgula, e o Tab os completa. No painel web, escolh
 - O que conta é o nome. Se uma tarefa muda de nome ou é apagada, o nome fica na lista e não libera nada. **Se uma tarefa nova usar aquele nome, ela fica liberada.**
 - Um operator de todos os projetos roda todas as tarefas. Para escolher algumas, dê um projeto de cada vez.
 - Um [agendamento](schedules.md) é feito por um admin, então não olha a lista de ninguém.
+- Para alguém olhar antes de uma tarefa rodar em alguns servidores, use as [aprovações](approvals.md).
 
 ## No dia a dia
 

@@ -37,7 +37,7 @@ var formats = []string{
 var showing = []string{
 	"run", "exec", "status", "lint", "version", "use", "update list",
 	"project list", "host list", "host show", "task list", "template list", "module list", "module show",
-	"execution list", "execution show", "audit list", "vault list", "config list", "user list", "key list", "schedule list", "schedule show",
+	"execution list", "execution show", "audit list", "vault list", "config list", "user list", "key list", "schedule list", "schedule show", "approval list", "approval show",
 }
 
 // output is the value of -o.
