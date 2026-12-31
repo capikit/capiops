@@ -35,6 +35,7 @@ cops ui
 | `-v capiops-cli:/data` | La caja fuerte y la lista de proyectos quedan en un volumen de Docker, de un comando a otro |
 | `--network host` | Llega a los mismos servidores que tu ordenador |
 | `tty` | Puede hacer preguntas en la terminal, y también funciona en una tubería, como en `cops host list \| grep web` |
+| `-e TERM -e COLORTERM` | Sabe qué colores tiene tu terminal |
 
 ## Qué es diferente
 
