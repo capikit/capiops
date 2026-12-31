@@ -464,7 +464,7 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 	case run.Summary == nil:
 		return nil, errors.New("the program that was running this stopped without notice")
 	}
-	if !s.command {
+	if !s.command || s.fancy { // a program only wants the output
 		s.summary(run.Summary)
 	}
 	if run.Summary.Failed() > 0 {

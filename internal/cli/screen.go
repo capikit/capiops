@@ -31,6 +31,7 @@ type screen struct {
 	steps   int
 	waiting map[string]*block
 	opened  bool // the name of the only host was already shown
+	beside  bool // the last answer of a command went beside the name
 }
 
 // block is what a host has done so far.
@@ -121,10 +122,7 @@ func (s *screen) rest() string {
 func (s *screen) row(e app.Event, named bool) string {
 	start, under := "  ", "    "
 	if named {
-		width := 0
-		for _, h := range s.hosts {
-			width = max(width, lipgloss.Width(h))
-		}
+		width := s.names()
 		start = s.paint(strong, pad(e.Host, width)) + "  "
 		under = strings.Repeat(" ", width+4)
 	}
@@ -169,7 +167,7 @@ func (s *screen) row(e app.Event, named bool) string {
 	}
 	bar := s.paint(faint, "│ ")
 	if e.NoOutput {
-		b.WriteString(under + bar + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n")
+		b.WriteString(under + bar + s.paint(faint, notKept) + "\n")
 	}
 	if r.Output != "" {
 		for line := range strings.SplitSeq(strings.TrimRight(r.Output, "\n"), "\n") {
@@ -255,7 +253,7 @@ func (s *screen) lines(e app.Event) string {
 	}
 	bar := s.paint(faint, "│ ")
 	if e.NoOutput {
-		b.WriteString(host + "   " + bar + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n")
+		b.WriteString(host + "   " + bar + s.paint(faint, notKept) + "\n")
 	}
 	if r.Output == "" {
 		return b.String()
@@ -270,58 +268,79 @@ func (s *screen) lines(e app.Event) string {
 	return b.String()
 }
 
-// said is a command in one host, for a person.
-func (s *screen) said(e app.Event) string {
-	host := s.paint(strong, pad(e.Host, 14)) + " "
-	behind := s.behind(append(e.Way, e.Trace...), "  ")
-	switch r := e.Result; {
-	case e.Error != "" && behind == "":
-		return host + s.paint(bad, "✗ "+e.Error) + "\n"
-	case e.Error != "":
-		return s.rule(e.Host, s.paint(bad, "✗ failed")+" ") + behind + "\n" + s.paint(bad, e.Error) + "\n\n"
-	case e.NoOutput && behind == "" && r.Status != proto.Failed:
-		return host + s.paint(faint, "(there was output, but it is only kept when the vault is open)") + "\n"
-	default:
-		return s.answer(e, behind)
-	}
-}
+const notKept = "(there was output, but it is only kept when the vault is open)"
 
-// answer is what a command said in one host. A single line goes beside the name,
-// so that many hosts can be compared; more than that goes below it, as it came,
-// to be read and copied. What is behind it comes before, inside the same block.
-func (s *screen) answer(e app.Event, behind string) string {
-	host, r := e.Host, e.Result
+// said is what a command did in one host, for a person. With one host, it is a
+// block, like in a task. With more, an answer of a single line goes beside the
+// name, so that the hosts can be compared, and a longer one is a block too.
+func (s *screen) said(e app.Event) string {
+	const under = "  "
+	behind := s.behind(append(e.Way, e.Trace...), under)
 	var said []string
-	if text := strings.TrimRight(r.Output, "\n"); text != "" {
-		said = strings.Split(text, "\n")
-	}
-	for i := range said {
-		said[i] = tame(said[i])
-	}
-	failed := r.Status == proto.Failed
-	if e.NoOutput {
-		said = []string{s.paint(faint, "(there was output, but it is only kept when the vault is open)")}
-	}
-	switch {
-	case behind != "":
-		behind += "\n"
-		if !failed && len(said) == 0 {
+	more, failed := "", e.Error != ""
+	if failed {
+		said = []string{s.paint(bad, "✗ "+e.Error)}
+	} else {
+		if text := strings.TrimRight(e.Result.Output, "\n"); text != "" {
+			for line := range strings.SplitSeq(text, "\n") {
+				said = append(said, tame(line))
+			}
+		}
+		if len(said) == 1 { // uptime starts with a space
+			said[0] = strings.TrimLeft(said[0], " ")
+		}
+		if e.NoOutput {
+			said = []string{s.paint(faint, notKept)}
+		}
+		if e.Result.Status == proto.Failed {
+			failed = true
+			more = s.paint(bad, "✗ "+cmp.Or(e.Result.Detail, "failed")) + " "
+		} else if len(said) == 0 {
 			said = []string{s.paint(faint, "(no output)")}
 		}
-	case !failed && len(said) == 0:
-		return s.paint(strong, pad(host, 14)) + " " + s.paint(faint, "(no output)") + "\n"
-	case !failed && len(said) == 1:
-		return s.paint(strong, pad(host, 14)) + " " + said[0] + "\n"
 	}
-	more := ""
-	if failed {
-		more = s.paint(bad, "✗ "+cmp.Or(r.Detail, "failed")) + " "
+	many := len(s.hosts) > 1
+	if many && behind == "" && more == "" && len(said) == 1 {
+		s.beside = true
+		mark := s.paint(good, "✓ ")
+		if failed {
+			mark = "" // the error has its own
+		}
+		return s.paint(strong, pad(e.Host, s.names())) + "  " + mark + said[0] + "\n"
 	}
-	return s.rule(host, more) + behind + strings.Join(append(said, ""), "\n") + "\n"
+	var b strings.Builder
+	if s.beside {
+		b.WriteString("\n")
+		s.beside = false
+	}
+	b.WriteString(s.rule(e.Host, more) + behind)
+	if behind != "" && len(said) > 0 {
+		b.WriteString("\n")
+	}
+	for _, line := range said {
+		b.WriteString(strings.TrimRight(under+line, " ") + "\n")
+	}
+	if many {
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// names is the width of the longest name of a host.
+func (s *screen) names() int {
+	width := 0
+	for _, h := range s.hosts {
+		width = max(width, lipgloss.Width(h))
+	}
+	return width
 }
 
 // ending is the summary for a person: only the columns that have something.
 func (s *screen) ending(sum *core.Summary) {
+	if s.command {
+		s.ended(sum)
+		return
+	}
 	_, _ = io.WriteString(s.out, s.rest())
 	changed, ran := "CHANGED", "RAN"
 	if sum.Check {
@@ -375,10 +394,7 @@ func (s *screen) ending(sum *core.Summary) {
 		fmt.Fprintln(s.out)
 	}
 	showTable(s.file, rows)
-	end := s.paint(good, "✓ ") + count(len(sum.Hosts), "host") + " in " + short(sum.Took)
-	if n := sum.Failed(); n > 0 {
-		end = s.paint(bad, fmt.Sprintf("✗ %d of %s failed", n, count(len(sum.Hosts), "host"))) + notRun(sum) + ", in " + short(sum.Took)
-	}
+	end := s.hostsIn(sum)
 	switch {
 	case sum.Check && total[1]+total[2] == 0 && sum.Failed() == 0:
 		end += ". There is nothing to change"
@@ -388,11 +404,37 @@ func (s *screen) ending(sum *core.Summary) {
 		end += ". Everything was already right"
 	}
 	fmt.Fprintln(s.out, end)
+	s.failures(sum)
+}
+
+func (s *screen) failures(sum *core.Summary) {
 	for _, h := range sum.Hosts {
 		if h.Failed {
 			fmt.Fprintln(s.out, "  "+s.paint(strong, h.Host)+"  "+tame(firstOf(h.Error)))
 		}
 	}
+}
+
+// ended is the ending of a command. What it changed is not known, so there is
+// nothing to count but the hosts.
+func (s *screen) ended(sum *core.Summary) {
+	if len(sum.Hosts) == 1 {
+		s.only(sum, sum.Hosts[0])
+		return
+	}
+	if s.beside { // a block already ends with an empty line
+		fmt.Fprintln(s.out)
+	}
+	fmt.Fprintln(s.out, s.hostsIn(sum))
+	s.failures(sum)
+}
+
+// hostsIn says how many hosts there were, or failed, and how long it took.
+func (s *screen) hostsIn(sum *core.Summary) string {
+	if n := sum.Failed(); n > 0 {
+		return s.paint(bad, fmt.Sprintf("✗ %d of %s failed", n, count(len(sum.Hosts), "host"))) + notRun(sum) + ", in " + short(sum.Took)
+	}
+	return s.paint(good, "✓ ") + count(len(sum.Hosts), "host") + " in " + short(sum.Took)
 }
 
 // only is the ending of a single host, which needs no table.
@@ -410,7 +452,7 @@ func (s *screen) only(sum *core.Summary, h core.HostSummary) {
 		text  string
 		style lipgloss.Style
 	}{{h.Changed, would + "changed", notice}, {h.Ran, would + "run", info}, {h.OK, "already right", good}, {h.Skipped, "skipped", faint}} {
-		if x.n > 0 {
+		if x.n > 0 && !s.command {
 			parts = append(parts, s.paint(x.style, fmt.Sprintf("%d %s", x.n, x.text)))
 		}
 	}

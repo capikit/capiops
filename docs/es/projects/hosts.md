@@ -69,7 +69,7 @@ cops exec web1,db -- uptime
 cops exec all -- uptime
 ```
 
-Una respuesta de una línea sale al lado del nombre del servidor, y una más larga sale debajo. En una tubería o en un archivo, cada línea empieza con el nombre: `cops exec all -- cat /etc/os-release | grep web1`.
+La respuesta sale debajo del nombre del servidor, con el resultado y el tiempo al final. Con más de un servidor, una respuesta de una línea sale al lado del nombre, para que las compares. En una tubería o en un archivo, cada línea empieza con el nombre: `cops exec all -- cat /etc/os-release | grep web1`.
 
 ## Variables
 

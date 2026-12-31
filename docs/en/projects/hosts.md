@@ -69,7 +69,7 @@ cops exec web1,db -- uptime
 cops exec all -- uptime
 ```
 
-An answer of one line goes beside the name of the host, and a longer one goes below it. In a pipe or in a file, every line starts with the name: `cops exec all -- cat /etc/os-release | grep web1`.
+The answer goes below the name of the host, with the result and the time at the end. With more than one host, an answer of one line goes beside the name, for you to compare them. In a pipe or in a file, every line starts with the name: `cops exec all -- cat /etc/os-release | grep web1`.
 
 ## Variables
 
