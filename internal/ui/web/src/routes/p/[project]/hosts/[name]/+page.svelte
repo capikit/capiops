@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Cable from '@lucide/svelte/icons/cable';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Server from '@lucide/svelte/icons/server';
@@ -15,7 +16,7 @@
 	import { api, get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { address, ago, gb, many, reach, runName, silent, diskUse } from '#lib/format.js';
-	import { ask, isAdmin, session } from '#lib/session.svelte.js';
+	import { ask, isAdmin, keepsVault, session } from '#lib/session.svelte.js';
 	import type { Identity } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -69,6 +70,13 @@
 					? { tone: 'ok', label: 'OK' }
 					: { tone: 'off', label: 'Not used yet' }
 		});
+		if (host.access)
+			out.push({
+				icon: KeyRound,
+				label: 'Credential',
+				value: `Gets in with ${host.access}, of the vault`,
+				href: keepsVault() ? link(`/vault/${encodeURIComponent(host.access)}`) : undefined
+			});
 		if (now.run && !cut)
 			out.push({
 				icon: ListChecks,

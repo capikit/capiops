@@ -13,6 +13,7 @@
 	import type { Access, Host, Project, Role, Task, User } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
@@ -39,7 +40,7 @@
 		],
 		[
 			'admin',
-			'Does everything there: commands, files and passwords. Their tasks can also run commands on the server itself, so give it only to who you trust with all of it.'
+			'Does everything there: commands, files and the vault. Their tasks can also run commands on the server itself, so give it only to who you trust with all of it.'
 		]
 	];
 
@@ -135,6 +136,8 @@
 				project: a.project,
 				role: a.role,
 				on: a.role !== 'operator' ? [] : a.project === 'all' ? ['all'] : a.on,
+				// An admin always does. For the others it is said: without it, it stays as it was.
+				...(a.role !== 'admin' && { vault: !!a.vault }),
 				...(a.role === 'operator' && { tasks: a.project === 'all' ? ['all'] : a.tasks })
 			}))
 		};
@@ -376,6 +379,17 @@
 						/>
 					{/if}
 				</Field.Set>
+			{/if}
+			{#if a.role !== 'admin'}
+				<Field.Field orientation="horizontal">
+					<Checkbox id="vault-{i}" bind:checked={() => !!a.vault, (on) => (access[i].vault = on)} />
+					<Field.Content>
+						<Field.Label for="vault-{i}">Can look after the vault</Field.Label>
+						<Field.Description>
+							Creates and replaces credentials, and never sees a value.
+						</Field.Description>
+					</Field.Content>
+				</Field.Field>
 			{/if}
 		</Field.Set>
 	{/each}

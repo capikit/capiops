@@ -15,7 +15,8 @@
 	import { names, troubles, until } from '#lib/overview.js';
 	import { placeOfProblem } from '#lib/problems.js';
 	import { ask, commands, isAdmin, keepsVault, session } from '#lib/session.svelte.js';
-	import type { Schedule } from '#lib/types.js';
+	import type { Schedule, Secret } from '#lib/types.js';
+	import { ending } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import CommandLine from '#lib/components/CommandLine.svelte';
@@ -112,16 +113,26 @@
 	});
 
 	let modules = $state<number>();
-	let secrets = $state<number>();
+	let secrets = $state<Secret[]>();
+	/** The ones that ended, or are about to, ask for attention here too. */
+	const endings = $derived.by(() => {
+		const of = (state: string) =>
+			(secrets ?? []).filter((s) => ending(s.expires)?.state === state).length;
+		const [ended, soon] = [of('ended'), of('soon')];
+		return [
+			...(ended ? [{ tone: 'bad' as const, label: `${ended} ended` }] : []),
+			...(soon ? [{ tone: 'busy' as const, label: `${soon} ending soon` }] : [])
+		];
+	});
 	$effect(() => {
 		get<unknown[]>(here('/modules')).then(
 			(m) => (modules = m.length),
 			() => {}
 		);
 		if (keepsVault())
-			get<unknown[]>(here('/secrets')).then(
-				(x) => (secrets = x.length),
-				() => (secrets = 0)
+			get<Secret[]>(here('/secrets')).then(
+				(x) => (secrets = x),
+				() => {}
 			);
 	});
 
@@ -292,7 +303,12 @@
 			<Section title="What they use">
 				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 					<PlaceCard {...of('/modules')} brief count={modules} />
-					{#if keepsVault()}<PlaceCard {...of('/vault')} brief count={secrets} />{/if}
+					{#if keepsVault()}<PlaceCard
+							{...of('/vault')}
+							brief
+							count={secrets?.length}
+							states={endings}
+						/>{/if}
 				</div>
 			</Section>
 			{#if runs.length}

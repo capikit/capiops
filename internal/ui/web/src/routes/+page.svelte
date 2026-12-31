@@ -308,7 +308,7 @@
 <Panel
 	bind:open={creating}
 	title="New project"
-	about="It keeps servers that go together, with their tasks and passwords."
+	about="It keeps servers that go together, with their tasks and their vault."
 	error={formError}
 	typed
 	onsubmit={create}
