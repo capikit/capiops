@@ -1,6 +1,7 @@
 # Publishes the image of a release, once its owner has signed it: that is when it
 # stops being a pre-release. The image has the signed programs, and compiles
-# nothing. To publish one again, or an older one: gh workflow run Image -f version=v1.2.3
+# nothing. To publish one again, or an older one, with the workflow that it had:
+# gh workflow run Image --ref v1.2.3 -f version=v1.2.3
 name: Image
 
 on:
@@ -33,11 +34,12 @@ jobs:
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
-      - name: Take the signed programs
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -qq -y minisign >/dev/null
-          mkdir signed
-          sh scripts/signed-release.sh "$VERSION" signed
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Take the signed files
+        run: go run ./tools/release fetch "$VERSION" signed
       - name: Publish
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

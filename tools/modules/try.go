@@ -51,7 +51,7 @@ func try(ctx context.Context) error {
 		return err
 	}
 	update.Key, update.Download = string(key), address
-	all, err := build(".")
+	all, err := build(ctx, ".")
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func try(ctx context.Context) error {
 	}
 	const in = "github.com/capikit/capiops/internal/official."
 	cops := filepath.Join(folder, "cops")
-	c := exec.Command("go", "build", "-trimpath", "-tags", "trial", "-ldflags",
+	c := exec.CommandContext(ctx, "go", "build", "-trimpath", "-tags", "trial", "-ldflags",
 		"-X '"+in+"trialKey="+public.String()+"' -X '"+in+"trialAddress="+address+"' -X github.com/capikit/capiops/internal/cli.version=trial", "-o", cops, "./cmd/cops")
 	c.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if said, err := c.CombinedOutput(); err != nil {
@@ -84,5 +84,9 @@ func try(ctx context.Context) error {
 	s := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(folder, filepath.Base(r.URL.Path)))
 	})}
-	return s.Serve(server)
+	defer context.AfterFunc(ctx, func() { _ = s.Close() })()
+	if err := s.Serve(server); ctx.Err() == nil {
+		return err
+	}
+	return nil
 }

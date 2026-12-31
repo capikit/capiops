@@ -191,12 +191,12 @@ O que cada lado diz está escrito em `pkg/sdk/testdata`, e é testado dos dois l
 
 Um SDK tem a forma que é natural na linguagem dele. Ele está certo quando um módulo feito com ele segue esta página, e há como provar isso, sem depender da linguagem.
 
-1. Faça o módulo `example` com o seu SDK, como o `scripts/conformance/example/module.yaml` o descreve.
+1. Faça o módulo `example` com o seu SDK, como o `tools/conformance/example/module.yaml` o descreve.
 2. Teste, com o [Go](https://go.dev) instalado e em uma cópia do [repositório](https://github.com/capikit/capiops). O que vem no final é como o seu programa começa:
 
 ```bash
-go run ./scripts/conformance ./my-example
-go run ./scripts/conformance python3 my_example.py
+make conformance PROGRAM=./my-example
+make conformance PROGRAM='python3 my_example.py'
 ```
 
 Ele roda o programa uma vez para cada caso, diz `ok` ou `failed` e o motivo, e termina com `0` só quando todos estão certos. A pasta dele também tem o mesmo módulo com o `pkg/sdk`, em `example/go`, e sem nenhum SDK, em `example/example.py`.
@@ -214,7 +214,7 @@ Ele roda o programa uma vez para cada caso, diz `ok` ou `failed` e o motivo, e t
 
 ### Os casos
 
-Eles estão em `scripts/conformance/cases.json`, só dados, para que os testes de um SDK também possam lê-los. Em todos os textos, `{dir}` é uma pasta nova, e `{long}` é um texto com 100.000 vezes a letra `x`.
+Eles estão em `tools/conformance/cases.json`, só dados, para que os testes de um SDK também possam lê-los. Em todos os textos, `{dir}` é uma pasta nova, e `{long}` é um texto com 100.000 vezes a letra `x`.
 
 | Campo | O que é |
 |---|---|

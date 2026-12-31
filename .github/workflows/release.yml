@@ -48,9 +48,6 @@ jobs:
         run: |
           make release VERSION="$TAG"
           test "$(dist/release/capiops_linux_amd64 version)" = "capiops $TAG"
-      - name: Collect the licences of what is inside
-        if: env.NEW == 'true'
-        run: go run ./scripts/licenses > dist/release/THIRD_PARTY_NOTICES.txt
       - name: Publish
         if: env.NEW == 'true'
         run: |

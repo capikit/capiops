@@ -39,7 +39,7 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
       - name: Check the scripts
-        run: shellcheck deploy/*.sh scripts/*.sh
+        run: shellcheck deploy/*.sh
 
   web:
     runs-on: ubuntu-latest

@@ -169,7 +169,10 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/official`, `internal/app/modules.go` | A lista assinada dos módulos oficiais e os arquivos deles: como são baixados, conferidos e abertos. `internal/project/installed.go` cuida do `modules.yaml` |
 | `modules` | O código dos [módulos oficiais](tasks/official.md#fazer-um-módulo-oficial). Ele não está no programa |
 | `pkg/sdk` | O que um módulo em Go importa, também em outro repositório. Só fica em `pkg` o que os outros podem importar |
-| `scripts/conformance` | Os casos que mostram que um SDK, em qualquer linguagem, segue [o protocolo dos módulos](tasks/module-spec.md) |
+| `tools/conformance` | Os casos que mostram que um SDK, em qualquer linguagem, segue [o protocolo dos módulos](tasks/module-spec.md) |
+| `tools/release` | Cria a chave, assina o que é publicado e traz os arquivos assinados para a imagem. A maior parte está em [capikit/release](https://github.com/capikit/release) |
+| `tools/modules` | Compila, compara e publica os módulos oficiais |
+| `tools/private` | Procura dados privados no que uma mudança acrescenta |
 | `internal/app` | O lugar com todos os projetos, um projeto aberto e as execuções dele |
 | `internal/app/schedules.go`, `internal/when` | O que um servidor do capiops roda sozinho, e as frases que dizem a hora. `internal/store/schedules.go` guarda tudo no banco de dados do projeto |
 | `internal/app/approvals.go` | O que espera outra pessoa. Tudo o que roda passa por `begin` em `runs.go`, que olha ali. `internal/store/approvals.go` guarda os pedidos no banco de dados do projeto |
@@ -205,9 +208,26 @@ Uma versão é um pull request que muda só o arquivo `VERSION`, como `0.1.0`. D
 make sign-release VERSION=v0.1.0
 ```
 
-Ele pede a senha da chave, compila os mesmos arquivos, compara com os publicados, assina as somas deles e marca a versão como a mais recente. A chave é uma só para a família toda: `~/.config/capikit/release.key`, ou o arquivo indicado em `CAPIKIT_RELEASE_KEY`. Em seguida, o GitHub publica a [imagem do Docker](interfaces/docker.md) com esses mesmos programas.
+Ele pede a senha da chave e faz o resto sozinho. Compila os mesmos arquivos, compara com os publicados, assina as somas deles e marca a versão como a mais recente. Se um arquivo for diferente, nada é assinado. Em seguida, o GitHub publica a [imagem do Docker](interfaces/docker.md) com esses mesmos programas.
 
-`go run ./scripts/release-sign new` cria uma chave, e coloca a metade pública dela no instalador e no programa: faça o commit dos dois. O que foi instalado antes confia só na chave que conhece, então depois de trocar de chave instale mais uma vez com a linha do README. Para assinar sem digitar, deixe a senha em `CAPIKIT_RELEASE_PASSWORD`.
+É preciso ter o `git` e o `gh`, já com a sua conta do GitHub. Para assinar sem digitar, deixe a senha em `CAPIKIT_RELEASE_PASSWORD`.
+
+### A chave
+
+A chave é um arquivo que prova quem fez uma versão. Ela é criada uma vez só, e é a mesma para a família toda:
+
+```bash
+make new-key
+```
+
+Ele pede uma senha nova, de pelo menos 16 caracteres, e deixa duas metades:
+
+- **A privada** é o arquivo `~/.config/capikit/release.key`, fechado com essa senha. Ela nunca vai para o GitHub. `CAPIKIT_RELEASE_KEY` pode indicar outro arquivo.
+- **A pública** vai para o instalador e para o programa, que conferem as versões com ela. Não é segredo: faça o commit dos dois arquivos.
+
+Depois, guarde uma cópia do arquivo privado e da senha fora deste computador, por exemplo em um gerenciador de senhas. Para assinar em outro computador, coloque a cópia no mesmo lugar nele.
+
+Sem o arquivo ou sem a senha, não dá para assinar mais nada, e ninguém consegue recuperá-los. O que está instalado continua funcionando, mas só aceita versões da chave que conhece. Nesse caso, tire o arquivo antigo do lugar, rode `make new-key` de novo, publique uma versão e avise as pessoas para instalar o capiops mais uma vez com a linha do README.
 
 ## Publicar os módulos
 

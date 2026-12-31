@@ -191,12 +191,12 @@ Lo que dice cada lado está escrito en `pkg/sdk/testdata`, y se prueba desde los
 
 Un SDK tiene la forma que es natural en su lenguaje. Está bien cuando un módulo hecho con él sigue esta página, y hay una manera de probarlo que no depende del lenguaje.
 
-1. Haz el módulo `example` con tu SDK, como lo describe `scripts/conformance/example/module.yaml`.
+1. Haz el módulo `example` con tu SDK, como lo describe `tools/conformance/example/module.yaml`.
 2. Pruébalo, con [Go](https://go.dev) instalado y en una copia del [repositorio](https://github.com/capikit/capiops). Lo que va al final es cómo empieza tu programa:
 
 ```bash
-go run ./scripts/conformance ./my-example
-go run ./scripts/conformance python3 my_example.py
+make conformance PROGRAM=./my-example
+make conformance PROGRAM='python3 my_example.py'
 ```
 
 Ejecuta el programa una vez por cada caso, dice `ok` o `failed` y por qué, y termina con `0` solo cuando todos están bien. Su carpeta también tiene el mismo módulo con `pkg/sdk`, en `example/go`, y sin ningún SDK, en `example/example.py`.
@@ -214,7 +214,7 @@ Ejecuta el programa una vez por cada caso, dice `ok` o `failed` y por qué, y te
 
 ### Los casos
 
-Están en `scripts/conformance/cases.json`, solo datos, para que las pruebas de un SDK también puedan leerlos. En todos los textos, `{dir}` es una carpeta nueva, y `{long}` es un texto con 100.000 veces la letra `x`.
+Están en `tools/conformance/cases.json`, solo datos, para que las pruebas de un SDK también puedan leerlos. En todos los textos, `{dir}` es una carpeta nueva, y `{long}` es un texto con 100.000 veces la letra `x`.
 
 | Campo | Qué es |
 |---|---|

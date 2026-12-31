@@ -2,5 +2,5 @@ capiops
 Licensed under the Apache License 2.0 (see LICENSE).
 
 The Go modules linked into the program and the packages of its web interface
-are listed with their licences in THIRD_PARTY_NOTICES.txt. The Docker image has
-it in /usr/share/licenses/capiops (made by scripts/licenses).
+are listed with their licences in THIRD_PARTY_NOTICES.txt. Each release has it,
+and the Docker image has it in /usr/share/licenses/capiops.

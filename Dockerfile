@@ -2,7 +2,7 @@
 # See docs/en/server/docker.md.
 #
 # The published image does not compile anything: .github/workflows/image.yml gives
-# the signed programs of a release in place of the stage "build".
+# the signed files of a release in place of the stage "build", with the same names.
 
 FROM oven/bun:1.5-alpine AS ui
 WORKDIR /src/internal/ui/web
@@ -20,10 +20,10 @@ COPY . .
 RUN make -s helpers
 COPY --from=ui /src/internal/ui/dist internal/ui/dist
 COPY --from=ui /src/internal/ui/web/node_modules internal/ui/web/node_modules
-RUN go run ./scripts/licenses > /THIRD_PARTY_NOTICES.txt
+RUN go run github.com/capikit/checks/cmd/licenses ./cmd/cops > /THIRD_PARTY_NOTICES.txt
 ARG VERSION=dev
 ARG TARGETARCH
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/capikit/capiops/internal/cli.version=$VERSION" -o /capiops-$TARGETARCH ./cmd/cops
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/capikit/capiops/internal/cli.version=$VERSION" -o /capiops_linux_$TARGETARCH ./cmd/cops
 
 FROM alpine:3.23
 LABEL org.opencontainers.image.title="capiops" \
@@ -35,9 +35,9 @@ RUN apk add --no-cache ca-certificates openssh-client tzdata \
     && adduser -D -u 1000 -h /data capiops \
     && install -d -m 0700 -o capiops -g capiops /data
 ARG TARGETARCH
-COPY --from=build --chmod=755 /capiops-$TARGETARCH /usr/local/bin/cops
+COPY --from=build --chmod=755 /capiops_linux_$TARGETARCH /usr/local/bin/cops
 COPY LICENSE NOTICE /usr/share/licenses/capiops/
-COPY --from=build /THIRD_PARTY_NOTICES.txt /usr/share/licenses/capiops/
+COPY --from=build --chmod=644 /THIRD_PARTY_NOTICES.txt /usr/share/licenses/capiops/
 USER capiops
 WORKDIR /data
 ENV CAPIOPS_HOME=/data
