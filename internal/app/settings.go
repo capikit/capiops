@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
+	"unicode"
 
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/store"
@@ -20,11 +23,45 @@ func settings(which config.Scope, dir string) ([]config.Setting, error) {
 
 // SetSetting saves one; an empty value goes back to the default.
 func (a *App) SetSetting(ctx context.Context, name, value string) error {
-	c, err := set(config.Project, a.Dir, a.Dir, name, value)
-	if err != nil || c.Before == c.After {
+	if name == config.Approval {
+		if err := a.checkApproval(ctx, value); err != nil {
+			return err
+		}
+	}
+	return a.guarding(ctx, func() error {
+		c, err := set(config.Project, a.Dir, a.Dir, name, value)
+		if err != nil || c.Before == c.After {
+			return err
+		}
+		return a.changed(ctx, c)
+	})
+}
+
+// checkApproval looks at the names of the setting, because one that does not
+// exist would make everything wait.
+func (a *App) checkApproval(ctx context.Context, value string) error {
+	guards, err := a.home.guards(ctx)
+	if err != nil {
 		return err
 	}
-	return a.changed(ctx, c)
+	if askerOf(ctx).Agent && guards {
+		return errAgentGuard
+	}
+	names := strings.FieldsFunc(value, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+	if len(names) == 0 {
+		return nil
+	}
+	if !guards {
+		return Invalid(errors.New("approval is only for a capiops on a server, where another person can say yes. On your computer there is only you"))
+	}
+	p, err := a.Project()
+	if err == nil {
+		_, err = p.Select(names)
+	}
+	if err != nil {
+		return Invalid(fmt.Errorf("%s: %w", config.Approval, err))
+	}
+	return nil
 }
 
 func set(which config.Scope, dir, lock, name, value string) (store.Change, error) {

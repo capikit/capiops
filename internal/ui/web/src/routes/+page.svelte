@@ -175,6 +175,14 @@
 						{:else}
 							<p class="text-sm text-muted-foreground">Nothing has run yet.</p>
 						{/if}
+						{#if p.waiting}
+							<a
+								href={linkIn(p.name, '/approvals')}
+								class="relative z-10 text-sm font-medium text-changed hover:underline"
+							>
+								{p.waiting === 1 ? '1 request waits' : `${p.waiting} requests wait`} for approval
+							</a>
+						{/if}
 					</li>
 				{/each}
 			</ul>

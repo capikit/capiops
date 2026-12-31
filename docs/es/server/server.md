@@ -101,6 +101,8 @@ Para llevar los proyectos que tienes en tu ordenador, haz aquí una copia de seg
 
 Está siempre encendido, así que puede ejecutar una tarea cada noche: [Programación](schedules.md).
 
+Para que otra persona mire antes de que algo se ejecute en producción: [Aprobaciones](approvals.md).
+
 ## La clave de la terminal
 
 Cada terminal recibe una clave propia, que empieza por `terminal_` en **Settings** (ajustes). Bórrala allí para retirar el acceso, por ejemplo el de un portátil que se perdió. `cops logout` solo hace que este ordenador la olvide.

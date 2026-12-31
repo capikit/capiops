@@ -111,10 +111,16 @@
 		if (identity) void tryIt();
 	}
 
+	/** It is protected, so not even the test runs before somebody approves it. */
+	let waits = $state(false);
+
 	async function tryIt() {
 		test = undefined;
 		error = '';
 		try {
+			const plan = { command: 'true', hosts: [name] };
+			waits = !!(await api<{ waits?: string[] }>('POST', here('/plan'), plan)).waits;
+			if (waits) return;
 			const started = await withVault(() =>
 				api<{ id: number }>('POST', here('/runs'), {
 					command: 'uptime 2>/dev/null || uname -sr',
@@ -316,6 +322,11 @@
 				</div>
 			{:else if test}
 				<Problem text={hint(test.text)} />
+			{:else if waits}
+				<p>
+					The host was added. It is protected, so the connection was not tried: run a command there,
+					and another person approves it.
+				</p>
 			{:else if !identity}
 				<p>The host was added. It did not answer yet: test it when it is on.</p>
 			{:else if !error}
@@ -328,6 +339,9 @@
 			<Problem text={error} />
 			<div class="flex flex-wrap gap-2">
 				{#if test?.ok}
+					<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
+					<Button variant="outline" onclick={another}>Add another</Button>
+				{:else if waits}
 					<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
 					<Button variant="outline" onclick={another}>Add another</Button>
 				{:else if test || error || !identity}

@@ -25,6 +25,8 @@ const File = "config.yaml"
 const (
 	// Agents is the most that an AI agent can do in a server.
 	Agents = "agents"
+	// Approval are the hosts where nothing runs before another person says yes.
+	Approval = "approval"
 	// AuditDays is how long a line of the audit stays.
 	AuditDays = "audit_days"
 	Forks     = "forks"
@@ -79,6 +81,7 @@ var options = []option{
 	{Project, Forks, "How many hosts at the same time", 50, positive},
 	{Project, KeepHelper, "The helper, a program of capiops, stays in a temporary directory of each host, so only the first execution sends it. With false, it is deleted at the end", true, boolean},
 	{Project, KeepRuns, "How many executions stay in the history", 200, positive},
+	{Project, Approval, "In a server, the hosts and groups that are protected, separated by commas: what runs on them waits until another person, an admin, approves it", []string{}, nil},
 	{Project, LintIgnore, "What `cops lint` does not say in this project, separated by commas: " + strings.Join(Rules, ", "), []string{}, rule},
 	{Home, Listen, "Where the web interface opens: 127.0.0.1:7070 is only this computer, 0.0.0.0:7070 is also the network", "127.0.0.1:7070", address},
 	{Home, LogLevel, "How much the web interface tells in its terminal, or a server in its log: debug, info, warn or error. With debug, also each request", "info", level},
@@ -176,7 +179,7 @@ var sections = []struct {
 	title string
 	names []string
 }{
-	{"Executions", []string{Forks, KeepRuns}},
+	{"Executions", []string{Forks, KeepRuns, Approval}},
 	{"SSH connection", []string{SSHConfig, SSHSeconds, KeepHelper}},
 	{"Tasks", []string{TaskDirs, LintIgnore}},
 	{"Web interface and server", []string{Listen, LogLevel}},
@@ -186,6 +189,7 @@ var sections = []struct {
 
 // examples are of the settings whose default does not show how to write them.
 var examples = map[string]string{
+	Approval:   "[production]",
 	SSHConfig:  "~/work/ssh_config",
 	TaskDirs:   "[~/shared/tasks, /srv/tasks]",
 	LintIgnore: "[" + RulePipe + ", " + RuleUnused + "]",
@@ -195,6 +199,7 @@ var examples = map[string]string{
 // more is what helps to choose a value, for who is reading the file with time.
 var more = map[string]string{
 	Forks:      "With more, a task ends sooner when there are many hosts, and uses more of this computer.",
+	Approval:   "Without any, nothing waits. On your own computer it does nothing, because there is only you.",
 	KeepRuns:   "The oldest ones are deleted when a new one starts.",
 	SSHConfig:  "Useful when the hosts of this project have a file only for them.",
 	SSHSeconds: "While it is open, the next command does not have to connect again, so it is faster.",

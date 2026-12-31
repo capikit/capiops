@@ -6,6 +6,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { api, get, message } from '#lib/api.js';
 	import { fleet } from '#lib/fleet.svelte.js';
+	import { stateOf } from '#lib/approval.js';
 	import { ago, outcome, when } from '#lib/format.js';
 	import { here, link } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
@@ -33,6 +34,7 @@
 	// What runs, or is missed, also changes the next time.
 	$effect(() => {
 		void fleet.runs;
+		void fleet.waiting;
 		load();
 	});
 
@@ -53,14 +55,15 @@
 			error = message(e);
 		}
 	}
-	const turn = (s: Schedule) =>
+	// Saved as it is, one that was not approved is asked again.
+	const save = (s: Schedule, paused: boolean) =>
 		change(() =>
 			api('PUT', at(s.name), {
 				task: s.task,
 				hosts: s.hosts,
 				vars: s.vars,
 				when: s.when,
-				paused: !s.paused
+				paused
 			})
 		);
 	function remove() {
@@ -90,6 +93,22 @@
 						<p class="flex flex-wrap items-center gap-2">
 							<span class="font-medium wrap-anywhere">{s.name}</span>
 							{#if s.paused}<Badge variant="secondary">paused</Badge>{/if}
+							{#if s.approval && s.approval.state !== 'approved'}
+								<Badge
+									variant="outline"
+									href={link(`/approvals/${s.approval.id}`)}
+									class="underline underline-offset-4"
+								>
+									{s.approval.state === 'waiting'
+										? 'waits for approval'
+										: `approval ${stateOf(s.approval)}`}
+								</Badge>
+								{#if s.approval.state !== 'waiting' && !s.paused && isAdmin()}
+									<Button variant="outline" size="sm" onclick={() => save(s, false)}>
+										Ask again
+									</Button>
+								{/if}
+							{/if}
 						</p>
 						<p class="text-sm wrap-anywhere text-muted-foreground">
 							<a
@@ -132,7 +151,7 @@
 								size="icon"
 								aria-label="{s.paused ? 'Resume' : 'Pause'} {s.name}"
 								title={s.paused ? 'Resume' : 'Pause'}
-								onclick={() => turn(s)}
+								onclick={() => save(s, !s.paused)}
 							>
 								{#if s.paused}<Play />{:else}<Pause />{/if}
 							</Button>

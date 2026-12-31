@@ -16,10 +16,22 @@ type Schedule struct {
 	Vars   map[string]string `json:"vars,omitempty"`
 	When   string            `json:"when"`
 	Paused bool              `json:"paused,omitempty"`
+	// Reason is for who approves it, on protected hosts. It is not kept in it.
+	Reason string `json:"reason,omitempty"`
 }
 
 func (x Schedule) stored() store.Schedule {
 	return store.Schedule{Name: x.Name, Task: x.Task, Hosts: x.Hosts, Vars: x.Vars, When: x.When, Paused: x.Paused}
+}
+
+// save says also whether the schedule waits for somebody to approve it.
+func save(r *http.Request, in Schedule, create bool) (any, error) {
+	a := at(r)
+	err := a.SaveSchedule(r.Context(), caller(r).In(a.Name), in.stored(), in.Reason, create)
+	if waits := (app.WaitsError{}); errors.As(err, &waits) {
+		return Asked{Approval: waits.ID}, nil
+	}
+	return Asked{}, err
 }
 
 // schedules are only in a server, that is there when their time comes.
@@ -38,7 +50,7 @@ func (s *server) schedules() {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		return nil, at(r).SaveSchedule(r.Context(), in.stored(), true)
+		return save(r, in, true)
 	})
 	on("PUT /projects/{project}/schedules/{name}", func(r *http.Request) (any, error) {
 		var in Schedule
@@ -50,7 +62,7 @@ func (s *server) schedules() {
 			return nil, app.Invalid(errors.New("the name of a schedule does not change"))
 		}
 		in.Name = name
-		return nil, at(r).SaveSchedule(r.Context(), in.stored(), false)
+		return save(r, in, false)
 	})
 	on("DELETE /projects/{project}/schedules/{name}", func(r *http.Request) (any, error) {
 		return nil, at(r).DeleteSchedule(r.Context(), param(r, "name"))

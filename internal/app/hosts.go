@@ -133,6 +133,10 @@ func (a *App) host(name string) (*project.Host, error) {
 // AddHost writes a host in hosts.yaml, and its passwords in the vault. The rest
 // of the file stays as it is.
 func (a *App) AddHost(ctx context.Context, n NewHost) error {
+	return a.guarding(ctx, func() error { return a.addHost(ctx, n) })
+}
+
+func (a *App) addHost(ctx context.Context, n NewHost) error {
 	if err := project.CheckAddress(n.Address, n.User); err != nil {
 		return Invalid(err)
 	}

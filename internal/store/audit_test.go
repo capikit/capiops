@@ -166,7 +166,16 @@ func TestDatabaseOfFirstRelease(t *testing.T) {
 		t.Error(err)
 	}
 	s := at(t, fill("project.db", migrations.Project,
-		`INSERT INTO runs (started, task, is_check, hosts, steps, alive, cancel, by_user) VALUES (1, 'site', 0, '["a"]', 1, 1, 0, '')`))
+		`INSERT INTO runs (started, task, is_check, hosts, steps, alive, cancel, by_user) VALUES (1, 'site', 0, '["a"]', 1, 1, 0, '')`,
+		`INSERT INTO schedules (name, task, times, hosts, vars, paused, next) VALUES ('nightly', 'site', '0 3 * * *', '[]', '{}', 0, 1)`))
+	if x, err := s.Schedules(ctx); err != nil || len(x) != 1 || x[0].Task != "site" || x[0].Approval != nil {
+		t.Errorf("%+v %v", x, err)
+	}
+	if a, err := s.AddApproval(ctx, Approval{Task: "site", Schedule: "nightly", Hosts: []string{"a"}, Protected: []string{"a"}}, 100); err != nil {
+		t.Error(err)
+	} else if x, err := s.Schedules(ctx); err != nil || x[0].Approval == nil || x[0].Approval.ID != a {
+		t.Errorf("%+v %v", x, err)
+	}
 	if r, err := s.Runs(ctx, Which{}, 5); err != nil || len(r) != 1 || r[0].Task != "site" || len(r[0].Files) != 0 {
 		t.Errorf("%+v %v", r, err)
 	}

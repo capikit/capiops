@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { api, follow, get, message, withVault } from '#lib/api.js';
+	import { api, follow, get, message, waitsAs, withVault } from '#lib/api.js';
 	import { cut } from '#lib/audit.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
@@ -16,6 +16,8 @@
 	import Problem from '#lib/components/Problem.svelte';
 
 	const id = $derived(Number(page.params.id));
+	/** The one that this check is about, when it came from there. */
+	const request = $derived(Number(page.url.searchParams.get('approval')) || 0);
 	let run = $state<Run>();
 	let events = $state<Record<string, Event[]>>({});
 	let doing = $state<Record<string, Began & { at: number }>>({});
@@ -187,6 +189,8 @@
 			);
 			if (started) await goto(link(`/executions/${started.id}`));
 		} catch (e) {
+			const waits = waitsAs(e);
+			if (waits) return await goto(link(`/approvals/${waits}`));
 			error = message(e);
 		} finally {
 			busy = false;
@@ -199,7 +203,7 @@
 	about={run
 		? `#${run.id} · ${when(run.started)} · ${outcome(run).text}${run.summary ? ' in ' + took(run.summary.took_ns) : ''}${runBy(run) ? ' · by ' + runBy(run) : ''}`
 		: undefined}
-	back={link('/executions')}
+	back={link(request ? `/approvals/${request}` : '/executions')}
 	bar={run ? bar : undefined}
 >
 	{#snippet actions()}
@@ -369,6 +373,17 @@
 			</li>
 		{/each}
 	</ul>
+	{#if run?.approval}
+		<p class="mt-3 text-sm">
+			Approved by {run.approved_by || 'the owner'}, in the
+			<a
+				href={link(`/approvals/${run.approval}`)}
+				class="underline underline-offset-4 hover:text-muted-foreground"
+			>
+				request #{run.approval}
+			</a>
+		</p>
+	{/if}
 	{#if run?.files?.length}
 		<p class="mt-3 text-xs wrap-anywhere text-muted-foreground">
 			Made of
@@ -394,6 +409,8 @@
 				{busy ? 'Stopping' : 'Stop'}
 			</Button>
 		{/if}
+	{:else if run && request}
+		<Button href={link(`/approvals/${request}`)}>Back to the request</Button>
 	{:else if run}
 		{#if !isCommand}
 			<Button variant="outline" href={link(`/tasks/${encodeURIComponent(run.task)}`)}>

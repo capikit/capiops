@@ -101,6 +101,8 @@ Para levar os projetos que você tem no seu computador, faça um backup deles aq
 
 Ele está sempre ligado, então pode rodar uma tarefa toda noite: [Agendamentos](schedules.md).
 
+Para outra pessoa olhar antes de algo rodar em produção: [Aprovações](approvals.md).
+
 ## A chave do terminal
 
 Cada terminal recebe a própria chave, que começa com `terminal_` em **Settings** (configurações). Apague ali para tirar o acesso, por exemplo de um notebook que se perdeu. `cops logout` só faz este computador esquecer a chave.

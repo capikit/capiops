@@ -31,21 +31,22 @@ import (
 // audit, and why. A new route that changes something is not one of them: it goes
 // in TestEveryChangeIsAudited.
 var unaudited = map[string]string{
-	"POST " + inProject + "/runs":            "the history has it, with who ran it",
-	"POST " + inProject + "/plan":            "only looks",
-	"POST " + inProject + "/editor/problems": "only looks",
-	"POST " + inProject + "/editor/complete": "only looks",
-	"POST " + inProject + "/editor/help":     "only looks",
-	"POST " + inProject + "/hosts/identity":  "only looks",
-	"POST /vault/open":                       "only who has the password does it, and nothing else changes",
-	"POST /auth/login":                       "a browser of who already has a key",
-	"POST /auth/logout":                      "a browser of who already has a key",
-	"POST /auth/link":                        "a browser of who already has a key",
-	"POST /cli-auth":                         "only asks: what counts is the answer of a person",
-	"POST /cli-auth/poll":                    "takes what a person already allowed",
-	"POST /oauth/register":                   "only asks: what counts is the answer of a person",
-	"POST /oauth/token":                      "takes what a person already allowed",
-	"POST /mcp":                              "it calls the other routes",
+	"POST " + inProject + "/runs":                 "the history has it, with who ran it",
+	"POST " + inProject + "/plan":                 "only looks",
+	"POST " + inProject + "/approvals/{id}/check": "the history has it, with who ran it",
+	"POST " + inProject + "/editor/problems":      "only looks",
+	"POST " + inProject + "/editor/complete":      "only looks",
+	"POST " + inProject + "/editor/help":          "only looks",
+	"POST " + inProject + "/hosts/identity":       "only looks",
+	"POST /vault/open":                            "only who has the password does it, and nothing else changes",
+	"POST /auth/login":                            "a browser of who already has a key",
+	"POST /auth/logout":                           "a browser of who already has a key",
+	"POST /auth/link":                             "a browser of who already has a key",
+	"POST /cli-auth":                              "only asks: what counts is the answer of a person",
+	"POST /cli-auth/poll":                         "takes what a person already allowed",
+	"POST /oauth/register":                        "only asks: what counts is the answer of a person",
+	"POST /oauth/token":                           "takes what a person already allowed",
+	"POST /mcp":                                   "it calls the other routes",
 }
 
 // auditCase is a server whose audit is read after each request.
@@ -124,8 +125,9 @@ func TestEveryChangeIsAudited(t *testing.T) {
 		value, ssh     = "value-of-the-secret", "password-of-the-host"
 		sudo, text     = "password-of-sudo", "a comment inside of the file"
 		inVar          = "written-in-a-variable"
+		inCommand      = "written-in-a-command"
 	)
-	secret := []string{master, second, value, ssh, sudo, text, inVar, "the-owner"}
+	secret := []string{master, second, value, ssh, sudo, text, inVar, inCommand, "the-owner"}
 
 	a.do(a.owner, "POST /vault", "/vault", Password{master}, nil, "vault init")
 	a.do(a.owner, "PUT /vault/password", "/vault/password", Password{second}, nil, "vault password")
@@ -251,6 +253,32 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	}
 	a.do(p, "POST "+inProject+"/runs/{id}/cancel", at+"/cancel", nil, nil) // it had ended
 
+	a.do(p, "PUT "+inProject+"/settings/{name}", "/settings/approval", Value{"a"}, nil, "config edit approval", "approval hosts")
+	for i, what := range []string{"approve", "refuse", "withdraw"} {
+		err := p.Do(ctx, http.MethodPost, "/runs", app.RunRequest{Command: "echo " + inCommand, Hosts: []string{"a"}, Reason: "because"}, nil)
+		if code(err) != CodeWaits {
+			t.Fatal(err)
+		}
+		number := fmt.Sprint(i + 1)
+		got = a.wrote("what waits", "approval ask "+number)
+		if c := got[0]; c.Detail != "exec on a" || c.Project != "p" {
+			t.Errorf("%+v", c)
+		}
+		who, route := p, "refuse"
+		if what == "refuse" {
+			who = a.owner.byAgent().In("p") // an agent does not
+			if err := who.Do(ctx, http.MethodPost, "/approvals/"+number+"/refuse", Reason{}, nil); code(err) != "forbidden" {
+				t.Error(err)
+			}
+			who = ana.In("p")
+		}
+		if what == "approve" {
+			route = "approve"
+		}
+		a.do(who, "POST "+inProject+"/approvals/{id}/"+route, "/approvals/"+number+"/"+route, Reason{Reason: "why"}, nil, "approval "+what+" "+number)
+	}
+	a.do(p, "PUT "+inProject+"/settings/{name}", "/settings/approval", Value{}, nil, "config edit approval", "approval hosts")
+
 	a.do(p, "DELETE "+inProject+"/secrets/{name}", "/secrets/x", nil, nil, "vault delete x")
 
 	var saved bytes.Buffer
@@ -310,8 +338,9 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	for where, b := range places {
 		home := !strings.Contains(where, "projects")
 		for _, s := range secret {
-			// The schedule itself has its variables, as the guide says.
-			if s == inVar && !home {
+			// The schedule itself has its variables, and the history the commands, as
+			// the guides say.
+			if (s == inVar || s == inCommand) && !home {
 				continue
 			}
 			forms := []string{s, hex.EncodeToString(app.Hash(s)), base64.StdEncoding.EncodeToString(app.Hash(s))}

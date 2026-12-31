@@ -255,8 +255,16 @@ func (b *builder) common(s Step, sc scope) (proto.Step, error) {
 	for _, name := range shellNames(s.If) {
 		return proto.Step{}, fmt.Errorf("if: $%s is of the shell, and nothing here creates it. A variable of capiops is written ${{ name }}", name)
 	}
+	if b.blind() && s.If != "" {
+		// As if it needed a value that nobody has yet, so the host does not run it.
+		test.fields = append(test.fields, proto.Field{Name: "_capiops_blind", Place: "blind", From: "the condition"})
+	}
 	return proto.Step{Module: s.Module, If: test.text, IfFields: test.fields, Env: test.env}, nil
 }
+
+// blind says whether nothing that the project wrote as a program runs now: a
+// condition, a script, a request or a module of its own.
+func (b *builder) blind() bool { return b.check && b.project.Blind }
 
 func (b *builder) one(s Step, sc scope) (proto.Step, error) {
 	out, err := b.common(s, sc)
@@ -271,6 +279,16 @@ func (b *builder) one(s Step, sc scope) (proto.Step, error) {
 		err = m.build(b, s.Args, sc, &out)
 	} else {
 		err = b.own(s, sc, &out)
+	}
+	if b.blind() {
+		switch {
+		case out.Run != nil:
+			out.Run.ReadOnly = false
+		case out.HTTP != nil:
+			out.HTTP.ReadOnly = false
+		case out.Exec != nil:
+			out.Exec.Check = false
+		}
 	}
 	if err == nil && s.SaveAs != "" && out.Run != nil && out.Run.Creates != "" {
 		err = errors.New("save_as and creates cannot be together: there would be nothing to save the second time")
@@ -365,8 +383,7 @@ func (b *builder) program(m *Module, sc scope, out *proto.Step) error {
 			return fmt.Errorf("modules/%s/%s has Windows line endings: save it with Linux ones", m.Name, name)
 		}
 		e.Programs[arch] = b.keep(file)
-		b.project.used.mark(m.file(name), file.sum)
-		return nil
+		return b.project.used.mark(&b.project.used.all, m.file(name), file.sum)
 	}
 	if _, err := os.Stat(filepath.Join(m.Dir, m.Run)); err == nil {
 		if err := add("", m.Run); err != nil {
@@ -587,6 +604,9 @@ func buildCopy(b *builder, n yaml.Node, sc scope, out *proto.Step) error {
 		content, err := b.project.readFile(sc.dir, a.From)
 		if err != nil {
 			return err
+		}
+		if made(content).sum != file.sum {
+			return fmt.Errorf("file %s changed just now: run it again", a.From)
 		}
 		text, err := sc.text(string(content))
 		if err != nil {

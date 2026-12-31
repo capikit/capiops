@@ -22,6 +22,7 @@ In the browser, it is the page **Audit**. It also works on your own computer, wh
 - **People:** users, what each one can do, before and after, new tokens and keys, and each terminal or AI agent that somebody let in.
 - **Passwords:** the vault, the master password and the names of what is saved there. Never a value, a key or a token.
 - **Projects:** new ones, hosts and the identities that were trusted, schedules, and an execution that was stopped.
+- **Approvals:** what was [asked, approved, refused and taken back](approvals.md), and when the protected hosts change. One that nobody answered in time is only in `cops approval list`.
 - **Files:** the name, and the fingerprint of the version before and after. Not the text.
 - **Settings:** the value before and after.
 - **Backups:** each one that was made or restored.

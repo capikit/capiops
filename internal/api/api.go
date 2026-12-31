@@ -28,26 +28,29 @@ type Error struct {
 	Message string
 	Code    string
 	Status  int
+	// Approval is the request that was made, when nothing ran because it waits.
+	Approval int64
 }
 
 // In JSON it is {"error": {"code", "message"}}, as in capibox and capiflow.
 type envelope struct {
 	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code     string `json:"code"`
+		Message  string `json:"message"`
+		Approval int64  `json:"approval,omitempty"`
 	} `json:"error"`
 }
 
 func (e Error) MarshalJSON() ([]byte, error) {
 	var out envelope
-	out.Error.Code, out.Error.Message = e.Code, e.Message
+	out.Error.Code, out.Error.Message, out.Error.Approval = e.Code, e.Message, e.Approval
 	return json.Marshal(out)
 }
 
 func (e *Error) UnmarshalJSON(b []byte) error {
 	var in envelope
 	err := json.Unmarshal(b, &in)
-	e.Code, e.Message = in.Error.Code, in.Error.Message
+	e.Code, e.Message, e.Approval = in.Error.Code, in.Error.Message, in.Error.Approval
 	return err
 }
 
@@ -60,6 +63,7 @@ const (
 	// The change was made, and only its line in the audit is missing.
 	CodeUnrecorded = "not_recorded"
 	CodeNothing    = "nothing_to_repeat" // and nothing ran
+	CodeWaits      = "waits_for_approval"
 )
 
 type Task struct {
@@ -90,6 +94,8 @@ type Project struct {
 	Error string `json:"error,omitempty"`
 	// Dir is where it is, only for an admin of all projects.
 	Dir string `json:"dir,omitempty"`
+	// Waiting is how many requests have to be approved, or refused.
+	Waiting int64 `json:"waiting,omitempty"`
 	// Last is the last execution.
 	Last *store.Run `json:"last,omitempty"`
 }
@@ -99,6 +105,8 @@ type Host struct {
 	*project.Host
 	Facts map[string]string `json:"facts,omitempty"`
 	Read  *time.Time        `json:"read,omitempty"`
+	// Protected is when what runs on it waits for another person to approve it.
+	Protected bool `json:"protected,omitempty"`
 }
 
 type Module struct {
@@ -136,6 +144,8 @@ type Started struct {
 
 type Planned struct {
 	Hosts []string `json:"hosts"`
+	// Waits are the protected ones: with any, it waits for another person.
+	Waits []string `json:"waits,omitempty"`
 }
 
 // server has the routes. In the terminal it answers inside the program; Serve
@@ -181,6 +191,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.terminalsInside()
 	s.agentsInside()
 	s.schedules()
+	s.approvals()
 	s.audit()
 	on("GET /projects/{project}/hosts", func(r *http.Request) (any, error) {
 		a := at(r)
@@ -199,9 +210,13 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err != nil {
 			return nil, err
 		}
+		protected, err := a.Protected(r.Context(), p)
+		if err != nil {
+			return nil, err
+		}
 		out := make([]Host, 0, len(hosts))
 		for _, h := range hosts {
-			one := Host{Host: h}
+			one := Host{Host: h, Protected: protected[h.Name]}
 			if f, ok := facts[h.Name]; ok {
 				one.Facts, one.Read = f.Values, &f.Updated
 			}
@@ -293,7 +308,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err != nil {
 			return nil, err
 		}
-		return Planned{Hosts: job.Hosts}, nil
+		return Planned{Hosts: job.Hosts, Waits: job.Waits}, nil
 	})
 	on("POST /projects/{project}/runs", func(r *http.Request) (any, error) {
 		a := at(r)
@@ -500,6 +515,7 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 func errorOf(err error) Error {
 	e := Error{Message: err.Error(), Code: "internal", Status: http.StatusInternalServerError}
 	var invalid app.InvalidError
+	var waits app.WaitsError
 	switch {
 	case errors.Is(err, app.ErrUnrecorded):
 		e.Code = CodeUnrecorded
@@ -513,7 +529,13 @@ func errorOf(err error) Error {
 		e.Code, e.Status = CodePassword, http.StatusForbidden
 	case errors.Is(err, project.ErrConflict):
 		e.Code, e.Status = "conflict", http.StatusConflict
-	case errors.Is(err, errNoSchedules):
+	case errors.As(err, &waits):
+		e.Code, e.Status, e.Approval = CodeWaits, http.StatusConflict, waits.ID
+	case errors.Is(err, store.ErrDecided):
+		e.Code, e.Status = "decided", http.StatusConflict
+	case errors.Is(err, app.ErrOutdated):
+		e.Code, e.Status = "outdated", http.StatusConflict
+	case errors.Is(err, errNoSchedules), errors.Is(err, errNoApprovals):
 		e.Code, e.Status = errNotCentral.Code, http.StatusConflict
 	case errors.Is(err, errReadOnly):
 		e.Code, e.Status = "read_only", http.StatusForbidden

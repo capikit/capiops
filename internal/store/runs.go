@@ -42,6 +42,8 @@ type runRow struct {
 	Agent         bool           `bun:",notnull"`
 	Schedule      string         `bun:",notnull"`
 	Note          string         `bun:",notnull"`
+	Approval      int64          `bun:",notnull"`
+	ApprovedBy    string         `bun:",notnull"`
 	Command       string         `bun:",scanonly"`
 }
 
@@ -61,6 +63,18 @@ type Run struct {
 	Steps    int            `json:"steps"`             // expected in each server
 	Files    []project.Used `json:"files,omitempty"`   // the tasks and modules that it was made of
 	Summary  *core.Summary  `json:"summary,omitempty"` // when it ended
+	// Approval is the request that it waited for, when it needed one, and
+	// ApprovedBy the user who said yes, or nobody when it was the owner.
+	Approval   int64  `json:"approval,omitempty"`
+	ApprovedBy string `json:"approved_by,omitempty"`
+}
+
+// Approver is who approved it, to read. Nothing when nobody had to.
+func (r Run) Approver() string {
+	if r.Approval == 0 {
+		return ""
+	}
+	return Change{By: r.ApprovedBy}.Who()
 }
 
 // Who is the one that asked for it, to read. Nothing for the owner.
@@ -78,7 +92,7 @@ func (r Run) Who() string {
 
 func runOf(r runRow) Run {
 	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Schedule: r.Schedule, Note: r.Note, Check: r.IsCheck, State: Running,
-		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Files: r.Files, Summary: r.Summary}
+		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Files: r.Files, Summary: r.Summary, Approval: r.Approval, ApprovedBy: r.ApprovedBy}
 	switch {
 	case r.Note != "":
 		out.State = Missed
@@ -92,8 +106,12 @@ func runOf(r runRow) Run {
 
 // StartRun also forgets the oldest runs, and leaves the last keep.
 func (s *Store) StartRun(ctx context.Context, x Run, keep int) (int64, error) {
+	return addRun(ctx, s.db, startOf(x), keep)
+}
+
+func startOf(x Run) *runRow {
 	at := now()
-	return s.addRun(ctx, &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps, Files: x.Files}, keep)
+	return &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps, Files: x.Files, Approval: x.Approval, ApprovedBy: x.ApprovedBy}
 }
 
 // MissRun writes down a time when a schedule did not run, and why.
@@ -102,18 +120,18 @@ func (s *Store) MissRun(ctx context.Context, x Schedule, note string, keep int) 
 	if hosts == nil {
 		hosts = []string{}
 	}
-	_, err := s.addRun(ctx, &runRow{Schedule: x.Name, Note: note, Task: x.Task, Started: at, Alive: at, Ended: &at, Hosts: hosts}, keep)
+	_, err := addRun(ctx, s.db, &runRow{Schedule: x.Name, Note: note, Task: x.Task, Started: at, Alive: at, Ended: &at, Hosts: hosts}, keep)
 	return err
 }
 
-func (s *Store) addRun(ctx context.Context, r *runRow, keep int) (int64, error) {
+func addRun(ctx context.Context, db bun.IDB, r *runRow, keep int) (int64, error) {
 	if r.Files == nil {
 		r.Files = []project.Used{}
 	}
-	if _, err := s.db.NewInsert().Model(r).Exec(ctx); err != nil {
+	if _, err := db.NewInsert().Model(r).Exec(ctx); err != nil {
 		return 0, err
 	}
-	_, err := s.db.NewDelete().Model((*runRow)(nil)).Where("id <= ?", r.ID-int64(keep)).Where("ended IS NOT NULL OR alive < ?", lostBefore()).Exec(ctx)
+	_, err := db.NewDelete().Model((*runRow)(nil)).Where("id <= ?", r.ID-int64(keep)).Where("ended IS NOT NULL OR alive < ?", lostBefore()).Exec(ctx)
 	return r.ID, err
 }
 

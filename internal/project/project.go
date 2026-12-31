@@ -126,6 +126,10 @@ type Project struct {
 	// theirs cannot take a file of this computer that is not of the project.
 	Confined bool
 
+	// Blind is for a --check that runs none of the programs of the project, not
+	// even the ones that say that they only look.
+	Blind bool
+
 	once  sync.Once
 	tasks []TaskRef // read by Tasks
 
@@ -169,6 +173,9 @@ func Load(dir string) (*Project, error) {
 	}
 	return parse(dir, b)
 }
+
+// ParseHosts is Load for a text of hosts.yaml that was not saved.
+func ParseHosts(dir string, text []byte) (*Project, error) { return parse(dir, text) }
 
 type hostsDoc struct {
 	Defaults Access           `yaml:"defaults" help:"Used by every host that does not say otherwise."`

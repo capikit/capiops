@@ -63,6 +63,7 @@ Los nombres van separados por comas, y Tab los completa. En el panel web, elíge
 - Lo que cuenta es el nombre. Si una tarea cambia de nombre o se borra, el nombre se queda en la lista y no permite nada. **Si una tarea nueva toma ese nombre, queda permitida.**
 - Un operator de todos los proyectos ejecuta todas las tareas. Para elegir algunas, da un proyecto cada vez.
 - Una [programación](schedules.md) la hace un admin, así que no mira la lista de nadie.
+- Para que alguien mire antes de que una tarea se ejecute en algunos servidores, usa las [aprobaciones](approvals.md).
 
 ## El día a día
 

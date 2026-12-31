@@ -13,6 +13,7 @@
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Search from '@lucide/svelte/icons/search';
 	import Server from '@lucide/svelte/icons/server';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Users from '@lucide/svelte/icons/users';
 	import { ModeWatcher } from 'mode-watcher';
@@ -63,7 +64,15 @@
 	const inProject: Place[][] = [
 		[
 			{ href: '/', label: 'Overview', icon: LayoutDashboard },
-			{ href: '/executions', label: 'Executions', icon: Play }
+			{ href: '/executions', label: 'Executions', icon: Play },
+			{
+				href: '/approvals',
+				label: 'Approvals',
+				icon: ShieldCheck,
+				wide: true,
+				central: true,
+				count: () => fleet.waiting.length
+			}
 		],
 		[
 			{ href: '/hosts', label: 'Hosts', icon: Server, count: () => fleet.hosts?.length },

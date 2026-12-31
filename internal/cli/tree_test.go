@@ -19,8 +19,9 @@ var alone = []string{"run", "exec", "ssh", "init", "status", "lint", "version", 
 
 var verbs = []string{"list", "show", "create", "edit", "delete",
 	"init", "set", "reset", "password", "open", "close", // the vault and the settings
-	"trust",                                                            // the identity of a host
-	"token",                                                            // of a user
+	"trust",             // the identity of a host
+	"token",             // of a user
+	"approve", "refuse", // what waits
 	"stop",                                                             // an execution
 	"install", "uninstall", "run", "link", "status", "logs", "restart"} // the server, as in capibox
 
@@ -51,7 +52,7 @@ func TestTree(t *testing.T) {
 // A thing answers by its plural too, and its list by ls.
 func TestOtherNames(t *testing.T) {
 	r := root()
-	for _, thing := range []string{"execution", "host", "key", "module", "project", "task", "template", "user"} {
+	for _, thing := range []string{"approval", "execution", "host", "key", "module", "project", "task", "template", "user"} {
 		for _, line := range []string{thing + " ls", thing + "s list", thing + "s ls"} {
 			c, _, err := r.Find(strings.Fields(line))
 			if err != nil || c.CommandPath() != "cops "+thing+" list" {

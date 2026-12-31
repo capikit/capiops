@@ -35,17 +35,17 @@ func TestSchedules(t *testing.T) {
 		"days":               {Name: "x", Task: "clean", When: nightly.When},
 		"other":              {Name: "x", Task: "clean", When: nightly.When, Vars: nightly.Vars, Hosts: []string{"other"}},
 	} {
-		if err := a.SaveSchedule(ctx, x, true); err == nil || !strings.Contains(err.Error(), want) {
+		if err := a.SaveSchedule(ctx, Caller{Role: Admin}, x, "", true); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}
-	if err := a.SaveSchedule(ctx, nightly, false); err == nil {
+	if err := a.SaveSchedule(ctx, Caller{Role: Admin}, nightly, "", false); err == nil {
 		t.Error("changed one that is not there")
 	}
-	if err := a.SaveSchedule(ctx, nightly, true); err != nil {
+	if err := a.SaveSchedule(ctx, Caller{Role: Admin}, nightly, "", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.SaveSchedule(ctx, nightly, true); err == nil {
+	if err := a.SaveSchedule(ctx, Caller{Role: Admin}, nightly, "", true); err == nil {
 		t.Error("the same name twice")
 	}
 
@@ -110,7 +110,7 @@ func TestSchedules(t *testing.T) {
 		t.Errorf("%+v", x.Last)
 	}
 	nightly.Paused = true
-	if err := a.SaveSchedule(ctx, nightly, false); err != nil {
+	if err := a.SaveSchedule(ctx, Caller{Role: Admin}, nightly, "", false); err != nil {
 		t.Fatal(err)
 	}
 	before := len(runs())
@@ -143,7 +143,7 @@ func TestFullDisk(t *testing.T) {
 	}
 	save(t, filepath.Join(a.Dir, "hosts.yaml"), "hosts: {web1: {address: 127.0.0.1, port: 1}}")
 	save(t, filepath.Join(a.Dir, "tasks/x.yaml"), "- {name: clean, hosts: all, steps: [{run: id}]}")
-	if err := a.SaveSchedule(ctx, store.Schedule{Name: "nightly", Task: "clean", When: "every day at 03:00"}, true); err != nil {
+	if err := a.SaveSchedule(ctx, Caller{Role: Admin}, store.Schedule{Name: "nightly", Task: "clean", When: "every day at 03:00"}, "", true); err != nil {
 		t.Fatal(err)
 	}
 	db, err := sql.Open(sqliteshim.ShimName, "file:"+filepath.Join(a.Dir, files.Private, files.Database)+"?_pragma=busy_timeout(10000)")

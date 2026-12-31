@@ -20,6 +20,7 @@
 	import Problems from '#lib/components/Problems.svelte';
 	import Rack from '#lib/components/Rack.svelte';
 	import RunList from '#lib/components/RunList.svelte';
+	import Waiting from '#lib/components/Waiting.svelte';
 
 	let vault = $state<Vault>();
 	get<Vault>('/vault').then(
@@ -81,6 +82,7 @@
 	{/snippet}
 	<Problem text={fleet.error} />
 	<Problems />
+	<Waiting />
 	{#if fleet.hosts?.length === 0}
 		<div class="mx-auto max-w-md space-y-4 py-12 text-center">
 			<Mascot pose="waving" class="mx-auto w-36" />

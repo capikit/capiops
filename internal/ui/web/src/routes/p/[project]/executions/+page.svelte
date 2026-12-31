@@ -15,6 +15,7 @@
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import RunList from '#lib/components/RunList.svelte';
+	import Waiting from '#lib/components/Waiting.svelte';
 
 	let search = $state('');
 	let only = $state<Light | ''>('');
@@ -106,6 +107,7 @@
 		{#if isAdmin()}<Button onclick={() => ask({})}><SquareTerminal /> Run a command</Button>{/if}
 	{/snippet}
 	<Problem text={fleet.error || error} />
+	<Waiting />
 	{#if fleet.runs?.length === 0}
 		<p class="py-10 text-center text-muted-foreground">
 			Nothing has run yet. Start with a command that only looks, like <code>uptime</code>.

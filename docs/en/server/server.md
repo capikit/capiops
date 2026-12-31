@@ -101,6 +101,8 @@ To bring the projects that you have on your computer, make a backup of them here
 
 It is always on, so it can run a task every night: [Schedules](schedules.md).
 
+So that another person looks before something runs in production: [Approvals](approvals.md).
+
 ## The key of the terminal
 
 Each terminal gets a key of its own, which starts with `terminal_` in **Settings**. Delete it there to take the access back, for example of a laptop that was lost. `cops logout` only makes this computer forget it.

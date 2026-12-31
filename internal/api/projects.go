@@ -58,6 +58,11 @@ func (s *server) projects() {
 			} else {
 				one.Hosts, one.Tasks = len(p.Hosts), len(p.Tasks())
 			}
+			if s.central {
+				if one.Waiting, err = a.Store.Waits(r.Context()); err != nil {
+					return nil, err
+				}
+			}
 			last, err := a.Store.Runs(r.Context(), store.Which{}, 1)
 			if err != nil {
 				return nil, err

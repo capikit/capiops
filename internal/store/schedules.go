@@ -18,6 +18,7 @@ type scheduleRow struct {
 	Times         string            `bun:",notnull"`
 	Paused        bool              `bun:",notnull"`
 	Next          int64             `bun:",notnull"`
+	Approval      int64             `bun:",notnull"`
 }
 
 // ErrScheduleTaken is for the name of one that exists.
@@ -35,6 +36,9 @@ type Schedule struct {
 	Next *time.Time `json:"next,omitempty"`
 	// Last is the last execution, or the time that was missed.
 	Last *Run `json:"last,omitempty"`
+	// Approval is the last request to let it run on protected hosts, if there
+	// was one.
+	Approval *Approval `json:"approval,omitempty"`
 }
 
 func scheduleOf(r scheduleRow) Schedule {
@@ -42,6 +46,9 @@ func scheduleOf(r scheduleRow) Schedule {
 	if !r.Paused {
 		next := time.UnixMilli(r.Next)
 		s.Next = &next
+	}
+	if r.Approval != 0 {
+		s.Approval = &Approval{ID: r.Approval}
 	}
 	return s
 }
@@ -56,6 +63,9 @@ func rowOfSchedule(s Schedule) *scheduleRow {
 	}
 	if s.Next != nil {
 		r.Next = s.Next.UnixMilli()
+	}
+	if s.Approval != nil {
+		r.Approval = s.Approval.ID
 	}
 	return r
 }
@@ -77,7 +87,7 @@ func (s *Store) DeleteSchedule(ctx context.Context, name string) error {
 	return one(s.db.NewDelete().Model((*scheduleRow)(nil)).Where("name = ?", name).Exec(ctx))
 }
 
-func (s *Store) Schedules(ctx context.Context) ([]Schedule, error) {
+func (s *Store) Schedules(ctx context.Context) (_ []Schedule, err error) {
 	var rows []scheduleRow
 	if err := s.db.NewSelect().Model(&rows).OrderExpr("name").Scan(ctx); err != nil {
 		return nil, err
@@ -92,6 +102,11 @@ func (s *Store) Schedules(ctx context.Context) ([]Schedule, error) {
 		if len(last) > 0 {
 			run := runOf(last[0])
 			out[i].Last = &run
+		}
+		if r.Approval != 0 {
+			if out[i].Approval, err = s.Approval(ctx, r.Approval); err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, err
+			}
 		}
 	}
 	return out, nil
