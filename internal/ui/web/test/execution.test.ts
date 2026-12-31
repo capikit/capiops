@@ -73,7 +73,7 @@ test('only what worked is green', () => {
 });
 
 test('a host opens only when it has more to show', () => {
-	const mute = run({ web1: { failed: true, error: 'no route to host' } });
+	const mute = run({ web1: { failed: true, unmet: true, error: 'no route to host' } });
 	expect(noStart(mute, 'web1', [])).toBe('no route to host');
 	expect(hasMore(mute, 'web1', [{ host: 'web1', error: 'no route to host' } as Event])).toBe(false);
 	const command = run({ web1: { ran: 1 } }, { task: 'exec', steps: 1 });

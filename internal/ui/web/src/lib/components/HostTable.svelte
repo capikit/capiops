@@ -34,7 +34,7 @@
 				c.light
 			];
 		const end = c.run?.summary?.hosts.find((x) => x.host === h.name);
-		return end && silent(end) ? 'No answer' : 'Failed';
+		return end && silent(end) ? 'No connection' : 'Failed';
 	}
 	const why = (c: Condition) =>
 		full && c.light === 'failed' ? c.text.replace(/^Failed: /, '') : '';
