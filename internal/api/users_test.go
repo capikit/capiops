@@ -8,11 +8,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/capikit/capiops/internal/vault"
@@ -227,6 +229,25 @@ func TestRoles(t *testing.T) {
 	}
 	if err := maria.Do(ctx, http.MethodPost, "/projects/p/runs", map[string]any{"task": "nowhere", "hosts": []string{"web1"}, "By": map[string]string{"role": "admin"}}, nil); err == nil {
 		t.Error("the request says who asks")
+	}
+
+	// Repeating where it failed does not go around their hosts.
+	p, err := h.Project("p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := p.Store.StartRun(ctx, store.Run{Task: "everywhere", Hosts: []string{"web1", "db"}}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Store.EndRun(ctx, id, &core.Summary{Hosts: []core.HostSummary{{Host: "web1"}, {Host: "db", Failed: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	for c, want := range map[*Client]string{maria: "forbidden", joao: "forbidden", phone: ""} {
+		var out Planned
+		if err := c.Do(ctx, http.MethodPost, "/projects/p/plan", app.RunRequest{Task: "everywhere", Failed: true}, &out); code(err) != want || want == "" && !slices.Equal(out.Hosts, []string{"db"}) {
+			t.Errorf("%v %v", out, err)
+		}
 	}
 
 	// Stopping: theirs, and not the ones of others.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/remote"
+	"github.com/capikit/capiops/internal/store"
 )
 
 type projectKey struct{}
@@ -57,7 +58,7 @@ func (s *server) projects() {
 			} else {
 				one.Hosts, one.Tasks = len(p.Hosts), len(p.Tasks())
 			}
-			last, err := a.Store.Runs(r.Context(), 1)
+			last, err := a.Store.Runs(r.Context(), store.Which{}, 1)
 			if err != nil {
 				return nil, err
 			}

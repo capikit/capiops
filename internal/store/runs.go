@@ -135,9 +135,22 @@ func (s *Store) selectRuns(into any) *bun.SelectQuery {
 		ColumnExpr("CASE task WHEN 'exec' THEN coalesce((?), '') ELSE '' END AS command", command)
 }
 
-func (s *Store) Runs(ctx context.Context, limit int) ([]Run, error) {
+// Which executions. The zero value is all of them.
+type Which struct {
+	Task   string
+	Failed bool // in at least one host, or lost
+}
+
+func (s *Store) Runs(ctx context.Context, which Which, limit int) ([]Run, error) {
 	var rows []runRow
-	if err := s.selectRuns(&rows).OrderExpr("runs.id DESC").Limit(int64(limit)).Scan(ctx); err != nil {
+	q := s.selectRuns(&rows).OrderExpr("runs.id DESC").Limit(int64(limit))
+	if which.Task != "" {
+		q = q.Where("task = ?", which.Task)
+	}
+	if which.Failed {
+		q = q.Where("(ended IS NULL AND alive < ?) OR EXISTS (SELECT 1 FROM json_each(summary, '$.hosts') WHERE json_extract(value, '$.failed'))", lostBefore())
+	}
+	if err := q.Scan(ctx); err != nil {
 		return nil, err
 	}
 	out := make([]Run, len(rows))
@@ -145,6 +158,22 @@ func (s *Store) Runs(ctx context.Context, limit int) ([]Run, error) {
 		out[i] = runOf(r)
 	}
 	return out, nil
+}
+
+// lostBefore is when a run that is still there said for the last time that it was alive.
+func lostBefore() int64 { return now() - dead.Milliseconds() }
+
+// LastRun is the last time that a task ran and is over, for real: not to check,
+// and not a time of a schedule that was missed. It can be lost.
+func (s *Store) LastRun(ctx context.Context, task string) (*Run, error) {
+	var r runRow
+	err := s.selectRuns(&r).Where("task = ?", task).Where("NOT is_check").Where("note = ''").
+		Where("ended IS NOT NULL OR alive < ?", lostBefore()).OrderExpr("runs.id DESC").Limit(1).Scan(ctx)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	out := runOf(r)
+	return &out, nil
 }
 
 func (s *Store) Run(ctx context.Context, id int64) (*Run, error) {

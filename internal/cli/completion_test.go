@@ -66,6 +66,7 @@ func TestCompletion(t *testing.T) {
 		{"task|create|shop|--from|", "docker\tInstalls", "empty"},
 		{"template|show|", "nginx\tInstalls", ""},
 		{"task|edit|", "site\tPublica", ""},
+		{"execution|list|", "site\tPublica", "web1"},
 		{"module|show|", "copy\tSends", ""},
 		{"help|task|", "show\tPrint", ""},
 		{"completion|", "zsh", ""},

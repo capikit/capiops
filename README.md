@@ -175,6 +175,7 @@ There are tasks ready to copy in the [templates](docs/en/tasks/tasks.md#start-fr
 | Apply it only on some hosts | `cops run site --on web1,web2` |
 | See the output of each step | `cops run site -v` |
 | See what is done behind each step | `cops run site -vv` |
+| Run it again only where it failed | `cops run site --failed` |
 | See what has run, or is running | `cops execution list` |
 | Follow or review an execution | `cops execution show 12` (without a number, the last one) |
 | Give what it shows to another program | `cops host list -o json` |
@@ -415,6 +416,7 @@ Há tarefas prontas para copiar nos [modelos](docs/ptbr/tasks/tasks.md#começar-
 | Aplicar só em alguns servidores | `cops run site --on web1,web2` |
 | Ver a saída de cada passo | `cops run site -v` |
 | Ver o que é feito por trás de cada passo | `cops run site -vv` |
+| Rodar de novo só onde falhou | `cops run site --failed` |
 | Ver o que rodou, ou está rodando | `cops execution list` |
 | Acompanhar ou rever uma execução | `cops execution show 12` (sem número, a última) |
 | Dar o que ele mostra a outro programa | `cops host list -o json` |
@@ -655,6 +657,7 @@ Hay tareas listas para copiar en las [plantillas](docs/es/tasks/tasks.md#empezar
 | Aplicarla solo en algunos servidores | `cops run site --on web1,web2` |
 | Ver la salida de cada paso | `cops run site -v` |
 | Ver qué se hace detrás de cada paso | `cops run site -vv` |
+| Ejecutarla otra vez solo donde falló | `cops run site --failed` |
 | Ver qué se ejecutó, o se está ejecutando | `cops execution list` |
 | Seguir o revisar una ejecución | `cops execution show 12` (sin número, la última) |
 | Dar lo que muestra a otro programa | `cops host list -o json` |

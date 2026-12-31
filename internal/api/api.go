@@ -58,6 +58,7 @@ const (
 	CodeLocked   = "vault_locked"
 	CodeNoVault  = "no_vault"
 	CodePassword = "wrong_password"
+	CodeNothing  = "nothing_to_repeat" // and nothing ran
 )
 
 type Task struct {
@@ -310,7 +311,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err != nil || limit < 1 || limit > 500 {
 			limit = 20
 		}
-		return a.Store.Runs(r.Context(), limit)
+		return a.Store.Runs(r.Context(), store.Which{Task: r.FormValue("task"), Failed: r.FormValue("failed") == "true"}, limit)
 	})
 	on("GET /projects/{project}/runs/{id}", func(r *http.Request) (any, error) {
 		a := at(r)
@@ -511,6 +512,8 @@ func errorOf(err error) Error {
 		e.Code, e.Status = errNotCentral.Code, http.StatusConflict
 	case errors.Is(err, errReadOnly):
 		e.Code, e.Status = "read_only", http.StatusForbidden
+	case errors.Is(err, app.ErrNothing):
+		e.Code, e.Status = CodeNothing, http.StatusConflict
 	case errors.Is(err, app.ErrDenied):
 		e.Code, e.Status = "forbidden", http.StatusForbidden
 	case errors.Is(err, vault.ErrExists), errors.Is(err, app.ErrTaken), errors.Is(err, app.ErrKeyTaken), errors.Is(err, store.ErrScheduleTaken), errors.Is(err, app.ErrProjectTaken):

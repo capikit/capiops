@@ -56,7 +56,7 @@ func TestSchedules(t *testing.T) {
 	}
 	runs := func() []store.Run {
 		t.Helper()
-		all, err := a.Store.Runs(ctx, 100)
+		all, err := a.Store.Runs(ctx, store.Which{}, 100)
 		if err != nil {
 			t.Fatal(err)
 		}

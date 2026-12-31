@@ -121,6 +121,25 @@ func TestAgentRuns(t *testing.T) {
 	if out, ok := ask("run_task", map[string]any{"task": "make", "hosts": []string{""}}); ok || !strings.Contains(out, "empty name") {
 		t.Errorf("%v %s", ok, out)
 	}
+	// Where nothing failed, or it is not known, it never goes to all the hosts.
+	for want, in := range map[string]map[string]any{
+		"Nothing ran. There is nothing to repeat: execution 2,": {"task": "make", "failed": true},
+		"no execution of lento":                                 {"task": "lento", "failed": true},
+		"but not both":                                          {"task": "make", "failed": true, "hosts": []string{"a"}},
+	} {
+		if out, ok := ask("run_task", in); ok != strings.HasPrefix(want, "Nothing") || !strings.Contains(out, want) {
+			t.Errorf("%v %s", ok, out)
+		}
+	}
+	if err := c.Do(t.Context(), http.MethodPost, "/runs", app.RunRequest{Command: "id", Failed: true}, nil); code(err) != "invalid" {
+		t.Error(err)
+	}
+	if out, ok := ask("list_executions", map[string]any{"failed": true}); !ok || !strings.Contains(out, `"id":3`) || strings.Contains(out, `"id":2`) {
+		t.Errorf("%v %s", ok, out)
+	}
+	if out, ok := ask("list_executions", map[string]any{"failed": true, "task": "make"}); !ok || strings.TrimSpace(out) != "[]" {
+		t.Errorf("%v %s", ok, out)
+	}
 	var runs []store.Run
 	if err := c.Do(t.Context(), http.MethodGet, "/runs", nil, &runs); err != nil || len(runs) != 3 || !runs[0].Agent || runs[0].Who() != "an AI agent" {
 		t.Errorf("%v %+v", err, runs)
