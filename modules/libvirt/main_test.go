@@ -399,6 +399,26 @@ func TestMachineRefuses(t *testing.T) {
 	}
 }
 
+func TestProcessors(t *testing.T) {
+	for processor, want := range map[string][]string{
+		"amd64": {`<os><type arch="x86_64" machine="q35">hvm`, "<apic>", `dev="sda" bus="sata"`},
+		"arm64": {`<os firmware="efi"><type arch="aarch64" machine="virt">hvm`, `dev="sda" bus="scsi"`, `model="virtio-scsi"`},
+	} {
+		text, err := xml.Marshal(define(kinds[processor], "a", "{}", vmState{CPUs: 1, Memory: 256 * mib, Network: "default"}, newMAC(), "/pool/a.qcow2", "/pool/a-seed.iso"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(text), w) {
+				t.Errorf("%s has no %s", processor, w)
+			}
+		}
+		if processor == "arm64" && strings.Contains(string(text), "apic") {
+			t.Error("arm64 has no apic")
+		}
+	}
+}
+
 func TestKeys(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "keys.pub")
 	if err := os.WriteFile(file, []byte("# mine\n"+key+"\n\necdsa-sha2-nistp256 AAAA b\n"), 0o644); err != nil {

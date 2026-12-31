@@ -1,5 +1,5 @@
 module: libvirt
-version: 1.0.0
+version: 1.0.1
 needs: v0.1.5
 description: Creates, changes and deletes virtual machines and their networks, with libvirt
 params:

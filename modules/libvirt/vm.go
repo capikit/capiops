@@ -49,7 +49,8 @@ type vmXML struct {
 	Memory   amount   `xml:"memory"`
 	CPUs     int      `xml:"vcpu"`
 	OS       struct {
-		Type struct {
+		Firmware string `xml:"firmware,attr,omitempty"`
+		Type     struct {
 			Arch    string `xml:"arch,attr"`
 			Machine string `xml:"machine,attr"`
 			Value   string `xml:",chardata"`
@@ -59,8 +60,8 @@ type vmXML struct {
 		} `xml:"boot"`
 	} `xml:"os"`
 	Features struct {
-		ACPI struct{} `xml:"acpi"`
-		APIC struct{} `xml:"apic"`
+		ACPI struct{}  `xml:"acpi"`
+		APIC *struct{} `xml:"apic"`
 	} `xml:"features"`
 	CPU struct {
 		Mode string `xml:"mode,attr"`
@@ -79,6 +80,10 @@ type amount struct {
 
 type devices struct {
 	Disks      []disk `xml:"disk"`
+	Controller *struct {
+		Type  string `xml:"type,attr"`
+		Model string `xml:"model,attr"`
+	} `xml:"controller"`
 	Interfaces []card `xml:"interface"`
 	Serial     *port  `xml:"serial"`
 	Console    *port  `xml:"console"`
@@ -355,8 +360,8 @@ func (m *machine) ready() (err error) {
 
 	// What a new one needs.
 	switch {
-	case runtime.GOARCH != "amd64":
-		return errors.New("only machines of amd64 can be created, for now")
+	case kinds[runtime.GOARCH].arch == "":
+		return fmt.Errorf("no machine can be created on a computer of %s", runtime.GOARCH)
 	case w.Image == "":
 		return errors.New("image: say from which cloud image the machine is created")
 	case len(m.keys) == 0:
@@ -552,7 +557,7 @@ func (m *machine) create() (err error) {
 	if err != nil {
 		return err
 	}
-	if err := m.giveXML(define(m.name, string(text), w, born.mac, paths[m.disk()], paths[m.seed()]), "define", "@"); err != nil {
+	if err := m.giveXML(define(kinds[runtime.GOARCH], m.name, string(text), w, born.mac, paths[m.disk()], paths[m.seed()]), "define", "@"); err != nil {
 		return err
 	}
 	undo = append(undo, []string{"undefine", m.name})
@@ -568,11 +573,26 @@ func (m *machine) create() (err error) {
 	return nil
 }
 
-func define(name, kept string, w vmState, mac, root, seed string) vmXML {
+// kind is what changes with the processor.
+type kind struct {
+	arch, machine, firmware string
+	disc                    [2]string // where the disc with the first configuration is
+}
+
+var kinds = map[string]kind{
+	"amd64": {"x86_64", "q35", "", [2]string{"sda", "sata"}},
+	"arm64": {"aarch64", "virt", "efi", [2]string{"sda", "scsi"}}, // it has no BIOS and no SATA
+}
+
+func define(k kind, name, kept string, w vmState, mac, root, seed string) vmXML {
 	x := vmXML{Type: "kvm", Name: name, UUID: newUUID(), CPUs: w.CPUs}
 	x.Metadata = &vmMeta{Mark: &kept}
 	x.Memory = amount{"KiB", int64(w.Memory) >> 10}
-	x.OS.Type.Arch, x.OS.Type.Machine, x.OS.Type.Value = "x86_64", "q35", "hvm"
+	x.OS.Firmware = k.firmware
+	x.OS.Type.Arch, x.OS.Type.Machine, x.OS.Type.Value = k.arch, k.machine, "hvm"
+	if k.arch == "x86_64" {
+		x.Features.APIC = &struct{}{}
+	}
 	x.OS.Boot.Dev = "hd"
 	x.CPU.Mode = "host-passthrough"
 	hd := disk{Type: "file", Device: "disk"}
@@ -580,8 +600,14 @@ func define(name, kept string, w vmState, mac, root, seed string) vmXML {
 	hd.Source.File, hd.Target.Dev, hd.Target.Bus = root, "vda", "virtio"
 	cd := disk{Type: "file", Device: "cdrom", ReadOnly: &struct{}{}}
 	cd.Driver.Name, cd.Driver.Type = "qemu", "raw"
-	cd.Source.File, cd.Target.Dev, cd.Target.Bus = seed, "sda", "sata"
+	cd.Source.File, cd.Target.Dev, cd.Target.Bus = seed, k.disc[0], k.disc[1]
 	x.Devices.Disks = []disk{hd, cd}
+	if k.disc[1] == "scsi" { // the one of libvirt is too old for many images
+		x.Devices.Controller = &struct {
+			Type  string `xml:"type,attr"`
+			Model string `xml:"model,attr"`
+		}{"scsi", "virtio-scsi"}
+	}
 	net := card{Type: "network"}
 	net.MAC.Address, net.Source.Network, net.Model.Type = mac, w.Network, "virtio"
 	x.Devices.Interfaces = []card{net}

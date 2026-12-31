@@ -158,7 +158,7 @@ Cria, muda e apaga máquinas virtuais e as redes delas em um computador Linux co
         state: absent
 ```
 
-Precisa do `virsh`, e de um usuário do grupo `libvirt` ou de `sudo: true`. A imagem é uma imagem de nuvem de qualquer sistema que tenha cloud-init, como as do [Ubuntu](https://cloud-images.ubuntu.com), em um pool do libvirt. Ela só é lida, então muitas máquinas podem usar a mesma. Por enquanto, só cria máquinas amd64.
+Precisa do `virsh`, e de um usuário do grupo `libvirt` ou de `sudo: true`. A imagem é uma imagem de nuvem de qualquer sistema que tenha cloud-init, como as do [Ubuntu](https://cloud-images.ubuntu.com), em um pool do libvirt. Ela só é lida, então muitas máquinas podem usar a mesma. Ela tem que ser do mesmo processador do computador, amd64 ou arm64.
 
 **`module.libvirt.network`** é uma rede que sai para a internet por este computador:
 

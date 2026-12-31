@@ -158,7 +158,7 @@ Creates, changes and deletes virtual machines and their networks on a Linux comp
         state: absent
 ```
 
-It needs `virsh`, and a user of the group `libvirt` or `sudo: true`. The image is a cloud image of any system that has cloud-init, like the ones of [Ubuntu](https://cloud-images.ubuntu.com), in a pool of libvirt. It is only read, so many machines can use the same one. For now, it creates only machines of amd64.
+It needs `virsh`, and a user of the group `libvirt` or `sudo: true`. The image is a cloud image of any system that has cloud-init, like the ones of [Ubuntu](https://cloud-images.ubuntu.com), in a pool of libvirt. It is only read, so many machines can use the same one. It has to be for the same processor as the computer, amd64 or arm64.
 
 **`module.libvirt.network`** is a network that goes to the internet through this computer:
 
