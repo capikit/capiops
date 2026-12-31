@@ -93,8 +93,8 @@ func approvalCmd(o *options) *cobra.Command {
 		list, show,
 		&cobra.Command{
 			Use: "approve NUMBER", Short: "Approve a request, which runs at once", Args: takes("NUMBER"),
-			Long: "Approve a request, which runs at once, only once.\n\nIt shows the request and asks before, so it needs a terminal with a person: a script or an AI agent does\n" +
-				"not approve. Who asked does not approve it either: another admin of the project has to.",
+			Long: "Approve a request, which runs at once, only once.\n\nIt shows the request and asks before, so it needs a terminal with a person: a script or an AI agent\n" +
+				"does not approve. Who asked does not approve it either: another admin of the project has to.",
 			ValidArgsFunction: o.approvalNumbers(true),
 			RunE: o.there(o.with, func(ctx context.Context, c *client, args []string) error {
 				if !interactive() {

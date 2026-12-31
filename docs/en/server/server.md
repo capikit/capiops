@@ -69,7 +69,7 @@ cops init shop
 cops use shop
 ```
 
-**3. Let the server into a host.** A host is each machine that capiops looks after. The server connects with an SSH key of its own, and not with yours. Copy the line that starts with `ssh-ed25519`, which the installation showed, to the end of `~/.ssh/authorized_keys` in the host, for the user that capiops will use there.
+**3. Let the server into a host.** A host is each machine that capiops looks after. The server connects with an SSH key of its own, and not with yours. Copy the line that starts with `ssh-ed25519`, which the installation showed, to the end of `~/.ssh/authorized_keys` in the host, for the user that capiops will use there. `cops status` shows that line again.
 
 If the host takes a password, you can skip this step and add `--ask-password` to the next command.
 

@@ -70,11 +70,11 @@ func TestWhichProject(t *testing.T) {
 	}
 	make(mine, "one")
 	make(other, "a", "b")
-	check(user, "", "", "there is no project here. Go into the directory of one, or say which with --project: one")
+	check(user, "", "", "there is no project here. Go into the directory of one, or add --project one")
 	check(user, "one", mine+"/one", "")
 	check(mine+"/projects/one", "", mine+"/one", "")
 	check(user, "nope", "", "There is: one")
-	check(other, "", "", "say which with --project: a, b")
+	check(other, "", "", "or add --project NAME, with one of these: a, b")
 	check(other+"/projects/b/tasks", "", other+"/b", "")
 	check(other+"/projects/b", "a", other+"/a", "")
 	// Never another one than the project where the person is.

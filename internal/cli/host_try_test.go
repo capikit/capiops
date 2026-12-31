@@ -3,6 +3,7 @@ package cli
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -91,6 +92,34 @@ func TestHostCreateTests(t *testing.T) {
 	}
 	if err := create("bad", "ana", "--trust", ssh.FingerprintSHA256(signer.PublicKey())); err == nil || !strings.Contains(err.Error(), "was added, but the test did not work: the host did not accept") {
 		t.Error(err)
+	}
+	// Here it is the key of a person, that ssh-copy-id puts there. In the computer
+	// of a server, or in its container, it is the one of the server.
+	refused := func(name string) string {
+		t.Helper()
+		out, err := typed(t, "", "host", "create", name, "127.0.0.1", "--port", port, "--user", "ana", "--yes")
+		if err == nil || !strings.Contains(err.Error(), "did not accept") {
+			t.Error(name, err)
+		}
+		return out
+	}
+	if out := refused("mine"); !strings.Contains(out, "ssh-copy-id -p "+port+" ana@127.0.0.1") || strings.Contains(out, "authorized_keys") {
+		t.Error(out)
+	}
+	if h, err = app.OpenHome(dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(remote.MakeKey("capiops@test"), h.Vault.Serve(t.Context()), h.Close()); err != nil {
+		t.Fatal(err)
+	}
+	public := remote.PublicKey()
+	if out := refused("theirs"); public == "" || !strings.Contains(out, "authorized_keys of theirs:\n\n  "+public) || !strings.Contains(out, "`cops status`") || strings.Contains(out, "ssh-copy-id") {
+		t.Error(out)
+	}
+	for _, line := range []string{"status", "status -o json"} {
+		if out, err := typed(t, "", strings.Fields(line)...); err != nil || !strings.Contains(out, public) {
+			t.Error(line, out, err)
+		}
 	}
 	b, err := os.ReadFile(project.HostsFile)
 	if err != nil || !strings.Contains(string(b), "good:") || !strings.Contains(string(b), "bad:") || strings.Contains(string(b), "nobody:") || strings.Contains(string(b), "both:") {

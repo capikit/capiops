@@ -21,7 +21,7 @@ func backupCmd(o *options) *cobra.Command {
 	return &cobra.Command{
 		Use: "backup [FILE]", Short: "Save all projects in one encrypted file, or one with --project", Args: takes("[FILE]"),
 		Long: "Save all projects in one encrypted file: the files, the history, the users and the vault.\nWith --project, only one project, without the users.\n\n" +
-			"The master password opens it or, in a server, a password that you choose now. Keep it in\nanother place. Your SSH keys are\nnot in it, because they are not in the projects.",
+			"The master password opens it or, in a server, a password that you choose now. Keep it in\nanother place. Your SSH keys are not in it, because they are not in the projects.",
 		Example: "  cops backup\n  cops backup /mnt/disk/\n  cops backup --project web-shop",
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return nil, cobra.ShellCompDirectiveDefault

@@ -24,6 +24,7 @@ Si tienes la certeza de que se reinstaló, ejecuta el comando que muestra el men
 *El servidor no aceptó tu clave SSH o tu contraseña.* El usuario, la clave o la contraseña no es la correcta para ese servidor. Para saber cuál, prueba sin capiops: `ssh user@address`.
 
 - **Si pide una contraseña,** tu clave todavía no está allí. Ejecuta `ssh-copy-id user@address` para ponerla.
+- **Si usas un [servidor de capiops](server/server.md),** la clave es la de ese servidor, y no la tuya. Un administrador la ve con `cops status`. Pon esa línea al final del archivo `~/.ssh/authorized_keys` del servidor que la rechazó.
 - **Si así funciona y en capiops no,** revisa `user`, `port` y `key` en `hosts.yaml`.
 - **Si tu clave tiene contraseña,** usa `ssh-agent`, o guarda esa contraseña en la [caja fuerte](projects/vault.md) y úsala en `key_password`.
 

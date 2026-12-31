@@ -69,7 +69,7 @@ cops init shop
 cops use shop
 ```
 
-**3. Deja que el servidor de capiops entre en los demás.** Se conecta con una clave SSH propia, y no con la tuya. En cada servidor del que vaya a cuidar, pega la línea que empieza por `ssh-ed25519`, la que mostró la instalación, al final del archivo `~/.ssh/authorized_keys` del usuario que capiops va a usar allí.
+**3. Deja que el servidor de capiops entre en los demás.** Se conecta con una clave SSH propia, y no con la tuya. En cada servidor del que vaya a cuidar, pega la línea que empieza por `ssh-ed25519`, la que mostró la instalación, al final del archivo `~/.ssh/authorized_keys` del usuario que capiops va a usar allí. `cops status` vuelve a mostrar esa línea.
 
 Si el servidor acepta contraseña, puedes saltarte este paso y añadir `--ask-password` al siguiente comando.
 
