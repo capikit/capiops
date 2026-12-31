@@ -239,7 +239,7 @@ choose() {
 			rest=""
 			IFS= read -rsn2 -t 0.05 rest || true
 			case "$rest" in
-			'[C' | '[D' | OC | OD) if "$yes"; then yes=false; else yes=true; fi ;;
+			'[C' | '[D' | '[Z' | OC | OD) if "$yes"; then yes=false; else yes=true; fi ;;
 			'') answer=false ;; # Esc alone
 			*) ;;
 			esac
