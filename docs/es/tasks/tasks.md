@@ -6,7 +6,7 @@ Una tarea tiene un nombre, dice dónde se ejecuta y lista sus pasos. Se ejecuta 
 # tasks/site.yaml
 - name: site
   description: Publishes the site   # shown by `cops task list`
-  hosts: web                        # a host, a group, a list or all
+  hosts: web                        # a host, a group, a list, all or here
   sudo: true                        # run as root
   vars: { dir: /srv/site }          # variables of this task only
   steps:
@@ -229,6 +229,27 @@ El paso se hace en el ordenador donde se ejecuta capiops, y no en el servidor. E
 - `here: once` lo hace una sola vez, cuando llega el primer servidor, y con las variables de ese. Los demás esperan y reciben el mismo resultado. Si falla, falla para todos.
 - Es para `run`, `http` y `wait`. Nunca usa sudo, y `run` empieza en la carpeta del proyecto.
 - Un secreto que solo se usa en un paso así nunca va al servidor.
+
+#### La tarea entera
+
+Con `hosts: here`, toda ella se hace en ese ordenador, sin servidor y sin SSH:
+
+```yaml
+# tasks/get-ready.yaml
+- name: get-ready
+  hosts: here
+  sudo: true
+  steps:
+    - name: directory for the reports
+      directory:
+        path: /srv/reports
+        state: present
+```
+
+- Funcionan todos los módulos, también los del proyecto, y `sudo: true` también. `run` empieza en la carpeta del proyecto.
+- `all` nunca incluye este ordenador. Si el proyecto ya tiene un servidor o un grupo con el nombre `here`, ese es el que se usa.
+- En la terminal: `cops exec here -- uptime`.
+- En un [servidor central](../server/server.md), este ordenador es el propio servidor central. Allí viene desactivado, hasta que quien lo cuida use `cops config edit run_here true`.
 
 ### always
 

@@ -214,7 +214,7 @@ func (c *checker) task(dir string) {
 	for _, t := range all {
 		c.add(t.Line, p.unique(t))
 		c.quality(p, t)
-		if len(t.Hosts) == 0 || len(p.Hosts) == 0 {
+		if len(t.Hosts) == 0 || len(p.Hosts) == 0 && !slices.ContainsFunc(t.Hosts, p.IsHere) {
 			continue
 		}
 		hosts, err := p.Select(t.Hosts)

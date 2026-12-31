@@ -36,6 +36,8 @@ const (
 	LintIgnore = "lint_ignore"
 	Listen     = "listen"
 	LogLevel   = "log_level"
+	// RunHere lets a task run on the server of capiops itself.
+	RunHere    = "run_here"
 	SSHConfig  = "ssh_config"
 	SSHSeconds = "ssh_seconds"
 	TaskDirs   = "task_dirs"
@@ -85,6 +87,7 @@ var options = []option{
 	{Project, LintIgnore, "What `cops lint` does not say in this project, separated by commas: " + strings.Join(Rules, ", "), []string{}, rule},
 	{Home, Listen, "Where the web interface opens: 127.0.0.1:7070 is only this computer, 0.0.0.0:7070 is also the network", "127.0.0.1:7070", address},
 	{Home, LogLevel, "How much the web interface tells in its terminal, or a server in its log: debug, info, warn or error. With debug, also each request", "info", level},
+	{Home, RunHere, "In a server, whether a task with `hosts: here` can run, on the server itself", false, boolean},
 	{Project, SSHConfig, "Another file instead of ~/.ssh/config", "", nil},
 	{Project, SSHSeconds, "How many seconds the connection to a host stays open for the next command, since its last use. 0 always closes it", 60, seconds},
 	{Project, TaskDirs, "More directories with tasks, besides `tasks/`, separated by commas: ~/shared/tasks, /srv/tasks", []string{}, nil},
@@ -182,7 +185,7 @@ var sections = []struct {
 	{"Executions", []string{Forks, KeepRuns, Approval}},
 	{"SSH connection", []string{SSHConfig, SSHSeconds, KeepHelper}},
 	{"Tasks", []string{TaskDirs, LintIgnore}},
-	{"Web interface and server", []string{Listen, LogLevel}},
+	{"Web interface and server", []string{Listen, LogLevel, RunHere}},
 	{"Users and AI agents", []string{AuditDays, Agents}},
 	{"Vault", []string{VaultMinutes}},
 }
@@ -205,6 +208,7 @@ var more = map[string]string{
 	SSHSeconds: "While it is open, the next command does not have to connect again, so it is faster.",
 	AuditDays:  "The older ones are deleted when a new one is written.",
 	Listen:     "On the network, everybody still needs a token to get in.",
+	RunHere:    "Such a task can use every module there, with the user of capiops. On your own computer it is always allowed.",
 }
 
 const ruler = "## ----------------------------------------------------------------------------\n"

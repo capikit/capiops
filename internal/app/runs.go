@@ -178,6 +178,11 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 	if err != nil {
 		return nil, Invalid(err)
 	}
+	if job.Here {
+		if err := a.home.runsHere(ctx); err != nil {
+			return nil, err
+		}
+	}
 	out := &Planned{Job: job, Waits: waits}
 	out.marks = a.marks(r, with.SSHConfig, out)
 	return out, nil

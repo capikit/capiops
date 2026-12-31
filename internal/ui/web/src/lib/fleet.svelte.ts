@@ -137,6 +137,7 @@ export function canRun(task?: Task, on?: string[]) {
 	if (isAdmin()) return true;
 	if (!task || task.error || task.not_given) return false;
 	const targets = on ?? task.hosts ?? [];
+	if (targets.includes('here') && places().includes('here')) return true;
 	const mine = reachable();
 	return mine.length > 0 && (!targets.length || reach(mine, targets).length > 0);
 }

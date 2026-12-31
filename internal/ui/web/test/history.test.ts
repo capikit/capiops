@@ -48,6 +48,9 @@ test('a host that is gone never becomes the group with its name', () => {
 		refused: ['db']
 	});
 	expect(stillThere(['old'], [web1, db], [web1, db]).can).toEqual([]);
+	// The computer of capiops is not in hosts.yaml, unless a host has that name.
+	expect(stillThere(['here'], [web1], [web1])).toEqual({ can: ['here'], gone: [], refused: [] });
+	expect(stillThere(['here'], [host('here')], []).refused).toEqual(['here']);
 });
 
 test('the filter in the address', () => {

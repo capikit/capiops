@@ -97,7 +97,7 @@ func TestInBothGroups(t *testing.T) {
 			t.Errorf("%q: %q %v", args, out, err)
 		}
 	}
-	for typing, want := range map[string]string{"web+": "web+production", "web1,web+": "web1,web+production", "web,": "web,production"} {
+	for typing, want := range map[string]string{"web+": "web+production", "web1,web+": "web1,web+production", "web,": "web,production", "he": "here"} {
 		if out, _ := typed(t, "", "__complete", "run", "look", "--on", typing); !strings.Contains(out, want+"\t") || strings.Contains(out, "+web\t") {
 			t.Errorf("%s: %q", typing, out)
 		}

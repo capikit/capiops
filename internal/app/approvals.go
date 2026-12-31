@@ -63,6 +63,24 @@ func (h *Home) guards(ctx context.Context) (bool, error) {
 	return st.Alone, err
 }
 
+// runsHere says whether a task can run on the computer of capiops itself. In a
+// server that is where everything of everybody is, so who looks after it has to
+// allow it first.
+func (h *Home) runsHere(ctx context.Context) error {
+	server, err := h.guards(ctx)
+	if err != nil || !server {
+		return err
+	}
+	conf, err := config.Load(config.Home, h.Conf)
+	if err != nil {
+		return Invalid(err)
+	}
+	if !conf.GetBool(config.RunHere) {
+		return Invalid(errors.New("`hosts: here` is off in this server, because the task would run on the server of capiops itself. Who looks after it can allow that with `cops config edit run_here true`"))
+	}
+	return nil
+}
+
 // guardOf reads the setting.
 func (a *App) guardOf(ctx context.Context, p *project.Project) (guard, error) {
 	if yes, err := a.home.guards(ctx); err != nil || !yes {
@@ -81,6 +99,10 @@ func guardFor(p *project.Project, names []string) guard {
 		found, err := p.Select([]string{name})
 		if err != nil {
 			g.all = true
+		}
+		if name == "all" && p.IsHere(project.Here) { // who protects everything means this too
+			this, _ := p.Select([]string{project.Here})
+			found = append(found, this...)
 		}
 		for _, h := range found {
 			g.hosts[h.Name] = h

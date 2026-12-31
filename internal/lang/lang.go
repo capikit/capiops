@@ -237,6 +237,9 @@ func (f *File) values(p *project.Project, s *project.Schema, typed string) (out 
 		}
 	case "target":
 		add("all", "every host", Host)
+		if p.IsHere(project.Here) {
+			add(project.Here, "this computer, without SSH", Host)
+		}
 		for _, g := range slices.Sorted(maps.Keys(p.Groups)) {
 			add(g, "group", Host)
 		}

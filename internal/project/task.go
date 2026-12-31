@@ -21,7 +21,7 @@ type Task struct {
 	Line        int    `yaml:"-"`
 	Name        string `yaml:"name" help:"The name, to run it and to use it in others. Required."`
 	Description string `yaml:"description" help:"What this task does."`
-	Hosts       List   `yaml:"hosts" ref:"target" help:"Where it runs: hosts, groups or all. With web+production, only the ones in both groups."`
+	Hosts       List   `yaml:"hosts" ref:"target" help:"Where it runs: hosts, groups or all, or here, which is the computer of capiops. With web+production, only the ones in both groups."`
 	Batches     List   `yaml:"batches" help:"How many hosts at a time, like 2, or [1, all] for one before the others. If a host fails, the next batches do not start."`
 	Sudo        bool   `yaml:"sudo" help:"Run as root."`
 	Vars        Vars   `yaml:"vars" help:"Variables of this task. They win over the ones of the host. One without a value must be given by who uses the task."`

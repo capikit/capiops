@@ -12,6 +12,7 @@ const titles: Record<string, string> = {
 	listen: 'Address of this page',
 	log_level: 'Log',
 	ssh_config: 'SSH settings',
+	run_here: 'Tasks on the server itself',
 	ssh_seconds: 'Open connections',
 	task_dirs: 'More directories with tasks',
 	vault_minutes: 'Open vault'

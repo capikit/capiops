@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { get, api, message, waitsAs, withVault } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
-	import { many, reach } from '#lib/format.js';
+	import { many, reach, reachesHere } from '#lib/format.js';
 	import { stillThere } from '#lib/history.js';
 	import { reachable, readRuns } from '#lib/fleet.svelte.js';
 	import { checks, commands, isAdmin, type Asked } from '#lib/session.svelte.js';
@@ -41,8 +41,11 @@
 	let missing = $state('');
 	let error = $state('');
 	let busy = $state(false);
+	/** Which of the two buttons was pressed. */
+	let looking = $state(false);
 
-	const reached = $derived(reach(hosts ?? [], targets).length);
+	const local = $derived(reachesHere(hosts ?? [], targets));
+	const reached = $derived(reach(hosts ?? [], targets).length + (local ? 1 : 0));
 	const waits = $derived(reach(hosts ?? [], targets).filter((h) => h.protected));
 	const mine = $derived(reachable(hosts ?? []));
 	// An operator gives only the values that the task asks for.
@@ -79,7 +82,10 @@
 				const can = reachable(h);
 				// What they cannot reach leaves the choice, and a group becomes its hosts.
 				if (reach(h, targets).some((x) => !can.includes(x)))
-					targets = reach(can, targets).map((x) => x.name);
+					targets = [
+						...reach(can, targets).map((x) => x.name),
+						...(reachesHere(h, targets) ? ['here'] : [])
+					];
 			},
 			(e) => late || (error = message(e))
 		);
@@ -106,6 +112,7 @@
 				: { command })
 		};
 		busy = true;
+		looking = check;
 		try {
 			const started = await withVault(() => api<{ id: number }>('POST', here('/runs'), request));
 			if (!started) return;
@@ -158,7 +165,7 @@
 		<legend class="mb-2 text-sm font-medium">
 			Where
 			{#if hosts}<span class="ml-1 font-normal text-muted-foreground">
-					{many(reached, 'host')}
+					{local && reached === 1 ? '' : many(reached, 'host')}
 				</span>{/if}
 		</legend>
 		<Problem text={missing} warning />
@@ -230,11 +237,12 @@
 	{#snippet footer()}
 		{#if task}
 			<Button variant="outline" disabled={busy || !hosts} onclick={() => run(false)}>
+				{#if busy && !looking}<Spinner data-icon="inline-start" />{/if}
 				{waits.length ? 'Ask to run it' : 'Run now'}
 			</Button>
 		{/if}
 		<Button type="submit" disabled={busy || !hosts}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{#if busy && (looking || !task)}<Spinner data-icon="inline-start" />{/if}
 			{task
 				? 'See what would change'
 				: `${waits.length ? 'Ask to run' : 'Run'} on ${many(reached, 'host')}`}

@@ -111,7 +111,8 @@ type Job struct {
 	Task  string
 	Check bool
 	Hosts []string
-	Steps int // in each server, with the ones inside modules
+	Here  bool // one of them is this computer
+	Steps int  // in each server, with the ones inside modules
 
 	// OnBegan is told when a host begins a step, and how many it ended before.
 	// It can be nil, and it can be called by many hosts at once.
@@ -174,6 +175,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 		forks = DefaultForks
 	}
 	r.Remote.Sudo = r.Remote.Sudo || r.Task.Sudo
+	r.Remote.Dir = p.Dir
 	hide.add(r.Remote.SudoPassword)
 	for i, h := range hosts {
 		if access[i], err = open(h, r.Remote, secret); err != nil {
@@ -190,6 +192,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, dir: p.Dir, trace: r.Trace, project: p, once: map[string]*shared{}}
 	for _, h := range hosts {
 		j.Hosts = append(j.Hosts, h.Name)
+		j.Here = j.Here || h.Here
 	}
 	for _, b := range plans { // the lists of `for` can be different
 		j.Steps = max(j.Steps, count(b.Plan.Steps))
@@ -345,6 +348,9 @@ func open(h *project.Host, o remote.Options, secret project.Secrets) (remote.Opt
 		v, err := secret(string(ref))
 		*into = v
 		return err
+	}
+	if h.Here { // the passwords of the hosts are not of this computer
+		return o, nil
 	}
 	if o.Sudo {
 		if err := get(h.SudoPassword, &o.SudoPassword); err != nil {
