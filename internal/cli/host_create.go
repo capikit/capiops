@@ -12,7 +12,7 @@ import (
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/remote"
-	"github.com/capikit/capiops/internal/vault"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/spf13/cobra"
 )
 
@@ -24,9 +24,10 @@ func hostCreateCmd(o *options) *cobra.Command {
 	c := &cobra.Command{
 		Use: "create NAME ADDRESS", Aliases: []string{"add"}, Short: "Add a host to hosts.yaml, and test the connection", Args: cobra.MaximumNArgs(2),
 		Long: "Add a host to hosts.yaml, after showing you its identity, and test the connection. The test also\nleaves the host ready, so the first command there is already fast.\n\n" +
-			"Its passwords, if there are any, go to the vault. Without a terminal, they come from stdin,\nand --trust says the identity that you expect.\n\n" +
+			"--access names a credential of the vault, which is how most hosts should be: one ssh_key can be\nfor all of them. To make one: `cops vault set production --kind ssh_key --generate`\n\n" +
+			"Its own passwords, if there are any, go to the vault. Without a terminal, they come from stdin,\nand --trust says the identity that you expect.\n\n" +
 			"--yes trusts the identity that the server shows, without asking. Use it for a server that you\nhave just made, or in a network that you trust: nobody compares it. When the identity of a\nknown server has changed, it still stops.",
-		Example: "  cops host create web1 192.0.2.10 --user root --ask-password\n  cops host create web2 web2.example.com --group web\n  cops host create web3 192.0.2.12 --user root --yes",
+		Example: "  cops host create web1 192.0.2.10 --access production\n  cops host create db 192.0.2.11 --user root --ask-password\n  cops host create web2 web2.example.com --group web\n  cops host create web3 192.0.2.12 --user root --yes",
 		RunE: o.inside(func(ctx context.Context, c *client, args []string) error {
 			if len(args) < 2 {
 				return errors.New("say the name and the address, as in: `cops host create web1 192.0.2.10`")
@@ -50,14 +51,8 @@ func hostCreateCmd(o *options) *cobra.Command {
 				}
 			}
 			if password || sudo {
-				var st vault.Status
-				if err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st); err != nil {
+				if err := c.ready(ctx); err != nil {
 					return err
-				}
-				if !st.Exists {
-					if err := c.create(ctx); err != nil {
-						return err
-					}
 				}
 			}
 			if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/hosts", in, nil) }); err != nil {
@@ -76,7 +71,11 @@ func hostCreateCmd(o *options) *cobra.Command {
 					return o.result(added)
 				}
 			}
-			if !password {
+			if in.Access != "" {
+				if failed != nil {
+					c.teach(ctx, in)
+				}
+			} else if !password {
 				var st app.Status
 				err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st)
 				switch {
@@ -85,6 +84,7 @@ func hostCreateCmd(o *options) *cobra.Command {
 					if c.at != nil {
 						who = c.at.Name
 					}
+					s.text("A credential of the vault is one way for all the hosts, and does not depend on this server:\n`cops vault set production --kind ssh_key --generate`, and then --access production\n")
 					s.value(who+" gets in with its own SSH key, which `cops status` shows. If it is not there yet, put this line\nin the ~/.ssh/authorized_keys of "+in.Name+":", st.SSHKey)
 				case failed != nil && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key"):
 					s.print("\n")
@@ -102,13 +102,26 @@ func hostCreateCmd(o *options) *cobra.Command {
 	f.StringVar(&in.User, "user", "", "who gets in, like root (default: the one that ssh uses)")
 	f.IntVar(&in.Port, "port", 0, "the port of SSH (default: 22)")
 	f.StringSliceVar(&in.Groups, "group", nil, "groups of the host, separated by commas")
+	f.StringVar(&in.Access, "access", "", "the `name` of the credential of the vault to get in with: an ssh_key or a login")
 	f.BoolVar(&password, "ask-password", false, "it gets in with a password, instead of an SSH key")
 	f.BoolVar(&sudo, "ask-sudo-password", false, "sudo asks for a password there")
 	f.StringVar(&in.Trust, "trust", "", "the `fingerprint` that the server has to have, to not ask")
 	f.BoolVar(&noCheck, "no-check", false, "add it without connecting to it now")
 	f.BoolVarP(&yes, "yes", "y", false, "trust the identity that the server shows, without asking")
 	c.MarkFlagsMutuallyExclusive("trust", "no-check", "yes")
+	c.MarkFlagsMutuallyExclusive("access", "ask-password")
+	_ = c.RegisterFlagCompletionFunc("access", o.credentials())
 	return c
+}
+
+// teach shows the public key of a credential that a host did not take.
+func (c *client) teach(ctx context.Context, in app.NewHost) {
+	x, err := c.secret(ctx, in.Access)
+	if err != nil || x.Kind != secret.SSHKey {
+		return
+	}
+	c.say().print("\n")
+	c.say().value("If the key of "+in.Access+" is not there yet, put this line in the ~/.ssh/authorized_keys of "+cmp.Or(in.User, x.Fields[secret.User], "the user")+", in "+in.Name+":", x.Fields[secret.PublicKey])
 }
 
 // copyKey is the command of ssh that teaches the key of a person to a host.

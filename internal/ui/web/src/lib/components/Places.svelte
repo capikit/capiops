@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { get, message } from '#lib/api.js';
-	import { session } from '#lib/session.svelte.js';
 	import type { Places, Project } from '#lib/types.js';
 	import CopyButton from './CopyButton.svelte';
 	import LoadFailed from './LoadFailed.svelte';
@@ -33,7 +32,7 @@
 	load();
 </script>
 
-<Section title="Where things are, in {session.me?.central ? 'the server' : 'this computer'}">
+<Section title="Where things are, in the server">
 	<LoadFailed text={error} retry={load} />
 	{#if places.length}
 		<dl class="divide-y rounded-xl border bg-card text-sm">

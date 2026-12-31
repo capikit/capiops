@@ -20,11 +20,7 @@ Each time that you type `cops`, Docker starts a container, runs that command in 
 
 The function is gone when you close the terminal. To keep it, copy the function from [that file](../../../deploy/docker.sh) to the end of your `~/.zshrc` or `~/.bashrc`.
 
-From here on, follow [the first five minutes](../../../README.md#the-first-five-minutes). The web interface works too. It does not open the browser by itself, so open the link that it shows:
-
-```bash
-cops ui
-```
+From here on, follow [the first five minutes](../../../README.md#the-first-five-minutes).
 
 ## What the function does
 

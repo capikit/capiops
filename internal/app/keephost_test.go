@@ -14,6 +14,7 @@ import (
 
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/proto"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 	"golang.org/x/crypto/ssh"
 )
@@ -110,6 +111,23 @@ func TestKeepHost(t *testing.T) {
 		t.Error("it is still there")
 	}
 	step(one, false, true, "in hosts/vm1.yaml")
+
+	// A credential has to be there, and to open hosts.
+	if err := a.Vault.Create(t.Context(), "a long password"); err != nil {
+		t.Fatal(err)
+	}
+	one.Access = "production"
+	step(one, true, false, "no credential called production")
+	if _, err := a.SaveSecret(t.Context(), Owner.In("shop"), "production", SecretEdit{Kind: secret.SSHKey, Generate: true}); err != nil {
+		t.Fatal(err)
+	}
+	step(one, false, true, "in hosts/vm1.yaml")
+	if p, err := a.Project(); err != nil || p.Hosts["vm1"].Credential != "production" {
+		t.Error(p, err)
+	}
+	if x, err := a.Secret(t.Context(), "production"); err != nil || len(x.Uses) != 1 || x.Uses[0].Name != "vm1" {
+		t.Errorf("%+v %v", x, err)
+	}
 
 	// What a person wrote stays.
 	for _, name := range []string{"mine", "hand"} {

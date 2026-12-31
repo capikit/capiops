@@ -15,7 +15,7 @@ import (
 func TestTerminal(t *testing.T) {
 	ctx := t.Context()
 	h := openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	defer srv.Close()
 	owner, nobody := as(srv.URL, "the-owner"), &Client{Base: srv.URL, HTTP: http.DefaultClient}
 	var out Token
@@ -92,87 +92,17 @@ func TestTerminal(t *testing.T) {
 	}
 	is(nobody.Do(ctx, http.MethodPost, "/cli-auth", TerminalName{}, nil), "rate_limited")
 
-	closed := httptest.NewServer(Serve(h, Network{Token: "the-owner", Log: slog.New(slog.DiscardHandler)}))
-	defer closed.Close()
-	is((&Client{Base: closed.URL, HTTP: http.DefaultClient}).Do(ctx, http.MethodPost, "/cli-auth", TerminalName{}, nil), "not_central")
 }
 
-// In the computer of a person there is only them: a key that exists there, from
-// a backup for example, opens nothing.
-func TestOnlyMine(t *testing.T) {
-	ctx, h := t.Context(), openHome(t, newProject(t), "")
-	token, err := h.AddKey(ctx, app.Owner, "old", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Log: slog.New(slog.DiscardHandler)}))
-	defer srv.Close()
-	var me Me
-	if err := as(srv.URL, "the-owner").Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || !me.Owner || me.Central {
-		t.Errorf("%+v %v", me, err)
-	}
-	var e *Error
-	if err := as(srv.URL, token).Do(ctx, http.MethodGet, "/auth/me", nil, nil); !errors.As(err, &e) || e.Code != "unauthorized" {
-		t.Error(err)
-	}
-	for _, path := range []string{"/users", "/api-keys", "/users/maria/invitation", "/cli-auth/AAAA-AAAA"} {
-		if err := as(srv.URL, "the-owner").Do(ctx, http.MethodPost, path, struct{}{}, nil); !errors.As(err, &e) || e.Code != "not_central" {
-			t.Error(path, err)
+// withOwner gives the owner of a test a key that is easy to write.
+func withOwner(t *testing.T, h *app.Home) *app.Home {
+	t.Helper()
+	if _, _, err := h.Store.KeyByHash(t.Context(), app.Hash("the-owner")); err != nil {
+		if err := h.Store.AddKey(t.Context(), store.Key{Name: "test"}, app.Hash("the-owner")); err != nil {
+			t.Fatal(err)
 		}
 	}
-}
-
-// The link of cops ui opens one browser, in the computer of a person. A server
-// has none.
-func TestLink(t *testing.T) {
-	ctx, h := t.Context(), openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Log: slog.New(slog.DiscardHandler)}))
-	defer srv.Close()
-	var link Token
-	owner := as(srv.URL, "the-owner")
-	if err := owner.Do(ctx, http.MethodPost, "/auth/link", nil, &link); err != nil {
-		t.Fatal(err)
-	}
-	if err := as(srv.URL, link.Token).Do(ctx, http.MethodGet, "/auth/me", nil, nil); err == nil {
-		t.Error("a link is only for the page")
-	}
-	own, other := browser(t, srv.URL)
-	if err := other.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); code(err) != "csrf" {
-		t.Error(err)
-	}
-	if err := own.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); err != nil {
-		t.Fatal(err)
-	}
-	var me Me
-	if err := own.Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || !me.Owner || me.Name != "" || me.Central {
-		t.Errorf("%+v %v", me, err)
-	}
-	again, _ := browser(t, srv.URL)
-	if err := again.Do(ctx, http.MethodPost, "/auth/login", SignIn{Token: link.Token}, nil); code(err) != "unauthorized" {
-		t.Errorf("it opened twice: %v", err)
-	}
-	// There is nothing to register, and no password to change.
-	if err := own.Do(ctx, http.MethodPost, "/setup", Setup{}, nil); code(err) != "not_central" {
-		t.Error(err)
-	}
-	if err := own.Do(ctx, http.MethodPost, "/auth/invitation", Accept{}, nil); code(err) != "not_central" {
-		t.Error(err)
-	}
-	if err := own.Do(ctx, http.MethodPut, "/auth/password", NewPassword{}, nil); code(err) != "forbidden" {
-		t.Error(err)
-	}
-	if err := own.Do(ctx, http.MethodPost, "/auth/logout", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := own.Do(ctx, http.MethodGet, "/auth/me", nil, nil); code(err) != "unauthorized" {
-		t.Error(err)
-	}
-
-	server := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
-	defer server.Close()
-	if err := as(server.URL, "the-owner").Do(ctx, http.MethodPost, "/auth/link", nil, nil); code(err) != "central" {
-		t.Error(err)
-	}
+	return h
 }
 
 // A network that falls in the middle of a run does not lose or repeat steps.

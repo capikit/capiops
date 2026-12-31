@@ -3,7 +3,7 @@
 	// not change, so after signing in they are where they were going, and nothing
 	// that somebody else wrote says where that is.
 	import { api, ApiError, get, message } from '#lib/api.js';
-	import { cameIn, signIn } from '#lib/session.svelte.js';
+	import { cameIn } from '#lib/session.svelte.js';
 	import { differ, isPrivate, wrongIn, type SetupState } from '#lib/signin.js';
 	import type { Me } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -23,7 +23,6 @@
 	let name = $state('');
 	let password = $state('');
 	let again = $state('');
-	let token = $state('');
 	/** By field. */
 	let wrong = $state<Record<string, string>>({});
 	let busy = $state(false);
@@ -38,15 +37,13 @@
 	const screen = $derived(
 		!setup
 			? ''
-			: !setup.central
-				? 'token'
-				: !isPrivate(setup.secure, location)
-					? 'open'
-					: setup.needed
-						? 'register'
-						: hasCode
-							? 'code'
-							: 'enter'
+			: !isPrivate(setup.secure, location)
+				? 'open'
+				: setup.needed
+					? 'register'
+					: hasCode
+						? 'code'
+						: 'enter'
 	);
 	const typed = () => (wrong = {});
 
@@ -59,12 +56,6 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		wrong = {};
-		if (screen === 'token') {
-			busy = true;
-			wrong = { token: await signIn(token) };
-			busy = false;
-			return;
-		}
 		if (screen !== 'enter' && password !== again) {
 			wrong = { again: differ };
 			return;
@@ -167,10 +158,6 @@
 				/>
 			</section>
 			{@render send('Register and come in')}
-			<p class="text-sm text-pretty text-muted-foreground">
-				Did you come in with a link before? Links do not work anymore. Register once, and the
-				projects, the users and the history are as you left them.
-			</p>
 		</form>
 	</AuthShell>
 {:else if screen === 'enter'}
@@ -240,34 +227,6 @@
 				Open with https
 			</Button>
 		</div>
-	</AuthShell>
-{:else if screen === 'token'}
-	<AuthShell
-		title="Open it from the terminal"
-		about="In your own computer there is no password: cops ui opens this page for you, already signed in."
-	>
-		<form class="flex flex-col gap-5" onsubmit={submit}>
-			<CommandLine command="cops ui" />
-			<FormField
-				id="token"
-				label="Or paste the token"
-				help="The end of the link that the terminal shows"
-				error={wrong.token}
-			>
-				{#snippet children(p)}
-					<Input
-						{...p}
-						type="password"
-						bind:value={token}
-						oninput={typed}
-						autocomplete="off"
-						class="h-10"
-						required
-					/>
-				{/snippet}
-			</FormField>
-			{@render send('Open')}
-		</form>
 	</AuthShell>
 {:else if failed}
 	<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-6">

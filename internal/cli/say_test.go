@@ -112,8 +112,8 @@ func TestSayPretty(t *testing.T) {
 	s := &say{w: &b, pretty: true}
 	s.done("Host web1 added", "192.0.2.10")
 	s.fields([][]string{{"Vault", "open"}, {"Data", "~/x", "nothing there yet"}})
-	s.next([2]string{"cops ui", "open it"}, [2]string{"cops run TASK", "run it"})
-	want := "✓ Host web1 added  192.0.2.10\nVault  open\nData   ~/x  nothing there yet\n\nNext\n  cops ui          open it\n  cops run TASK    run it\n"
+	s.next([2]string{"cops lint", "check it"}, [2]string{"cops run TASK", "run it"})
+	want := "✓ Host web1 added  192.0.2.10\nVault  open\nData   ~/x  nothing there yet\n\nNext\n  cops lint        check it\n  cops run TASK    run it\n"
 	if b.String() != want {
 		t.Errorf("%q", b.String())
 	}

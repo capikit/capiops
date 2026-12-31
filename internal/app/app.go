@@ -64,10 +64,6 @@ func (h *Home) sockets() string {
 // knownHosts has the servers that were confirmed in the web interface.
 func (h *Home) knownHosts() string { return filepath.Join(h.Dir, files.Private, "known_hosts") }
 
-func (a *App) secret(ctx context.Context) project.Secrets {
-	return func(name string) (string, error) { return a.Vault.Get(ctx, name) }
-}
-
 // CanSeal says whether outputs can be saved. Having no vault, or a closed one,
 // is fine; a wrong password is an error.
 func (a *App) canSeal(ctx context.Context) (bool, error) {

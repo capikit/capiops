@@ -35,7 +35,12 @@ func (a *App) keepHost(ctx context.Context, h proto.Host, check bool) (changed b
 	if h.Absent {
 		return a.dropHost(ctx, p, h.Name, mark, check)
 	}
-	entry := project.HostEntry{Name: h.Name, Address: h.Address, User: h.User, Port: h.Port, Key: h.Key, Groups: h.Groups}
+	entry := project.HostEntry{Name: h.Name, Address: h.Address, User: h.User, Port: h.Port, Key: h.Key, Access: h.Access, Groups: h.Groups}
+	if h.Access != "" {
+		if err := a.forAccess(ctx, h.Access); err != nil {
+			return false, "", err
+		}
+	}
 	want := project.HostText(entry)
 	if check && want != text {
 		return true, "in " + file, nil

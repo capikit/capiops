@@ -93,7 +93,7 @@ Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os pr
 → office, project shop
 ```
 
-Para abrir o painel web do servidor, rode `cops ui`.
+Para abrir o painel web do servidor, use o mesmo endereço no navegador.
 
 ## O que fazer agora
 

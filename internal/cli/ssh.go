@@ -4,22 +4,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"syscall"
 
+	"github.com/capikit/capiops/internal/remote"
 	"github.com/spf13/cobra"
 )
 
 func sshCmd(o *options) *cobra.Command {
-	var line, env []string
+	var s *remote.Session
 	prepare := o.here(o.with, func(ctx context.Context, c *client, args []string) error {
 		var more []string
 		if len(args) > 1 {
 			more = args[2:] // after the --
 		}
 		return c.unlocked(ctx, func() (err error) {
-			line, env, err = c.app.SSH(ctx, args[0], o.sshConf, more)
+			s, err = c.app.SSH(ctx, args[0], o.sshConf, more)
 			return err
 		})
 	})
@@ -52,13 +55,73 @@ To run a command, use cops exec.`,
 			if err != nil {
 				return errors.New("this computer does not have the ssh program")
 			}
+			if s.Needs() {
+				return stay(path, s)
+			}
 			// It takes the place of capiops, with the project already closed:
 			// the keys and the exit code are the ones of ssh.
-			return syscall.Exec(path, line, env)
+			return syscall.Exec(path, s.Args, s.Env)
 		},
 	}
 	c.Flags().StringVar(&o.sshConf, "ssh-config", "", "another `file` instead of ~/.ssh/config")
 	_ = c.MarkFlagFilename("ssh-config")
 	c.Flags().SetInterspersed(false) // what comes after the host is not of capiops
 	return c
+}
+
+// exitError is the code of another program, that already said what went wrong.
+type exitError int
+
+func (exitError) Error() string { return "ssh failed" }
+
+// stay starts ssh in this same terminal, and gives it the secret from the memory
+// of this program, that ends with it and with its code.
+func stay(path string, s *remote.Session) error {
+	defer s.Close()
+	cmd := exec.Command(path, s.Args[1:]...)
+	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = s.Env, os.Stdin, os.Stdout, os.Stderr
+	// What is typed goes to both, and it is only for ssh.
+	typed, told := make(chan os.Signal, 8), make(chan os.Signal, 8)
+	signal.Notify(typed, os.Interrupt, syscall.SIGQUIT)
+	signal.Notify(told, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(typed)
+	defer signal.Stop(told)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	s.Started(cmd.Process)
+	ended := make(chan error, 1)
+	go func() { ended <- waitWith(cmd) }()
+	for {
+		select {
+		case <-typed:
+		case sign := <-told:
+			_ = cmd.Process.Signal(sign)
+		case err := <-ended:
+			return err
+		}
+	}
+}
+
+// waitWith waits for a program that has this terminal. When it stops, as ssh does
+// with ~^Z, this one stops with it, so that the shell gets the terminal back. What
+// the shell does to go on is for both.
+func waitWith(cmd *exec.Cmd) error {
+	for {
+		var is syscall.WaitStatus
+		_, err := syscall.Wait4(cmd.Process.Pid, &is, syscall.WUNTRACED, nil)
+		switch {
+		case errors.Is(err, syscall.EINTR):
+		case err != nil:
+			return err
+		case is.Stopped():
+			_ = syscall.Kill(os.Getpid(), syscall.SIGSTOP)
+		case is.Exited() && is.ExitStatus() == 0:
+			return nil
+		case is.Exited():
+			return exitError(is.ExitStatus())
+		case is.Signaled():
+			return exitError(128 + int(is.Signal()))
+		}
+	}
 }

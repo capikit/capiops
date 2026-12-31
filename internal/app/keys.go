@@ -127,17 +127,7 @@ func (h *Home) DeleteKey(ctx context.Context, by Who, id int64) error {
 	return h.takingBack(ctx, c, outKey(id), func(ctx context.Context) error { return h.Store.DeleteKey(ctx, by.Name, id) })
 }
 
-const (
-	stay    = 30 * 24 * time.Hour
-	stayNow = 7 * 24 * time.Hour
-)
-
-// OpenSession is for the browser of a person in their own computer, with the hash
-// of the key of `cops ui`. It ends before when that one closes.
-func (h *Home) OpenSession(ctx context.Context, key []byte) (session string, err error) {
-	session = rand.Text()
-	return session, h.Store.AddSession(ctx, Hash(session), key, time.Now().Add(stayNow))
-}
+const stay = 30 * 24 * time.Hour
 
 var notInKey = regexp.MustCompile(`[^a-z0-9_]+`)
 

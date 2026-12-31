@@ -37,7 +37,6 @@ var formats = []string{
 // the ones that will come.
 var noFormats = map[string]string{
 	"ssh":              "it is a terminal in another computer",
-	"ui":               "it stays open, and shows a link that opens everything",
 	"mcp":              "it talks to a program already",
 	"lsp":              "it talks to an editor already",
 	"completion":       "it writes a file for the shell",

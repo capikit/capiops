@@ -83,6 +83,21 @@ func TestUserTasks(t *testing.T) {
 	good("", "user", "edit", "maria", "--role", "operator", "--on", "web2", "--tasks", "check-disk")
 	tasks("check-disk")
 
+	// To look after the vault is given, stays with other changes, and is taken back.
+	vault := func(want string) {
+		t.Helper()
+		if got := good("", "user", "list", "-o", "jsonpath=$[0].access[0].vault"); strings.TrimSpace(got) != want {
+			t.Errorf("%q, not %q", got, want)
+		}
+	}
+	vault("")
+	good("", "user", "edit", "maria", "--vault")
+	good("", "user", "edit", "maria", "--on", "web2")
+	vault("true")
+	bad("already looks after the vault", "user", "edit", "maria", "--role", "admin", "--vault")
+	good("", "user", "edit", "maria", "--vault=false")
+	vault("")
+
 	// As Maria, the terminal gets the same answer as everybody.
 	if out := good("I have a code", "user", "invite", "maria"); !strings.Contains(out, server) || strings.Contains(out, "#") {
 		t.Error(out)

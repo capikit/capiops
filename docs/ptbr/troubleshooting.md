@@ -126,7 +126,7 @@ Rode `cops status`. Ele mostra onde está cada coisa.
 
 ### `There is no project yet`
 
-*Ainda não há nenhum projeto.* O capiops precisa de um projeto para saber de quais servidores cuidar. Crie um com `cops init shop`, ou no navegador com `cops ui`.
+*Ainda não há nenhum projeto.* O capiops precisa de um projeto para saber de quais servidores cuidar. Crie um com `cops init shop`.
 
 ### `there is no project here`
 

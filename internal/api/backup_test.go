@@ -91,8 +91,9 @@ func TestBackup(t *testing.T) {
 	do(http.MethodPost, "/projects", NewProject{Name: "second"})
 	do(http.MethodPost, "/vault", Password{Password: password})
 	do(http.MethodPut, "/projects/p/secrets/x", Value{Value: "the secret value"})
+	do(http.MethodPut, "/projects/p/secrets/site", app.SecretEdit{Kind: "login", Fields: map[string]string{"user": "robot", "password": "of the login"}, Description: new("the shop"), Expires: new("2099-01-31")})
 	do(http.MethodPut, "/projects/second/secrets/y", Value{Value: "of the second"})
-	do(http.MethodPost, "/users", User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento"}}}})
+	do(http.MethodPost, "/users", User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento"}, Vault: new(true)}}})
 	do(http.MethodPut, "/settings/log_level", Value{Value: "warn"})
 	if _, err := save("another password", ""); code(err) != CodePassword {
 		t.Errorf("the wrong password: %v", err)
@@ -161,9 +162,21 @@ func TestBackup(t *testing.T) {
 	if err != nil || !out.Whole || names(to) != "p second" {
 		t.Fatal(out, err, names(to))
 	}
-	secret(to, "p", "x", "the secret value")
+	described := func(h *app.Home) {
+		t.Helper()
+		secret(h, "p", "x", "the secret value")
+		secret(h, "p", "site.password", "of the login")
+		a, err := h.Project("p")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s, err := a.Secret(ctx, "site"); err != nil || s.Fields["user"] != "robot" || s.Description != "the shop" || s.Expires == nil || s.Created == nil {
+			t.Errorf("%+v %v", s, err)
+		}
+	}
+	described(to)
 	secret(to, "second", "y", "of the second")
-	if u, err := to.Store.Users(ctx); err != nil || len(u) != 1 || u[0].Access[0].Project != "p" || !slices.Equal(u[0].Access[0].Tasks, []string{"lento"}) {
+	if u, err := to.Store.Users(ctx); err != nil || len(u) != 1 || u[0].Access[0].Project != "p" || !slices.Equal(u[0].Access[0].Tasks, []string{"lento"}) || !u[0].Access[0].KeepsVault() {
 		t.Errorf("the users: %+v %v", u, err)
 	}
 	if s, err := to.Settings(); err != nil || !slices.ContainsFunc(s, func(x config.Setting) bool { return x.Name == config.LogLevel && x.Value == "warn" }) {
@@ -227,7 +240,7 @@ func TestBackup(t *testing.T) {
 	if out, err := bring(t, other, alone, password, ""); err != nil || out.Whole || names(other) != "p second theirs" {
 		t.Fatal(out, err, names(other))
 	}
-	secret(other, "p", "x", "the secret value")
+	described(other)
 	secret(other, "second", "y", "of the second")
 	if u, err := other.Store.Users(ctx); err != nil || len(u) != 0 {
 		t.Errorf("the users of the other home came: %+v %v", u, err)

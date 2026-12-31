@@ -40,7 +40,7 @@ func keep(t *testing.T, h *Home, name, value string) {
 	t.Helper()
 	a, err := h.Project(name)
 	if err == nil {
-		err = a.Vault.Set(t.Context(), "s", value)
+		err = a.Vault.Set(t.Context(), "s", value, "")
 	}
 	if err != nil {
 		t.Fatal(err)

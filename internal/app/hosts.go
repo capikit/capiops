@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"slices"
 
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/project"
@@ -22,6 +21,7 @@ type NewHost struct {
 	User         string   `json:"user,omitempty"`
 	Port         int      `json:"port,omitempty"`
 	Groups       []string `json:"groups,omitempty"`
+	Access       string   `json:"access,omitempty"`        // the name of a credential of the vault
 	Password     string   `json:"password,omitempty"`      // goes to the vault
 	SudoPassword string   `json:"sudo_password,omitempty"` // too
 	Trust        string   `json:"trust,omitempty"`         // the fingerprint that the person confirmed
@@ -38,8 +38,9 @@ func (a *App) sshOptions() (remote.Options, error) {
 	}
 	return remote.Options{
 		SSHConfig: conf.GetString(config.SSHConfig), KnownHosts: a.home.knownHosts(),
-		Keep:  conf.GetBool(config.KeepHelper),
-		Share: remote.Share{Seconds: conf.GetInt(config.SSHSeconds), Dir: a.home.sockets(), Scope: a.Dir},
+		Keep:   conf.GetBool(config.KeepHelper),
+		Revise: a.revise(a.ctx),
+		Share:  remote.Share{Seconds: conf.GetInt(config.SSHSeconds), Dir: a.home.sockets(), Scope: a.Dir},
 	}, nil
 }
 
@@ -140,6 +141,14 @@ func (a *App) addHost(ctx context.Context, n NewHost) error {
 	if err := project.CheckAddress(n.Address, n.User); err != nil {
 		return Invalid(err)
 	}
+	if n.Access != "" {
+		if n.Password != "" {
+			return Invalid(errors.New("give a credential of the vault or a password, but not both"))
+		}
+		if err := a.forAccess(ctx, n.Access); err != nil {
+			return err
+		}
+	}
 	text, mark, err := project.ReadText(a.Dir, project.HostsFile)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Invalid(err)
@@ -149,11 +158,11 @@ func (a *App) addHost(ctx context.Context, n NewHost) error {
 			return "", nil
 		}
 		name := project.SecretName(kind + "_" + n.Name)
-		all, err := a.SecretNames(ctx)
-		if err == nil && slices.Contains(all, name) {
-			err = Invalid(fmt.Errorf("the vault already has a password called %s: choose another name for the host, or delete that one first", name))
+		_, _, err := a.Store.Secret(ctx, name)
+		if errors.Is(err, store.ErrNotFound) {
+			return name, nil
 		}
-		return name, err
+		return name, cmp.Or(err, Invalid(fmt.Errorf("the vault already has a password called %s: choose another name for the host, or delete that one first", name)))
 	}
 	password, err := secret("ssh", n.Password)
 	if err != nil {
@@ -163,7 +172,7 @@ func (a *App) addHost(ctx context.Context, n NewHost) error {
 	if err != nil {
 		return err
 	}
-	written, err := project.AddHost(a.Dir, text, project.HostEntry{Name: n.Name, Address: n.Address, User: n.User, Port: n.Port, Groups: n.Groups, Password: password, SudoPassword: sudo})
+	written, err := project.AddHost(a.Dir, text, project.HostEntry{Name: n.Name, Address: n.Address, User: n.User, Port: n.Port, Groups: n.Groups, Access: n.Access, Password: password, SudoPassword: sudo})
 	if err != nil {
 		return Invalid(err)
 	}

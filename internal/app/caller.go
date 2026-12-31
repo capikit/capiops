@@ -18,6 +18,10 @@ const (
 	Viewer   Role = "viewer"
 	Operator Role = "operator"
 	Admin    Role = "admin"
+
+	// Keeper is not a role: it is who looks after the secrets, which is an admin,
+	// or somebody of another role with that mark.
+	Keeper Role = "vault"
 )
 
 var Roles = []Role{Viewer, Operator, Admin}
@@ -61,7 +65,7 @@ func (w Who) In(project string) Caller {
 	for _, name := range []string{project, All} {
 		for _, a := range w.Access {
 			if a.Project == name && c.Role == "" {
-				c.Role, c.On, c.Tasks = Role(a.Role), a.On, a.Tasks
+				c.Role, c.On, c.Tasks, c.Vault = Role(a.Role), a.On, a.Tasks, a.KeepsVault()
 			}
 		}
 	}
@@ -70,6 +74,9 @@ func (w Who) In(project string) Caller {
 
 // upTo leaves the caller with at most this role.
 func (c Caller) upTo(most Role) Caller {
+	if most != "" && most != Admin { // looking after the secrets is more than any other role
+		c.Vault = false
+	}
 	if most == "" || most.Includes(c.Role) || c.Role == "" {
 		return c
 	}
@@ -91,6 +98,16 @@ type Caller struct {
 	On       []string
 	Tasks    []string // of an operator. With none, they run none
 	ReadOnly bool
+	Vault    bool // they look after the secrets, and never see a value
+}
+
+// Can says whether they reach what asks for a role, or for who looks after the
+// secrets.
+func (c Caller) Can(least Role) bool {
+	if least == Keeper {
+		return c.Role.Includes(Admin) || c.Vault && c.Role.Includes(Viewer)
+	}
+	return c.Role.Includes(least)
 }
 
 // Given says whether the caller was given a task, by its name as it is now.

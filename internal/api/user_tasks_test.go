@@ -45,7 +45,7 @@ func TestOperatorTasks(t *testing.T) {
 		write(p, "tasks/x.yaml", tasks)
 	}
 	h := openHome(t, filepath.Join(root, "p"), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	defer srv.Close()
 	owner := as(srv.URL, "the-owner")
 	in := func(project string, tasks []string) store.Access {
@@ -233,7 +233,7 @@ func TestCallerTasks(t *testing.T) {
 
 // An agent is told which ones it can run, and why it cannot run another.
 func TestAgentTasks(t *testing.T) {
-	h, owner, v := agentServer(t, true)
+	h, owner, v := agentServer(t)
 	a, err := h.Project("p")
 	if err != nil {
 		t.Fatal(err)

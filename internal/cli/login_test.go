@@ -33,11 +33,14 @@ func far(t *testing.T) (h *app.Home, server, print string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := h.Store.AddKey(t.Context(), store.Key{Name: "test"}, app.Hash(ownerToken)); err != nil {
+		t.Fatal(err)
+	}
 	ca, err := lan.OpenCA(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := lan.Serve("127.0.0.1:0", ca, api.Serve(h, api.Network{Token: ownerToken, Version: "v9", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	s, err := lan.Serve("127.0.0.1:0", ca, api.Serve(h, api.Network{Version: "v9", Log: slog.New(slog.DiscardHandler)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +312,7 @@ func TestLoginByBrowser(t *testing.T) {
 		}
 		var keys []store.Key
 		x.Token = token
-		if err := x.dial().Do(t.Context(), http.MethodGet, "/api-keys", nil, &keys); err != nil || len(keys) != 1 || !strings.HasPrefix(keys[0].Name, "terminal_") {
+		if err := x.dial().Do(t.Context(), http.MethodGet, "/api-keys", nil, &keys); err != nil || len(keys) != 2 || !strings.HasPrefix(keys[1].Name, "terminal_") {
 			t.Error(keys, err)
 		}
 	}

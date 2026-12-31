@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/remote"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,7 +29,7 @@ Before you write the first task, read the guide "tasks", and get_module for each
 
 To change servers, use preview_task first, that says what would change, and then run_task. Do for real only what the person asked for. If they did not ask to run it, show the preview and ask.
 
-Never write a password in a file. Use ${{ vault.name }}, with a name of list_secrets. No tool gives the value of one. If the vault is closed, ask the person to run in a terminal: cops vault open
+Never write a password in a file. Use ${{ vault.name }}, or ${{ vault.name.field }}, as in refs of list_secrets. No tool gives the value of one. A host gets its credential with access: name. If the vault is closed, ask the person to run in a terminal: cops vault open
 
 Some hosts can be protected: "protected" in list_hosts. What you run there waits for a person to approve it. Then tell the person what waits, with the number, and stop there: do not ask again, do not look for another way to do it, like other hosts, a schedule or another project, and do not change what makes it wait. No tool approves. get_approval says how it went.
 
@@ -383,17 +383,18 @@ func (t tools) manage() {
 			err := d.In.Do(ctx, http.MethodPost, "/hosts/identity", Server{Address: in.Address, Port: in.Port}, &id)
 			return id, err
 		})
-	tool(t, "add_host", "Adds a server to hosts.yaml. It has to accept the SSH key of the person: one that only takes a password is added by them, with cops host create.", changes,
+	tool(t, "add_host", "Adds a server to hosts.yaml. It has to accept the SSH key of the person, or a credential of the vault, in access. One that only takes a password that is not in the vault is added by them, with cops host create.", changes,
 		func(ctx context.Context, d Desk, in struct {
 			Name    string   `json:"name" jsonschema:"like web1"`
 			Address string   `json:"address" jsonschema:"IP or name"`
 			User    string   `json:"user,omitempty" jsonschema:"who to sign in as"`
 			Port    int      `json:"port,omitempty" jsonschema:"22 if not said"`
+			Access  string   `json:"access,omitempty" jsonschema:"the name of a credential of the vault to get in with: an ssh_key or a login of list_secrets"`
 			Groups  []string `json:"groups,omitempty"`
 			Trust   string   `json:"trust,omitempty" jsonschema:"the fingerprint of get_identity, if the server was not known and the person confirmed it"`
 		}) (any, error) {
 			return "Added. To try it: run_command, with uptime.", d.In.Do(ctx, http.MethodPost, "/hosts",
-				app.NewHost{Name: in.Name, Address: in.Address, User: in.User, Port: in.Port, Groups: in.Groups, Trust: in.Trust}, nil)
+				app.NewHost{Name: in.Name, Address: in.Address, User: in.User, Port: in.Port, Access: in.Access, Groups: in.Groups, Trust: in.Trust}, nil)
 		})
 	tool(t, "trust_host", "Trusts the identity of a server of hosts.yaml, after the person confirmed it.", risks,
 		func(ctx context.Context, d Desk, in struct {
@@ -403,27 +404,70 @@ func (t tools) manage() {
 			return "Trusted.", d.In.Do(ctx, http.MethodPut, "/hosts/"+url.PathEscape(in.Host)+"/identity", Trust{Trust: in.Trust}, nil)
 		})
 	t.modules()
-	tool(t, "list_secrets", "The names of the passwords in the vault. The values cannot be read.", looks,
+	tool(t, "list_secrets", "What the vault has: names, kinds, what each one is for, where it is used and when it expires. refs is how a file writes it, as in ${{ vault.REF }}. What is secret cannot be read.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {
-			var all []store.Secret
+			var all []app.SecretView
 			err := d.In.Do(ctx, http.MethodGet, "/secrets", nil, &all)
+			for i := range all { // get_secret has them, and they are long
+				delete(all[i].Fields, string(secret.Certificate))
+				delete(all[i].Fields, secret.Chain)
+			}
 			return all, err
 		})
-	tool(t, "set_secret", "Saves a password in the vault. Without a value it makes a good one, that nobody sees, not even you. One that the person knows is better saved by them: cops vault set NAME.", risks,
+	tool(t, "get_secret", "What can be known of a secret of the vault, without what is secret in it. Of an ssh_key, public_key is the line for the authorized_keys of the servers.", looks,
 		func(ctx context.Context, d Desk, in struct {
-			Name  string `json:"name" jsonschema:"like db_password. If it exists, the old value is lost"`
-			Value string `json:"value,omitempty"`
+			Name string `json:"name" jsonschema:"as in list_secrets"`
 		}) (any, error) {
-			if in.Value == "" {
-				in.Value = rand.Text()
-			}
-			return "Saved. In the YAML files, use ${{ vault." + in.Name + " }}", d.In.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(in.Name), Value{Value: in.Value}, nil)
+			var one app.SecretView
+			err := d.In.Do(ctx, http.MethodGet, "/secrets/"+url.PathEscape(in.Name), nil, &one)
+			return one, err
 		})
-	tool(t, "delete_secret", "Deletes a password of the vault, for good.", risks,
+	tool(t, "set_secret", "Saves a secret in the vault, or changes one: what you do not say stays as it was. With generate it makes a password, or an SSH key of which you get only the public half, and nobody sees the secret, not even you. "+
+		"Prefer it. A secret that the person knows is better saved by them, in a terminal: cops vault set NAME. Never ask for a private key: it is refused.", risks,
 		func(ctx context.Context, d Desk, in struct {
-			Name string `json:"name"`
+			Name        string            `json:"name" jsonschema:"like db_password. If it exists, the old value is lost"`
+			Kind        string            `json:"kind,omitempty" jsonschema:"text, token, login, ssh_key or fields. text if not said"`
+			Generate    bool              `json:"generate,omitempty" jsonschema:"for text, token, login and ssh_key"`
+			Value       string            `json:"value,omitempty" jsonschema:"of a text or a token. Without it, one is generated"`
+			User        string            `json:"user,omitempty" jsonschema:"of a login or an ssh_key"`
+			Fields      map[string]string `json:"fields,omitempty" jsonschema:"for the kind fields: the names and the values, all secret"`
+			Description *string           `json:"description,omitempty" jsonschema:"what it is for, in one line. Not secret"`
+			Expires     *string           `json:"expires,omitempty" jsonschema:"the last day that it is good, like 2030-01-31"`
 		}) (any, error) {
-			return "Deleted.", d.In.Do(ctx, http.MethodDelete, "/secrets/"+url.PathEscape(in.Name), nil, nil)
+			e := app.SecretEdit{Kind: secret.Kind(in.Kind), Generate: in.Generate, Fields: in.Fields, Description: in.Description, Expires: in.Expires}
+			if in.Value != "" {
+				e.Value = &in.Value
+			}
+			if in.User != "" {
+				e.Fields = maps.Clone(e.Fields)
+				if e.Fields == nil {
+					e.Fields = map[string]string{}
+				}
+				e.Fields[secret.User] = in.User
+			}
+			if e.Value == nil && len(e.Fields) == 0 && e.Description == nil && e.Expires == nil {
+				e.Generate = true // as it was when there were only texts
+			}
+			var one app.SecretView
+			err := d.In.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(in.Name), e, &one)
+			if err != nil {
+				return nil, err
+			}
+			note := "Saved."
+			if len(one.Refs) > 0 {
+				note += " In the YAML files, use ${{ vault." + strings.Join(one.Refs, " }} or ${{ vault.") + " }}."
+			}
+			if one.Kind == secret.SSHKey {
+				note += " To get in a host with it, put public_key in the authorized_keys of the user there, and access: " + one.Name + " in the host."
+			}
+			return map[string]any{"note": note, "secret": one}, nil
+		})
+	tool(t, "delete_secret", "Deletes a secret of the vault, for good. When something uses it, it stays, and the answer says where.", risks,
+		func(ctx context.Context, d Desk, in struct {
+			Name  string `json:"name"`
+			Force bool   `json:"force,omitempty" jsonschema:"delete it even if it is used. Only if the person saw where, and said yes"`
+		}) (any, error) {
+			return "Deleted.", d.In.Do(ctx, http.MethodDelete, fmt.Sprintf("/secrets/%s?force=%t", url.PathEscape(in.Name), in.Force), nil, nil)
 		})
 	tool(t, "list_settings", "The settings, with what each one is for: the ones of the project and the ones of all projects.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {

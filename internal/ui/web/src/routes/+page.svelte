@@ -134,7 +134,7 @@
 		{#if elsewhere}
 			<FormField
 				id="project-dir"
-				label="Directory, in {session.me?.central ? 'the server' : 'this computer'}"
+				label="Directory, in the server"
 				help="If there is a project there already, it comes in as it is. Empty, it stays with the others."
 			>
 				{#snippet children(p)}

@@ -25,7 +25,7 @@
 		not_run: 'bg-done/40'
 	};
 	const parts = $derived(ends.filter((e) => n[e]));
-	const by = $derived(runBy(run) || (session.me?.central ? 'the owner' : ''));
+	const by = $derived(runBy(run) || 'the owner');
 	let every = $state(false);
 	const files = $derived(run.files ?? []);
 	const FEW = 2;

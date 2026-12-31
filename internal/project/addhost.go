@@ -19,6 +19,7 @@ type HostEntry struct {
 	Port                   int
 	Groups                 []string
 	Password, SudoPassword string
+	Access                 string // the name of a credential
 }
 
 // CheckAddress refuses what ssh would take as an option, or as something else.
@@ -132,6 +133,9 @@ func (e HostEntry) lines(indent string) []string {
 	}
 	if e.Key != "" {
 		add("key", plain(e.Key))
+	}
+	if e.Access != "" {
+		add("access", e.Access)
 	}
 	if len(e.Groups) > 0 {
 		add("groups", "["+strings.Join(e.Groups, ", ")+"]")

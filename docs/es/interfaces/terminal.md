@@ -46,7 +46,6 @@ No hace falta recordar los nombres. Si dejas uno fuera, como en `cops run`, apar
 | Guardar todos los proyectos en un archivo | `cops backup` |
 | Cambiar un ajuste | `cops config edit forks 20` |
 | Pasar una respuesta a otro programa | `cops host list -o json` |
-| Usar el navegador | `cops ui` |
 | Conectar un agente de IA | `cops mcp`, que [inicia el propio agente](ai.md) |
 | Usar el capiops de [un servidor](../server/server.md) | `cops login 192.0.2.10:7070` |
 
@@ -125,7 +124,7 @@ En el primer ejemplo, `--yes` confía en el servidor sin que nadie compare su id
 <details>
 <summary><b>Los comandos que no aceptan <code>-o</code></b></summary>
 
-- Los que quedan abiertos o hablan con otro programa: `cops ui`, `cops ssh`, `cops mcp`, `cops lsp` y `cops completion`.
+- Los que quedan abiertos o hablan con otro programa: `cops ssh`, `cops mcp`, `cops lsp` y `cops completion`.
 - Los que se usan en el propio ordenador del servidor de capiops: `cops server`.
 - Los que muestran una clave o un código nuevo: `cops key create`, `cops user create` y `cops user invite`.
 - `cops approval approve`, porque solo una persona puede aprobar.

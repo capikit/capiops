@@ -159,6 +159,7 @@ type Host struct {
 	User    string   `json:"user,omitempty"`
 	Port    int      `json:"port,omitempty"`
 	Key     string   `json:"key,omitempty"`
+	Access  string   `json:"access,omitempty"` // the name of a credential
 	Groups  []string `json:"groups,omitempty"`
 	Trust   bool     `json:"trust,omitempty"`
 	Absent  bool     `json:"absent,omitempty"`

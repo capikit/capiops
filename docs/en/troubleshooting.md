@@ -126,7 +126,7 @@ Run `cops status`. It shows where everything is.
 
 ### `There is no project yet`
 
-capiops needs a project to know which servers to look after. Create one with `cops init shop`, or in the browser with `cops ui`.
+capiops needs a project to know which servers to look after. Create one with `cops init shop`.
 
 ### `there is no project here`
 

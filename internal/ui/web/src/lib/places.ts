@@ -23,8 +23,8 @@ export type Place = {
 	bar?: boolean;
 	/** The others have nothing to do there. */
 	admin?: boolean;
-	/** Only in a server, where there are more people. */
-	central?: boolean;
+	/** Of an admin, and of who looks after the secrets. */
+	vault?: boolean;
 	/** Also of who is an admin of only some projects. */
 	audit?: boolean;
 };
@@ -57,15 +57,13 @@ const inProject: Group[] = [
 				path: '/approvals',
 				label: 'Approvals',
 				help: 'What waits for another person',
-				icon: ShieldCheck,
-				central: true
+				icon: ShieldCheck
 			},
 			{
 				path: '/schedules',
 				label: 'Schedules',
 				help: 'What runs by itself, and when',
-				icon: CalendarClock,
-				central: true
+				icon: CalendarClock
 			}
 		]
 	},
@@ -92,7 +90,7 @@ const inProject: Group[] = [
 				label: 'Vault',
 				help: 'The passwords that the tasks use',
 				icon: KeyRound,
-				admin: true
+				vault: true
 			},
 			{ path: '/settings', label: 'Settings', help: 'Only of this project', icon: Settings }
 		]
@@ -115,7 +113,6 @@ const ofAll: Group[] = [
 				help: 'Who else can come in',
 				icon: Users,
 				admin: true,
-				central: true,
 				bar: true
 			},
 			{

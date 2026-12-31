@@ -87,7 +87,7 @@
 			</Avatar.Root>
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content side="bottom" align="end" sideOffset={6} class="w-60">
-			{#if session.me?.central}
+			{#if session.me}
 				<DropdownMenu.Group>
 					<DropdownMenu.Label class="font-normal">
 						<span class="font-medium">{name || 'The owner'}</span>

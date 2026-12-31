@@ -146,6 +146,9 @@ func accessText(all []store.Access) string {
 		if len(a.Tasks) > 0 {
 			out[i] += ", tasks: " + strings.Join(a.Tasks, ", ")
 		}
+		if a.KeepsVault() {
+			out[i] += ", looks after the vault"
+		}
 	}
 	return strings.Join(out, "; ")
 }
@@ -200,20 +203,6 @@ func (h *Home) ChangePassword(ctx context.Context, password string) error {
 		return err
 	}
 	return h.changing(ctx, store.Change{Action: "vault password"}, func(ctx context.Context) error { return h.Vault.ChangePassword(ctx, password) })
-}
-
-func (a *App) SetSecret(ctx context.Context, name, value string) error {
-	if err := a.Vault.Set(ctx, name, value); err != nil {
-		return err
-	}
-	return a.changed(ctx, store.Change{Action: "vault set", Target: name})
-}
-
-func (a *App) DeleteSecret(ctx context.Context, name string) error {
-	if err := a.Store.DeleteSecret(ctx, name); err != nil {
-		return err
-	}
-	return a.changed(ctx, store.Change{Action: "vault delete", Target: name})
 }
 
 // WriteFile writes a text of the project, when mark is still its version.

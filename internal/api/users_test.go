@@ -67,7 +67,7 @@ func TestRoles(t *testing.T) {
 	if err := h.Create("other", ""); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	defer srv.Close()
 	owner := as(srv.URL, "the-owner")
 	create := func(u User) *Client {

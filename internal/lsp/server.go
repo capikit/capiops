@@ -18,6 +18,7 @@ import (
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/lang"
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/sourcegraph/jsonrpc2"
 )
@@ -255,7 +256,7 @@ func outside(dir, name string) bool {
 }
 
 // secrets are read again each time: the vault can change in a terminal.
-func (s *server) secrets(ctx context.Context, dir string) []string {
+func (s *server) secrets(ctx context.Context, dir string) []secret.About {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	db := s.projects[dir]
@@ -271,11 +272,11 @@ func (s *server) secrets(ctx context.Context, dir string) []string {
 		s.projects[dir] = db
 	}
 	all, _ := db.Secrets(ctx)
-	names := make([]string, 0, len(all))
+	out := make([]secret.About, 0, len(all))
 	for _, one := range all {
-		names = append(names, one.Name)
+		out = append(out, one.About())
 	}
-	return names
+	return out
 }
 
 func complete(f *lang.File, row, col int) []completionItem {

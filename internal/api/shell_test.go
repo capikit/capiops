@@ -32,7 +32,7 @@ func newShell(t *testing.T, ssh string) shellCase {
 	}
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	h := openHome(t, newProject(t), "")
-	srv := httptest.NewServer(Serve(h, Network{Token: "the-owner", Central: true, Log: slog.New(slog.DiscardHandler)}))
+	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
 	t.Cleanup(srv.Close)
 	return shellCase{t, srv.URL, as(srv.URL, "the-owner")}
 }

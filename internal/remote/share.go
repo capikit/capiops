@@ -30,13 +30,13 @@ const patience = 10 * time.Second
 
 // socket is the one of a host, or empty when it cannot be shared. It depends on
 // everything that says who gets in and how: with another user, key or password
-// of the vault it is another connection.
+// of the vault, or after one of them was replaced, it is another connection.
 func (s Share) socket(ctx context.Context, h *project.Host, o Options) string {
 	if s.Seconds <= 0 || s.Dir == "" {
 		return ""
 	}
 	args := access(h, o)
-	if ownSharing(ctx, args, h.Address) {
+	if !o.Only && ownSharing(ctx, args, h.Address) { // of a credential, capiops decides
 		return ""
 	}
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
@@ -58,18 +58,25 @@ func (s Share) socket(ctx context.Context, h *project.Host, o Options) string {
 		return ""
 	}
 	_ = l.Close()
-	who := fmt.Sprintf("%q", append([]string{s.Scope, h.Name, h.Address, string(h.Access.Password), string(h.Access.KeyPassword)}, args...))
-	return filepath.Join(s.Dir, fmt.Sprintf("%x", sha256.Sum256([]byte(who)))[:32])
+	who := []string{s.Scope, h.Name, h.Address, string(h.Access.Credential), o.Revision}
+	for _, ref := range []project.SecretRef{h.Access.Password, h.Access.KeyPassword} {
+		now := ""
+		if ref != "" && o.Revise != nil {
+			now = o.Revise(string(ref))
+		}
+		who = append(who, string(ref), now)
+	}
+	return filepath.Join(s.Dir, fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%q", append(who, args...))))[:32])
 }
 
 // ownSharing says whether ~/.ssh/config already shares the connections of this
 // host: then it decides.
 func ownSharing(ctx context.Context, args []string, address string) bool {
-	out, err := exec.CommandContext(ctx, "ssh", append(append([]string{"-G"}, args...), "--", address)...).Output()
+	lines, err := settings(ctx, args, address)
 	if err != nil {
 		return true // ssh says what is wrong when it connects
 	}
-	for line := range strings.Lines(string(out)) {
+	for _, line := range lines {
 		if v, ok := strings.CutPrefix(line, "controlpath "); ok && strings.TrimSpace(v) != "none" {
 			return true
 		}
@@ -83,6 +90,9 @@ func shareArgs(socket string, seconds int) []string {
 		"-o", fmt.Sprintf("ControlPersist=%d", seconds),
 	}
 }
+
+// unshared makes ssh open its own connection, and leave none.
+var unshared = []string{"-o", "ControlMaster=no", "-o", "ControlPath=none"}
 
 func isOpen(socket string) bool {
 	info, err := os.Lstat(socket)

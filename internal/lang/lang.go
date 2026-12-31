@@ -14,6 +14,7 @@ import (
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/data"
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/secret"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -22,12 +23,12 @@ type File struct {
 	Dir     string // of the project
 	Name    string // inside it, like tasks/site.yaml
 	Lines   []string
-	Secrets []string // the names in the vault
+	Secrets []secret.About // what the vault has, without what is secret
 
 	row int // of the cursor
 }
 
-func Open(dir, name, text string, secrets []string) *File {
+func Open(dir, name, text string, secrets []secret.About) *File {
 	return &File{Dir: dir, Name: name, Lines: strings.Split(text, "\n"), Secrets: secrets}
 }
 
@@ -120,7 +121,9 @@ func (f *File) Complete(row, col int) (out []Item) {
 			out = append(out, reference(name, about, m, closed(m[0])))
 		}
 		for _, s := range f.Secrets {
-			out = append(out, reference("vault."+s, "secret from the vault", m, closed(m[0])))
+			for _, ref := range s.Refs() {
+				out = append(out, reference("vault."+ref, aboutSecret(s, ref), m, closed(m[0])))
+			}
 		}
 		return sorted(out)
 	}
@@ -268,8 +271,18 @@ func (f *File) values(p *project.Project, s *project.Schema, typed string) (out 
 			}
 		}
 	case "secret":
-		for _, name := range f.Secrets {
-			add("${{ vault."+name+" }}", "secret from the vault", Variable)
+		for _, s := range f.Secrets {
+			for _, ref := range s.Refs() {
+				if _, field := secret.Split(ref); field == "" || s.Hides(field) {
+					add("${{ vault."+ref+" }}", aboutSecret(s, ref), Variable)
+				}
+			}
+		}
+	case "access":
+		for _, s := range f.Secrets {
+			if s.ForAccess() == nil {
+				add(s.Name, strings.TrimSpace("credential of the vault, "+string(s.Kind)+" "+s.Public[secret.User]), Value)
+			}
 		}
 	case "file":
 		root := filepath.Join(project.Around(f.Dir, f.Name), "files")
@@ -575,11 +588,16 @@ func (f *File) Hover(row, col int) (text string, from, to int) {
 			fn := data.Functions[i]
 			return fmt.Sprintf("**%s**: %s\n\n`| %s`", fn.Name, fn.Help, fn.Example), from, to
 		}
-		if secret, ok := strings.CutPrefix(name, "vault."); ok {
-			if slices.Contains(f.Secrets, secret) {
-				return "Secret from the vault. The value is not shown here.", from, to
+		if ref, ok := strings.CutPrefix(name, "vault."); ok {
+			one, field := secret.Split(ref)
+			i := slices.IndexFunc(f.Secrets, func(s secret.About) bool { return s.Name == one })
+			if i < 0 {
+				return project.NoSecretError(one).Error(), from, to
 			}
-			return project.NoSecretError(secret).Error(), from, to
+			if _, err := f.Secrets[i].Refer(field); err != nil {
+				return project.Plain(err.Error()), from, to
+			}
+			return hoverSecret(f.Secrets[i], ref), from, to
 		}
 		all := f.variables(p)
 		for part := name; part != ""; part = part[:max(strings.LastIndex(part, "."), 0)] { // release.assets.0
@@ -610,6 +628,19 @@ func (f *File) Hover(row, col int) (text string, from, to int) {
 	if about, ok := f.variables(p)[name]; ok && ref.Ref == "loop" {
 		return "**" + name + "**: " + about, from, to
 	}
+	if ref.Ref == "access" {
+		for _, s := range f.Secrets {
+			if s.Name == name {
+				if err := s.ForAccess(); err != nil {
+					return err.Error(), from, to
+				}
+				return hoverSecret(s, ""), from, to
+			}
+		}
+		if at.key != "" {
+			return project.NoSecretError(name).Error(), from, to
+		}
+	}
 	if ref.Ref == "target" || ref.Ref == "group" {
 		if h, ok := p.Hosts[name]; ok {
 			return fmt.Sprintf("**%s**: %s", name, h.Address), from, to
@@ -625,6 +656,28 @@ func (f *File) Hover(row, col int) (text string, from, to int) {
 		}
 	}
 	return "", 0, 0
+}
+
+// aboutSecret is a short word on what a reference gives.
+func aboutSecret(s secret.About, ref string) string {
+	if _, field := secret.Split(ref); field != "" && !s.Hides(field) {
+		return "from the vault, and not secret"
+	}
+	return "secret from the vault"
+}
+
+func hoverSecret(s secret.About, ref string) string {
+	if _, field := secret.Split(ref); field != "" && !s.Hides(field) {
+		return fmt.Sprintf("**%s**: from the vault, and not secret\n\n`%s`", ref, s.Public[field])
+	}
+	if ref != "" {
+		return "Secret from the vault. The value is not shown here."
+	}
+	text := fmt.Sprintf("**%s**: a credential of the vault, of the kind %s.", s.Name, s.Kind)
+	if user := s.Public[secret.User]; user != "" {
+		text += " User: `" + user + "`."
+	}
+	return text
 }
 
 func describe(k *project.Field) string {

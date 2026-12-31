@@ -4,6 +4,7 @@ package remote
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/capikit/capiops/internal/bundle"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/proto"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 // places are the directories where the helper can be, in order.
@@ -91,9 +93,19 @@ type Options struct {
 	SudoPassword string
 	Password     string // of the user, when the server takes no key
 	KeyPassword  string
-	SSHConfig    string
-	KnownHosts   string                           // one more file with servers to trust, when it exists
-	Trace        func(format string, args ...any) // tells how it went; nil is nobody
+	// What comes from the credential of the host: the user, for a host without one,
+	// and the key, that never leaves the memory. Only is that nothing else of this
+	// computer is offered. Revision is another after what is secret in it changes.
+	User     string
+	Key      *secret.Key
+	Only     bool
+	Revision string
+	// Revise gives the same for a password that the host names by itself. Nil is
+	// that nobody knows.
+	Revise     func(ref string) string
+	SSHConfig  string
+	KnownHosts string                           // one more file with servers to trust, when it exists
+	Trace      func(format string, args ...any) // tells how it went; nil is nobody
 	// Command opens the server. Nil is the ssh program of this computer.
 	Command func(ctx context.Context, h *project.Host, script string) *exec.Cmd
 	// Dir is where the steps start when the host is this computer.
@@ -167,13 +179,19 @@ func start(ctx context.Context, h *project.Host, o Options, socket string, open 
 if [ "$(id -u)" = 0 ]; then sh -c "$s"; else ` + sudo + ` sh -c "$s"; fi`
 	}
 	script = "echo " + proto.Open + "\n" + script
-	command := o.Command
-	if command == nil {
-		command = func(ctx context.Context, h *project.Host, script string) *exec.Cmd {
-			return sshCommand(ctx, h, script, o, socket)
+	var (
+		cmd *exec.Cmd
+		way *Session // it is only needed to get in
+	)
+	if o.Command != nil {
+		cmd = o.Command(ctx, h, script)
+	} else {
+		var err error
+		if cmd, way, err = sshCommand(ctx, h, script, o, socket); err != nil {
+			return nil, err
 		}
+		defer way.Close()
 	}
-	cmd := command(ctx, h, script)
 	trace := o.Trace
 	if trace == nil {
 		trace = func(string, ...any) {}
@@ -199,6 +217,9 @@ if [ "$(id -u)" = 0 ]; then sh -c "$s"; else ` + sudo + ` sh -c "$s"; fi`
 	cmd.Stderr = errs
 	if err := cmd.Start(); err != nil {
 		return nil, err
+	}
+	if way != nil {
+		way.Started(cmd.Process)
 	}
 	r := bufio.NewReader(out)
 	c := &Conn{Reader: r, WriteCloser: in, cmd: cmd, errs: errs}
@@ -319,8 +340,8 @@ func access(h *project.Host, o Options) (args []string) {
 	if h.Port != 0 {
 		args = append(args, "-p", strconv.Itoa(h.Port))
 	}
-	if h.User != "" {
-		args = append(args, "-l", h.User)
+	if user := cmp.Or(h.User, o.User); user != "" {
+		args = append(args, "-l", user)
 	}
 	if h.Key != "" {
 		key := h.Key
@@ -334,55 +355,143 @@ func access(h *project.Host, o Options) (args []string) {
 	return args
 }
 
+// Session is one ssh program that is going to start, with what it needs from
+// this one.
+type Session struct {
+	Args, Env []string
+	keeper    *keeper
+}
+
+// Needs says whether this program has to stay, to give a secret to ssh.
+func (s *Session) Needs() bool { return s.keeper != nil }
+
+// Started is to be called when ssh did, and Close when it ended, or never started.
+func (s *Session) Started(p *os.Process) { s.keeper.serve(p.Pid) }
+func (s *Session) Close()                { s.keeper.Close() }
+
+// session prepares ssh to get into a host. more are the other arguments, for when
+// there are passwords to answer with, or not. A credential is what gets in, and
+// not a connection that the settings of a person left open with another one, so
+// only the shared connections of capiops are used with it.
+func session(ctx context.Context, h *project.Host, o Options, shared bool, more func(asks bool) []string) (_ *Session, err error) {
+	args := access(h, o)
+	k, err := keep(o, o.answers(ctx, args, h.Address))
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			k.Close()
+		}
+	}()
+	args = append(args, k.args()...)
+	if o.Only && o.Key == nil {
+		args = append(args, "-o", "PubkeyAuthentication=no")
+	}
+	if o.Only && !shared {
+		args = append(args, unshared...)
+	}
+	if args, err = k.alone(ctx, args, h.Address, o.SSHConfig); err != nil {
+		return nil, err
+	}
+	return &Session{Args: append(append([]string{"ssh"}, args...), more(k != nil && k.asks != nil)...), Env: k.env(), keeper: k}, nil
+}
+
 // Terminal is the ssh command for a person: what it asks and is not in the
 // vault, like whether a new host is the right one, the person answers. more
 // goes to ssh as it is: a command, or options like -L.
-func Terminal(ctx context.Context, h *project.Host, o Options, more []string) (args, env []string) {
-	args = access(h, o)
+func Terminal(ctx context.Context, h *project.Host, o Options, more []string) (*Session, error) {
+	s, err := session(ctx, h, o, false, func(asks bool) (args []string) {
+		if asks {
+			args = append(args, "-o", "NumberOfPasswordPrompts=1")
+		}
+		if o.Key != nil {
+			args = append(args, "-o", "PreferredAuthentications=publickey,keyboard-interactive,password")
+		}
+		args = append(args, "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", h.Address)
+		return append(args, more...)
+	})
+	if err != nil {
+		return nil, err
+	}
+	var env []string
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "CAPIOPS_") {
 			env = append(env, kv)
 		}
 	}
-	if o.Password != "" || o.KeyPassword != "" {
-		env = append(append(env, askpassEnv(ctx, args, h.Address, o)...), envPerson+"=1")
-		args = append(args, "-o", "NumberOfPasswordPrompts=1")
+	if s.Env != nil {
+		env = append(append(env, s.Env...), envPerson+"=1")
 	}
-	args = append(args, "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", h.Address)
-	return append(append([]string{"ssh"}, args...), more...), env
+	s.Env = env
+	return s, nil
 }
 
 // Shell is Terminal for who is not in front of this computer, in a window of a
 // browser. Nothing that they type is for ssh itself, that would do it here, and
 // a host that nobody confirmed is refused.
-func Shell(ctx context.Context, h *project.Host, o Options) *exec.Cmd {
-	args, env := Terminal(ctx, h, o, []string{"-tt", "-e", "none", "-o", "StrictHostKeyChecking=yes", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no"})
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Env = append(env, "TERM=xterm-256color")
-	return cmd
+func Shell(ctx context.Context, h *project.Host, o Options) (*exec.Cmd, *Session, error) {
+	s, err := Terminal(ctx, h, o, []string{"-tt", "-e", "none", "-o", "StrictHostKeyChecking=yes", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no"})
+	if err != nil {
+		return nil, nil, err
+	}
+	cmd := exec.CommandContext(ctx, s.Args[0], s.Args[1:]...)
+	cmd.Env = append(s.Env, "TERM=xterm-256color")
+	return cmd, s, nil
 }
 
-func sshCommand(ctx context.Context, h *project.Host, script string, o Options, socket string) *exec.Cmd {
-	args := access(h, o)
-	if socket != "" {
-		args = append(args, shareArgs(socket, o.Share.Seconds)...)
+// sshCommand is for a run, with nobody there to answer.
+func sshCommand(ctx context.Context, h *project.Host, script string, o Options, socket string) (*exec.Cmd, *Session, error) {
+	s, err := session(ctx, h, o, socket != "", func(asks bool) (args []string) {
+		if socket != "" {
+			args = append(args, shareArgs(socket, o.Share.Seconds)...)
+		}
+		if asks {
+			// Nobody is there to confirm an unknown server: refuse it, as BatchMode does.
+			args = append(args, "-o", "StrictHostKeyChecking=yes", "-o", "NumberOfPasswordPrompts=1")
+		} else {
+			args = append(args, "-o", "BatchMode=yes")
+		}
+		if o.Key != nil {
+			args = append(args, "-o", "PreferredAuthentications=publickey")
+		}
+		args = append(args, "-T", "-o", "ConnectTimeout=10", "-o", "Compression=yes", "-o", "ServerAliveInterval=15")
+		// sh -c, because the login shell there can be another one.
+		return append(args, "--", h.Address, "sh -c "+quote(script))
+	})
+	if err != nil {
+		return nil, nil, err
 	}
-	var env []string
-	if o.Password == "" && o.KeyPassword == "" {
-		args = append(args, "-o", "BatchMode=yes")
-	} else {
-		env = askpassEnv(ctx, args, h.Address, o)
-		// Nobody is there to confirm an unknown server: refuse it, as BatchMode does.
-		args = append(args, "-o", "StrictHostKeyChecking=yes", "-o", "NumberOfPasswordPrompts=1")
+	cmd := exec.CommandContext(ctx, s.Args[0], s.Args[1:]...)
+	if s.Env != nil {
+		cmd.Env = append(os.Environ(), s.Env...)
 	}
-	args = append(args, "-T", "-o", "ConnectTimeout=10", "-o", "Compression=yes", "-o", "ServerAliveInterval=15")
-	// sh -c, because the login shell there can be another one.
-	args = append(args, "--", h.Address, "sh -c "+quote(script))
-	cmd := exec.CommandContext(ctx, "ssh", args...)
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
+	return cmd, s, nil
+}
+
+// Try gets in a host and out.
+func Try(ctx context.Context, h *project.Host, o Options) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd, s, err := sshCommand(ctx, h, "exit 0", o, "")
+	if err != nil {
+		return err
 	}
-	return cmd
+	defer s.Close()
+	errs := &stderr{stop: func() {}, in: io.Discard}
+	cmd.Stderr, cmd.WaitDelay = errs, 3*time.Second
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	s.Started(cmd.Process)
+	err = cmd.Wait()
+	if err == nil || cmd.ProcessState.ExitCode() != 255 && ctx.Err() == nil { // of what was run there, and not of ssh
+		return nil
+	}
+	if said := errs.explain(); said != "" {
+		return errors.New(said)
+	}
+	return errors.New("the host did not answer in time")
 }
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

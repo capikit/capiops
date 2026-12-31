@@ -30,9 +30,9 @@ func hostCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows := [][]string{{"HOST", "ADDRESS", "GROUPS"}}
+				rows := [][]string{{"HOST", "ADDRESS", "GROUPS", "ACCESS"}}
 				for _, h := range hosts {
-					rows = append(rows, []string{h.Name, address(h), strings.Join(h.Groups, ", ")})
+					rows = append(rows, []string{h.Name, address(h), strings.Join(h.Groups, ", "), string(h.Credential)})
 				}
 				return o.list(hosts, rows, "No hosts yet. Add one with `cops host create NAME ADDRESS`")
 			}),
@@ -59,6 +59,9 @@ func hostCmd(o *options) *cobra.Command {
 				}
 				if h.Protected {
 					rows = append(rows, []string{"protected", "yes: what runs there waits for approval"})
+				}
+				if h.Credential != "" {
+					rows = append(rows, []string{"access", string(h.Credential), "from the vault"})
 				}
 				if h.Key != "" {
 					rows = append(rows, []string{"key", h.Key})
@@ -268,6 +271,9 @@ func executionCmd(o *options) *cobra.Command {
 					made[i] = f.File + " " + cut(f.Mark)
 				}
 				s.text("%s", s.paint(faint, "Made of "+strings.Join(made, ", ")))
+			}
+			if len(run.Secrets) > 0 {
+				s.text("%s", s.paint(faint, "Used the secrets "+strings.Join(run.Secrets, ", ")))
 			}
 			s.print("\n")
 			if run.State == store.Missed {

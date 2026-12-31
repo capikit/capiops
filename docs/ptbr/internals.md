@@ -72,13 +72,7 @@ Em [um servidor](projects/vault.md#em-um-servidor), ninguém digita senha: no lu
 
 ## A API
 
-Todas as interfaces passam pelas mesmas rotas. O terminal chama as rotas dentro do próprio programa, sem abrir uma porta. Para usar de fora:
-
-```bash
-cops ui
-```
-
-Ela escuta em `127.0.0.1:7070` e sempre pede um token, porque executa comandos em servidores. Use o do link que ele mostra, que muda a cada vez. Em [um servidor](server/server.md), use uma [chave](server/users.md#chaves-para-programas). O endereço é a [configuração](projects/settings.md) `listen`.
+Todas as interfaces passam pelas mesmas rotas. O terminal chama as rotas dentro do próprio programa, sem abrir uma porta. De fora, ela é a de [um servidor](server/server.md), e sempre pede uma [chave](server/users.md#chaves-para-programas). O endereço é a [configuração](projects/settings.md) `listen`.
 
 Na mesma porta, este computador pode usar HTTP. Quem vem de fora só é atendido por HTTPS.
 
@@ -183,7 +177,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/update`, `internal/cli/update.go` | O `cops update`: encontra uma versão, confere quem a assinou e a coloca no lugar |
 | `internal/vault` | O cofre |
 
-As cores do painel web ficam no começo de `internal/ui/web/src/routes/layout.css`. Nenhuma tela tem uma cor própria, e o `test/colours.test.ts` confere. O menu está em `src/lib/places.ts`, e o que a Overview e a página de uma execução dizem está em `src/lib/overview.ts` e `src/lib/execution.ts`, separado da tela, com testes. Para ver ao vivo o que você muda nele, deixe um `cops ui` aberto e rode `bun --bun run dev` em `internal/ui/web`.
+As cores do painel web ficam no começo de `internal/ui/web/src/routes/layout.css`. Nenhuma tela tem uma cor própria, e o `test/colours.test.ts` confere. O menu está em `src/lib/places.ts`, e o que a Overview e a página de uma execução dizem está em `src/lib/overview.ts` e `src/lib/execution.ts`, separado da tela, com testes. Para ver ao vivo o que você muda nele, deixe um `cops server run` aberto e rode `bun --bun run dev` em `internal/ui/web`.
 
 `make check` roda os testes, o vet, a verificação de formatação e os tipos do painel web. Os exemplos de YAML destes guias também são testados.
 

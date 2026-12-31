@@ -38,6 +38,7 @@ type runRow struct {
 	Summary       *core.Summary  `bun:",type:text"`
 	Steps         int            `bun:",notnull"`
 	Files         []project.Used `bun:",notnull,type:text"`
+	Secrets       []string       `bun:",notnull,type:text"`
 	ByUser        string         `bun:",notnull"`
 	Agent         bool           `bun:",notnull"`
 	Schedule      string         `bun:",notnull"`
@@ -62,6 +63,7 @@ type Run struct {
 	Hosts    []string       `json:"hosts"`
 	Steps    int            `json:"steps"`             // expected in each server
 	Files    []project.Used `json:"files,omitempty"`   // the tasks and modules that it was made of
+	Secrets  []string       `json:"secrets,omitempty"` // the names of the ones that it used
 	Summary  *core.Summary  `json:"summary,omitempty"` // when it ended
 	// Approval is the request that it waited for, when it needed one, and
 	// ApprovedBy the user who said yes, or nobody when it was the owner.
@@ -92,7 +94,7 @@ func (r Run) Who() string {
 
 func runOf(r runRow) Run {
 	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Schedule: r.Schedule, Note: r.Note, Check: r.IsCheck, State: Running,
-		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Files: r.Files, Summary: r.Summary, Approval: r.Approval, ApprovedBy: r.ApprovedBy}
+		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Files: r.Files, Secrets: r.Secrets, Summary: r.Summary, Approval: r.Approval, ApprovedBy: r.ApprovedBy}
 	switch {
 	case r.Note != "":
 		out.State = Missed
@@ -111,7 +113,7 @@ func (s *Store) StartRun(ctx context.Context, x Run, keep int) (int64, error) {
 
 func startOf(x Run) *runRow {
 	at := now()
-	return &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps, Files: x.Files, Approval: x.Approval, ApprovedBy: x.ApprovedBy}
+	return &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps, Files: x.Files, Secrets: x.Secrets, Approval: x.Approval, ApprovedBy: x.ApprovedBy}
 }
 
 // MissRun writes down a time when a schedule did not run, and why.
@@ -127,6 +129,9 @@ func (s *Store) MissRun(ctx context.Context, x Schedule, note string, keep int) 
 func addRun(ctx context.Context, db bun.IDB, r *runRow, keep int) (int64, error) {
 	if r.Files == nil {
 		r.Files = []project.Used{}
+	}
+	if r.Secrets == nil {
+		r.Secrets = []string{}
 	}
 	if _, err := db.NewInsert().Model(r).Exec(ctx); err != nil {
 		return 0, err
@@ -154,6 +159,11 @@ func (s *Store) EndRun(ctx context.Context, id int64, sum *core.Summary) error {
 // SetRunFiles is for what a run only read after it began.
 func (s *Store) SetRunFiles(ctx context.Context, id int64, all []project.Used) error {
 	return one(s.db.NewUpdate().Model(&runRow{ID: id, Files: all}).Column("files").WherePK().Exec(ctx))
+}
+
+// SetRunSecrets is when a run ends: only then all that it used is known.
+func (s *Store) SetRunSecrets(ctx context.Context, id int64, names []string) error {
+	return one(s.db.NewUpdate().Model(&runRow{ID: id, Secrets: names}).Column("secrets").WherePK().Exec(ctx))
 }
 
 // selectRuns also gives what a command was, which only its events have.

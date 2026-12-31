@@ -138,9 +138,7 @@
 							{:else if s.name === 'listen' && value !== s.value}
 								<Field.Description>
 									Changes right away. If the new address is not this one, the page stops answering.
-									{session.me?.central
-										? 'Then open the new one, and sign in again.'
-										: 'The new link shows up in the terminal where cops ui is open.'}
+									Then open the new one, and sign in again.
 								</Field.Description>
 							{/if}
 						</Field.Field>

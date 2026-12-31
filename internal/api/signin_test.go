@@ -46,7 +46,7 @@ func newSignCase(t *testing.T) *signCase {
 	least := leastWrong
 	leastWrong = 0
 	c := &signCase{t: t, h: openHome(t, newProject(t), ""), log: &bytes.Buffer{}}
-	c.srv = httptest.NewServer(Serve(c.h, Network{Version: "v9", Central: true, Log: slog.New(slog.NewTextHandler(c.log, &slog.HandlerOptions{Level: slog.LevelDebug}))}))
+	c.srv = httptest.NewServer(Serve(c.h, Network{Version: "v9", Log: slog.New(slog.NewTextHandler(c.log, &slog.HandlerOptions{Level: slog.LevelDebug}))}))
 	t.Cleanup(func() { c.srv.Close(); leastWrong = least })
 	return c
 }
@@ -95,7 +95,7 @@ func TestRegister(t *testing.T) {
 		}
 		return s
 	}
-	if s := state(); !s.Central || !s.Needed || !s.Secure {
+	if s := state(); !s.Needed || !s.Secure {
 		t.Errorf("%+v", s)
 	}
 	good := Setup{Name: "Ana ", Password: goodPassword}
@@ -261,7 +261,6 @@ func TestSignInSaysNothing(t *testing.T) {
 	if len(said) != 2 {
 		t.Errorf("%v", said)
 	}
-	c.is(c.post(c.page(), "/auth/login", SignIn{Token: "x"}), "central")
 }
 
 func TestInvitation(t *testing.T) {

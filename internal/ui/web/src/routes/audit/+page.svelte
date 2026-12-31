@@ -92,22 +92,20 @@
 					{/snippet}
 				</FormField>
 			</div>
-			{#if session.me?.central}
-				<div class="md:w-40">
-					<FormField id="user" label="User">
-						{#snippet children(p)}
-							<Input
-								{...p}
-								type="search"
-								value={which.user}
-								placeholder="All, or owner"
-								autocapitalize="none"
-								onchange={(e) => choose({ user: e.currentTarget.value.trim() })}
-							/>
-						{/snippet}
-					</FormField>
-				</div>
-			{/if}
+			<div class="md:w-40">
+				<FormField id="user" label="User">
+					{#snippet children(p)}
+						<Input
+							{...p}
+							type="search"
+							value={which.user}
+							placeholder="All, or owner"
+							autocapitalize="none"
+							onchange={(e) => choose({ user: e.currentTarget.value.trim() })}
+						/>
+					{/snippet}
+				</FormField>
+			</div>
 			<div>
 				<FormField id="since" label="Since">
 					{#snippet children(p)}

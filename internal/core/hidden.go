@@ -18,11 +18,35 @@ type hidden struct {
 
 // watch remembers each secret that is used. A step that waits for a
 // value opens its own in the middle of the run.
-func (h *hidden) watch(s project.Secrets) project.Secrets {
-	return func(name string) (string, error) {
-		v, err := s.Get(name)
-		h.add(v)
+func (h *hidden) watch(s project.Secrets, shown func(ref string) bool) project.Secrets {
+	return func(ref string) (string, error) {
+		v, err := s.Get(ref)
+		if shown == nil || !shown(ref) {
+			h.add(v)
+		}
 		return v, err
+	}
+}
+
+// credentials does the same for the ones of the hosts, and opens each one once:
+// many hosts can have the same.
+func (h *hidden) credentials(open Credentials) Credentials {
+	if open == nil {
+		return nil
+	}
+	had := map[string]Credential{}
+	return func(name string) (Credential, error) {
+		if c, ok := had[name]; ok {
+			return c, nil
+		}
+		c, err := open(name)
+		if err == nil {
+			had[name] = c
+			for _, text := range c.Hide {
+				h.add(text)
+			}
+		}
+		return c, err
 	}
 }
 

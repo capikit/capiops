@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/secret"
 )
 
 // Problem is something wrong in a file, in a line that counts from 1.
@@ -65,20 +66,21 @@ func (p *Project) Files() []string {
 }
 
 // Problems reads a text as if it were a file of the project, by the same way
-// that a run does. Nothing is changed and no server is reached. secrets has the
-// names in the vault.
-func Problems(dir, name, text string, secrets []string) []Problem {
+// that a run does. Nothing is changed and no server is reached. secrets are
+// the ones of the vault, without what is secret in them.
+func Problems(dir, name, text string, secrets []secret.About) []Problem {
 	c := &checker{name: name, text: text, seen: map[Problem]bool{}}
 	if conf, err := config.Load(config.Project, dir); err == nil {
 		c.ignore = config.List(conf, config.LintIgnore)
 	}
-	c.known = func(name string) (string, error) {
-		for _, s := range secrets {
-			if s == name {
-				return "x", nil
-			}
+	c.secrets = secrets
+	c.known = func(ref string) (string, error) {
+		name, field := secret.Split(ref)
+		one, err := c.secret(name)
+		if err == nil {
+			_, err = one.Refer(field)
 		}
-		return "", NoSecretError(name)
+		return "x", err
 	}
 	switch {
 	case name == config.File:
@@ -103,9 +105,19 @@ func Problems(dir, name, text string, secrets []string) []Problem {
 type checker struct {
 	name, text string
 	known      Secrets
+	secrets    []secret.About
 	out        []Problem
 	seen       map[Problem]bool
 	ignore     []string // rules
+}
+
+func (c *checker) secret(name string) (secret.About, error) {
+	for _, s := range c.secrets {
+		if s.Name == name {
+			return s, nil
+		}
+	}
+	return secret.About{}, NoSecretError(name)
 }
 
 var (
@@ -210,6 +222,22 @@ func (c *checker) hosts(dir string) {
 			c.add(i+1, err)
 		}
 	}
+	c.credentials(true)
+}
+
+// credentials looks at the ones that are named in a file of hosts, or in the
+// step `host` of a task.
+func (c *checker) credentials(hosts bool) {
+	for _, u := range usesIn(c.name, hosts, c.text) {
+		if u.As != AsAccess {
+			continue
+		}
+		one, err := c.secret(u.Secret)
+		if err == nil {
+			err = one.ForAccess()
+		}
+		c.add(u.Line, err)
+	}
 }
 
 func (c *checker) task(dir string) {
@@ -223,6 +251,7 @@ func (c *checker) task(dir string) {
 		c.out = append(c.out, Problem{File: c.name, Line: 1, Message: err.Error()})
 		return
 	}
+	c.credentials(false)
 	called := map[*Task]bool{}
 	for _, t := range all {
 		c.add(t.Line, p.unique(t))

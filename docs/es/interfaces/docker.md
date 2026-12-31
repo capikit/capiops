@@ -20,11 +20,7 @@ Cada vez que escribes `cops`, Docker abre un contenedor, ejecuta ese comando en 
 
 La función desaparece cuando cierras la terminal. Para conservarla, copia la función [de ese archivo](../../../deploy/docker.sh) al final de tu `~/.zshrc` o `~/.bashrc`.
 
-A partir de aquí, sigue [los primeros cinco minutos](../../../README.md#los-primeros-cinco-minutos). El panel web también funciona. No abre el navegador solo, así que abre el enlace que aparece:
-
-```bash
-cops ui
-```
+A partir de aquí, sigue [los primeros cinco minutos](../../../README.md#los-primeros-cinco-minutos).
 
 ## Qué hace la función
 

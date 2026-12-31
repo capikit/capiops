@@ -182,7 +182,7 @@ func (h *Home) SignIn(ctx context.Context, name, password string) (session strin
 	}
 	session, until = rand.Text(), time.Now().Add(stay)
 	err = h.changing(as(ctx, name), store.Change{Action: "sign in"}, func(ctx context.Context) error {
-		return h.Store.AddUserSession(ctx, Hash(session), name, hash, until)
+		return h.Store.AddSession(ctx, Hash(session), name, hash, until)
 	})
 	if errors.Is(err, store.ErrNotFound) { // the password changed meanwhile
 		return "", until, ErrSignIn

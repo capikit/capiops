@@ -46,7 +46,6 @@ Você não precisa decorar os nomes. Se deixar um de fora, como em `cops run`, a
 | Guardar todos os projetos em um arquivo | `cops backup` |
 | Mudar uma configuração | `cops config edit forks 20` |
 | Passar uma resposta para outro programa | `cops host list -o json` |
-| Usar o navegador | `cops ui` |
 | Conectar um agente de IA | `cops mcp`, que [o próprio agente inicia](ai.md) |
 | Usar o capiops de [um servidor](../server/server.md) | `cops login 192.0.2.10:7070` |
 
@@ -125,7 +124,7 @@ No primeiro exemplo, o `--yes` confia no servidor sem que ninguém compare a ide
 <details>
 <summary><b>Os comandos que não aceitam <code>-o</code></b></summary>
 
-- Os que ficam abertos ou conversam com outro programa: `cops ui`, `cops ssh`, `cops mcp`, `cops lsp` e `cops completion`.
+- Os que ficam abertos ou conversam com outro programa: `cops ssh`, `cops mcp`, `cops lsp` e `cops completion`.
 - Os que são usados no próprio computador do servidor do capiops: `cops server`.
 - Os que mostram uma chave ou um código novo: `cops key create`, `cops user create` e `cops user invite`.
 - `cops approval approve`, porque só uma pessoa pode aprovar.

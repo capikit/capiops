@@ -67,7 +67,6 @@ func TestCompletion(t *testing.T) {
 		{"module|disable|", ":4", "file"},
 		{"config|edit|listen|", "0.0.0.0:7070\t", ""},
 		{"config|reset|listen|", ":4", "7070"},
-		{"ui|--listen|", "0.0.0.0:7070\t", ""},
 		{"host|", "show\tShow", "web1"},
 		{"host|show|", "web1\t1.1.1.1", ""},
 		{"host|show|web1|", ":4", "web2"},

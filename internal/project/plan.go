@@ -448,7 +448,7 @@ var (
 
 	// With one brace it is of the shell. These cannot be, and would go wrong in
 	// silence.
-	shellVault = regexp.MustCompile(`\$\{\s*vault\.([a-z0-9_]*)\s*\}`)
+	shellVault = regexp.MustCompile(`\$\{\s*vault\.([a-z0-9_.]*)\s*\}`)
 	shellName  = regexp.MustCompile(`\$\{([a-z_][a-z0-9_]*)\}`)
 )
 
@@ -456,7 +456,8 @@ func wrongBraces(name string) error {
 	return fmt.Errorf("write ${{ %s }}, with two braces: one is for the shell", name)
 }
 
-// Secrets gives the value of a secret by its name.
+// Secrets gives the value of a secret by what goes after `vault.`: its name and,
+// for some, a field.
 type Secrets func(name string) (string, error)
 
 // Get answers for a project used without a vault, too.

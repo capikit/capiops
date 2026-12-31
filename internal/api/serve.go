@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net"
@@ -21,7 +20,6 @@ const VersionHeader = "X-Capiops-Version"
 
 type (
 	callerKey struct{}
-	keyKey    struct{} // the hash of what opened the door
 	// addressKey is where a request came from, when it goes on inside of this
 	// program.
 	addressKey struct{}
@@ -53,54 +51,35 @@ func caller(r *http.Request) app.Who {
 
 // Network is what Serve needs besides the home.
 type Network struct {
-	// Token is the one of who runs this, on their own computer. A server has none.
-	Token   string
 	Version string
-	// Central is the capiops of a server, where other people and terminals come
-	// in. Without it, it is of one person on their own computer: no users, no keys.
-	Central bool
 	Log     *slog.Logger
 }
 
 // way is how somebody came in.
 type way struct {
-	key     []byte // its hash
-	session []byte // the same, of the browser of a user
+	session []byte // its hash
 	browser bool
 }
 
-// Serve is New for a network: nobody comes in without proving who they are.
-// It is always there, also on this computer, where any other user or program could reach the
-// port.
+// Serve is New for a network, in a server: nobody comes in without proving who
+// they are.
 func Serve(h *app.Home, n Network) http.Handler {
 	s := newServer(h, n.Log)
-	s.central = n.Central
-	h.Log, h.Central = n.Log, n.Central
-	own := app.Hash(n.Token)
-	whoever := func(ctx context.Context, key []byte) (app.Who, error) {
-		if n.Token != "" && subtle.ConstantTimeCompare(key, own) == 1 {
-			return app.Owner, nil
-		}
-		if !n.Central {
-			return app.Who{}, store.ErrNotFound
-		}
-		return h.WhoHas(ctx, key)
-	}
+	s.central = true
+	h.Log, h.Central = n.Log, true
 	// The key of an agent opens only the MCP, so that all it does is marked and
 	// stays under the limit of the admin.
 	of := func(ctx context.Context, key []byte) (app.Who, error) {
-		c, err := whoever(ctx, key)
+		c, err := h.WhoHas(ctx, key)
 		if err == nil && c.Agent {
 			return app.Who{}, store.ErrNotFound
 		}
 		return c, err
 	}
-	// who is by a key or, in a browser, by its session: of a user or, in the
-	// computer of a person, of the key that opened it.
+	// who is by a key or, in a browser, by its session.
 	who := func(r *http.Request) (c app.Who, by way, err error) {
 		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			by.key = app.Hash(got)
-			c, err = of(r.Context(), by.key)
+			c, err = of(r.Context(), app.Hash(got))
 			return c, by, err
 		}
 		by.browser = true
@@ -108,15 +87,8 @@ func Serve(h *app.Home, n Network) http.Handler {
 		if err != nil {
 			return c, by, store.ErrNotFound
 		}
-		session := app.Hash(cookie.Value)
-		if n.Central {
-			by.session = session
-			c, err = h.WhoIn(r.Context(), session)
-			return c, by, err
-		}
-		if by.key, err = h.Store.SessionKey(r.Context(), session); err == nil {
-			c, err = of(r.Context(), by.key)
-		}
+		by.session = app.Hash(cookie.Value)
+		c, err = h.WhoIn(r.Context(), by.session)
 		return c, by, err
 	}
 	r := chi.NewRouter()
@@ -135,13 +107,13 @@ func Serve(h *app.Home, n Network) http.Handler {
 	})
 	r.Get(root+"/setup", s.open(s.setup))
 	r.Post(root+"/setup", s.open(s.registerOwner))
-	r.Post(root+"/auth/login", s.open(s.signIn(own)))
+	r.Post(root+"/auth/login", s.open(s.signIn))
 	r.Post(root+"/auth/invitation", s.open(s.accept))
 	r.Post(root+"/auth/logout", s.open(s.signOut))
 	ask, poll := s.terminalsOpen()
 	r.Post(root+"/cli-auth", ask)
 	r.Post(root+"/cli-auth/poll", poll)
-	s.agentsOpen(r, n.Version, whoever)
+	s.agentsOpen(r, n.Version, h.WhoHas)
 	// Who has no token gets the same answer for a route that exists and for one
 	// that does not.
 	inside := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -164,10 +136,6 @@ func Serve(h *app.Home, n Network) http.Handler {
 			return
 		}
 		w.Header().Set(VersionHeader, n.Version)
-		if !n.Central && ofCentral(r.URL.Path) {
-			reply(w, http.StatusConflict, errNotCentral)
-			return
-		}
 		// Without the context of this router, which is not the one of the routes.
 		ctx := context.WithValue(r.Context(), chi.RouteCtxKey, nil)
 		ctx = context.WithValue(ctx, againKey{}, func() (app.Who, error) {
@@ -177,35 +145,24 @@ func Serve(h *app.Home, n Network) http.Handler {
 		if by.session != nil {
 			ctx = context.WithValue(ctx, sessionKey{}, by.session)
 		}
-		s.router.ServeHTTP(w, r.WithContext(context.WithValue(context.WithValue(ctx, callerKey{}, c), keyKey{}, by.key)))
+		s.router.ServeHTTP(w, r.WithContext(context.WithValue(ctx, callerKey{}, c)))
 	})
 	r.NotFound(inside)
 	r.MethodNotAllowed(inside)
 	return r
 }
 
-// ofCentral are the routes for the other people and terminals of a server.
-func ofCentral(path string) bool {
-	for _, one := range []string{"/users", "/api-keys", "/cli-auth", "/oauth"} {
-		if rest, ok := strings.CutPrefix(path, root+one); ok && (rest == "" || rest[0] == '/') {
-			return true
-		}
-	}
-	return false
-}
-
-// Me is who asks, and where.
+// Me is who asks.
 type Me struct {
 	app.Who
-	Central bool `json:"central"`
 	// Zone is the one of the clock of this capiops, like -03:00.
 	Zone string `json:"zone"`
 }
 
-func me(who app.Who, central bool) Me { return Me{who, central, time.Now().Format("-07:00")} }
+func me(who app.Who) Me { return Me{who, time.Now().Format("-07:00")} }
 
 var (
-	errNotCentral = Error{Message: "this capiops is only of the person of this computer. Users and keys are in one that is installed on a server", Code: "not_central", Status: http.StatusConflict}
+	errNotCentral = Error{Message: "this is only in a server: `cops server --help`", Code: "not_central", Status: http.StatusConflict}
 	errToken      = Error{Message: "invalid token", Code: "unauthorized"}
 )
 

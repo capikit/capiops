@@ -93,7 +93,7 @@ A partir de aquí trabajas igual que si no hubiera un servidor en medio. Los pro
 → office, project shop
 ```
 
-Para abrir el panel web del servidor, ejecuta `cops ui`.
+Para abrir el panel web del servidor, usa la misma dirección en el navegador.
 
 ## Qué hacer ahora
 

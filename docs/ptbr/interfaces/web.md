@@ -1,26 +1,16 @@
 # Painel web
 
-O painel web faz no navegador o que os comandos fazem no terminal. Funciona no computador e no celular, e você não precisa instalar mais nada:
+O painel web faz no navegador o que os comandos fazem no terminal. Funciona no computador e no celular, e vem com [um servidor do capiops](../server/server.md): a instalação mostra o endereço dele.
 
-```bash
-cops ui
-```
-
-Você pode rodar o comando em qualquer pasta. O navegador abre, já conectado, e a página funciona até você apertar `Ctrl+C` no terminal.
-
-O painel é só para você. Se quiser que ele fique sempre aberto, ou que mais pessoas usem, instale o capiops em [um servidor](../server/server.md).
+Você entra com o seu nome e a sua senha. Se você só usa o capiops no seu próprio computador, tem [o terminal](terminal.md) e [o seu editor](editor.md), e não precisa de servidor.
 
 ## A primeira vez
 
-A primeira página ajuda você com três coisas:
+1. **Cadastre o administrador.** A página pede um código, que [só o terminal do servidor mostra](../server/server.md), e o nome e a senha que você quer usar.
+2. **Crie um projeto**, que só precisa de um nome, como `shop` ou `home`.
+3. **Adicione um servidor.** O capiops mostra a identidade dele (um número que nenhum outro servidor tem) para você confirmar, e depois testa a conexão. Se algo estiver errado, você corrige ali mesmo.
 
-![A primeira abertura, com uma senha forte pronta para guardar.](../../images/start.png)
-
-1. **A senha mestra**, que protege todas as outras. O capiops sugere uma senha forte. Guarde em um gerenciador de senhas antes de continuar, porque [ninguém consegue recuperar essa senha](../projects/projects.md#a-senha-mestra).
-2. **Um projeto**, que só precisa de um nome, como `shop` ou `home`.
-3. **Um servidor.** Diga o nome, o endereço e como você entra: com a sua chave SSH, ou com uma senha, que é guardada com criptografia. O capiops mostra a identidade do servidor (um número que nenhum outro servidor tem) para você confirmar, e depois testa a conexão. Se o usuário ou a senha estiver errado, você corrige ali mesmo.
-
-Se você já usa o capiops em outro computador, escolha **Restore a backup** (restaurar um backup).
+Se você já usa o capiops em outro computador, escolha **Restore a backup** (restaurar um backup) em vez de criar um projeto.
 
 ## Rodar uma tarefa
 
@@ -115,29 +105,13 @@ Um servidor que precisa de [aprovação](../server/approvals.md) não pode ser a
 
 ## Usar no celular
 
-O celular precisa estar na mesma rede que o computador.
-
-**1. Deixe a rede chegar ao painel.** Você faz isto uma vez só:
-
-```bash
-cops config edit listen 0.0.0.0:7070
-```
-
-**2. Abra o painel**, sempre que quiser usar:
-
-```bash
-cops ui
-```
-
-**3. Aponte a câmera do celular para o QR code** no terminal. Na primeira vez, o navegador mostra um aviso, explicado abaixo.
-
-Quando terminar, `Ctrl+C` fecha tudo. Para voltar a usar só neste computador, rode `cops config reset listen`.
+O celular precisa alcançar o servidor: estar na mesma rede, ou na mesma VPN. Abra o mesmo endereço que você usa no computador e entre com a sua senha. Na primeira vez, o navegador mostra um aviso, explicado abaixo.
 
 ### O aviso da primeira vez
 
-Na rede, tudo passa com criptografia, por HTTPS. O certificado, que prova ao navegador com qual computador ele está falando, foi criado pelo próprio capiops. O navegador não conhece esse certificado, e por isso avisa.
+Na rede, tudo passa com criptografia, por HTTPS. O certificado, que prova ao navegador com qual servidor ele está falando, foi criado pelo próprio capiops. O navegador não conhece esse certificado, e por isso avisa.
 
-Primeiro, confira se você está falando com o seu computador, e não com alguém no meio do caminho. No aviso, abra os detalhes do certificado e compare o SHA-256 com o que está no terminal. Isso é ainda mais importante em uma rede que não é sua. Se forem iguais, escolha um destes caminhos:
+Primeiro, confira se você está falando com o seu servidor, e não com alguém no meio do caminho. No aviso, abra os detalhes do certificado e compare o SHA-256 com o que a instalação mostrou. Para ver de novo, rode `sudo cops server setup` no servidor. Isso é ainda mais importante em uma rede que não é sua. Se forem iguais, escolha um destes caminhos:
 
 - **Só continuar.** É rápido, mas o navegador pode perguntar de novo de vez em quando.
 - **Instalar o certificado no celular**, e o aviso não volta. Baixe de `https://IP:7070/ca.crt` e depois:
@@ -148,7 +122,7 @@ Primeiro, confira se você está falando com o seu computador, e não com algué
 
 ### O celular não abre
 
-Quase sempre é o firewall do computador. No Ubuntu com o `ufw` ligado, libere a sua própria rede. Troque a faixa pela da sua rede:
+Quase sempre é o firewall do servidor. No Ubuntu com o `ufw` ligado, libere a sua própria rede. Troque a faixa pela da sua rede:
 
 ```bash
 sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
@@ -156,17 +130,8 @@ sudo ufw allow from 192.168.0.0/24 to any port 7070 proto tcp
 
 Se você está em uma rede de visitantes, use a principal. Redes de visitantes costumam impedir que um aparelho fale com outro.
 
-## Proteger o link
+## A sua sessão
 
-O link que o `cops ui` mostra tem um token, e **quem tem esse link pode comandar os seus servidores**. Trate como uma senha.
+O navegador continua conectado por 30 dias. Para sair antes disso, use **Sign out** (sair), no menu da sua conta. Para encerrar as sessões dos seus outros navegadores, troque a sua senha em **Settings** (configurações).
 
-Cada vez que você roda `cops ui`, o token é novo, e o anterior para de funcionar. O navegador também se desconecta quando o `cops ui` termina ou quando você fecha o navegador. Para sair antes disso, use **Sign out** (sair), no menu da sua conta.
-
-Um cofre que você abre na página continua aberto até o `cops ui` terminar, ou até você clicar em **Close the vault** (fechar o cofre), na página do cofre. Esse botão também fecha o cofre para os seus terminais.
-
-Em [um servidor](../server/server.md), é um pouco diferente:
-
-- Não há link. Cada [usuário](../server/users.md) entra com um nome e uma senha, e o navegador continua conectado por 30 dias.
-- No seu computador, `cops ui` abre a página do servidor em uso, e lá você entra com a sua senha.
-
-Depois que você entra, o navegador guarda um cookie, e não a senha ou o token, e nenhum script de uma página consegue ler esse cookie.
+Depois que você entra, o navegador guarda um cookie, e não a senha, e nenhum script de uma página consegue ler esse cookie.

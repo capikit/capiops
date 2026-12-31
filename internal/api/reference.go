@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -19,7 +20,7 @@ type Endpoint struct {
 	Group   string            `json:"group"`
 	Method  string            `json:"method"`
 	Path    string            `json:"path"`
-	Access  app.Role          `json:"access"` // public, anyone with a key, or the least role that is needed: in the project of the path or, without one, in all. Admin, if the list does not say
+	Access  app.Role          `json:"access"` // public, anyone with a key, or the least role that is needed: in the project of the path or, without one, in all. Admin, if the list does not say. vault is an admin, or who looks after the secrets
 	Summary string            `json:"summary"`
 	Query   map[string]string `json:"query,omitempty"`
 	Fields  map[string]string `json:"fields,omitempty"` // of the body
@@ -90,7 +91,7 @@ var (
 	}
 	userFields = map[string]string{
 		"name":   "Lowercase letters, numbers and _. It does not change.",
-		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; on: where an operator can run, as hosts, groups or all; and tasks: the ones that an operator can run, by their names, or all. Without tasks, an operator has all of them, or the ones that they already had.",
+		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; on: where an operator can run, as hosts, groups or all; and tasks: the ones that an operator can run, by their names, or all. Without tasks, an operator has all of them, or the ones that they already had. With vault: true, a viewer or an operator also looks after the secrets, without ever seeing a value. Without vault, it stays as it was.",
 	}
 	hostFields = map[string]string{
 		"name":          "How you call it: letters, numbers, - and _.",
@@ -98,9 +99,24 @@ var (
 		"user":          "Who gets in, like root. Without it, the one that ssh would use.",
 		"port":          "22 if not said.",
 		"groups":        "A list of names.",
+		"access":        "The name of a credential of the vault to get in with, an ssh_key or a login, instead of password.",
 		"password":      "Of the user, if the host takes no SSH key. It is saved in the vault.",
 		"sudo_password": "If sudo asks for one. It is saved in the vault.",
 		"trust":         "The fingerprint, of /hosts/identity, that a person confirmed.",
+	}
+	secretFields = map[string]string{
+		"kind":        "One of /vault/kinds. text if not said, for a new one. With another kind than the one that it has, nothing of before stays.",
+		"value":       "What to keep, for a text or a token. The same as fields with value.",
+		"fields":      "The fields of the kind, by name. The ones that are not here stay as they were, and an empty one is taken out.",
+		"generate":    "Makes a key, for an ssh_key, or a password, that nobody sees. Of a key, the answer has the public one.",
+		"description": "What it is for, in one line. It is not secret.",
+		"expires":     "The last day that it is good, like 2030-01-31, or empty for never. A certificate says it by itself.",
+		"tasks":       "Of an ssh_key: whether the tasks can use the private key too. Without it they cannot, and another key is closed again. For a key that is already in the vault, only an admin opens it.",
+		"new":         "With true, one that exists is not changed: it is an error.",
+	}
+	tryFields = map[string]string{
+		"address": hostFields["address"], "port": hostFields["port"], "user": "Instead of the one of the credential.",
+		"access": "The name of the credential.", "trust": "The fingerprint, of /hosts/identity, that a person confirmed, if the server is not known. It is not kept.",
 	}
 	anOpen     = Open{File: "tasks/site.yaml", Text: "- name: site\n  steps:\n    - ", Line: 3, Column: 6}
 	aPassword  = Password{Password: "MASTER PASSWORD"}
@@ -196,22 +212,26 @@ var endpoints = []Endpoint{
 	{Group: "Vault", Method: "POST", Path: "/vault/open", Summary: "Opens the vault, until capiops closes, or for the time in the settings.", Fields: passFields, Body: aPassword},
 	{Group: "Vault", Method: "POST", Path: "/vault/close", Summary: "Closes the vault now, here and for the terminals of this computer, until somebody gives the master password again. The one of a server is always open."},
 	{Group: "Vault", Method: "PUT", Path: "/vault/password", Summary: "Changes the master password of the open vault. A server has none.", Fields: map[string]string{"password": "The new one."}, Body: aPassword},
-	{Group: "Vault", Method: "GET", Path: inProject + "/secrets", Summary: "The names of the secrets. No route gives a value back."},
-	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Summary: "Saves a secret.", Fields: map[string]string{"value": "What to keep."}, Body: Value{Value: "SECRET"}},
-	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Summary: "Deletes a secret, for good."},
+	{Group: "Vault", Method: "GET", Path: "/vault/kinds", Access: anyone, Summary: "The kinds of secrets, with the fields of each one: which are secret, required, or made by capiops."},
+	{Group: "Vault", Method: "GET", Path: inProject + "/secrets", Access: app.Keeper, Summary: "The secrets, with all that is not secret: kind, fields, who changed them and when, when they expire and what uses them. hidden has the names of the secret fields. No route gives one of these back, to anybody."},
+	{Group: "Vault", Method: "GET", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "One of them. In uses, each place that needs it: hosts, groups, defaults, tasks, schedules."},
+	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "Saves a secret, or changes one, and answers with what can be seen of it.", Fields: secretFields, Body: app.SecretEdit{Kind: secret.SSHKey, Generate: true, Fields: map[string]string{"user": "deploy"}}},
+	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "Deletes a secret, for good. When something uses it, it stays, and the error is used, with the places in uses.",
+		Query: map[string]string{"force": "With true, deletes it even so."}},
+	{Group: "Vault", Method: "POST", Path: inProject + "/hosts/try", Summary: "Tries a credential in an address, that does not have to be of a host yet: gets in and out. The identity of the server comes first, as in /hosts/identity. With ok false, message says why.",
+		Fields: tryFields, Body: app.Try{Address: "192.0.2.10", Access: "production", Trust: "SHA256:..."}},
 
-	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether this is a server (central), if it still has no administrator (needed), and if a password can come in this connection (secure)."},
+	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether the server still has no administrator (needed), and whether a password can come in this connection (secure)."},
 	{Group: "Access", Method: "POST", Path: "/setup", Access: public, Summary: "Registers the administrator of a new server, only once, and signs them in. The code is the one of cops server setup, in the terminal of the server. " + onlyPage,
 		Fields: map[string]string{"code": "Good for one hour, and only once.", "name": aName, "password": aNewOne}, Body: Setup{Code: "ABCD-EFGH-JKMN-PQRS", Name: "ana", Password: "A LONG PASSWORD"}},
-	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who you are, what you can do, and the time zone of the clock of capiops. With central, other people can come in too; without it, there are no users and no keys, and the owner has no name."},
+	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who you are, what you can do, and the time zone of the clock of capiops."},
 	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Signs in, and answers with the cookie of a browser. " + onlyPage + " Programs use a key.",
-		Fields: map[string]string{"name": "In a server.", "password": "In a server.", "token": "Only for cops ui, in the computer of a person: the token of its link."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
+		Fields: map[string]string{"name": "The one that you chose, or that the admin gave you.", "password": "Yours."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
 	{Group: "Access", Method: "POST", Path: "/auth/invitation", Access: public, Summary: "Chooses the password of who has a code: an invitation or, for the owner, the one of cops server setup. Signs them in. " + onlyPage,
 		Fields: map[string]string{"name": "The one that the admin gave you.", "code": "Good only once.", "password": aNewOne}, Body: Accept{Name: "maria", Code: "ABCD-EFGH-JKMN-PQRS", Password: "A LONG PASSWORD"}},
 	{Group: "Access", Method: "PUT", Path: "/auth/password", Access: anyone, Summary: "Changes your password, and ends your other browsers. " + onlyPage + " No key does it.",
 		Fields: map[string]string{"current": "The current one.", "password": aNewOne}, Body: NewPassword{Current: "YOUR PASSWORD", Password: "A LONG PASSWORD"}},
 	{Group: "Access", Method: "POST", Path: "/auth/logout", Access: public, Summary: "Ends the session of the browser. Only for a page, with the header X-Requested-With: capiops."},
-	{Group: "Access", Method: "POST", Path: "/auth/link", Access: anyone, Summary: "Only for cops ui, in the computer of a person: a token that opens the web interface, once and in the next 5 minutes. A server has none."},
 	{Group: "Access", Method: "POST", Path: "/cli-auth", Access: public, Summary: "Starts to sign in a terminal: answers with a code, for a person to allow it in the web interface, and a secret, for /cli-auth/poll.",
 		Fields: map[string]string{"name": "Of the computer where the terminal is."}, Body: TerminalName{Name: "laptop"}},
 	{Group: "Access", Method: "POST", Path: "/cli-auth/poll", Access: public, Summary: "Whether somebody has answered: pending, denied or approved, with the key, only once.",
@@ -271,12 +291,16 @@ func (s *server) only(route string) func(http.Handler) http.Handler {
 				}
 				r = with(r, a)
 			}
-			if least != anyone && !c.Role.Includes(least) {
+			if least != anyone && !c.Can(least) {
 				yours := "you have none here"
 				if c.Role != "" {
 					yours = "yours is " + string(c.Role)
 				}
-				s.fail(w, r, fmt.Errorf("%w: this needs the role %s, and %s", app.ErrDenied, least, yours))
+				needs := "the role " + string(least)
+				if least == app.Keeper {
+					needs = "the role admin, or to look after the vault"
+				}
+				s.fail(w, r, fmt.Errorf("%w: this needs %s, and %s", app.ErrDenied, needs, yours))
 				return
 			}
 			if c.ReadOnly && !reads(r) {

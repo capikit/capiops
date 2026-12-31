@@ -48,6 +48,10 @@ func Main() int {
 	if errors.Is(err, errWaits) { // it was said already
 		return codeWaits
 	}
+	var code exitError
+	if errors.As(err, &code) {
+		return int(code)
+	}
 	if !errors.Is(err, errFailed) {
 		aside().fail(err)
 	}
@@ -144,7 +148,7 @@ func same(a, b string) bool {
 	return err == nil && other == nil && os.SameFile(x, y)
 }
 
-var errNoHome = errors.New("there is no project yet. Create one with `cops init NAME`, or do everything in the browser with `cops ui`")
+var errNoHome = errors.New("there is no project yet. Create one with `cops init NAME`")
 
 // notInList is a project that came from another place, or whose list was lost.
 func notInList(dir string) error {

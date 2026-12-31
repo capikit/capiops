@@ -26,7 +26,7 @@
 		: 'What is yours here.'}
 >
 	<div class="flex flex-col gap-7">
-		{#if session.me?.central}
+		{#if session.me}
 			<Section title="You">
 				<div class="rounded-xl border bg-card p-4 text-sm">
 					<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

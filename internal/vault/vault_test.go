@@ -42,7 +42,7 @@ func project(t *testing.T, dir, name string) *store.Store {
 func TestVault(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	v := open(t, dir, "")
-	if err := v.Set(ctx, "a", "valor-secreto"); !errors.Is(err, ErrNoVault) {
+	if err := v.Set(ctx, "a", "valor-secreto", ""); !errors.Is(err, ErrNoVault) {
 		t.Errorf("no vault: %v", err)
 	}
 	if err := v.Create(ctx, "curta"); !errors.Is(err, ErrShort) {
@@ -54,7 +54,7 @@ func TestVault(t *testing.T) {
 	if err := v.Create(ctx, "senha mestra dois"); !errors.Is(err, ErrExists) {
 		t.Errorf("second vault: %v", err)
 	}
-	if err := v.Set(ctx, "a", "valor-secreto"); err != nil {
+	if err := v.Set(ctx, "a", "valor-secreto", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,10 +70,10 @@ func TestVault(t *testing.T) {
 	}
 	// One password opens every project, and each one has its own key.
 	two := again.Of(project(t, dir, "two"))
-	if err := two.Set(ctx, "a", "other"); err != nil {
+	if err := two.Set(ctx, "a", "other", ""); err != nil {
 		t.Fatal(err)
 	}
-	sealed, _ := again.store.Secret(ctx, "a")
+	was, sealed, _ := again.store.Secret(ctx, "a")
 	if _, err := two.Unseal(ctx, sealed, "secret:a"); err == nil {
 		t.Error("a project opened what is of another")
 	}
@@ -92,7 +92,8 @@ func TestVault(t *testing.T) {
 	}
 
 	// A sealed value does not work under another name.
-	_ = again.store.SetSecret(ctx, "b", sealed)
+	was.Name = "b"
+	_ = again.store.SetSecret(ctx, *was, sealed, nil)
 	if _, err := again.Get(ctx, "b"); err == nil {
 		t.Error("a moved secret was opened")
 	}
@@ -115,7 +116,7 @@ func TestVault(t *testing.T) {
 func TestMoveTo(t *testing.T) {
 	ctx, here, there := t.Context(), t.TempDir(), t.TempDir()
 	from, to := open(t, here, ""), open(t, there, "")
-	if err := errors.Join(from.Create(ctx, "a long password"), to.Create(ctx, "another password"), from.Set(ctx, "a", "x")); err != nil {
+	if err := errors.Join(from.Create(ctx, "a long password"), to.Create(ctx, "another password"), from.Set(ctx, "a", "x", "")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := to.Of(from.store).Get(ctx, "a"); err == nil {

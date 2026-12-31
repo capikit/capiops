@@ -1,13 +1,11 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 
@@ -15,7 +13,7 @@ import (
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
-	"github.com/capikit/capiops/internal/store"
+	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/vault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -127,7 +125,7 @@ func masterPassword() (string, error) {
 }
 
 func vaultCmd(o *options) *cobra.Command {
-	return thing("vault", "Passwords, encrypted", nil,
+	return thing("vault", "Passwords, SSH keys and other secrets, encrypted", nil,
 		&cobra.Command{
 			Use: "init", Short: "Create the vault, one for all projects", Args: takes(),
 			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
@@ -137,66 +135,11 @@ func vaultCmd(o *options) *cobra.Command {
 				return o.result(outcome{Kind: "vault", Name: "vault", Result: "created"})
 			}),
 		},
-		&cobra.Command{
-			Use: "set NAME", Short: "Save a secret (asks for the value, or reads it from stdin)", Args: takes("NAME"),
-			ValidArgsFunction: o.secretNames(),
-			Example:           "  cops vault set db_password\n  cops vault set certificate < cert.pem",
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-				var st vault.Status
-				if err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st); err != nil {
-					return err
-				}
-				if !st.Exists {
-					if err := c.create(ctx); err != nil {
-						return err
-					}
-				}
-				value, err := readSecret(args[0])
-				if err != nil {
-					return err
-				}
-				err = c.unlocked(ctx, func() error {
-					return c.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(args[0]), api.Value{Value: value}, nil)
-				})
-				if err != nil {
-					return err
-				}
-				o.say().done("Secret "+args[0]+" saved", "")
-				o.say().text("In the YAML files: `${{ vault.%s }}`", args[0])
-				return o.result(outcome{Kind: "secret", Name: args[0], Result: "saved"})
-			}),
-		},
-		&cobra.Command{
-			Use: "list", Aliases: []string{"ls"}, Short: "List the names, without the values", Args: takes(),
-			RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
-				var secrets []store.Secret
-				if err := c.Do(ctx, http.MethodGet, "/secrets", nil, &secrets); err != nil {
-					return err
-				}
-				rows := [][]string{{"NAME", "UPDATED"}}
-				for _, s := range secrets {
-					rows = append(rows, []string{s.Name, s.Updated.Local().Format("2006-01-02 15:04")})
-				}
-				return o.list(secrets, rows, "No secrets yet. Save one with `cops vault set NAME`")
-			}),
-		},
-		&cobra.Command{
-			Use: "delete NAME", Aliases: []string{"rm"}, Short: "Delete a secret", Args: takes("NAME"),
-			ValidArgsFunction: o.secretNames(),
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-				if interactive() {
-					ok, err := confirm("Delete "+args[0]+"?", "This cannot be undone. Whatever uses it stops running.", "Delete")
-					if err != nil || !ok {
-						return cmp.Or(err, errUnchanged)
-					}
-				}
-				if err := c.Do(ctx, http.MethodDelete, "/secrets/"+url.PathEscape(args[0]), nil, nil); err != nil {
-					return err
-				}
-				o.say().done("Secret "+args[0]+" deleted", "")
-				return o.result(outcome{Kind: "secret", Name: args[0], Result: "deleted"})
-			}),
-		},
+		vaultSetCmd(o),
+		vaultEditCmd(o),
+		vaultListCmd(o),
+		vaultShowCmd(o),
+		vaultDeleteCmd(o),
 		&cobra.Command{
 			Use: "open", Short: "Open the vault for a while, for the next commands and for an AI agent", Args: takes(),
 			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
@@ -268,6 +211,14 @@ func readSecret(name string) (string, error) {
 	if term.IsTerminal(int(os.Stdin.Fd())) {
 		return askPassword("Value of " + name)
 	}
-	b, err := io.ReadAll(io.LimitReader(os.Stdin, 512<<10))
-	return strings.TrimRight(string(b), "\r\n"), err
+	value, err := readStdin()
+	return strings.TrimRight(value, "\r\n"), err
+}
+
+func readStdin() (string, error) {
+	b, err := io.ReadAll(io.LimitReader(os.Stdin, secret.Most+1))
+	if err == nil && len(b) > secret.Most {
+		err = fmt.Errorf("this is too big for the vault, that takes up to %d KB", secret.Most>>10)
+	}
+	return string(b), err
 }

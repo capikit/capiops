@@ -31,6 +31,6 @@ export default defineConfig({
 			version: { name: buildName() }
 		})
 	],
-	// While working on the interface: `cops ui` in one terminal, `bun --bun run dev` in another.
+	// While working on the interface: `cops server run` in one terminal, `bun --bun run dev` in another.
 	server: { proxy: { '/api': 'http://127.0.0.1:7070' } }
 });

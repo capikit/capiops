@@ -116,6 +116,9 @@ func (h *Home) checkAccess(all, before []store.Access) error {
 		a := &all[i]
 		var had []string
 		for _, b := range before {
+			if b.Project == a.Project && a.Vault == nil && Role(a.Role) != Admin {
+				a.Vault = b.Vault // who does not know about it neither gives it nor takes it
+			}
 			if b.Project == a.Project && Role(b.Role) == Operator {
 				had = b.Tasks
 			}
@@ -132,6 +135,9 @@ func (h *Home) checkAccess(all, before []store.Access) error {
 		}
 		if Role(a.Role) != Operator && len(a.Tasks) > 0 {
 			return Invalid(errors.New("only an operator has tasks of their own: a viewer runs nothing, and an admin runs everything"))
+		}
+		if Role(a.Role) == Admin && a.KeepsVault() {
+			return Invalid(errors.New("an admin already looks after the vault: this is for a viewer or an operator"))
 		}
 		if Role(a.Role) == Operator && len(a.On) == 0 {
 			return Invalid(errors.New("say where the operator can run: hosts, groups or all"))

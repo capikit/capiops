@@ -7,8 +7,7 @@ import (
 )
 
 // People sign in with a name and a password. One user is the owner. A session is
-// of a user or, in the computer of a person, of the key that opened it. A code
-// lets somebody choose a password: of a user or, with none, of who is going to be
+// of a user. A code lets somebody choose a password: of a user or, with none, of who is going to be
 // the owner.
 //
 // The browsers that came in with a link have to sign in, so their sessions are
@@ -17,9 +16,8 @@ func init() {
 	type session struct {
 		bun.BaseModel `bun:"table:sessions"`
 		Hash          []byte `bun:",pk"`
-		User          string `bun:",nullzero"`
-		KeyHash       []byte
-		Expires       int64 `bun:",notnull"`
+		User          string `bun:",notnull"`
+		Expires       int64  `bun:",notnull"`
 	}
 	type code struct {
 		bun.BaseModel `bun:"table:codes"`
