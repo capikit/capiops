@@ -27,7 +27,8 @@ so they all look like the same character.
 
 - **a peaked cap** in dark navy blue, with a black shiny visor and a plain gold star, between the
   two ears, which stay visible;
-- **dark aviator sunglasses** with a thin gold frame, on the snout.
+- **dark aviator sunglasses** with a thin gold frame, over the eyes. The snout is in front of them, and
+  hides the lower part of the far lens: nothing of the glasses is ever on top of the snout.
 
 Everything else is the capybara of the picture above. The other tools of the family do not wear them.
 
