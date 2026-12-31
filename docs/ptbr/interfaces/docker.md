@@ -4,17 +4,10 @@ Com o Docker, você pode usar o `cops` sem instalar nada. É um bom jeito de exp
 
 ## Criar o comando
 
-Cole esta função no terminal, no bash ou no zsh:
+Cole esta linha no terminal, no bash ou no zsh. Ela cria uma função chamada `cops`, só nesse terminal. Se quiser, [leia a função](../../../deploy/docker.sh) antes:
 
 ```bash
-cops() {
-  local tty=-i
-  [ -t 0 ] && [ -t 1 ] && tty=-it
-  docker run --rm $tty --network host \
-    -v capiops-cli:/data -v "$PWD:$PWD" -w "$PWD" \
-    --mount type=bind,src="$HOME/.ssh",dst=/data/.ssh,readonly \
-    ghcr.io/capikit/capiops:latest "$@"
-}
+source <(curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/docker.sh)
 ```
 
 Depois, veja se funciona:
@@ -25,7 +18,7 @@ cops version
 
 Cada vez que você digita `cops`, o Docker abre um contêiner, roda aquele comando na pasta em que você está e apaga o contêiner. A primeira vez demora mais, porque ele precisa baixar a imagem.
 
-A função some quando você fecha o terminal. Para ficar com ela, coloque no fim do seu `~/.zshrc` ou `~/.bashrc`.
+A função some quando você fecha o terminal. Para ficar com ela, copie a função [desse arquivo](../../../deploy/docker.sh) para o fim do seu `~/.zshrc` ou `~/.bashrc`.
 
 Daqui em diante, siga [os primeiros cinco minutos](../../../README.md#os-primeiros-cinco-minutos). O painel web também funciona. Ele não abre o navegador sozinho, então abra o link que aparece:
 
@@ -38,7 +31,7 @@ cops ui
 | Parte | Para que serve |
 |---|---|
 | `-v "$PWD:$PWD" -w "$PWD"` | O contêiner enxerga a pasta em que você está, e o seu projeto fica nela |
-| `--mount …/.ssh…,readonly` | Ele usa as suas chaves SSH e o seu `~/.ssh/config`, sem poder mudar nada neles |
+| `--mount` com `~/.ssh` e `readonly` | Ele usa as suas chaves SSH e o seu `~/.ssh/config`, sem poder mudar nada neles |
 | `-v capiops-cli:/data` | O cofre e a lista de projetos ficam em um volume do Docker, de um comando para o outro |
 | `--network host` | Ele alcança os mesmos servidores que o seu computador |
 | `tty` | Ele pode fazer perguntas no terminal, e também funciona em um pipe, como em `cops host list \| grep web` |

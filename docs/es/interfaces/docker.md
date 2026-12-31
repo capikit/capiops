@@ -4,17 +4,10 @@ Con Docker, puedes usar `cops` sin instalar nada. Es una buena forma de probar c
 
 ## Crea el comando
 
-Pega esta función en la terminal, en bash o en zsh:
+Pega esta línea en la terminal, en bash o en zsh. Crea una función llamada `cops`, solo en esa terminal. Si quieres, [lee la función](../../../deploy/docker.sh) antes:
 
 ```bash
-cops() {
-  local tty=-i
-  [ -t 0 ] && [ -t 1 ] && tty=-it
-  docker run --rm $tty --network host \
-    -v capiops-cli:/data -v "$PWD:$PWD" -w "$PWD" \
-    --mount type=bind,src="$HOME/.ssh",dst=/data/.ssh,readonly \
-    ghcr.io/capikit/capiops:latest "$@"
-}
+source <(curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/docker.sh)
 ```
 
 Después, mira si funciona:
@@ -25,7 +18,7 @@ cops version
 
 Cada vez que escribes `cops`, Docker abre un contenedor, ejecuta ese comando en la carpeta en la que estás y borra el contenedor. La primera vez tarda más, porque tiene que descargar la imagen.
 
-La función desaparece cuando cierras la terminal. Para conservarla, ponla al final de tu `~/.zshrc` o `~/.bashrc`.
+La función desaparece cuando cierras la terminal. Para conservarla, copia la función [de ese archivo](../../../deploy/docker.sh) al final de tu `~/.zshrc` o `~/.bashrc`.
 
 A partir de aquí, sigue [los primeros cinco minutos](../../../README.md#los-primeros-cinco-minutos). El panel web también funciona. No abre el navegador solo, así que abre el enlace que aparece:
 
@@ -38,7 +31,7 @@ cops ui
 | Parte | Para qué sirve |
 |---|---|
 | `-v "$PWD:$PWD" -w "$PWD"` | El contenedor ve la carpeta en la que estás, y tu proyecto queda en ella |
-| `--mount …/.ssh…,readonly` | Usa tus claves SSH y tu `~/.ssh/config`, sin poder cambiarlos |
+| `--mount` con `~/.ssh` y `readonly` | Usa tus claves SSH y tu `~/.ssh/config`, sin poder cambiarlos |
 | `-v capiops-cli:/data` | La caja fuerte y la lista de proyectos quedan en un volumen de Docker, de un comando a otro |
 | `--network host` | Llega a los mismos servidores que tu ordenador |
 | `tty` | Puede hacer preguntas en la terminal, y también funciona en una tubería, como en `cops host list \| grep web` |

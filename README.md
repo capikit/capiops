@@ -110,14 +110,7 @@ When there is a new version, update with `cops update`.
 **Would you rather try it without installing?** If you have Docker, paste this in your terminal. From then on, `cops` works as if it were installed, in the directory where you are:
 
 ```bash
-cops() {
-  local tty=-i
-  [ -t 0 ] && [ -t 1 ] && tty=-it
-  docker run --rm $tty --network host \
-    -v capiops-cli:/data -v "$PWD:$PWD" -w "$PWD" \
-    --mount type=bind,src="$HOME/.ssh",dst=/data/.ssh,readonly \
-    ghcr.io/capikit/capiops:latest "$@"
-}
+source <(curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/docker.sh)
 ```
 
 It uses your SSH key, only to read it, and is gone when you close the terminal. [More about it](docs/en/interfaces/docker.md)
@@ -319,14 +312,7 @@ Quando sair uma versão nova, atualize com `cops update`.
 **Quer experimentar sem instalar?** Se você tem o Docker, cole isto no terminal. A partir daí, o `cops` funciona como se estivesse instalado, na pasta em que você está:
 
 ```bash
-cops() {
-  local tty=-i
-  [ -t 0 ] && [ -t 1 ] && tty=-it
-  docker run --rm $tty --network host \
-    -v capiops-cli:/data -v "$PWD:$PWD" -w "$PWD" \
-    --mount type=bind,src="$HOME/.ssh",dst=/data/.ssh,readonly \
-    ghcr.io/capikit/capiops:latest "$@"
-}
+source <(curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/docker.sh)
 ```
 
 Ele usa a sua chave SSH, só para leitura, e some quando você fecha o terminal. [Saiba mais](docs/ptbr/interfaces/docker.md)
@@ -528,14 +514,7 @@ Cuando salga una versión nueva, actualiza con `cops update`.
 **¿Quieres probarlo sin instalar nada?** Si tienes Docker, pega esto en la terminal. A partir de ahí, `cops` funciona como si estuviera instalado, en la carpeta en la que estás:
 
 ```bash
-cops() {
-  local tty=-i
-  [ -t 0 ] && [ -t 1 ] && tty=-it
-  docker run --rm $tty --network host \
-    -v capiops-cli:/data -v "$PWD:$PWD" -w "$PWD" \
-    --mount type=bind,src="$HOME/.ssh",dst=/data/.ssh,readonly \
-    ghcr.io/capikit/capiops:latest "$@"
-}
+source <(curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/docker.sh)
 ```
 
 Usa tu clave SSH, solo para leerla, y desaparece cuando cierras la terminal. [Más información](docs/es/interfaces/docker.md)
