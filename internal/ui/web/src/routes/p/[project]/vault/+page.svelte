@@ -1,53 +1,66 @@
 <script lang="ts">
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+	import LockKeyholeOpen from '@lucide/svelte/icons/lock-keyhole-open';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
 	import { api, get, message, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
-	import { when } from '#lib/format.js';
+	import { ago, when } from '#lib/format.js';
 	import { isAdmin, session } from '#lib/session.svelte.js';
 	import type { Secret, Vault } from '#lib/types.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import Nothing from '#lib/components/Nothing.svelte';
+	import Confirm from '#lib/components/Confirm.svelte';
+	import CopyButton from '#lib/components/CopyButton.svelte';
+	import FormField from '#lib/components/FormField.svelte';
+	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import MasterPassword from '#lib/components/MasterPassword.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Panel from '#lib/components/Panel.svelte';
-	import Problem from '#lib/components/Problem.svelte';
+	import RowActions from '#lib/components/RowActions.svelte';
 
 	let vault = $state<Vault>();
 	let secrets = $state<Secret[]>([]);
-	let error = $state('');
+	let failed = $state('');
 
 	let adding = $state(false);
+	/** The one that gets another value. Without it, a new one. */
+	let old = $state('');
 	let name = $state('');
 	let value = $state('');
 	let changing = $state(false);
 	let one = $state('');
 	let two = $state('');
+	let different = $state('');
 	let formError = $state('');
 	let busy = $state(false);
-	let deleting = $state<string | null>(null);
+	let deleting = $state(false);
+	let gone = $state('');
 
 	async function load() {
 		try {
 			[vault, secrets] = await Promise.all([get<Vault>('/vault'), get<Secret[]>(here('/secrets'))]);
-			error = '';
+			failed = '';
 		} catch (e) {
-			error = message(e);
+			failed = message(e);
 		}
 	}
 	if (isAdmin()) load();
-	else error = 'Only an admin uses the vault.';
 
 	/** Runs a form: one at a time, with its mistake shown in it. */
-	async function submit(what: () => Promise<boolean>) {
+	async function submit(what: () => Promise<unknown>) {
 		busy = true;
 		formError = '';
 		try {
-			if (await what()) await load();
+			await what();
 		} catch (e) {
 			formError = message(e);
 		} finally {
@@ -55,187 +68,238 @@
 		}
 	}
 
-	const same = () => {
-		if (one !== two) throw new Error('The two passwords are different.');
-	};
-
-	const change = () =>
+	function change() {
+		different = one === two ? '' : 'The two passwords are different.';
+		if (different) return;
 		submit(async () => {
-			same();
 			const ok = await withVault(() => api('PUT', '/vault/password', { password: one }));
-			if (!ok) return false;
+			if (!ok) return;
 			changing = false;
 			one = two = '';
 			toast.success('Master password changed');
-			return true;
+			await load();
 		});
+	}
 
 	const add = () =>
 		submit(async () => {
 			const ok = await withVault(() =>
 				api('PUT', here('/secrets/' + encodeURIComponent(name)), { value })
 			);
-			if (!ok) return false;
-			toast.success(`Saved. Use \${{ vault.${name} }}`);
+			if (!ok) return;
+			toast.success(`Saved ${name}`);
 			adding = false;
-			name = value = '';
-			return true;
-		});
-
-	async function remove(name: string) {
-		deleting = null; // the window does not close by itself
-		try {
-			await api('DELETE', here('/secrets/' + encodeURIComponent(name)));
+			value = '';
 			await load();
-		} catch (e) {
-			error = message(e);
-		}
+		});
+	function start(of = '') {
+		old = name = of;
+		value = formError = '';
+		adding = true;
+	}
+
+	async function remove() {
+		await api('DELETE', here('/secrets/' + encodeURIComponent(gone)));
+		toast.success(`Deleted ${gone}`);
+		await load();
 	}
 
 	async function open() {
 		if (await new Promise<boolean>((done) => (session.unlock = done))) await load();
 	}
+	const inTask = (name: string) => `\${{ vault.${name} }}`;
+	/** Saved already, so it would get another value. */
+	const taken = $derived(!old && secrets.some((s) => s.name === name));
 </script>
 
-{#snippet passwords(label: string)}
-	<div class="space-y-2">
-		<Label for="one">{label}</Label>
-		<Input
-			id="one"
-			type="password"
-			bind:value={one}
-			autocomplete="new-password"
-			minlength={10}
-			required
-		/>
-	</div>
-	<div class="space-y-2">
-		<Label for="two">Again</Label>
-		<Input id="two" type="password" bind:value={two} autocomplete="new-password" required />
-	</div>
+{#snippet state()}
+	{#if vault?.exists && !vault.alone}
+		<span class="flex items-center gap-1.5 text-xs font-medium">
+			{#if vault.open}<LockKeyholeOpen class="size-4" aria-hidden="true" /> Open{:else}<LockKeyhole
+					class="size-4"
+					aria-hidden="true"
+				/> Closed{/if}
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet save()}
+	<Button onclick={() => start()}><Plus data-icon="inline-start" /> Save a password</Button>
+{/snippet}
+
+{#snippet tools()}
+	{#if vault && !vault.alone && isAdmin('all')}
+		{#if !vault.open}<Button variant="outline" onclick={open}>Open the vault</Button>{/if}
+		<Button
+			variant="outline"
+			onclick={() => ((one = two = different = formError = ''), (changing = true))}
+		>
+			Change the master password
+		</Button>
+	{/if}
+	{#if secrets.length}{@render save()}{/if}
 {/snippet}
 
 <Page
 	title="Vault"
+	count={secrets.length}
 	about={vault?.alone
-		? 'The server opens it alone, and only the tasks use what is in it'
-		: vault?.exists
-			? vault.open
-				? 'Open'
-				: 'Closed'
-			: undefined}
-	bar={vault?.exists ? bar : undefined}
+		? 'The passwords that the tasks use, encrypted. The server opens it by itself, and nobody sees a value here.'
+		: 'The passwords that the tasks use, encrypted. Nobody sees a value here.'}
+	actions={state}
+	tools={vault?.exists ? tools : undefined}
 >
-	{#snippet actions()}
-		{#if vault?.exists && !vault.alone}
-			{#if isAdmin('all')}<Button
-					variant="ghost"
-					onclick={() => ((one = two = formError = ''), (changing = true))}
-				>
-					Change password
-				</Button>{/if}
-		{/if}
-	{/snippet}
-	<Problem text={error} />
-	{#if vault && !vault.exists && !isAdmin('all')}
-		<p class="text-muted-foreground">
-			There is no vault yet. Who looks after all projects creates it.
-		</p>
+	<LoadFailed text={failed} retry={load} class="mb-6" />
+	{#if !isAdmin()}
+		<Nothing title="Only an admin of the project uses the vault" />
+	{:else if vault && !vault.exists && !isAdmin('all')}
+		<Nothing title="There is no vault yet" text="Who looks after all projects creates it." />
 	{:else if vault && !vault.exists}
-		<div class="max-w-md">
-			<h2 class="mb-1 font-medium">Create your master password</h2>
+		<section class="max-w-2xl rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="create">
+			<h2 id="create" class="mb-1 text-[17px] font-semibold tracking-tight">
+				Create your master password
+			</h2>
 			<MasterPassword done={load} />
-		</div>
+		</section>
+	{:else if vault && !secrets.length}
+		<Nothing
+			title="No password is saved in this project"
+			text="Save here what a task needs and nobody should read, like the password of a database. In the task goes only its name."
+		>
+			{@render save()}
+		</Nothing>
 	{:else if vault}
-		{#if secrets.length === 0}
-			<p class="py-10 text-center text-muted-foreground">No passwords saved.</p>
-		{/if}
-		<ul class="divide-y">
+		<ListBox label="Passwords" heads={['Name', 'In a task', 'Saved', '.Actions']}>
 			{#each secrets as s (s.name)}
-				<li class="flex min-h-16 items-center gap-3 py-3">
-					<div class="min-w-0 flex-1">
-						<p class="font-mono text-sm font-medium break-all">{s.name}</p>
-						<p class="text-sm text-muted-foreground">Updated {when(s.updated)}</p>
-					</div>
-					<Button
-						variant="ghost"
-						onclick={() => ((name = s.name), (value = formError = ''), (adding = true))}
-					>
-						Change
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon"
-						aria-label="Delete {s.name}"
-						onclick={() => (deleting = s.name)}
-					>
-						<Trash2 />
-					</Button>
-				</li>
+				<Table.Row class={row}>
+					<Table.Cell class="{first} text-sm font-medium wrap-anywhere">{s.name}</Table.Cell>
+					<Table.Cell class={small}>
+						<span class="flex items-center gap-1 max-md:justify-between">
+							<code class="text-xs wrap-anywhere">{inTask(s.name)}</code>
+							<CopyButton value={inTask(s.name)} label="Copy how a task uses {s.name}" />
+						</span>
+					</Table.Cell>
+					<Table.Cell class={small}>
+						<span title={when(s.updated)}>
+							<span class="md:hidden">Saved</span>
+							{ago(s.updated)}
+						</span>
+					</Table.Cell>
+					<Table.Cell class="{first} max-md:-mr-2 md:w-24">
+						<RowActions
+							of={s.name}
+							actions={[
+								{
+									label: 'Change',
+									icon: Pencil,
+									tip: 'Change: write another value',
+									run: () => start(s.name)
+								},
+								{
+									label: 'Delete',
+									icon: Trash2,
+									danger: true,
+									run: () => ((gone = s.name), (deleting = true))
+								}
+							]}
+						/>
+					</Table.Cell>
+				</Table.Row>
 			{/each}
-		</ul>
+		</ListBox>
+	{:else if !failed}
+		<ListWaiting />
 	{/if}
 </Page>
 
-{#snippet bar()}
-	{#if !vault?.open && !vault?.alone && isAdmin('all')}
-		<Button variant="outline" onclick={open}><LockKeyhole /> Open</Button>
-	{/if}
-	<Button onclick={() => ((name = value = formError = ''), (adding = true))}>
-		<Plus /> Save a password
-	</Button>
-{/snippet}
-
 <Panel
 	bind:open={adding}
-	title="Save a password"
+	title={old ? `Change ${old}` : 'Save a password'}
 	about="Once saved, it is never shown again, not even here."
+	error={formError}
+	typed
 	onsubmit={add}
 >
-	<div class="space-y-2">
-		<Label for="name">Name, with lowercase letters, numbers and _</Label>
-		<Input
-			id="name"
-			bind:value={name}
-			placeholder="db_password"
-			pattern="[a-z_][a-z0-9_]*"
-			autocapitalize="off"
-			autocomplete="off"
-			required
-		/>
-	</div>
-	<div class="space-y-2">
-		<Label for="value">Value</Label>
-		<Input id="value" type="password" bind:value autocomplete="new-password" required />
-	</div>
-	<Problem text={formError} />
-	{#snippet footer()}<Button type="submit" disabled={busy}>Save</Button>{/snippet}
+	<Field.Group class="gap-6">
+		{#if !old}
+			<FormField
+				id="secret-name"
+				label="Name"
+				help={taken
+					? 'There is one with this name already: it gets the new value.'
+					: 'Lowercase letters, numbers and _'}
+			>
+				{#snippet children(p)}
+					<Input
+						{...p}
+						bind:value={name}
+						placeholder="db_password"
+						pattern="[a-z_][a-z0-9_]*"
+						title="Lowercase letters, numbers and _"
+						autocapitalize="off"
+						autocomplete="off"
+						spellcheck={false}
+						required
+					/>
+				{/snippet}
+			</FormField>
+		{/if}
+		<FormField id="secret-value" label={old ? 'New value' : 'Value'}>
+			{#snippet children(p)}
+				<Input {...p} type="password" bind:value autocomplete="new-password" required />
+			{/snippet}
+		</FormField>
+	</Field.Group>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (adding = false)}>Cancel</Button>
+		<Button type="submit" disabled={busy}>
+			{#if busy}<Spinner data-icon="inline-start" />{/if} Save
+		</Button>
+	{/snippet}
 </Panel>
 
 <Panel
 	bind:open={changing}
 	title="Change the master password"
 	about="It is one for all projects. Backups that you already have still open with the one before."
+	error={formError}
+	typed
 	onsubmit={change}
 >
-	{@render passwords('New master password')}
-	<Problem text={formError} />
-	{#snippet footer()}<Button type="submit" disabled={busy}>Change</Button>{/snippet}
+	<Field.Group class="gap-6">
+		<FormField id="one" label="New master password" help="With at least 10 characters">
+			{#snippet children(p)}
+				<Input
+					{...p}
+					type="password"
+					bind:value={one}
+					autocomplete="new-password"
+					minlength={10}
+					required
+				/>
+			{/snippet}
+		</FormField>
+		<FormField id="two" label="Again" error={different}>
+			{#snippet children(p)}
+				<Input
+					{...p}
+					type="password"
+					bind:value={two}
+					oninput={() => (different = '')}
+					autocomplete="new-password"
+					required
+				/>
+			{/snippet}
+		</FormField>
+	</Field.Group>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (changing = false)}>Cancel</Button>
+		<Button type="submit" disabled={busy}>
+			{#if busy}<Spinner data-icon="inline-start" />{/if} Change
+		</Button>
+	{/snippet}
 </Panel>
 
-<AlertDialog.Root bind:open={() => deleting !== null, (o) => !o && (deleting = null)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>Delete {deleting}?</AlertDialog.Title>
-			<AlertDialog.Description>
-				This cannot be undone. Whatever uses this password stops running.
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={() => deleting && remove(deleting)}>
-				Delete
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<Confirm bind:open={deleting} title="Delete {gone}?" action="Delete" danger run={remove}>
+	The value is lost for good, and whatever uses it stops running.
+</Confirm>

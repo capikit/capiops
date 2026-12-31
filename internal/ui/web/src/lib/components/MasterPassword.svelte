@@ -1,12 +1,13 @@
 <script lang="ts">
 	// Chooses the master password. A strong one comes ready, and it is typed again
 	// to be sure that it was kept somewhere.
-	import Copy from '@lucide/svelte/icons/copy';
-	import { toast } from 'svelte-sonner';
 	import { api, get, message } from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import CopyButton from './CopyButton.svelte';
+	import FormField from './FormField.svelte';
 	import Problem from './Problem.svelte';
 
 	let { done }: { done: () => unknown } = $props();
@@ -16,6 +17,7 @@
 	let mine = $state('');
 	let again = $state('');
 	let error = $state('');
+	let different = $state('');
 	let busy = $state(false);
 	const chosen = $derived(own ? mine : good);
 
@@ -24,20 +26,11 @@
 		() => (own = true)
 	);
 
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(good);
-			toast.success('Copied');
-		} catch {
-			toast.error('The browser did not let it copy. Select the text instead.');
-		}
-	}
-
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
-		error = '';
+		error = different = '';
 		if (again !== chosen) {
-			error = own
+			different = own
 				? 'The two passwords are different.'
 				: 'This is not the password above. Copy it, save it, and paste it here.';
 			return;
@@ -55,50 +48,63 @@
 	}
 </script>
 
-<form class="space-y-5" onsubmit={create}>
-	<p class="text-sm text-muted-foreground">
+<form class="flex flex-col gap-6" onsubmit={create}>
+	<p class="mt-2 text-[15px] text-pretty text-muted-foreground">
 		It closes the passwords of your servers, in all projects. Nobody can recover it, not even
 		capiops, so save it in a password manager or on paper, in a safe place.
 	</p>
-	{#if own}
-		<div class="space-y-2">
-			<Label for="master-own">Your master password, with at least 10 characters</Label>
-			<Input
-				id="master-own"
-				type="password"
-				bind:value={mine}
-				autocomplete="new-password"
-				minlength={10}
-				required
-			/>
-		</div>
-	{:else}
-		<div class="space-y-2">
-			<p class="text-sm font-medium">A strong one, made now for you</p>
-			<div class="flex items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-3">
-				<code class="min-w-0 flex-1 py-1.5 font-mono wrap-anywhere select-all">{good || '…'}</code>
-				<Button variant="ghost" size="icon" aria-label="Copy the password" onclick={copy}>
-					<Copy />
-				</Button>
+	<Field.Group class="gap-6">
+		{#if own}
+			<FormField id="master-own" label="Your master password" help="With at least 10 characters">
+				{#snippet children(p)}
+					<Input
+						{...p}
+						type="password"
+						bind:value={mine}
+						autocomplete="new-password"
+						minlength={10}
+						required
+					/>
+				{/snippet}
+			</FormField>
+		{:else}
+			<div class="flex flex-col gap-2">
+				<p class="text-sm font-medium">A strong one, made now for you</p>
+				<div class="flex items-center gap-2 rounded-lg border bg-background py-1 pr-1 pl-3">
+					<code class="min-w-0 flex-1 py-1.5 text-[15px] wrap-anywhere select-all">
+						{good || '…'}
+					</code>
+					<CopyButton value={good} label="Copy the password" />
+				</div>
 			</div>
-		</div>
-	{/if}
-	<div class="space-y-2">
-		<Label for="master-again">
-			{own ? 'Again' : 'Type or paste it here, after you saved it'}
-		</Label>
-		<Input
+		{/if}
+		<FormField
 			id="master-again"
-			type="password"
-			bind:value={again}
-			autocomplete="new-password"
-			required
-		/>
-	</div>
-	<Problem text={error} />
-	<div class="flex flex-wrap gap-2">
-		<Button type="submit" disabled={busy || !chosen}>I saved it, continue</Button>
-		<Button variant="ghost" onclick={() => ((own = !own), (again = error = ''))} disabled={!good}>
+			label={own ? 'Again' : 'Type or paste it here, after you saved it'}
+			error={different}
+		>
+			{#snippet children(p)}
+				<Input
+					{...p}
+					type="password"
+					bind:value={again}
+					oninput={() => (different = '')}
+					autocomplete="new-password"
+					required
+				/>
+			{/snippet}
+		</FormField>
+	</Field.Group>
+	{#if error}<Problem text={error} />{/if}
+	<div class="flex flex-wrap gap-2.5">
+		<Button type="submit" disabled={busy || !chosen}>
+			{#if busy}<Spinner data-icon="inline-start" />{/if} I saved it, continue
+		</Button>
+		<Button
+			variant="ghost"
+			onclick={() => ((own = !own), (again = error = different = ''))}
+			disabled={!good}
+		>
 			{own ? 'Use the one made for me' : 'Choose my own'}
 		</Button>
 	</div>

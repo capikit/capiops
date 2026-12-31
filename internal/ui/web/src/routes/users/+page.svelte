@@ -1,26 +1,34 @@
 <script lang="ts">
-	import Copy from '@lucide/svelte/icons/copy';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
 	import { toast } from 'svelte-sonner';
-	import { api, get, message } from '#lib/api.js';
+	import { api, ApiError, get, message } from '#lib/api.js';
 	import { ago } from '#lib/format.js';
+	import { names } from '#lib/overview.js';
 	import { hereIn } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import type { Access, Host, Project, Role, Task, User } from '#lib/types.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import Nothing from '#lib/components/Nothing.svelte';
+	import Confirm from '#lib/components/Confirm.svelte';
+	import FormField from '#lib/components/FormField.svelte';
 	import HostPicker from '#lib/components/HostPicker.svelte';
+	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Panel from '#lib/components/Panel.svelte';
-	import Problem from '#lib/components/Problem.svelte';
+	import RowActions from '#lib/components/RowActions.svelte';
 	import TaskPicker from '#lib/components/TaskPicker.svelte';
+	import TokenOnce from '#lib/components/TokenOnce.svelte';
 
 	const roles: [Role, string][] = [
 		['viewer', 'Sees the hosts, the tasks and what has run, with the outputs.'],
@@ -45,15 +53,22 @@
 	let hosts = $state<Record<string, Host[]>>({});
 	let tasks = $state<Record<string, string[]>>({});
 	let formError = $state('');
+	let nameError = $state('');
+	/** Saved once, so what is missing is said beside it. */
+	let tried = $state(false);
 	let busy = $state(false);
-	let given = $state<{ name: string; token: string }>();
-	let sure = $state<{ what: 'delete' | 'token'; name: string }>();
+	/** The one that a window is about. */
+	let who = $state('');
+	/** The link that opens the door, shown only once. */
+	let given = $state('');
+	let deleting = $state(false);
+	let renewing = $state(false);
 
-	const link = $derived(given ? `${location.origin}/#token=${given.token}` : '');
+	const linkOf = (token: string) => `${location.origin}/#token=${token}`;
 	const here = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 
 	async function load() {
-		if (!isAdmin()) return (error = 'Only an admin sees the users.');
+		if (!isAdmin()) return;
 		try {
 			const [people, all] = await Promise.all([get<User[]>('/users'), get<Project[]>('/projects')]);
 			users = people;
@@ -77,7 +92,8 @@
 			: [];
 		if (!u) more();
 		for (const a of access) read(a.project);
-		formError = '';
+		formError = nameError = '';
+		tried = false;
 		editing = true;
 	}
 
@@ -101,9 +117,13 @@
 		tasks[name] = t.map((x) => x.name);
 	}
 
+	const nowhere = (a: Access) => a.role === 'operator' && a.project !== 'all' && !a.on?.length;
+
 	async function save() {
+		formError = nameError = '';
+		tried = true;
+		if (access.some(nowhere)) return;
 		busy = true;
-		formError = '';
 		const body = {
 			access: access.map((a) => ({
 				project: a.project,
@@ -115,162 +135,198 @@
 		try {
 			if (old) {
 				await api('PUT', '/users/' + encodeURIComponent(old.name), body);
-				toast.success('Saved');
+				toast.success(`Saved ${old.name}`);
 			} else {
 				const { token } = await api<{ token: string }>('POST', '/users', { name, ...body });
-				given = { name, token };
+				who = name;
+				given = linkOf(token);
 			}
 			editing = false;
 			await load();
 		} catch (e) {
-			formError = message(e);
+			if (e instanceof ApiError && e.code === 'exists') nameError = message(e);
+			else formError = message(e);
 		} finally {
 			busy = false;
 		}
 	}
 
-	async function go() {
-		const now = sure;
-		sure = undefined; // the window does not close by itself
-		if (!now) return;
-		const path = '/users/' + encodeURIComponent(now.name);
-		try {
-			if (now.what === 'delete') await api('DELETE', path);
-			else given = { name: now.name, ...(await api<{ token: string }>('POST', path + '/token')) };
-			await load();
-		} catch (e) {
-			error = message(e);
-		}
+	const at = (name: string) => '/users/' + encodeURIComponent(name);
+	async function remove() {
+		await api('DELETE', at(who));
+		toast.success(`Deleted ${who}`);
+		await load();
+	}
+	async function renew() {
+		const { token } = await api<{ token: string }>('POST', at(who) + '/token');
+		given = linkOf(token);
+		load();
 	}
 
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(link);
-			toast.success('Copied');
-		} catch {
-			toast.error('The browser did not let it copy. Select the text instead.');
-		}
-	}
+	const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+	/** What an operator is limited to: on web, only the tasks site and disk. */
+	const limits = (a: Access) =>
+		a.role !== 'operator' || a.project === 'all'
+			? ''
+			: [
+					a.on?.includes('all') ? 'on all hosts' : `on ${names(a.on ?? [])}`,
+					a.tasks?.includes('all') ? 'all tasks' : `only ${names(a.tasks ?? []) || 'no task'}`
+				].join(', ');
 </script>
+
+{#snippet tools()}
+	<Button onclick={() => edit()}><Plus data-icon="inline-start" /> New user</Button>
+{/snippet}
 
 <Page
 	title="Users"
-	about="A person or a device that uses this page or the API with a token of its own."
-	bar={isAdmin() ? bar : undefined}
+	count={users?.length}
+	about="Who else comes in: a person, or a device of yours. Each one has a link of their own."
+	tools={isAdmin() && users?.length ? tools : undefined}
 >
-	<Problem text={error} />
-	{#if users?.length === 0}
-		<p class="mx-auto max-w-md py-10 text-center text-muted-foreground">
-			Only you, with the token of the terminal. Create one for your phone, for example: if you lose
-			it, you delete only that one.
-		</p>
+	<LoadFailed text={error} retry={load} class="mb-6" />
+	{#if !isAdmin()}
+		<Nothing title="Only an admin of all projects sees the users" />
+	{:else if users?.length === 0}
+		<Nothing
+			title="Only you come in"
+			text="Create a user for each person, with what they can do in each project. And one for your phone: if you lose it, you delete only that one."
+		>
+			{@render tools()}
+		</Nothing>
 	{:else if users}
-		<ul class="divide-y rounded-lg border bg-card">
+		<ListBox label="Users" heads={['User', 'What they can do', 'Last used', '.Actions']}>
 			{#each users as u (u.name)}
-				<li class="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 md:px-4">
-					<div class="min-w-0 flex-1 basis-48">
-						<p class="flex flex-wrap items-center gap-2">
-							<span class="font-medium wrap-anywhere">{u.name}</span>
+				<Table.Row class={row}>
+					<Table.Cell class="{first} text-sm font-medium wrap-anywhere md:w-60">
+						{u.name}
+					</Table.Cell>
+					<Table.Cell class="{cell} md:py-2.5">
+						<ul class="flex flex-col gap-0.5">
 							{#each u.access as a (a.project)}
-								<Badge variant="secondary">{a.role} of {called(a.project).toLowerCase()}</Badge>
+								<li class="wrap-anywhere">
+									<span class="font-medium">{capital(a.role)}</span>
+									<span class="text-muted-foreground">
+										{a.project === 'all' ? 'of all projects' : `of ${a.project}`}{limits(a)
+											? `, ${limits(a)}`
+											: ''}
+									</span>
+								</li>
 							{/each}
-						</p>
-						<p class="text-sm wrap-anywhere text-muted-foreground">
-							{u.used ? `Last used ${ago(u.used)}.` : 'Not used yet.'}
-						</p>
-					</div>
-					<div class="flex">
-						<Button variant="ghost" size="icon" aria-label="Edit {u.name}" onclick={() => edit(u)}>
-							<Pencil />
-						</Button>
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="New token for {u.name}"
-							onclick={() => (sure = { what: 'token', name: u.name })}
-						>
-							<KeyRound />
-						</Button>
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="Delete {u.name}"
-							onclick={() => (sure = { what: 'delete', name: u.name })}
-						>
-							<Trash2 />
-						</Button>
-					</div>
-				</li>
+						</ul>
+					</Table.Cell>
+					<Table.Cell class="{small} md:w-36">
+						{#if u.used}<span class="md:hidden">Last used</span>
+							{ago(u.used)}{:else}Not used yet{/if}
+					</Table.Cell>
+					<Table.Cell class="{first} max-md:-mr-2 md:w-32">
+						<RowActions
+							of={u.name}
+							actions={[
+								{ label: 'Edit', icon: Pencil, run: () => edit(u) },
+								{
+									label: 'New link',
+									icon: KeyRound,
+									tip: 'New link: the one of now stops working',
+									run: () => ((who = u.name), (renewing = true))
+								},
+								{
+									label: 'Delete',
+									icon: Trash2,
+									danger: true,
+									run: () => ((who = u.name), (deleting = true))
+								}
+							]}
+						/>
+					</Table.Cell>
+				</Table.Row>
 			{/each}
-		</ul>
+		</ListBox>
+	{:else if !error}
+		<ListWaiting />
 	{/if}
 </Page>
-
-{#snippet bar()}
-	<Button onclick={() => edit()}><Plus /> New user</Button>
-{/snippet}
 
 <Panel
 	bind:open={editing}
 	title={old ? `Edit ${old.name}` : 'New user'}
+	about={old ? 'What changes here is worth at once.' : 'You get a link for them, shown only once.'}
 	error={formError}
+	typed
 	onsubmit={save}
 >
 	{#if !old}
-		<div class="space-y-2">
-			<Label for="name">Name, with lowercase letters, numbers and _</Label>
-			<Input
-				id="name"
-				bind:value={name}
-				placeholder="phone"
-				pattern="[a-z_][a-z0-9_]*"
-				autocapitalize="off"
-				autocomplete="off"
-				required
-			/>
-		</div>
+		<FormField
+			id="user-name"
+			label="Name"
+			help="Lowercase letters, numbers and _"
+			error={nameError}
+		>
+			{#snippet children(p)}
+				<Input
+					{...p}
+					bind:value={name}
+					oninput={() => (nameError = '')}
+					placeholder="maria"
+					pattern="[a-z_][a-z0-9_]*"
+					title="Lowercase letters, numbers and _"
+					autocapitalize="off"
+					autocomplete="off"
+					spellcheck={false}
+					required
+				/>
+			{/snippet}
+		</FormField>
 	{/if}
 	{#each access as a, i (a.project)}
-		<fieldset class="space-y-3 rounded-lg border p-3">
-			<legend class="sr-only">{called(a.project)}</legend>
+		<Field.Set class="gap-4 rounded-lg border p-4">
+			<Field.Legend class="sr-only">{called(a.project)}</Field.Legend>
 			<div class="flex items-end gap-2">
-				<div class="min-w-0 flex-1 space-y-2">
-					<Label for="in-{i}">Where</Label>
-					<Select.Root
-						type="single"
-						value={a.project}
-						onValueChange={(v) => {
-							access[i] = { project: v, role: a.role, on: [], tasks: ['all'] };
-							read(v);
-						}}
-					>
-						<Select.Trigger id="in-{i}" class="h-10 w-full">{called(a.project)}</Select.Trigger>
-						<Select.Content>
-							{#each [a.project, ...free] as p (p)}
-								<Select.Item value={p} class="min-h-10">{called(p)}</Select.Item>
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				</div>
-				<div class="min-w-0 flex-1 space-y-2">
-					<Label for="role-{i}">What they can do</Label>
-					<Select.Root
-						type="single"
-						value={a.role}
-						onValueChange={(v) => (access[i].role = v as Role)}
-					>
-						<Select.Trigger id="role-{i}" class="h-10 w-full">{a.role}</Select.Trigger>
-						<Select.Content>
-							{#each roles as [value] (value)}
-								<Select.Item {value} class="min-h-10">{value}</Select.Item>
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				</div>
+				<FormField id="in-{i}" label="Where">
+					{#snippet children(p)}
+						<Select.Root
+							type="single"
+							value={a.project}
+							onValueChange={(v) => {
+								access[i] = { project: v, role: a.role, on: [], tasks: ['all'] };
+								read(v);
+							}}
+						>
+							<Select.Trigger {...p} class="h-10 w-full min-w-0">
+								<span class="truncate">{called(a.project)}</span>
+							</Select.Trigger>
+							<Select.Content class="max-h-72">
+								<Select.Group>
+									{#each [a.project, ...free] as x (x)}
+										<Select.Item value={x} class="min-h-10">{called(x)}</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FormField>
+				<FormField id="role-{i}" label="Role">
+					{#snippet children(p)}
+						<Select.Root
+							type="single"
+							value={a.role}
+							onValueChange={(v) => (access[i].role = v as Role)}
+						>
+							<Select.Trigger {...p} class="h-10 w-full min-w-0">{capital(a.role)}</Select.Trigger>
+							<Select.Content>
+								<Select.Group>
+									{#each roles as [value] (value)}
+										<Select.Item {value} class="min-h-10">{capital(value)}</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FormField>
 				{#if access.length > 1}
 					<Button
 						variant="ghost"
-						size="icon"
+						size="icon-lg"
 						aria-label="Remove {called(a.project)}"
 						onclick={() => access.splice(i, 1)}
 					>
@@ -278,78 +334,65 @@
 					</Button>
 				{/if}
 			</div>
-			<p class="text-sm text-muted-foreground">
+			<Field.Description>
 				{a.project === 'all' && a.role === 'admin'
 					? 'Does everything, like you: also creates projects and users, and makes backups.'
 					: roles.find(([r]) => r === a.role)?.[1]}
-			</p>
+			</Field.Description>
 			{#if a.role === 'operator' && a.project !== 'all'}
-				<div>
-					<p class="mb-2 text-sm font-medium">Where they can run</p>
+				<Field.Set class="gap-3">
+					<Field.Legend variant="label" class="mb-2">Where they can run</Field.Legend>
 					<HostPicker
 						hosts={hosts[a.project] ?? []}
 						bind:value={() => a.on ?? [], (v) => (access[i].on = v)}
 					/>
-				</div>
-				<div>
-					<p class="mb-2 text-sm font-medium">Tasks they can run</p>
+					{#if tried && nowhere(a)}
+						<Field.Error>Choose where they can run: a host, a group or all.</Field.Error>
+					{/if}
+				</Field.Set>
+				<Field.Set class="gap-3">
+					<Field.Legend variant="label" class="mb-2">Tasks they can run</Field.Legend>
 					{#if tasks[a.project]}
 						<TaskPicker
 							tasks={tasks[a.project]}
 							bind:value={() => a.tasks ?? [], (v) => (access[i].tasks = v)}
 						/>
 					{/if}
-				</div>
+				</Field.Set>
 			{/if}
-		</fieldset>
+		</Field.Set>
 	{/each}
 	{#if free.length}
-		<Button variant="outline" onclick={more}><Plus /> Another project</Button>
+		<Button variant="outline" onclick={more}>
+			<Plus data-icon="inline-start" /> Another project
+		</Button>
 	{/if}
 	{#snippet footer()}
-		<Button type="submit" disabled={busy}>{old ? 'Save' : 'Create'}</Button>
+		<Button variant="outline" onclick={() => (editing = false)}>Cancel</Button>
+		<Button type="submit" disabled={busy}>
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{old ? 'Save' : 'Create'}
+		</Button>
 	{/snippet}
 </Panel>
 
-<Panel
-	bind:open={() => !!given, (o) => !o && (given = undefined)}
-	title="Link of {given?.name}"
-	about="Whoever has it enters as {given?.name}. It is not shown again."
-	onsubmit={copy}
+<TokenOnce
+	bind:value={given}
+	title="Link of {who}"
+	about="Whoever has it comes in as {who}. It is shown only now."
+	copy="Copy the link"
 >
-	<code class="block rounded-md bg-muted px-3 py-2 text-sm wrap-anywhere select-all">{link}</code>
 	{#if here}
 		<p class="text-sm text-muted-foreground">
 			This address only opens on the server itself. For another device, change the listen address in
 			Settings and put the address of the network in the link.
 		</p>
 	{/if}
-	{#snippet footer()}
-		<Button variant="outline" onclick={() => (given = undefined)}>Close</Button>
-		<Button type="submit"><Copy /> Copy the link</Button>
-	{/snippet}
-</Panel>
+</TokenOnce>
 
-<AlertDialog.Root bind:open={() => !!sure, (o) => !o && (sure = undefined)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>
-				{sure?.what === 'delete' ? `Delete ${sure.name}?` : `Another token for ${sure?.name}?`}
-			</AlertDialog.Title>
-			<AlertDialog.Description>
-				{sure?.what === 'delete'
-					? 'Their keys stop working at once. What they ran stays in the history.'
-					: 'All the keys that they have now stop working at once.'}
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-			<AlertDialog.Action
-				variant={sure?.what === 'delete' ? 'destructive' : 'default'}
-				onclick={go}
-			>
-				{sure?.what === 'delete' ? 'Delete' : 'Make another'}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<Confirm bind:open={renewing} title="New link for {who}?" action="Make a new link" run={renew}>
+	All the keys that they have now stop working at once, also in their browsers.
+</Confirm>
+<Confirm bind:open={deleting} title="Delete {who}?" action="Delete" danger run={remove}>
+	Their keys stop working at once. What they ran stays in the executions.
+</Confirm>

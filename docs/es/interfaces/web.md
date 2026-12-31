@@ -30,12 +30,12 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Executions (ejecuciones) | Buscar lo que se ejecutó, ver solo una tarea o solo lo que falló o cambió, seguirlo en vivo, pararlo, ejecutarlo otra vez, en todos sus servidores o [solo donde falló](../tasks/tasks.md#solo-donde-falló) |
 | Tasks (tareas) | Crear, editar y ejecutar. Cada tarea tiene sus pasos, su YAML y su historial. Los errores de todo el proyecto aparecen arriba, como en `cops lint` |
 | Schedules (programación) | Solo en [un servidor](../server/server.md): qué [se ejecuta solo](../server/schedules.md), y cuándo |
-| Approvals (aprobaciones) | Solo en [un servidor](../server/server.md): lo que espera a [otra persona](../server/approvals.md), para aprobar o rechazar |
+| Approvals (aprobaciones) | Solo en [un servidor](../server/server.md): lo que espera a [otra persona](../server/approvals.md), para aprobar o rechazar: qué se ejecutaría y dónde, qué cambiaría, y qué es diferente desde la última vez |
 | Modules (módulos) | Qué hace cada módulo, con sus opciones. Un administrador instala, actualiza, desactiva y borra allí los [oficiales](../tasks/official.md), o envía uno en un archivo |
 | Hosts (servidores) | Ver la lista, añadir uno con un formulario, ejecutar un comando en todos o en un grupo, editar `hosts.yaml`. Cada servidor tiene su propia página: el sistema, la memoria, el disco, lo que se ejecutó allí y las tareas para él |
 | Vault (caja fuerte) | Crear, abrir, guardar, cambiar y borrar contraseñas. Los valores nunca se muestran |
 | Settings (ajustes) | Los del proyecto, y su copia de seguridad |
-| Projects (proyectos) | Crear uno, restaurar una copia de seguridad |
+| Projects (proyectos) | Cómo terminó cada uno la última vez, y qué espera aprobación. Crear uno, restaurar una copia de seguridad |
 | General settings (ajustes generales) | Los ajustes de todos los proyectos, y su copia de seguridad |
 | Users (usuarios), y tus claves | Solo en [un servidor](../server/server.md): quién más puede entrar, y [en qué proyectos](../server/users.md#en-qué-proyectos) |
 | Audit (auditoría) | Solo para un admin: [quién cambió qué](../server/audit.md), cuándo y desde dónde |

@@ -3,7 +3,9 @@
 	import { api, message, withVault } from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import FormField from './FormField.svelte';
 	import Panel from './Panel.svelte';
 
 	let { open = $bindable(), done }: { open: boolean; done: () => unknown } = $props();
@@ -48,27 +50,40 @@
 	{error}
 	title="Restore a backup"
 	about="It never replaces a project that is here."
+	typed
 	onsubmit={restore}
 >
-	<div class="space-y-2">
-		<Label for="restore-file">The file, that ends in .tar.gz.age</Label>
-		<Input id="restore-file" type="file" bind:files accept=".age" required />
-	</div>
-	<div class="space-y-2">
-		<Label for="restore-password">The master password that you had when you made it</Label>
-		<Input
+	<Field.Group class="gap-6">
+		<FormField id="restore-file" label="The file" help="It ends in .tar.gz.age">
+			{#snippet children(p)}
+				<Input {...p} type="file" bind:files accept=".age" required />
+			{/snippet}
+		</FormField>
+		<FormField
 			id="restore-password"
-			type="password"
-			bind:value={password}
-			autocomplete="current-password"
-			required
-		/>
-	</div>
-	<div class="space-y-2">
-		<Label for="restore-only">Only one project (leave it empty to bring all)</Label>
-		<Input id="restore-only" bind:value={only} autocapitalize="off" autocomplete="off" />
-	</div>
+			label="Its password"
+			help="The one that you gave when you made it, or the master password of that time."
+		>
+			{#snippet children(p)}
+				<Input
+					{...p}
+					type="password"
+					bind:value={password}
+					autocomplete="current-password"
+					required
+				/>
+			{/snippet}
+		</FormField>
+		<FormField id="restore-only" label="Only one project" help="Empty, all of them come back.">
+			{#snippet children(p)}
+				<Input {...p} bind:value={only} placeholder="All" autocapitalize="off" autocomplete="off" />
+			{/snippet}
+		</FormField>
+	</Field.Group>
 	{#snippet footer()}
-		<Button type="submit" disabled={busy}>{busy ? 'Bringing it back' : 'Restore'}</Button>
+		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button type="submit" disabled={busy}>
+			{#if busy}<Spinner data-icon="inline-start" /> Bringing it back{:else}Restore{/if}
+		</Button>
 	{/snippet}
 </Panel>
