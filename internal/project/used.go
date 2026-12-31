@@ -66,7 +66,7 @@ func (p *Project) Exactly(hosts []*Host) []Used {
 	for _, h := range hosts {
 		// The passwords are only their names in the vault.
 		text, _ := json.Marshal([]any{h.Address, h.User, h.Port, h.Key, h.Password, h.KeyPassword, h.SudoPassword, p.VarsFor(h)})
-		out = append(out, Used{HostsFile + " (" + h.Name + ")", markOf(text)})
+		out = append(out, Used{cmp.Or(h.File, HostsFile) + " (" + h.Name + ")", markOf(text)})
 	}
 	return inOrder(out)
 }
@@ -94,5 +94,5 @@ func (p *Project) send(path, mark string) error {
 // file is the name in the project of a file of this module: by its directory,
 // whatever the step calls it.
 func (m *Module) file(name string) string {
-	return path.Join("modules", filepath.Base(m.Dir), name)
+	return path.Join(cmp.Or(m.at, "modules/"+filepath.Base(m.Dir)), name)
 }

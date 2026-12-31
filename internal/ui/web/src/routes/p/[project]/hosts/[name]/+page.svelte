@@ -158,7 +158,12 @@
 {/snippet}
 
 {#snippet tools()}
-	<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
+	<Button
+		variant="outline"
+		href={link(
+			`/hosts/edit?host=${encodeURIComponent(name)}&file=${encodeURIComponent(host?.file ?? 'hosts.yaml')}`
+		)}
+	>
 		<Pencil data-icon="inline-start" /> Edit
 	</Button>
 	{#if !host?.protected}
@@ -183,7 +188,7 @@
 		<Nothing
 			pose="oops"
 			title="There is no host called {name}"
-			text="It can have another name now, or it left hosts.yaml."
+			text="It can have another name now, or it left the project."
 		>
 			<Button variant="outline" href={link('/hosts')}>See all hosts</Button>
 		</Nothing>
@@ -256,6 +261,10 @@
 							<dt class="text-muted-foreground">{k}</dt>
 							<dd class="min-w-0 wrap-anywhere">{v}</dd>
 						{/each}
+						{#if host.file}
+							<dt class="text-muted-foreground">Written in</dt>
+							<dd class="min-w-0 wrap-anywhere">{host.file}</dd>
+						{/if}
 						{#if host.groups.length}
 							<dt class="text-muted-foreground">Groups</dt>
 							<dd class="flex min-w-0 flex-wrap gap-1.5">

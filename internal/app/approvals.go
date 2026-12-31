@@ -185,7 +185,7 @@ var errAgentGuard = denied("an AI agent does not change which hosts are protecte
 // agentGuard refuses a text of hosts.yaml or config.yaml, written by an agent,
 // that would leave a host without its protection.
 func (a *App) agentGuard(ctx context.Context, name, text string) error {
-	if !askerOf(ctx).Agent || name != project.HostsFile && name != config.File {
+	if !askerOf(ctx).Agent || !project.IsHosts(a.Dir, name) && name != config.File {
 		return nil
 	}
 	p, err := a.Project()
@@ -202,12 +202,13 @@ func (a *App) agentGuard(ctx context.Context, name, text string) error {
 	}
 	names := config.List(conf, config.Approval)
 	if name == config.File {
-		if !slices.Equal(names, config.ListIn([]byte(text), config.Approval)) {
+		moved := !slices.Equal(config.List(conf, config.HostDirs), config.ListIn([]byte(text), config.HostDirs))
+		if !slices.Equal(names, config.ListIn([]byte(text), config.Approval)) || moved && (g.all || len(g.hosts) > 0) {
 			return errAgentGuard
 		}
 		return nil
 	}
-	next, err := project.ParseHosts(a.Dir, []byte(text))
+	next, err := project.ParseHosts(a.Dir, name, []byte(text))
 	if err != nil {
 		return nil // it is refused for that
 	}

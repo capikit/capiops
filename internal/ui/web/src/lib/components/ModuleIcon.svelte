@@ -14,6 +14,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Package from '@lucide/svelte/icons/package';
 	import Power from '@lucide/svelte/icons/power';
+	import Server from '@lucide/svelte/icons/server';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 	import Tag from '@lucide/svelte/icons/tag';
 	import User from '@lucide/svelte/icons/user';
@@ -27,6 +28,7 @@
 		file: FileText,
 		git: GitBranch,
 		group: Users,
+		host: Server,
 		hostname: Tag,
 		http: Globe,
 		lines: AlignLeft,

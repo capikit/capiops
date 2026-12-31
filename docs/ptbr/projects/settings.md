@@ -26,7 +26,7 @@ O terminal e o painel web podem mudar o arquivo ao mesmo tempo: um espera o outr
 
 ## Uma lista
 
-`task_dirs` é uma lista: mais [pastas com tarefas](../tasks/tasks.md#tarefas-de-outras-pastas). No comando e na variável de ambiente, separe com vírgulas:
+Três opções são listas de pastas para dividir entre projetos, além das do projeto: `task_dirs`, com [tarefas](../tasks/tasks.md#tarefas-de-outras-pastas), `host_dirs`, com [servidores](hosts.md#mais-arquivos), e `module_dirs`, com [módulos](../tasks/modules.md#de-outras-pastas). No comando e na variável de ambiente, separe com vírgulas:
 
 ```bash
 cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"

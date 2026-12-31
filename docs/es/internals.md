@@ -38,6 +38,7 @@ En la carpeta de un proyecto:
 
 ```
 hosts.yaml          hosts, groups and variables
+hosts/              more files with hosts, and the ones that a task creates
 config.yaml         the settings, if you changed any
 tasks/              the tasks, as many as you want in each file
 templates/          your own starts for new tasks

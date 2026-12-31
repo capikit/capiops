@@ -7,7 +7,7 @@
 | Files | [copy](#copy), [file](#file), [directory](#directory), [link](#link), [lines](#lines) |
 | Things from outside | [http](#http), [archive](#archive), [git](#git) |
 | People | [user](#user), [group](#group) |
-| The host | [hostname](#hostname), [wait](#wait) |
+| The host | [host](#host), [hostname](#hostname), [wait](#wait) |
 | The steps of another task | [`task`](tasks.md#a-task-inside-another) |
 
 What can be in more than one way needs a `state`, which says **how it must be** and not what to do. If it is already like that, nothing happens.
@@ -458,6 +458,30 @@ To make the request from your computer and not from the host, use [`here`](tasks
         name: devs
         state: present
 ```
+
+## host
+
+```yaml
+# tasks/example-host.yaml
+- name: example-host
+  hosts: here
+  steps:
+    - name: web1 is a host of the project
+      host:
+        name: web1
+        address: 192.0.2.10
+        user: root
+        groups: [web]
+        state: present
+```
+
+Puts a host in the project, for a task that creates machines. The next tasks already see it. It is written in `hosts/web1.yaml`, one of the [files of hosts](../projects/hosts.md#more-files), and `state: absent` deletes that file.
+
+- The options are the ones of `hosts.yaml`: `address`, `user`, `port`, `key` and `groups`. Passwords and variables go in a group.
+- It is always done on the computer of capiops, so it does not need `here`. With `--check`, it only says what would change.
+- It never changes a host that a person wrote. If the name is in another file, the step fails and says where.
+- `trust: true` accepts the [identity](../projects/hosts.md#the-first-connection) that the host shows the first time, with nobody looking at it. Use it only for a machine that was created just now, in a network that is yours. If the identity changes later, it is an error. `state: absent` also forgets it, for the next machine with the same address.
+- On a server, only an admin can run a task with this step.
 
 ## hostname
 

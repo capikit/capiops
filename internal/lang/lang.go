@@ -66,7 +66,7 @@ func (f *File) schema() (*project.Project, *project.Schema) {
 			if o.Values != nil {
 				field.Schema.Values = o.Values
 			}
-			if o.Name == config.TaskDirs {
+			if strings.HasSuffix(o.Name, "_dirs") {
 				field.Schema.Values = nil
 			}
 			s.Fields = append(s.Fields, field)
@@ -307,7 +307,7 @@ func (f *File) variables(p *project.Project) map[string]string {
 		out[k] = strings.Join(v, ", ")
 	}
 	// The ones of this file, by its lines, because it can be half written.
-	block := map[bool]string{true: "params", false: "vars"}[project.IsModule(f.Name)]
+	block := map[bool]string{true: "params", false: "vars"}[project.IsModule(f.Dir, f.Name)]
 	fields := map[string][]string{} // of the items of each list
 	loops := map[string]string{}
 	from, to := f.around()
@@ -478,7 +478,7 @@ func first(path []string) string {
 
 // around are the lines of the task where the cursor is: a file can have some.
 func (f *File) around() (from, to int) {
-	if project.IsModule(f.Name) {
+	if project.IsModule(f.Dir, f.Name) {
 		return 0, len(f.Lines)
 	}
 	from, to = f.row, f.row+1
@@ -661,7 +661,14 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 		return "", 0, false
 	}
 	p, root := f.schema()
-	hosts := filepath.Join(f.Dir, project.HostsFile)
+	inHosts := func(look func(file string) (string, int, bool)) (string, int, bool) {
+		for _, name := range project.HostFiles(f.Dir) {
+			if file, line, ok := look(project.Path(f.Dir, name)); ok {
+				return file, line, true
+			}
+		}
+		return "", 0, false
+	}
 	before := f.Lines[row][:from]
 	variable := func() (string, int, bool) {
 		start, end := f.around()
@@ -676,7 +683,7 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 				}
 			}
 		}
-		return inFile(hosts, name, "vars")
+		return inHosts(func(file string) (string, int, bool) { return inFile(file, name, "vars") })
 	}
 	if insideBraces.MatchString(before) {
 		return variable()
@@ -690,7 +697,7 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 			if k.Dir == "" { // one of the project can have the same name
 				return "", 0, false
 			}
-			file := filepath.Join(f.Dir, "modules", k.Dir, "module.yaml")
+			file := filepath.Join(project.Path(f.Dir, p.ModulePath(k.Dir)), "module.yaml")
 			_, err := os.Stat(file)
 			return file, 0, err == nil
 		}
@@ -723,12 +730,12 @@ func (f *File) Definition(row, col int) (file string, line int, ok bool) {
 		return file, 0, err == nil
 	case "target", "group":
 		if _, ok := p.Hosts[name]; ok {
-			return inFile(hosts, name, "hosts")
+			return inHosts(func(file string) (string, int, bool) { return inFile(file, name, "hosts") })
 		}
-		if file, line, ok := inFile(hosts, name, "groups"); ok {
+		if file, line, ok := inHosts(func(file string) (string, int, bool) { return inFile(file, name, "groups") }); ok {
 			return file, line, true
 		}
-		return firstWith(hosts, name) // a group can exist only in its servers
+		return inHosts(func(file string) (string, int, bool) { return firstWith(file, name) }) // a group can exist only in its servers
 	}
 	return "", 0, false
 }

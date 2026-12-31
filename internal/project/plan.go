@@ -97,6 +97,7 @@ func init() {
 		"file":      {buildFile, fileArgs{}, "Writes a whole file, sets its owner and permissions, or removes it."},
 		"git":       {buildGit, gitArgs{}, "Keeps a copy of a Git repository on the host."},
 		"group":     {buildGroup, groupArgs{}, "Creates or removes a group of users."},
+		"host":      {buildHost, hostArgs{}, "Puts a host in the project, in a file of its own in hosts/, or takes it out. For the ones that a task creates."},
 		"hostname":  {buildHostname, hostnameArgs{}, "Sets the name of the host."},
 		"http":      {buildHTTP, httpArgs{}, "Makes an HTTP request, or downloads a file."},
 		"lines":     {buildLines, linesArgs{}, "Keeps one line or more inside a file that has other things."},
@@ -389,10 +390,10 @@ func (b *builder) program(m *Module, part string, params map[string]Param, sc sc
 			return err
 		}
 		if !strings.HasPrefix(string(content), "#!") && !strings.HasPrefix(string(content), "\x7fELF") {
-			return fmt.Errorf("modules/%s/%s must start with the line of the program that runs it, like #!/usr/bin/env python3", m.Name, name)
+			return fmt.Errorf("%s must start with the line of the program that runs it, like #!/usr/bin/env python3", m.file(name))
 		}
 		if line, _, _ := strings.Cut(string(content), "\n"); strings.HasPrefix(line, "#!") && strings.HasSuffix(line, "\r") {
-			return fmt.Errorf("modules/%s/%s has Windows line endings: save it with Linux ones", m.Name, name)
+			return fmt.Errorf("%s has Windows line endings: save it with Linux ones", m.file(name))
 		}
 		e.Programs[arch] = b.keep(file)
 		return b.project.used.mark(&b.project.used.all, m.file(name), file.sum)
@@ -410,7 +411,7 @@ func (b *builder) program(m *Module, part string, params map[string]Param, sc sc
 			}
 		}
 		if len(e.Programs) == 0 {
-			return fmt.Errorf("modules/%s/%s not found", m.Name, m.Run)
+			return fmt.Errorf("%s not found", m.file(m.Run))
 		}
 	}
 	env, err := sc.env()

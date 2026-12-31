@@ -91,6 +91,32 @@ cops run site --on web+production
 
 The `hosts:` of a task takes the `+` too.
 
+## More files
+
+One `hosts.yaml` is enough for most projects. When it gets long, there can also be a directory `hosts/`, with as many files as you want:
+
+```
+hosts.yaml            # what you write: defaults, groups and hosts
+hosts/
+  customers.yaml      # more hosts, if you want to separate them
+  k3s-01.yaml         # one that a task created
+```
+
+- Each one is written as `hosts.yaml`, but only with `hosts:`. What is for many hosts, like `defaults`, `vars` and `groups`, is only in `hosts.yaml`, so you always know where to look.
+- capiops joins them all. A host in two files is an error, and it says which ones: none wins in silence.
+- `cops host show NAME` says in which file a host is, and `cops host edit NAME` opens it.
+- The step [`host`](../tasks/builtin.md#host) of a task writes here the hosts that it creates, each in its file.
+
+For the same hosts in many projects, `host_dirs` has more directories, as `task_dirs` does for the tasks:
+
+```yaml
+# config.yaml
+host_dirs:
+  - ~/shared/hosts
+```
+
+The `key` of a host of theirs is looked for next to the directory: here, in `~/shared`. If one of the directories is not there, nothing runs, because `all` would be fewer hosts than you think.
+
 ## Variables
 
 ```yaml

@@ -33,6 +33,8 @@ const (
 	// KeepHelper leaves the helper in the hosts for the next execution.
 	KeepHelper = "keep_helper"
 	KeepRuns   = "keep_runs"
+	HostDirs   = "host_dirs"
+	ModuleDirs = "module_dirs"
 	LintIgnore = "lint_ignore"
 	Listen     = "listen"
 	LogLevel   = "log_level"
@@ -91,6 +93,8 @@ var options = []option{
 	{Project, SSHConfig, "Another file instead of ~/.ssh/config", "", nil},
 	{Project, SSHSeconds, "How many seconds the connection to a host stays open for the next command, since its last use. 0 always closes it", 60, seconds},
 	{Project, TaskDirs, "More directories with tasks, besides `tasks/`, separated by commas: ~/shared/tasks, /srv/tasks", []string{}, nil},
+	{Project, HostDirs, "More directories with files of hosts, besides `hosts/`, separated by commas: ~/shared/hosts, /srv/hosts", []string{}, nil},
+	{Project, ModuleDirs, "More directories with modules, besides `modules/`, separated by commas: ~/shared/modules, /srv/modules", []string{}, nil},
 	{Home, VaultMinutes, "How many minutes the terminal remembers the open vault, since its last use. 0 always asks for the master password", 15, minutes},
 }
 
@@ -184,7 +188,8 @@ var sections = []struct {
 }{
 	{"Executions", []string{Forks, KeepRuns, Approval}},
 	{"SSH connection", []string{SSHConfig, SSHSeconds, KeepHelper}},
-	{"Tasks", []string{TaskDirs, LintIgnore}},
+	{"Tasks", []string{LintIgnore}},
+	{"Shared with other projects", []string{TaskDirs, HostDirs, ModuleDirs}},
 	{"Web interface and server", []string{Listen, LogLevel, RunHere}},
 	{"Users and AI agents", []string{AuditDays, Agents}},
 	{"Vault", []string{VaultMinutes}},
@@ -195,6 +200,8 @@ var examples = map[string]string{
 	Approval:   "[production]",
 	SSHConfig:  "~/work/ssh_config",
 	TaskDirs:   "[~/shared/tasks, /srv/tasks]",
+	HostDirs:   "[~/shared/hosts, /srv/hosts]",
+	ModuleDirs: "[~/shared/modules, /srv/modules]",
 	LintIgnore: "[" + RulePipe + ", " + RuleUnused + "]",
 	Listen:     "0.0.0.0:7070",
 }

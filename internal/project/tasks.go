@@ -30,13 +30,16 @@ var taskFile = regexp.MustCompile(`^tasks/([^./\\][^/\\]*/)*[^./\\][^/\\]*\.yaml
 
 // TaskDirs are the directories with tasks: the one of the project, and then the
 // ones of the settings.
-func TaskDirs(dir string) []string {
-	out := []string{filepath.Join(dir, "tasks")}
+func TaskDirs(dir string) []string { return dirs(dir, "tasks", config.TaskDirs) }
+
+// dirs are the one that every project has and, after it, the ones of a setting.
+func dirs(dir, own, setting string) []string {
+	out := []string{filepath.Join(dir, own)}
 	conf, err := config.Load(config.Project, dir)
 	if err != nil { // who reads the settings says it
 		return out
 	}
-	for _, d := range config.List(conf, config.TaskDirs) {
+	for _, d := range config.List(conf, setting) {
 		if d = inFull(dir, d); !slices.Contains(out, d) {
 			out = append(out, d)
 		}
@@ -70,11 +73,13 @@ func IsTask(dir, name string) bool {
 }
 
 // taskDirOf is the directory of the settings that has this file, or "".
-func taskDirOf(dir, name string) (out string) {
+func taskDirOf(dir, name string) string { return dirOf(TaskDirs(dir)[1:], name) }
+
+func dirOf(all []string, name string) (out string) {
 	if !filepath.IsAbs(name) || filepath.Clean(name) != name || filepath.Ext(name) != ".yaml" {
 		return ""
 	}
-	for _, d := range TaskDirs(dir)[1:] {
+	for _, d := range all {
 		rel, err := filepath.Rel(d, name)
 		if err == nil && filepath.IsLocal(rel) && !strings.Contains("/"+rel, "/.") && len(d) > len(out) {
 			out = d
@@ -92,43 +97,60 @@ func Around(dir, name string) string {
 	return dir
 }
 
+// yamlIn gives each file of these directories, once, with its name in the
+// project, or its whole path when own says that it is not of it. seen has the
+// real paths of the ones that were given.
+func yamlIn(dir string, all []string, own *regexp.Regexp, seen map[string]bool, each func(file string, text []byte, err error) error) error {
+	for _, d := range all {
+		err := fs.WalkDir(os.DirFS(d), ".", func(at string, e fs.DirEntry, err error) error {
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+				return nil
+			case err != nil:
+				return each(filepath.Join(d, filepath.FromSlash(at)), nil, err)
+			case strings.HasPrefix(e.Name(), ".") && at != ".":
+				if e.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			case e.IsDir() || path.Ext(at) != ".yaml":
+				return nil
+			}
+			file := filepath.Join(d, filepath.FromSlash(at))
+			// One directory can be inside another, or be a link to it.
+			real, err := filepath.EvalSymlinks(file)
+			if err == nil && seen[real] {
+				return nil
+			}
+			seen[real] = true
+			var text []byte
+			if err == nil {
+				text, err = os.ReadFile(file)
+			}
+			if rel, e := filepath.Rel(dir, file); e == nil && own.MatchString(filepath.ToSlash(rel)) {
+				file = filepath.ToSlash(rel)
+			}
+			return each(file, text, err)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Tasks are all the ones of the project, in the order of the names.
 func (p *Project) Tasks() []TaskRef {
 	p.once.Do(func() {
-		seen := map[string]bool{}
-		for _, d := range TaskDirs(p.Dir) {
-			_ = fs.WalkDir(os.DirFS(d), ".", func(at string, e fs.DirEntry, err error) error {
-				switch {
-				case err != nil:
-					return nil
-				case strings.HasPrefix(e.Name(), ".") && at != ".":
-					if e.IsDir() {
-						return fs.SkipDir
-					}
-					return nil
-				case e.IsDir() || path.Ext(at) != ".yaml":
-					return nil
-				}
-				file := filepath.Join(d, filepath.FromSlash(at))
-				// One directory can be inside another, or be a link to it.
-				real, err := filepath.EvalSymlinks(file)
-				if err != nil || seen[real] {
-					return nil
-				}
-				seen[real] = true
-				text, err := os.ReadFile(file)
-				if err != nil {
-					return nil
-				}
-				if rel, err := filepath.Rel(p.Dir, file); err == nil && taskFile.MatchString(filepath.ToSlash(rel)) {
-					file = filepath.ToSlash(rel)
-				}
+		// A file that cannot be read has no tasks to show.
+		_ = yamlIn(p.Dir, TaskDirs(p.Dir), taskFile, map[string]bool{}, func(file string, text []byte, err error) error {
+			if err == nil {
 				for _, t := range tasksIn(text) {
 					p.tasks = append(p.tasks, TaskRef{Name: t.Name, File: file, Line: t.Line})
 				}
-				return nil
-			})
-		}
+			}
+			return nil
+		})
 		slices.SortStableFunc(p.tasks, func(a, b TaskRef) int { return strings.Compare(a.Name, b.Name) })
 	})
 	return p.tasks
@@ -235,16 +257,28 @@ func (p *Project) unique(t *Task) error {
 	return nil
 }
 
-// checkTaskDirs finds the ones that are written but are not there.
-func checkTaskDirs(dir string, text []byte) error {
+// checkDirs finds the ones that a setting has but are not there.
+func checkDirs(dir, setting string, text []byte) error {
+	return CheckDirs(dir, setting, config.ListIn(text, setting))
+}
+
+// CheckDirs is the same for a list that is not in a file yet.
+func CheckDirs(dir, setting string, all []string) error {
 	var errs []error
-	for _, d := range config.ListIn(text, config.TaskDirs) {
-		if info, err := os.Stat(inFull(dir, d)); err != nil || !info.IsDir() {
-			errs = append(errs, fmt.Errorf("%s: there is no directory %s", config.TaskDirs, d))
+	for _, d := range all {
+		if !isDir(inFull(dir, d)) {
+			errs = append(errs, noDir(setting, d))
 		}
 	}
 	return errors.Join(errs...)
 }
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func noDir(setting, d string) error { return fmt.Errorf("%s: there is no directory %s", setting, d) }
 
 // At reads the task of a TaskRef. It says why, when it cannot run.
 func (p *Project) At(ref TaskRef) (*Task, error) {

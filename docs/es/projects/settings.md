@@ -26,7 +26,7 @@ La terminal y el panel web pueden cambiar el archivo al mismo tiempo: uno espera
 
 ## Una lista
 
-`task_dirs` es una lista: más [carpetas con tareas](../tasks/tasks.md#tareas-de-otras-carpetas). En el comando y en la variable de entorno, sepáralas con comas:
+Tres opciones son listas de carpetas para compartir entre proyectos, además de las del proyecto: `task_dirs`, con [tareas](../tasks/tasks.md#tareas-de-otras-carpetas), `host_dirs`, con [servidores](hosts.md#más-archivos), y `module_dirs`, con [módulos](../tasks/modules.md#de-otras-carpetas). En el comando y en la variable de entorno, sepáralas con comas:
 
 ```bash
 cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"

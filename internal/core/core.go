@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/capikit/capiops/internal/helper"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/proto"
 	"github.com/capikit/capiops/internal/remote"
@@ -36,6 +37,8 @@ type Request struct {
 	Debts   func(host string) ([]string, error)
 	OnDebt  func(host string, d proto.Debt)
 	OnFacts func(host string, facts map[string]string) // what was read from it; can be nil
+	// OnHost is for the step `host`, that changes the hosts of the project.
+	OnHost helper.HostKeeper
 }
 
 // Event is one thing that happened on one server.
@@ -126,6 +129,7 @@ type Job struct {
 	hide    *hidden
 	onDebt  func(host string, d proto.Debt)
 	onFacts func(host string, facts map[string]string)
+	onHost  helper.HostKeeper
 	dir     string
 	trace   bool
 	project *project.Project
@@ -189,7 +193,7 @@ func Prepare(p *project.Project, r Request) (*Job, error) {
 			return nil, err
 		}
 	}
-	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, dir: p.Dir, trace: r.Trace, project: p, once: map[string]*shared{}}
+	j := &Job{turns: turns, Task: r.Task.Name, Check: r.Check, forks: forks, hosts: hosts, plans: plans, access: access, hide: hide, onDebt: r.OnDebt, onFacts: r.OnFacts, onHost: r.OnHost, dir: p.Dir, trace: r.Trace, project: p, once: map[string]*shared{}}
 	for _, h := range hosts {
 		j.Hosts = append(j.Hosts, h.Name)
 		j.Here = j.Here || h.Here

@@ -54,7 +54,7 @@ func (j *Job) hereNow(ctx context.Context, b *project.Built, ask proto.HereReque
 			Detail: where + ", needs " + st.Waits + ", which is only known when applying"}, nil
 	}
 	st.Save, st.SaveName = stub.Save, stub.SaveName
-	res, value := helper.Here(ctx, st, j.dir, j.Check, ask)
+	res, value := helper.Here(ctx, st, j.dir, j.Check, ask, j.onHost)
 	res.Detail = strings.TrimSuffix(where+", "+res.Detail, ", ")
 	return res, value
 }

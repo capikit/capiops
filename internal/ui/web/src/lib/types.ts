@@ -7,6 +7,8 @@ export type Host = {
 	user?: string;
 	port?: number;
 	groups: string[];
+	/** Where it is written: hosts.yaml, or one more. */
+	file?: string;
 	facts?: Record<string, string>;
 	read?: string;
 	/** What runs on it waits for another person. */
@@ -67,6 +69,8 @@ export type Module = {
 	version?: string;
 	disabled?: boolean;
 	changed?: boolean;
+	/** Where it is, when other projects can be using it too. */
+	dir?: string;
 	/** Only in modules.yaml: its files are not here. */
 	missing?: boolean;
 	defect?: string;

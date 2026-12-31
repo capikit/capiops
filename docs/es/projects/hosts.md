@@ -91,6 +91,32 @@ cops run site --on web+production
 
 El `hosts:` de una tarea también acepta el `+`.
 
+## Más archivos
+
+Un `hosts.yaml` basta para la mayoría de los proyectos. Cuando se hace largo, también puede haber una carpeta `hosts/`, con tantos archivos como quieras:
+
+```
+hosts.yaml            # what you write: defaults, groups and hosts
+hosts/
+  customers.yaml      # more hosts, if you want to separate them
+  k3s-01.yaml         # one that a task created
+```
+
+- Cada uno se escribe como `hosts.yaml`, pero solo con `hosts:`. Lo que vale para muchos servidores, como `defaults`, `vars` y `groups`, está solo en `hosts.yaml`, así que siempre sabes dónde buscar.
+- capiops los junta todos. Un servidor en dos archivos es un error, y dice cuáles son: ninguno gana en silencio.
+- `cops host show NAME` dice en qué archivo está un servidor, y `cops host edit NAME` lo abre.
+- El paso [`host`](../tasks/builtin.md#host) de una tarea escribe aquí los servidores que crea, cada uno en su archivo.
+
+Para tener los mismos servidores en muchos proyectos, `host_dirs` tiene más carpetas, como `task_dirs` hace con las tareas:
+
+```yaml
+# config.yaml
+host_dirs:
+  - ~/shared/hosts
+```
+
+La `key` de un servidor suyo se busca al lado de la carpeta: aquí, en `~/shared`. Si una de las carpetas no está, no se ejecuta nada, porque `all` serían menos servidores de los que piensas.
+
 ## Variables
 
 ```yaml

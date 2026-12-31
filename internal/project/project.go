@@ -110,6 +110,8 @@ type Host struct {
 	Groups  []string `yaml:"groups" ref:"group" help:"Groups that it belongs to." json:"groups"`
 	Vars    Vars     `yaml:"vars" help:"Variables of this host only." json:"vars,omitempty"`
 
+	File string `yaml:"-" json:"file,omitempty"` // where it is written
+
 	// Here is that it is no host, but the computer where capiops is running.
 	Here bool `yaml:"-" json:"-"`
 }
@@ -145,6 +147,11 @@ type Project struct {
 
 	once  sync.Once
 	tasks []TaskRef // read by Tasks
+
+	dirs struct { // read by moduleDirs
+		once sync.Once
+		all  []string
+	}
 
 	sources sources
 	used    used
@@ -185,15 +192,12 @@ func Find(dir string) (string, error) {
 }
 
 func Load(dir string) (*Project, error) {
-	b, err := os.ReadFile(filepath.Join(dir, HostsFile))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) { // no servers yet
+	all, err := hostSources(dir)
+	if err != nil {
 		return nil, err
 	}
-	return parse(dir, b)
+	return parse(dir, all)
 }
-
-// ParseHosts is Load for a text of hosts.yaml that was not saved.
-func ParseHosts(dir string, text []byte) (*Project, error) { return parse(dir, text) }
 
 type hostsDoc struct {
 	Defaults Access           `yaml:"defaults" help:"Used by every host that does not say otherwise."`
@@ -202,9 +206,14 @@ type hostsDoc struct {
 	Groups   map[string]Group `yaml:"groups" help:"Options and variables for a whole group."`
 }
 
-func parse(dir string, text []byte) (*Project, error) {
-	var raw hostsDoc
-	if err := decode(HostsFile, text, &raw); err != nil {
+// moreHostsDoc is the other files.
+type moreHostsDoc struct {
+	Hosts map[string]*Host `yaml:"hosts" help:"More hosts, as in hosts.yaml. The defaults, vars and groups are only there."`
+}
+
+func parse(dir string, all []hostsText) (*Project, error) {
+	raw, err := readHosts(all)
+	if err != nil {
 		return nil, err
 	}
 	p := &Project{Dir: dir, Vars: raw.Vars, Hosts: raw.Hosts, Groups: raw.Groups}
@@ -215,12 +224,8 @@ func parse(dir string, text []byte) (*Project, error) {
 		p.Groups = map[string]Group{}
 	}
 	for name, h := range p.Hosts {
-		if h == nil { // "vps:" alone is a name of ~/.ssh/config
-			h = &Host{}
-			p.Hosts[name] = h
-		}
 		if name == "all" || !hostName.MatchString(name) {
-			return nil, fmt.Errorf("%s: %q is not a valid host name", HostsFile, name)
+			return nil, fmt.Errorf("%s: %q is not a valid host name", h.File, name)
 		}
 		h.Name = name
 		if h.Groups == nil {
@@ -230,7 +235,7 @@ func parse(dir string, text []byte) (*Project, error) {
 			h.Address = name
 		}
 		if strings.HasPrefix(h.Address, "-") {
-			return nil, fmt.Errorf("%s: invalid address in %s", HostsFile, name)
+			return nil, fmt.Errorf("%s: invalid address in %s", h.File, name)
 		}
 		for _, g := range h.Groups {
 			if _, ok := p.Groups[g]; !ok {
@@ -240,23 +245,35 @@ func parse(dir string, text []byte) (*Project, error) {
 	}
 	for _, h := range p.Hosts {
 		// The same order as the variables: the last group wins.
+		if d := hostDirOf(dir, h.File); d != "" { // its key is next to it
+			h.Key = keyIn(filepath.Dir(d), h.Key)
+		}
 		for _, g := range slices.Backward(h.Groups) {
 			h.Access = h.or(p.Groups[g].Access)
 		}
 		h.Access = h.or(raw.Defaults)
-		if h.Key != "" && !filepath.IsAbs(h.Key) && !strings.HasPrefix(h.Key, "~/") {
-			h.Key = filepath.Join(dir, h.Key) // of the project, wherever the command runs
-		}
+		h.Key = keyIn(dir, h.Key) // of the project, wherever the command runs
 		if strings.HasPrefix(h.User, "-") {
-			return nil, fmt.Errorf("%s: invalid user in %s", HostsFile, h.Name)
+			return nil, fmt.Errorf("%s: invalid user in %s", h.File, h.Name)
 		}
 	}
 	for g := range p.Groups {
-		if _, clash := p.Hosts[g]; clash || g == "all" {
-			return nil, fmt.Errorf("%s: %q is the name of both a group and a host", HostsFile, g)
+		if h, clash := p.Hosts[g]; clash || g == "all" {
+			file := HostsFile
+			if clash {
+				file = h.File
+			}
+			return nil, fmt.Errorf("%s: %q is the name of both a group and a host", file, g)
 		}
 	}
 	return p, nil
+}
+
+func keyIn(dir, key string) string {
+	if key == "" || filepath.IsAbs(key) || strings.HasPrefix(key, "~/") {
+		return key
+	}
+	return filepath.Join(dir, key)
 }
 
 // CheckTargets refuses an empty name, which a program gives by mistake.

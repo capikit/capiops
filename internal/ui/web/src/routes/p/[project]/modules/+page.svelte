@@ -276,6 +276,11 @@
 			</code>.{/if}
 		{m.used_by?.length ? `Used by ${m.used_by.join(', ')}.` : 'No task uses it.'}
 	</p>
+	{#if m.dir}
+		<p class="wrap-anywhere text-muted-foreground">
+			It is in <code>{m.dir}</code>, that other projects can use too, so it is only deleted there.
+		</p>
+	{/if}
 	{#if isAdmin()}
 		<div class="flex flex-wrap gap-2.5">
 			{#if m.newer && !m.problem}
@@ -287,9 +292,11 @@
 			<Button variant="outline" disabled={!!busy} onclick={() => turn(m)}>
 				{m.disabled ? 'Enable' : 'Disable'}
 			</Button>
-			<Button variant="outline" disabled={!!busy} onclick={() => ((gone = m), (deleting = true))}>
-				Delete
-			</Button>
+			{#if !m.dir}
+				<Button variant="outline" disabled={!!busy} onclick={() => ((gone = m), (deleting = true))}>
+					Delete
+				</Button>
+			{/if}
 		</div>
 	{/if}
 {/snippet}

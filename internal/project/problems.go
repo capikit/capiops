@@ -40,6 +40,14 @@ func (p *Project) Files() []string {
 		}
 	}
 	var files []string
+	for _, name := range HostFiles(p.Dir) {
+		if name != HostsFile {
+			files = append(files, name)
+		}
+	}
+	slices.Sort(files)
+	out = append(out, files...)
+	files = nil
 	for _, t := range p.Tasks() {
 		files = append(files, t.File)
 	}
@@ -51,7 +59,7 @@ func (p *Project) Files() []string {
 	slices.Sort(files)
 	out = append(out, slices.Compact(files)...)
 	for _, m := range p.Modules() {
-		out = append(out, "modules/"+m+"/module.yaml")
+		out = append(out, p.ModulePath(m)+"/module.yaml")
 	}
 	return out
 }
@@ -75,15 +83,17 @@ func Problems(dir, name, text string, secrets []string) []Problem {
 	switch {
 	case name == config.File:
 		c.add(0, config.Check(config.Project, []byte(text)))
-		c.add(c.lineOf(config.TaskDirs, 1), checkTaskDirs(dir, []byte(text)))
-	case name == HostsFile:
+		for _, setting := range []string{config.TaskDirs, config.HostDirs, config.ModuleDirs} {
+			c.add(c.lineOf(setting, 1), checkDirs(dir, setting, []byte(text)))
+		}
+	case IsHosts(dir, name):
 		c.hosts(dir)
 	case name == ModulesFile:
 		_, err := parseInstalled([]byte(text))
 		c.add(0, err)
 	case IsTask(dir, name):
 		c.task(dir)
-	case IsModule(name):
+	case IsModule(dir, name):
 		c.module(dir)
 	}
 	sort.SliceStable(c.out, func(i, j int) bool { return c.out[i].Line < c.out[j].Line })
@@ -121,7 +131,7 @@ func (c *checker) add(line int, err error) {
 				text = text[m[1]:]
 			}
 		}
-		text = strings.TrimPrefix(text, path.Base(c.name)+": ")
+		text = strings.TrimPrefix(strings.TrimPrefix(text, c.name+": "), path.Base(c.name)+": ")
 		if at == 0 {
 			if m := problemAbout.FindStringSubmatch(text); m != nil {
 				at = c.lineOf(m[1]+m[2], 1)
@@ -184,8 +194,11 @@ func (c *checker) lineOf(word string, from int) int {
 }
 
 func (c *checker) hosts(dir string) {
-	if _, err := parse(dir, []byte(c.text)); err != nil {
-		c.add(0, err)
+	if _, err := ParseHosts(dir, c.name, []byte(c.text)); err != nil {
+		if !slices.ContainsFunc(HostFiles(dir), func(name string) bool { return name != c.name && strings.HasPrefix(err.Error(), name+": ") }) &&
+			!strings.HasPrefix(err.Error(), config.HostDirs+": ") {
+			c.add(0, err) // or else it is said where it is
+		}
 		return
 	}
 	for i, l := range strings.Split(c.text, "\n") {
@@ -240,7 +253,7 @@ func (c *checker) task(dir string) {
 }
 
 func (c *checker) module(dir string) {
-	m := &Module{Dir: filepath.Join(dir, path.Dir(c.name))}
+	m := &Module{Dir: filepath.Dir(Path(dir, c.name)), at: path.Dir(c.name)}
 	if err := decode("module.yaml", []byte(c.text), m); err != nil {
 		c.add(0, err)
 		return

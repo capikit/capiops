@@ -53,20 +53,24 @@ func SchemaOf(p *Project, name string) *Schema {
 	switch {
 	case name == HostsFile:
 		return p.schema(reflect.TypeFor[hostsDoc](), "")
+	case hostFile.MatchString(name) || p != nil && IsHosts(p.Dir, name):
+		return p.schema(reflect.TypeFor[moreHostsDoc](), "")
 	case name == ModulesFile:
 		return p.schema(reflect.TypeFor[modulesDoc](), "")
 	case taskFile.MatchString(name) || templateFile.MatchString(name) || p != nil && IsTask(p.Dir, name):
 		return p.schema(reflect.TypeFor[[]Task](), "")
-	case IsModule(name):
+	case IsModule("", name) || p != nil && IsModule(p.Dir, name):
 		return p.schema(reflect.TypeFor[Module](), "")
 	}
 	return nil
 }
 
 // IsModule says whether it is the module.yaml of a module.
-func IsModule(name string) bool {
-	ok, _ := path.Match("modules/*/module.yaml", name)
-	return ok
+func IsModule(dir, name string) bool {
+	if ok, _ := path.Match("modules/*/module.yaml", name); ok || dir == "" {
+		return ok
+	}
+	return path.Base(name) == "module.yaml" && slices.Contains(ModuleDirs(dir)[1:], path.Dir(path.Dir(name)))
 }
 
 func (p *Project) schema(t reflect.Type, tag reflect.StructTag) *Schema {

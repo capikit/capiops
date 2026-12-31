@@ -88,6 +88,8 @@ func TestGuides(t *testing.T) {
 			}
 		}
 
+		home := write(t, map[string]string{"shared/hosts/x.yaml": "", "shared/modules/x": "", "shared/tasks/x": ""})
+		t.Setenv("HOME", home) // where the shared directories of the examples are
 		files := map[string]string{HostsFile: "hosts: {web1: {groups: [web]}}"}
 		for _, block := range yamlBlock.FindAllStringSubmatch(text, -1) {
 			name, body := block[1], block[2]

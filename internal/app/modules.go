@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/official"
 	"github.com/capikit/capiops/internal/project"
@@ -43,6 +44,10 @@ type ModuleState struct {
 	Newer     string `json:"newer,omitempty"`     // the version that it can be updated to
 	Problem   string `json:"problem,omitempty"`   // why this capiops cannot take it
 
+	// Dir is where it is, when that is not in the project but in a directory of
+	// module_dirs.
+	Dir string `json:"dir,omitempty"`
+
 	About string `json:"-"` // of one that is not here
 }
 
@@ -61,6 +66,9 @@ func (a *App) ModuleStates(p *project.Project, l *official.List) (map[string]Mod
 	for _, name := range here {
 		one := all[name]
 		s := ModuleState{Source: sourceOf(one), Version: project.Plain(one.Version), Disabled: one.Disabled, UsedBy: used[name]}
+		if at := p.ModulePath(name); filepath.IsAbs(at) {
+			s.Dir = at
+		}
 		s.Changed = one.SHA256 != "" && a.moduleMark(name) != one.SHA256
 		out[name] = s
 	}
@@ -126,7 +134,7 @@ func sourceOf(one project.Installed) string {
 
 // moduleMark is of the files that are in modules/ now.
 func (a *App) moduleMark(name string) string {
-	now, err := official.ReadDir(os.DirFS(filepath.Join(a.Dir, "modules", name)))
+	now, err := official.ReadDir(os.DirFS(project.Path(a.Dir, (&project.Project{Dir: a.Dir}).ModulePath(name))))
 	if err != nil {
 		return ""
 	}
@@ -309,7 +317,9 @@ func (a *App) choose(l official.List, w wish) (pick official.Pick, needed bool, 
 	}
 	here := err == nil
 	m, ok := l.Find(w.name)
-	switch {
+	switch at := (&project.Project{Dir: a.Dir}).ModulePath(w.name); {
+	case filepath.IsAbs(at) && !here:
+		return pick, false, shared(w.name, at)
 	case !ok:
 		return pick, false, fmt.Errorf("there is no official module %q. See them with `cops module list --available`", w.name)
 	case here && !have.Official:
@@ -399,6 +409,9 @@ func (a *App) ModuleFrom(ctx context.Context, r io.Reader, ask ModuleAsk, act bo
 		if _, err := os.Lstat(filepath.Join(a.Dir, "modules", m.Name)); !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("modules/%s is already in this project, and nothing takes its place. To put this one there, delete it first: `cops module delete %s`", m.Name, m.Name)
 		}
+		if at := (&project.Project{Dir: a.Dir}).ModulePath(m.Name); filepath.IsAbs(at) {
+			return shared(m.Name, at)
+		}
 		all, err := project.ReadInstalled(a.Dir)
 		if have := all[m.Name]; err == nil && have.SHA256 != "" && have.SHA256 != official.Mark(m.Files) {
 			return fmt.Errorf("%s has another %s, with other files. To have this one, delete that first: `cops module delete %s`", project.ModulesFile, m.Name, m.Name)
@@ -419,6 +432,11 @@ func (a *App) ModuleFrom(ctx context.Context, r io.Reader, ask ModuleAsk, act bo
 	}
 	out.Changes = []ModuleChange{{Name: m.Name, To: out.Version}}
 	return out, a.recordModule(ctx, "", out.Version, m.Name, "not official, sha256 "+m.SHA256)
+}
+
+// shared is for one that other projects can be using too.
+func shared(name, at string) error {
+	return fmt.Errorf("the module %s of this project is in %s, by the setting %s, and is only changed there", name, at, config.ModuleDirs)
 }
 
 // place writes a module in modules/, all of it or nothing. still says, with the
@@ -557,6 +575,9 @@ func (a *App) DeleteModule(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	if at := (&project.Project{Dir: a.Dir}).ModulePath(name); filepath.IsAbs(at) {
+		return Invalid(shared(name, at))
+	}
 	var was project.Installed
 	err = a.modules(func(root *os.Root, all map[string]project.Installed) error {
 		was = all[name]
@@ -579,7 +600,10 @@ func (a *App) moduleChanged(ctx context.Context, c store.Change) error {
 		return errors.Join(err, e)
 	}
 	for _, x := range all {
-		uses := func(f project.Used) bool { return strings.HasPrefix(f.File, "modules/"+c.Target+"/") }
+		at := (&project.Project{Dir: a.Dir}).ModulePath(c.Target)
+		uses := func(f project.Used) bool {
+			return strings.HasPrefix(f.File, "modules/"+c.Target+"/") || strings.HasPrefix(f.File, at+"/")
+		}
 		if !slices.ContainsFunc(x.Files, uses) {
 			continue
 		}

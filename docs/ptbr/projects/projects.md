@@ -35,6 +35,7 @@ Use uma pasta só para o projeto: o [backup](backup.md) leva tudo o que está ne
 ```
 shop/                             a project, where you want
   hosts.yaml                      its servers
+  hosts/                          more servers, if you want more files
   tasks/                          its tasks
   files/                          what the tasks send
   config.yaml                     its settings

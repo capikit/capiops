@@ -7,7 +7,7 @@
 | Arquivos | [copy](#copy), [file](#file), [directory](#directory), [link](#link), [lines](#lines) |
 | Coisas de fora | [http](#http), [archive](#archive), [git](#git) |
 | Pessoas | [user](#user), [group](#group) |
-| O servidor | [hostname](#hostname), [wait](#wait) |
+| O servidor | [host](#host), [hostname](#hostname), [wait](#wait) |
 | Os passos de outra tarefa | [`task`](tasks.md#uma-tarefa-dentro-de-outra) |
 
 O que pode estar de mais de um jeito precisa de um `state`, que diz **como deve estar** e não o que fazer. Se já está assim, nada acontece.
@@ -458,6 +458,30 @@ Para fazer a requisição do seu computador e não do servidor, use [`here`](tas
         name: devs
         state: present
 ```
+
+## host
+
+```yaml
+# tasks/example-host.yaml
+- name: example-host
+  hosts: here
+  steps:
+    - name: web1 is a host of the project
+      host:
+        name: web1
+        address: 192.0.2.10
+        user: root
+        groups: [web]
+        state: present
+```
+
+Coloca um servidor no projeto, para uma tarefa que cria máquinas. As próximas tarefas já o veem. Ele é escrito em `hosts/web1.yaml`, um dos [arquivos de servidores](../projects/hosts.md#mais-arquivos), e `state: absent` apaga esse arquivo.
+
+- As opções são as do `hosts.yaml`: `address`, `user`, `port`, `key` e `groups`. Senhas e variáveis vão em um grupo.
+- É sempre feito no computador do capiops, então não precisa de `here`. Com `--check`, só diz o que mudaria.
+- Ele nunca muda um servidor que uma pessoa escreveu. Se o nome está em outro arquivo, o passo falha e diz onde.
+- `trust: true` aceita a [identidade](../projects/hosts.md#a-primeira-conexão) que o servidor mostra na primeira vez, sem ninguém olhar. Use só para uma máquina que acabou de ser criada, em uma rede que é sua. Se a identidade mudar depois, é um erro. `state: absent` também a esquece, para a próxima máquina com o mesmo endereço.
+- Em um servidor central, só um admin pode rodar uma tarefa com este passo.
 
 ## hostname
 

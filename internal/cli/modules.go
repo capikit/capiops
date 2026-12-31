@@ -14,6 +14,7 @@ import (
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/steps"
 	"github.com/spf13/cobra"
@@ -50,6 +51,9 @@ func moduleCmd(o *options) *cobra.Command {
 				s.heading(m.Name, m.Help)
 				if !m.BuiltIn {
 					s.text("%s: %s", strings.TrimSpace(m.Source+" "+m.Version), situation(m))
+					if m.Dir != "" {
+						s.text("It is in %s, by the setting %s.", m.Dir, config.ModuleDirs)
+					}
 				}
 				table := func(title string, rows [][]string) {
 					if len(rows) > 0 {

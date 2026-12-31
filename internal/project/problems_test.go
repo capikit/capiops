@@ -148,7 +148,7 @@ func TestFlowProblems(t *testing.T) {
 		"{copy: {from: not/made/yet, to: /x}}, {run: make, here: once}":                               "not found",
 		"{run: id, once: true}":                                                                       "write it as `here: once`",
 		"{run: id, here: twice}":                                                                      "for each host, or once",
-		"{package: {name: a, state: installed}, here: true}":                                          "here is only for run, http, wait",
+		"{package: {name: a, state: installed}, here: true}":                                          "here is only for host, run, http, wait",
 		"{run: id, save_as: v}, {http: {url: https://a, download_to: '/${{ saved.v }}'}, here: true}": "cannot choose a file",
 		"{run: id, for: [1]}":                                                                         "write a name and where its items come from",
 		"{run: id, for: {a: [1]}}":                                                                    "write it as `for: a in as`",
