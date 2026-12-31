@@ -7,6 +7,20 @@
 			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
 		<meta name="color-scheme" content="light dark" />
+		<!-- Dark is the default. Without this, mode-watcher writes "system" by itself the first time,
+		     and what it wrote before is changed once. The class comes before the first drawing. -->
+		<script>
+			try {
+				const mode = 'mode-watcher-mode';
+				if (!localStorage.getItem(mode) || !localStorage.getItem('capiops.theme')) {
+					if (localStorage.getItem(mode) !== 'light') localStorage.setItem(mode, 'dark');
+					localStorage.setItem('capiops.theme', 'chosen');
+				}
+				if (localStorage.getItem(mode) !== 'light') document.documentElement.classList.add('dark');
+			} catch {
+				document.documentElement.classList.add('dark');
+			}
+		</script>
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />

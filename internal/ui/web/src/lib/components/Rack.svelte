@@ -1,8 +1,8 @@
 <script lang="ts">
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
-	import { condition, diskUse, runsOf } from '#lib/fleet.svelte.js';
+	import { condition, runsOf } from '#lib/fleet.svelte.js';
 	import { link } from '#lib/here.js';
-	import { address, ago } from '#lib/format.js';
+	import { address, ago, diskUse } from '#lib/format.js';
 	import { ask, isAdmin } from '#lib/session.svelte.js';
 	import type { Host } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';

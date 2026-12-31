@@ -26,7 +26,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 
 | Pantalla | Para qué |
 |---|---|
-| Overview (resumen) | Cómo está cada servidor, qué falló, las últimas ejecuciones y las últimas tareas que ejecutaste |
+| Overview (resumen) | Primero lo que te necesita: qué falló y dónde, qué espera aprobación y qué se está ejecutando. Después, cómo está cada servidor, las últimas ejecuciones y las tareas que más se ejecutan, para ejecutarlas con un clic |
 | Executions (ejecuciones) | Buscar lo que se ejecutó, ver solo una tarea o solo lo que falló o cambió, seguirlo en vivo, pararlo, ejecutarlo otra vez, en todos sus servidores o [solo donde falló](../tasks/tasks.md#solo-donde-falló) |
 | Tasks (tareas) | Crear, editar y ejecutar. Cada tarea tiene sus pasos, su YAML y su historial. Los errores de todo el proyecto aparecen arriba, como en `cops lint` |
 | Schedules (programación) | Solo en [un servidor](../server/server.md): qué [se ejecuta solo](../server/schedules.md), y cuándo |
@@ -36,11 +36,11 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Vault (caja fuerte) | Crear, abrir, guardar, cambiar y borrar contraseñas. Los valores nunca se muestran |
 | Settings (ajustes) | Los del proyecto, y su copia de seguridad |
 | Projects (proyectos) | Crear uno, restaurar una copia de seguridad |
-| General settings (ajustes generales) | El tema, los ajustes de todos los proyectos, y su copia de seguridad |
+| General settings (ajustes generales) | Los ajustes de todos los proyectos, y su copia de seguridad |
 | Users (usuarios), y tus claves | Solo en [un servidor](../server/server.md): quién más puede entrar, y [en qué proyectos](../server/users.md#en-qué-proyectos) |
 | Audit (auditoría) | Solo para un admin: [quién cambió qué](../server/audit.md), cuándo y desde dónde |
 
-`Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`. En el móvil, usa la lupa de Overview.
+`Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`. En el móvil, usa la lupa de arriba. El menú de tu cuenta, a su lado, cambia entre oscuro y claro.
 
 Las barritas al lado de un servidor o de una tarea son sus últimas 12 ejecuciones, con la más nueva a la derecha. Los colores son los [de los pasos](#los-colores-de-los-pasos). La luz de un servidor habla de la última vez que se ejecutó algo allí: capiops no vigila los servidores entre una vez y otra.
 
@@ -69,9 +69,12 @@ Lo que se ejecuta en la terminal también aparece aquí en vivo, y al revés.
 | Color | Significa |
 |---|---|
 | Gris | Ya estaba bien, o el script se ejecutó bien |
-| Naranja | Cambió, o cambiaría |
+| Fuerte: blanco en el oscuro, negro en el claro | Cambió, o cambiaría |
+| Ámbar | Se está ejecutando |
 | Rojo | Falló |
 | Apagado | Todavía no llegó, o se saltó |
+
+El verde es solo para lo que está bien por entero, como una ejecución que salió bien. La que tú paraste queda gris, porque no falló.
 
 ## Úsalo en el móvil
 
@@ -119,6 +122,6 @@ Las redes de invitados suelen impedir que un dispositivo hable con otro. En ese 
 El enlace que muestra `cops ui` tiene un token, y quien lo tiene manda en tus servidores. Trátalo como una contraseña.
 
 - Cada vez que lo abres hay uno nuevo, y el anterior deja de funcionar.
-- El navegador cambia el token por una cookie, que ningún script de una página puede leer. Termina con `cops ui`, o cuando se cierra el navegador. **Sign out** (cerrar sesión), en Settings, la termina antes.
+- El navegador cambia el token por una cookie, que ningún script de una página puede leer. Termina con `cops ui`, o cuando se cierra el navegador. **Sign out** (cerrar sesión), en el menú de tu cuenta arriba, la termina antes.
 - En [un servidor](../server/server.md), cada [usuario](../server/users.md) tiene un token, y la sesión del navegador dura 30 días. Allí, `cops ui` abre la página con un enlace que funciona una sola vez.
 - Una caja fuerte que abres en la pantalla queda abierta hasta que termina `cops ui`.

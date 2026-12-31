@@ -1,174 +1,358 @@
 <script lang="ts">
-	import KeyRound from '@lucide/svelte/icons/key-round';
-	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Search from '@lucide/svelte/icons/search';
-	import Settings from '@lucide/svelte/icons/settings';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 	import { get } from '#lib/api.js';
-	import { link, project } from '#lib/here.js';
-	import { canRun, condition, fleet, runsOfTask } from '#lib/fleet.svelte.js';
-	import { many } from '#lib/format.js';
-	import { ask, isAdmin, session } from '#lib/session.svelte.js';
-	import type { Vault } from '#lib/types.js';
+	import { askedBy, whatOf } from '#lib/approval.js';
+	import { counting } from '#lib/execution.js';
+	import { canRun, condition, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
+	import { ago, many, runBy, runName } from '#lib/format.js';
+	import { here, link } from '#lib/here.js';
+	import { habits, names, troubles, until } from '#lib/overview.js';
+	import { placeOfProblem } from '#lib/problems.js';
+	import { ask, commands, isAdmin, session } from '#lib/session.svelte.js';
+	import type { Schedule } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Lights from '#lib/components/Lights.svelte';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import CommandLine from '#lib/components/CommandLine.svelte';
+	import HostTable from '#lib/components/HostTable.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import Page from '#lib/components/Page.svelte';
-	import Problem from '#lib/components/Problem.svelte';
-	import Problems from '#lib/components/Problems.svelte';
-	import Rack from '#lib/components/Rack.svelte';
 	import RunList from '#lib/components/RunList.svelte';
-	import Waiting from '#lib/components/Waiting.svelte';
+	import Section from '#lib/components/Section.svelte';
+	import StateDot from '#lib/components/StateDot.svelte';
 
-	let vault = $state<Vault>();
-	get<Vault>('/vault').then(
-		(v) => (vault = v),
-		() => {}
-	);
+	// In the order of what somebody needs first: what is wrong, what waits for
+	// a person, what runs now, and then how things are.
+	const FEW = 8;
 
-	// What needs somebody comes first.
-	const order = { failed: 0, running: 1, ok: 2, unknown: 2 };
+	let clock = $state(Date.now());
+	const running = $derived((fleet.runs ?? []).filter((r) => r.state === 'running'));
+	$effect(() => {
+		const timer = setInterval(() => (clock = Date.now()), running.length ? 1000 : 15_000);
+		return () => clearInterval(timer);
+	});
+
+	const ready = $derived(!!fleet.hosts && !!fleet.runs && !!fleet.tasks);
+	const runs = $derived(fleet.runs ?? []);
+	const wrong = $derived([
+		...fleet.problems
+			.filter((p) => !p.warning)
+			.map((p) => ({
+				key: `${p.file}:${p.line} ${p.message}`,
+				title: `There is a mistake in ${p.file}, line ${p.line}`,
+				why: p.message,
+				href: placeOfProblem(p),
+				when: ''
+			})),
+		...troubles(fleet.hosts ?? [], runs, clock).map((t) => ({
+			...t,
+			href: t.run ? link(`/executions/${t.run.id}`) : link(`/hosts/${encodeURIComponent(t.host!)}`),
+			when: t.run ? ago(t.run.started) : ''
+		}))
+	]);
+	let all = $state(false);
+	const never = $derived(!runs.some((r) => r.state !== 'missed'));
+
+	// The ones with a problem first. The others stay where they are, also while something runs.
 	const hosts = $derived(
 		(fleet.hosts ?? [])
-			.map((h) => ({ h, now: condition(h.name).light }))
-			.sort((a, b) => order[a.now] - order[b.now])
+			.map((h) => ({ h, bad: condition(h.name).light === 'failed' ? 0 : 1 }))
+			.sort((a, b) => a.bad - b.bad)
+			.map((x) => x.h)
 	);
-	const bad = $derived(hosts.filter((x) => x.now === 'failed').length);
-	const about = $derived(
-		!fleet.hosts || !fleet.runs || !hosts.length
-			? undefined
-			: bad
-				? `${many(bad, 'host')} of ${hosts.length} failed the last time.`
-				: hosts.every((x) => x.now === 'unknown')
-					? `${many(hosts.length, 'host')}, and nothing has run yet.`
-					: 'No host failed the last time.'
-	);
-	// The ones used last, to run again.
 	const tasks = $derived(
-		(fleet.tasks ?? [])
-			.filter((t) => t.name && !t.error && t.hosts?.length)
-			.map((t) => ({ t, runs: runsOfTask(t.name) }))
-			.sort((a, b) => (b.runs[0]?.id ?? 0) - (a.runs[0]?.id ?? 0))
-			.slice(0, 6)
+		habits(fleet.tasks ?? [], runs)
+			.filter((x) => canRun(x.task))
+			.slice(0, 5)
 	);
-	const FEW = 12;
+
+	let schedules = $state<Schedule[]>();
+	$effect(() => {
+		void fleet.runs; // each execution can be of a schedule, and then its next time is another
+		if (!session.me?.central) return;
+		get<Schedule[]>(here('/schedules')).then(
+			(s) => (schedules = s),
+			() => {}
+		);
+	});
+	const next = $derived(
+		(schedules ?? [])
+			.filter((s) => !s.paused && s.next)
+			.sort((a, b) => Date.parse(a.next!) - Date.parse(b.next!))
+			.slice(0, 4)
+	);
+	const stopped = (s: Schedule) => s.approval && s.approval.state !== 'approved';
+
+	const again = () => (readProject(), readRuns());
+	const box = 'divide-y overflow-hidden rounded-xl border bg-card';
+	const row = 'flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-muted/60';
 </script>
 
-<Page title={project()} {about}>
-	{#snippet actions()}
-		<div class="flex md:hidden">
-			<Button variant="ghost" size="icon" aria-label="All projects" href="/">
-				<LayoutGrid />
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label="Search"
-				onclick={() => (session.searching = true)}
-			>
-				<Search />
-			</Button>
-			<Button variant="ghost" size="icon" aria-label="Settings" href={link('/settings')}>
-				<Settings />
-			</Button>
-		</div>
-	{/snippet}
-	{#snippet bar()}
-		{#if fleet.hosts?.length && isAdmin()}
-			<Button onclick={() => ask({})}><SquareTerminal /> Run a command</Button>
-		{/if}
-	{/snippet}
-	<Problem text={fleet.error} />
-	<Problems />
-	<Waiting />
-	{#if fleet.hosts?.length === 0}
-		<div class="mx-auto max-w-md space-y-4 py-12 text-center">
-			<Mascot pose="waving" class="mx-auto w-36" />
-			<p class="text-muted-foreground">
-				Say the address of a server and how you get into it. Nothing is installed there.
-			</p>
-			{#if isAdmin()}<Button href={link('/hosts/new')}><Plus /> Add the first host</Button>{/if}
-		</div>
-	{:else if fleet.hosts}
-		<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
-			<div class="min-w-0 space-y-8">
-				<section>
-					{@render heading('Hosts', '/hosts', hosts.length > FEW ? `All ${hosts.length}` : '')}
-					<Rack hosts={hosts.slice(0, FEW).map((x) => x.h)} />
-				</section>
-				{#if tasks.length}
-					<section>
-						{@render heading('Tasks', '/tasks', 'All tasks')}
-						<ul class="grid gap-2 sm:grid-cols-2">
-							{#each tasks as { t, runs } (t.name)}
-								<li
-									class="relative flex items-center gap-2 rounded-lg border bg-card p-3 hover:bg-accent"
+{#snippet arrow()}
+	<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+{/snippet}
+
+{#snippet well()}
+	{#if ready && hosts.length && !wrong.length && !never}
+		<StateDot tone="ok" label="Everything is well" />
+	{/if}
+{/snippet}
+
+{#snippet tools()}
+	<Button onclick={() => ask({})}><SquareTerminal data-icon="inline-start" /> Run a command</Button>
+{/snippet}
+
+<Page title="Overview" actions={well} tools={fleet.hosts?.length && isAdmin() ? tools : undefined}>
+	<LoadFailed text={fleet.error} retry={again} class="mb-6" />
+	{#if !ready}
+		{#if !fleet.error}{@render waiting()}{/if}
+	{:else if !hosts.length}
+		{@render begin()}
+	{:else}
+		<div class="flex flex-col gap-7">
+			{#if wrong.length}
+				<section
+					class="rounded-xl border border-destructive/40 bg-destructive/5 p-2"
+					aria-labelledby="attention"
+				>
+					<h2
+						id="attention"
+						class="flex items-center gap-2 px-2 pt-2 pb-1.5 text-[15px] font-semibold"
+					>
+						<CircleAlert class="size-4 text-destructive" aria-hidden="true" />
+						{wrong.length === 1 ? 'Something needs' : `${wrong.length} things need`} attention
+					</h2>
+					<ul>
+						{#each all ? wrong : wrong.slice(0, 5) as w (w.key)}
+							<li>
+								<svelte:element
+									this={w.href ? 'a' : 'div'}
+									href={w.href}
+									class={[
+										'flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 text-sm',
+										w.href && 'hover:bg-destructive/10'
+									]}
 								>
-									<div class="min-w-0 flex-1 space-y-1.5">
-										<a
-											href={link(`/tasks/${encodeURIComponent(t.name)}`)}
-											class="block truncate font-medium after:absolute after:inset-0"
-										>
-											{t.name}
-										</a>
-										<Lights {runs} />
-									</div>
-									{#if canRun(t)}<Button
-											variant="ghost"
-											size="icon"
-											class="relative z-10"
-											aria-label="Run {t.name}"
-											onclick={() => ask({ task: t })}
-										>
-											<Play />
-										</Button>{/if}
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
-			</div>
-			<aside class="min-w-0 space-y-8">
-				<section>
-					{@render heading('Latest executions', '/executions', fleet.runs?.length ? 'All' : '')}
-					{#if fleet.runs?.length}
-						<RunList runs={fleet.runs.slice(0, 7)} compact />
-					{:else if fleet.runs}
-						<p class="text-sm text-muted-foreground">
-							Nothing yet. Start with a command that only looks, like <code>uptime</code>.
-						</p>
+									<span class="min-w-0 flex-1 pl-6">
+										<span class="font-medium wrap-anywhere">{w.title}</span>
+										<span class="block wrap-anywhere text-muted-foreground">{w.why}</span>
+									</span>
+									<span class="shrink-0 text-xs text-muted-foreground">{w.when}</span>
+									{#if w.href}{@render arrow()}{/if}
+								</svelte:element>
+							</li>
+						{/each}
+					</ul>
+					{#if wrong.length > 5}
+						<Button variant="ghost" size="sm" class="ml-6" onclick={() => (all = !all)}>
+							{all ? 'Show fewer' : `Show ${wrong.length - 5} more`}
+						</Button>
 					{/if}
 				</section>
-				{#if vault}
-					<a
-						href={link('/vault')}
-						class="flex items-center gap-3 rounded-lg border bg-card px-3 py-3 text-sm hover:bg-accent"
+			{/if}
+
+			{#if fleet.waiting.length}
+				{const n = $derived(fleet.waiting.length)}
+				<Section
+					title="Waiting for approval"
+					href={link('/approvals')}
+					more={n > 3 ? `All ${n}` : ''}
+				>
+					<ul class={box}>
+						{#each fleet.waiting.slice(0, 3) as a (a.id)}
+							<li>
+								<a href={link(`/approvals/${a.id}`)} class={row}>
+									<ShieldCheck class="size-4 shrink-0 text-warning" aria-hidden="true" />
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-sm font-medium">{whatOf(a)}</span>
+										<span class="block truncate text-xs text-muted-foreground">
+											{askedBy(a)} wants to run it on {names(a.hosts)}
+										</span>
+									</span>
+									<span class="shrink-0 text-xs text-muted-foreground">{ago(a.asked)}</span>
+									{@render arrow()}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</Section>
+			{/if}
+
+			{#if running.length}
+				<Section title="Running now">
+					<ul class={box}>
+						{#each running as r (r.id)}
+							<li>
+								<a href={link(`/executions/${r.id}`)} class={row}>
+									<span class="grid w-4 place-items-center"><StateDot tone="busy" /></span>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-sm font-medium">
+											{commands.get(r.id) ?? runName(r)}
+										</span>
+										<span class="block truncate text-xs text-muted-foreground">
+											On {names(r.hosts)}{runBy(r) ? `, by ${runBy(r)}` : ''}
+										</span>
+									</span>
+									<span class="shrink-0 text-sm tabular-nums">
+										{counting(clock - Date.parse(r.started))}
+									</span>
+									{@render arrow()}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</Section>
+			{/if}
+
+			<div class="grid gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_18rem]">
+				<div class="flex min-w-0 flex-col gap-7">
+					<Section
+						title="Hosts"
+						href={link('/hosts')}
+						more={hosts.length > FEW ? `All ${hosts.length}` : ''}
 					>
-						<KeyRound class="size-4 text-muted-foreground" aria-hidden="true" />
-						{!vault.exists
-							? 'There is no vault yet'
-							: vault.open
-								? 'The vault is open'
-								: 'The vault is closed'}
-					</a>
-				{/if}
-			</aside>
+						<HostTable hosts={hosts.slice(0, FEW)} />
+					</Section>
+					<Section
+						title="Last executions"
+						href={link('/executions')}
+						more={runs.length ? 'All' : ''}
+					>
+						{#if runs.length}
+							<RunList runs={runs.slice(0, 6)} />
+						{:else}
+							<div
+								class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-dashed p-5"
+							>
+								<p class="min-w-56 flex-1 text-sm text-pretty text-muted-foreground">
+									Nothing has run here yet. Start with a command that only looks: it also reads the
+									system, the memory and the disk of each host.
+								</p>
+								{#if isAdmin()}
+									<Button
+										variant="outline"
+										onclick={() => ask({ command: 'uptime', hosts: ['all'] })}
+									>
+										<Play data-icon="inline-start" /> Try with uptime
+									</Button>
+								{/if}
+							</div>
+						{/if}
+					</Section>
+				</div>
+				<div class="flex min-w-0 flex-col gap-7">
+					{#if tasks.length}
+						<Section title="Tasks that run most" href={link('/tasks')} more="All">
+							<ul class={box}>
+								{#each tasks as { task, times, last } (task.name)}
+									<li class="flex min-h-14 items-center gap-2 py-2 pr-2 pl-4">
+										<div class="min-w-0 flex-1">
+											<a
+												href={link(`/tasks/${encodeURIComponent(task.name)}`)}
+												class="touch-area relative block truncate text-sm font-medium hover:underline"
+											>
+												{task.name}
+											</a>
+											<p class="truncate text-xs text-muted-foreground">
+												{last
+													? `${many(times, 'time')}, last ${ago(last.started)}`
+													: 'It has not run yet'}
+											</p>
+										</div>
+										<Button
+											variant="outline"
+											size="icon"
+											aria-label="Run {task.name}"
+											onclick={() => ask({ task })}
+										>
+											<Play />
+										</Button>
+									</li>
+								{/each}
+							</ul>
+						</Section>
+					{:else if fleet.tasks?.length === 0 && isAdmin()}
+						<Section title="Tasks">
+							<div class="flex flex-col items-start gap-4 rounded-xl border border-dashed p-5">
+								<p class="text-sm text-pretty text-muted-foreground">
+									A task is what you do more than once, written step by step.
+								</p>
+								<Button variant="outline" href={link('/tasks')}>Create a task</Button>
+							</div>
+						</Section>
+					{/if}
+					{#if next.length}
+						<Section title="Next schedules" href={link('/schedules')} more="All">
+							<ul class={box}>
+								{#each next as s (s.name)}
+									<li class="flex min-h-14 items-center gap-3 px-4 py-2">
+										<CalendarClock
+											class="size-4 shrink-0 text-muted-foreground"
+											aria-hidden="true"
+										/>
+										<span class="min-w-0 flex-1">
+											<span class="block truncate text-sm font-medium">{s.name}</span>
+											<span class="block truncate text-xs text-muted-foreground">{s.when}</span>
+										</span>
+										<span class="shrink-0 text-xs">
+											{#if stopped(s)}
+												<StateDot tone="off" label="Not approved" />
+											{:else}
+												{until(s.next!, clock)}
+											{/if}
+										</span>
+									</li>
+								{/each}
+							</ul>
+						</Section>
+					{/if}
+				</div>
+			</div>
 		</div>
 	{/if}
 </Page>
 
-{#snippet heading(text: string, href: string, more: string)}
-	<div class="mb-2 flex items-baseline justify-between">
-		<h2 class="font-medium">{text}</h2>
-		{#if more}
-			<a
-				href={link(href)}
-				class="text-sm text-muted-foreground hover:text-foreground hover:underline"
-			>
-				{more}
-			</a>
-		{/if}
+{#snippet waiting()}
+	<div class="grid gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_18rem]" aria-hidden="true">
+		<div class="flex flex-col gap-7">
+			<div><Skeleton class="mb-2.5 h-5 w-16" /><Skeleton class="h-64 rounded-xl" /></div>
+			<div><Skeleton class="mb-2.5 h-5 w-28" /><Skeleton class="h-56 rounded-xl" /></div>
+		</div>
+		<div><Skeleton class="mb-2.5 h-5 w-36" /><Skeleton class="h-72 rounded-xl" /></div>
 	</div>
+	<p class="sr-only" role="status">Loading</p>
+{/snippet}
+
+{#snippet begin()}
+	<section
+		class="grid items-center gap-x-10 gap-y-6 rounded-xl border bg-card p-5 sm:p-8 md:grid-cols-[minmax(0,42rem)_1fr]"
+		aria-labelledby="begin"
+	>
+		<div class="min-w-0">
+			<Mascot pose="waving" class="mb-5 w-24 md:hidden" />
+			<h2 id="begin" class="text-xl font-semibold tracking-tight text-balance">
+				Start with your first server
+			</h2>
+			<p class="mt-2 max-w-prose text-[15px] text-pretty text-muted-foreground">
+				Say its address and how you get into it. Nothing is installed there: capiops uses the SSH
+				that it already has.
+			</p>
+			{#if isAdmin()}
+				<div class="mt-6">
+					<Button href={link('/hosts/new')}><Plus data-icon="inline-start" /> Add a host</Button>
+				</div>
+				<p class="mt-7 mb-2 text-[13px] text-muted-foreground">Or in the terminal:</p>
+				<CommandLine command="cops host create web1 192.0.2.10 --user root" />
+			{:else}
+				<p class="mt-4 text-sm">Who is an admin of this project can add it.</p>
+			{/if}
+		</div>
+		<Mascot pose="waving" class="mx-auto w-36 max-md:hidden" />
+	</section>
 {/snippet}

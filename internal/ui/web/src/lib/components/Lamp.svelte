@@ -5,7 +5,7 @@
 	const colors = {
 		ok: 'bg-success',
 		failed: 'bg-destructive',
-		running: 'bg-changed motion-safe:animate-pulse',
+		running: 'bg-warning motion-safe:animate-pulse',
 		unknown: 'border border-muted-foreground'
 	};
 </script>

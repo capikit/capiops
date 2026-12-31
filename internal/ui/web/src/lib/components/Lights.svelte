@@ -11,7 +11,8 @@
 		changed: 'bg-changed',
 		failed: 'bg-destructive',
 		missed: 'bg-todo',
-		running: 'bg-changed motion-safe:animate-pulse'
+		stopped: 'bg-done/40',
+		running: 'bg-warning motion-safe:animate-pulse'
 	};
 </script>
 

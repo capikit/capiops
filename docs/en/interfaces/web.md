@@ -26,7 +26,7 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 
 | Screen | What for |
 |---|---|
-| Overview | How each host is, what failed, the last executions and the tasks that you ran last |
+| Overview | What needs you first: what failed and where, what waits for approval and what is running. Then how each host is, the last executions, and the tasks that run most, to run with one click |
 | Executions | Search what has run, see only one task or only what failed or changed, follow it live, stop it, run it again, on all its hosts or [only where it failed](../tasks/tasks.md#only-where-it-failed) |
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
 | Schedules | Only in [a server](../server/server.md): what [runs by itself](../server/schedules.md), and when |
@@ -36,11 +36,11 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 | Vault | Create, open, save, change and delete passwords. The values are never shown |
 | Settings | The ones of the project, and its backup |
 | Projects | Create one, restore a backup |
-| General settings | Theme, the settings of all projects, and their backup |
+| General settings | The settings of all projects, and their backup |
 | Users, and your keys | Only in [a server](../server/server.md): who else can come in, and [in which projects](../server/users.md#in-which-projects) |
 | Audit | Only for an admin: [who changed what](../server/audit.md), when and from where |
 
-`Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`. On the phone, use the magnifying glass of the Overview.
+`Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`. On the phone, use the magnifying glass at the top. The menu of your account, beside it, changes between dark and light.
 
 The little bars beside a host or a task are its last 12 executions, the newest at the right. The colors are the ones [of the steps](#the-colors-of-the-steps). The light of a host is about the last time that something ran there: capiops does not watch the hosts in the meantime.
 
@@ -69,9 +69,12 @@ What runs in the terminal also shows up here live, and the other way around.
 | Color | It means |
 |---|---|
 | Gray | It was already right, or the script ran well |
-| Orange | It changed, or would change |
+| Strong: white in the dark, black in the light | It changed, or would change |
+| Amber | It is running |
 | Red | It failed |
 | Faded | Still to come, or skipped |
+
+Green is only for what is well as a whole, like an execution that worked. One that you stopped is gray, because it did not fail.
 
 ## Use it on your phone
 
@@ -119,6 +122,6 @@ Guest networks usually stop one device from talking to another. In that case, us
 The link that `cops ui` shows has a token, and whoever has it commands your servers. Treat it like a password.
 
 - Each time that you open it there is a new one, and the one before does not work anymore.
-- The browser changes the token for a cookie, that no script of a page can read. It ends with `cops ui`, or when the browser closes. **Sign out**, in Settings, ends it before.
+- The browser changes the token for a cookie, that no script of a page can read. It ends with `cops ui`, or when the browser closes. **Sign out**, in the menu of your account at the top, ends it before.
 - In [a server](../server/server.md), each [user](../server/users.md) has a token, and the browser stays signed in for 30 days. There, `cops ui` opens the page with a link that works only once.
 - A vault that you open on the screen stays open until `cops ui` ends.

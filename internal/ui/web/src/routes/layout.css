@@ -6,8 +6,17 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The same graphite and caramel as capivaraflow. To change the colours of the
-   whole interface, change only this block and the next one. */
+/*
+ * The colours, the type and the times of capibox: a quiet graphite workbench,
+ * where what runs stands out. One accent, the caramel of the capybara, marks
+ * the main action of a screen and where one is in the menu. Green only says
+ * that something worked. Dark is the default; light is the same bench by day.
+ *
+ * What is only of capiops is what happened in a step: what changed stands out,
+ * what was already right (done) and what is to come (todo) do not, and neither
+ * takes the caramel from the main action.
+ * No screen has a colour of its own (src/lib/colours.test.ts).
+ */
 :root {
 	color-scheme: light;
 	--background: #ffffff;
@@ -20,11 +29,11 @@
 	--muted: #f4f5f7;
 	--muted-foreground: #5b606b;
 	--accent: #eef0f3;
-	--destructive: #c4342a;
+	--destructive: #c4342a; /* darker than in capibox: here it is also small text */
 	--border: #e6e8ec;
 	--input: #d6d9df;
 	--ring: #e07524;
-	--changed: #b4530f;
+	--changed: #454a56;
 	--success: #2f8a4c;
 	--rail: #e9ebef;
 	--hole: #ffffff;
@@ -32,6 +41,7 @@
 	--todo: #e3e5e9;
 	--warning: #8f5c10;
 	--radius: 0.5rem;
+	--radius-panel: 0.625rem;
 }
 .dark {
 	color-scheme: dark;
@@ -48,11 +58,11 @@
 	--border: #2a2c33;
 	--input: #35373f;
 	--ring: #f08a3c;
-	--changed: #f08a3c;
+	--changed: #d5d9e2;
 	--success: #5cbf7a;
 	--rail: #212329;
 	--hole: #101114;
-	--done: #757a87;
+	--done: #6b707d;
 	--todo: #2a2c33;
 	--warning: #e9a23b;
 }
@@ -86,7 +96,7 @@
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 2px);
+	--radius-xl: var(--radius-panel);
 }
 
 @layer base {
@@ -104,7 +114,7 @@
 	.cm-editor {
 		font-variant-ligatures: none;
 	}
-	/* A finger needs 44px, and iOS zooms into fields with smaller text. */
+	/* A finger needs 40px, and iOS zooms into fields with smaller text. */
 	@media (pointer: coarse) {
 		input,
 		textarea,
@@ -113,18 +123,139 @@
 		}
 		[data-slot='button'],
 		[data-slot='input'] {
-			min-height: 44px;
-			min-width: 44px;
+			min-height: 40px;
+			min-width: 40px;
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		*,
-		*::before,
-		*::after {
-			animation-duration: 0.01ms !important;
-			transition-duration: 0.01ms !important;
+	html {
+		-webkit-text-size-adjust: 100%;
+		text-size-adjust: 100%;
+		-webkit-tap-highlight-color: transparent;
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+/* Movement: short, and always an answer to what the person did. The timings
+   are the same as in lib/motion.ts. */
+:root {
+	--motion-fast: 220ms;
+	--motion: 380ms;
+	--motion-ease: cubic-bezier(0.45, 0, 0.25, 1);
+}
+@layer base {
+	/* colours ease in on everything one can press or type in */
+	a,
+	button,
+	[role='button'],
+	[role='tab'],
+	[role='menuitem'],
+	[role='option'],
+	input,
+	textarea,
+	label,
+	tr {
+		transition:
+			color var(--motion-fast) ease,
+			background-color var(--motion-fast) ease,
+			border-color var(--motion-fast) ease,
+			box-shadow var(--motion-fast) ease,
+			opacity var(--motion-fast) ease;
+	}
+}
+/* blocks that fold open and shut */
+@keyframes fold-down {
+	from {
+		height: 0;
+		opacity: 0;
+	}
+	to {
+		height: var(--bits-collapsible-content-height);
+	}
+}
+@keyframes fold-up {
+	from {
+		height: var(--bits-collapsible-content-height);
+	}
+	to {
+		height: 0;
+		opacity: 0;
+	}
+}
+[data-slot='collapsible-content'] {
+	overflow: hidden;
+}
+[data-slot='collapsible-content'][data-state='open'] {
+	animation: fold-down var(--motion) var(--motion-ease);
+}
+[data-slot='collapsible-content'][data-state='closed'] {
+	animation: fold-up var(--motion-fast) ease-in;
+}
+/* one page gives way to the next in a short cross-fade */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: var(--motion-fast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+	[data-slot='collapsible-content'],
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation: none !important;
+	}
+}
+
+/* A finger needs 40 px. What is smaller on the screen also answers in the
+   space around it. The control has to be positioned (relative, absolute...). */
+@utility touch-area {
+	@media (pointer: coarse) {
+		&::after {
+			content: '';
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: max(100%, 2.5rem);
+			height: max(100%, 2.5rem);
+			transform: translate(-50%, -50%);
 		}
 	}
+}
+
+/* The messages at the foot of the page (toasts) are a card like the others:
+   only the mark in front has the colour of what happened. */
+.toaster [data-sonner-toast] {
+	font-family: var(--font-sans);
+}
+.toaster [data-type='success'] [data-icon] {
+	color: var(--success);
+}
+.toaster [data-type='error'] [data-icon] {
+	color: var(--destructive);
+}
+
+/* Every page starts its content at the same place with the same title, so
+   moving between them does not shift it. */
+@utility page-frame {
+	@apply w-full max-w-7xl px-4 pt-6 pb-12 sm:px-8 sm:pt-7;
+}
+@utility page-title {
+	@apply text-[26px] leading-tight font-semibold tracking-tight;
+}
+/* What the page is for, under the title. */
+@utility page-lead {
+	@apply mt-1.5 max-w-3xl text-[15px] text-pretty text-muted-foreground;
+}
+/* The header row of a list: shaded, with short upper-case column names. */
+@utility list-head {
+	@apply bg-muted [&_th]:h-11 [&_th]:text-[12px] [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-muted-foreground [&_th]:uppercase;
 }
 
 /* The rail of a rack: the holes where each machine is screwed. */
