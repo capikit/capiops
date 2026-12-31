@@ -227,3 +227,40 @@ func TestBegan(t *testing.T) {
 		t.Errorf("%q, and not %q", strings.Join(got, ", "), want)
 	}
 }
+
+func TestDoing(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"hosts.yaml":               "hosts: {a: {address: 127.0.0.1}}\n",
+		"tasks/t.yaml":             tasktest.List("tasks/t.yaml", "hosts: a\nsteps:\n  - name: b\n    module.copy: {from: \"${{ vault.x }}\"}\n"),
+		"modules/copy/module.yaml": "module: copy\nrun: copy\nparams:\n  from: {description: A place}\n",
+		"modules/copy/copy":        "#!/bin/sh\necho '{\"jsonrpc\":\"2.0\",\"method\":\"progress\",\"params\":{\"percent\":140,\"message\":\"'\"$(printf %0190d 0)$from\"' and more text\\\\nlast\"}}'\nsleep 1\necho '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":false}}'\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, name), text)
+	}
+	p, err := project.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := p.Task("t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := Prepare(p, Request{Task: tk, Remote: remote.Options{Command: local}, Secret: func(string) (string, error) { return "s3nh4-longa", nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	job.OnBegan = func(_ string, step proto.Began, _ int) {
+		if step.Doing != "" {
+			got = append(got, step.Doing)
+		}
+	}
+	job.Run(t.Context(), func(Event) {})
+	if len(got) != 1 || got[0] != strings.Repeat("0", 190)+"*** and mo 100%" {
+		t.Errorf("%q", got)
+	}
+}

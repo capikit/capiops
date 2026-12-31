@@ -115,15 +115,8 @@ func (s *session) progress(st proto.Step) func(proto.ModuleProgress) {
 			return
 		}
 		last = time.Now()
-		text, _, _ := strings.Cut(strings.TrimSpace(p.Message), "\n")
-		if r := []rune(text); len(r) > 200 {
-			text = string(r[:200])
-		}
-		if p.Percent != nil {
-			text = strings.TrimSpace(fmt.Sprintf("%s %d%%", text, min(max(*p.Percent, 0), 100)))
-		}
-		if text != "" { // the step goes on even if nobody hears it
-			_ = s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module, Doing: text})
+		if p.Message = strings.TrimSpace(p.Message); p.Message != "" || p.Percent != nil { // the step goes on even if nobody hears it
+			_ = s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module, Doing: p.Message, Percent: p.Percent})
 		}
 	}
 }

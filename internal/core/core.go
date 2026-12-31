@@ -214,6 +214,19 @@ func brief(text string) string {
 	return strings.ToValidUTF8(text[:start], "") + " … " + strings.ToValidUTF8(text[len(text)-end:], "")
 }
 
+// doing is what a module says of itself, in one short line. As brief, it comes
+// after the secrets are hidden.
+func doing(text string, percent *int) string {
+	text, _, _ = strings.Cut(text, "\n")
+	if r := []rune(text); len(r) > 200 {
+		text = string(r[:200])
+	}
+	if percent != nil {
+		text = fmt.Sprintf("%s %d%%", text, min(max(*percent, 0), 100))
+	}
+	return strings.TrimSpace(text)
+}
+
 // Files are the tasks and the modules that it is made of. A step that waits for
 // a value of the host can still add one during the run.
 func (j *Job) Files() []project.Used { return j.project.Used() }
@@ -284,6 +297,7 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 			}, func(step proto.Began) {
 				if j.OnBegan != nil {
 					step.Name = brief(hide.in(step.Name))
+					step.Doing, step.Percent = doing(hide.in(step.Doing), step.Percent), nil
 					j.OnBegan(h.Name, step, ended)
 				}
 			}, func(d proto.Debt) {
