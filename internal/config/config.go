@@ -25,7 +25,9 @@ const File = "config.yaml"
 const (
 	// Agents is the most that an AI agent can do in a server.
 	Agents = "agents"
-	Forks  = "forks"
+	// AuditDays is how long a line of the audit stays.
+	AuditDays = "audit_days"
+	Forks     = "forks"
 	// KeepHelper leaves the helper in the hosts for the next execution.
 	KeepHelper = "keep_helper"
 	KeepRuns   = "keep_runs"
@@ -73,6 +75,7 @@ var levels = []string{"admin", "operator", "viewer", Off}
 
 var options = []option{
 	{Home, Agents, "In a server, the most that an AI agent can do through /api/v1/mcp: admin, operator or viewer. It never does more than the person who let it in. With off, none comes in", "admin", agents},
+	{Home, AuditDays, "How many days the audit keeps who changed what, from 30 on", 365, auditDays},
 	{Project, Forks, "How many hosts at the same time", 50, positive},
 	{Project, KeepHelper, "The helper, a program of capiops, stays in a temporary directory of each host, so only the first execution sends it. With false, it is deleted at the end", true, boolean},
 	{Project, KeepRuns, "How many executions stay in the history", 200, positive},
@@ -177,7 +180,7 @@ var sections = []struct {
 	{"SSH connection", []string{SSHConfig, SSHSeconds, KeepHelper}},
 	{"Tasks", []string{TaskDirs, LintIgnore}},
 	{"Web interface and server", []string{Listen, LogLevel}},
-	{"AI agents", []string{Agents}},
+	{"Users and AI agents", []string{AuditDays, Agents}},
 	{"Vault", []string{VaultMinutes}},
 }
 
@@ -195,6 +198,7 @@ var more = map[string]string{
 	KeepRuns:   "The oldest ones are deleted when a new one starts.",
 	SSHConfig:  "Useful when the hosts of this project have a file only for them.",
 	SSHSeconds: "While it is open, the next command does not have to connect again, so it is faster.",
+	AuditDays:  "The older ones are deleted when a new one is written.",
 	Listen:     "On the network, everybody still needs a token to get in.",
 }
 
@@ -350,28 +354,28 @@ func (invalid) Is(target error) bool { return target == ErrInvalid }
 // Set changes one value and keeps everything else as it is written, with the
 // comments. An empty value goes back to the default. The file is read inside
 // the lock, which is in another directory, so two changes at the same time are
-// both kept.
-func Set(s Scope, dir, lock, name, value string) error {
+// both kept. It says what the file had before, and has now.
+func Set(s Scope, dir, lock, name, value string) (before, after string, err error) {
 	o, err := find(s, name)
 	if err != nil {
-		return invalid{err}
+		return "", "", invalid{err}
 	}
 	if value == "" {
 		value = shown(o.value)
 	}
 	if o.check != nil {
 		if err := o.check(value); err != nil {
-			return invalid{fmt.Errorf("%s: %w", name, err)}
+			return "", "", invalid{fmt.Errorf("%s: %w", name, err)}
 		}
 	}
 	unlock, err := files.Lock(lock)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	defer unlock()
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	defer root.Close()
 	text, err := root.ReadFile(File)
@@ -379,13 +383,24 @@ func Set(s Scope, dir, lock, name, value string) error {
 		text, err = []byte(Template(s)), nil
 	}
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	out, err := change(string(text), o, value)
 	if err != nil {
-		return invalid{err}
+		return "", "", invalid{err}
 	}
-	return files.Replace(root, File, []byte(out), 0o644)
+	return o.in(text), o.in([]byte(out)), files.Replace(root, File, []byte(out), 0o644)
+}
+
+// in is the value that a file gives to an option, without the environment.
+func (o option) in(text []byte) string {
+	root, err := read(o.scope, text)
+	for i := 0; err == nil && root != nil && i < len(root.Content); i += 2 {
+		if root.Content[i].Value == o.name {
+			return valueOf(root.Content[i+1])
+		}
+	}
+	return shown(o.value)
 }
 
 func change(text string, o option, value string) (string, error) {
@@ -545,6 +560,15 @@ func scalar(v any) string {
 func positive(s string) error {
 	if n, err := strconv.Atoi(strings.TrimSpace(s)); err != nil || n < 1 {
 		return errors.New("must be a number greater than zero")
+	}
+	return nil
+}
+
+// auditDays has a least, so that who changes something cannot take the line out
+// right after it.
+func auditDays(s string) error {
+	if n, err := strconv.Atoi(strings.TrimSpace(s)); err != nil || n < 30 || n > 36500 {
+		return errors.New("must be a number of days, from 30 to 36500")
 	}
 	return nil
 }

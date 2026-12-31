@@ -33,8 +33,13 @@ func readText(root *os.Root, name string) (text, mark string, err error) {
 	if err != nil {
 		return "", "", err
 	}
+	return string(b), markOf(b), nil
+}
+
+// markOf is the fingerprint of a version of a file: its SHA-256.
+func markOf(b []byte) string {
 	sum := sha256.Sum256(b)
-	return string(b), hex.EncodeToString(sum[:]), nil
+	return hex.EncodeToString(sum[:])
 }
 
 // WriteText saves a file that is still as the mark says; an empty mark is a
@@ -65,8 +70,7 @@ func WriteText(dir, name, text, mark string) (newMark, warning string, err error
 	if err := files.Replace(root, inside, []byte(text), 0o644); err != nil {
 		return "", "", err
 	}
-	sum := sha256.Sum256([]byte(text))
-	return hex.EncodeToString(sum[:]), warning, nil
+	return markOf([]byte(text)), warning, nil
 }
 
 // Editable says whether a file can be read and written from outside.

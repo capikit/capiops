@@ -192,6 +192,9 @@ var endpoints = []Endpoint{
 	{Group: "Users", Method: "POST", Path: "/users/{name}/token", Summary: "Gives a user another key. All of the ones before stop working."},
 	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},
 
+	{Group: "Audit", Method: "GET", Path: "/audit", Access: anyone, Summary: "Who changed what, when and from where, the newest first. By who has the role admin in all projects, everything. By an admin of some, only what is of them. Nobody else sees it, and no route changes it.",
+		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "project": "Only of this one.", "user": "Only by this one. The owner, who has no name, is owner.", "since": "Only from this day on, like 2026-12-01, or from a time, like 2026-12-01T14:00:00Z.", "until": "Only until the end of this day, or before a time, written in the same way."}},
+
 	{Group: "Project", Method: "GET", Path: inProject + "/settings", Access: app.Viewer, Summary: "The settings of the project, with what each one is for."},
 	{Group: "Project", Method: "PUT", Path: inProject + "/settings/{name}", Summary: "Changes a setting of the project.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "50"}},
 	{Group: "System", Method: "GET", Path: "/settings", Summary: "The settings that are for all projects."},
@@ -239,7 +242,7 @@ func (s *server) only(route string) func(http.Handler) http.Handler {
 				s.fail(w, r, errReadOnly)
 				return
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(app.Asking(r.Context(), asker(r))))
 		})
 	}
 }

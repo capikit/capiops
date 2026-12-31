@@ -176,19 +176,20 @@ func (a *App) Start(ctx context.Context, r RunRequest) (int64, error) {
 	if err != nil {
 		return 0, Invalid(err)
 	}
-	id, err := a.Store.StartRun(ctx, store.Run{By: r.By.Name, Agent: r.Agent, Schedule: r.schedule, Task: job.Task, Check: job.Check, Hosts: job.Hosts, Steps: job.Steps}, conf.GetInt(config.KeepRuns))
+	made := job.Files()
+	id, err := a.Store.StartRun(ctx, store.Run{By: r.By.Name, Agent: r.Agent, Schedule: r.schedule, Task: job.Task, Check: job.Check, Hosts: job.Hosts, Steps: job.Steps, Files: made}, conf.GetInt(config.KeepRuns))
 	if err != nil {
 		return 0, err
 	}
 	a.home.going.Add(1)
 	a.runs.Go(func() {
 		defer a.home.going.Add(-1)
-		a.run(id, job, sealed)
+		a.run(id, job, len(made), sealed)
 	})
 	return id, nil
 }
 
-func (a *App) run(id int64, job *core.Job, sealed bool) {
+func (a *App) run(id int64, job *core.Job, made int, sealed bool) {
 	ctx, cancel := context.WithCancel(a.ctx)
 	defer cancel()
 	go func() {
@@ -231,6 +232,9 @@ func (a *App) run(id int64, job *core.Job, sealed bool) {
 		if !h.Failed && !h.NotRun && !job.Check {
 			complain(a.Store.ClearDebts(keep, job.Task, h.Host))
 		}
+	}
+	if now := job.Files(); len(now) != made {
+		complain(a.Store.SetRunFiles(keep, id, now))
 	}
 	complain(a.Store.EndRun(keep, id, sum))
 	if !sealed || job.Traced() {

@@ -20,6 +20,7 @@ Cada copia de seguridad se abre y se lee hasta el final antes de que capiops dig
 | El historial y las contraseñas guardadas | Aquello a lo que apunta un enlace dentro de un proyecto: solo va el enlace |
 | Los ajustes, las identidades de los servidores que confirmaste, y el certificado del [panel web](../interfaces/web.md) | Copias de seguridad anteriores que están dentro de un proyecto |
 | Los usuarios y sus claves, que siguen funcionando. No en la copia de un solo proyecto | |
+| La [auditoría](../server/audit.md). No en la copia de un solo proyecto | |
 
 ## Recupérala
 
@@ -32,7 +33,7 @@ En el navegador, es **Restore a backup** (restaurar una copia de seguridad), en 
 **Nunca escribe encima de un proyecto.** Si ya hay uno con el mismo nombre, no se restaura nada: cambia antes el nombre de la carpeta del antiguo, o trae solo otro. Si algo sale mal a medias, no queda nada a medio hacer. Los ajustes que un servidor nuevo ya tiene, como su dirección, se quedan. Los proyectos vuelven a `~/.local/share/capiops/projects`: muévelos a donde quieras, y ejecuta `cops init` allí.
 
 - **En un ordenador donde capiops todavía no se usó,** vienen también los usuarios, los ajustes y la contraseña maestra. Todo queda como estaba. Vuelve a poner también tu clave SSH.
-- **Donde ya se usaba,** los proyectos entran bajo la contraseña maestra que usas allí. Los usuarios y los ajustes siguen siendo los que tienes.
+- **Donde ya se usaba,** los proyectos entran bajo la contraseña maestra que usas allí. Los usuarios y los ajustes siguen siendo los que tienes. La auditoría también.
 
 ## La contraseña
 

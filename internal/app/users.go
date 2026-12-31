@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/capikit/capiops/internal/project"
@@ -23,10 +25,14 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err err
 		return "", err
 	}
 	token, k := newKey(u.Name, firstKey, false)
-	added, err := h.Store.AddUser(ctx, u, k, Hash(token))
-	if err == nil && !added {
-		err = ErrTaken
-	}
+	c := store.Change{Action: "user create", Target: u.Name, After: accessText(u.Access)}
+	err = h.changing(ctx, c, func(ctx context.Context) error {
+		added, err := h.Store.AddUser(ctx, u, k, Hash(token))
+		if err == nil && !added {
+			err = ErrTaken
+		}
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
@@ -42,13 +48,26 @@ func (h *Home) EditUser(ctx context.Context, u store.User) error {
 	if err := h.checkAccess(u.Access, before); err != nil {
 		return err
 	}
-	return h.Store.EditUser(ctx, u)
+	// The check completed what the request did not say, so this is what is kept.
+	c := store.Change{Action: "user edit", Target: u.Name, Before: accessText(before), After: accessText(u.Access)}
+	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.EditUser(ctx, u) })
+}
+
+// DeleteUser also ends their keys.
+func (h *Home) DeleteUser(ctx context.Context, name string) error {
+	before, err := h.Store.Access(ctx, name)
+	if err != nil {
+		return err
+	}
+	c := store.Change{Action: "user delete", Target: name, Before: accessText(before)}
+	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.DeleteUser(ctx, name) })
 }
 
 // RenewToken gives a user another key, and all of the ones before stop working.
 func (h *Home) RenewToken(ctx context.Context, name string) (token string, err error) {
 	token, k := newKey(name, firstKey, false)
-	if err := h.Store.ReplaceKeys(ctx, k, Hash(token)); err != nil {
+	err = h.changing(ctx, store.Change{Action: "user token", Target: name}, func(ctx context.Context) error { return h.Store.ReplaceKeys(ctx, k, Hash(token)) })
+	if err != nil {
 		return "", err
 	}
 	return token, nil
@@ -166,5 +185,8 @@ func (a *App) Cancel(ctx context.Context, by Caller, id int64) error {
 	if !by.Role.Includes(Admin) && (!by.Role.Includes(Operator) || run.By != by.Name) {
 		return denied("only who started it, or an admin, can stop it")
 	}
-	return a.Store.CancelRun(ctx, id)
+	if err := a.Store.CancelRun(ctx, id); err != nil || run.State != store.Running {
+		return err
+	}
+	return a.changed(ctx, store.Change{Action: "execution stop", Target: strconv.FormatInt(id, 10), Detail: cmp.Or(run.Task, "exec")})
 }

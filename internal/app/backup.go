@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -64,6 +65,10 @@ func (h *Home) Backup(ctx context.Context, password, only string) (b *Backup, er
 	}
 	if err := h.fill(ctx, b, password, only, names); err != nil {
 		return nil, errors.Join(err, b.Close())
+	}
+	if err := h.changed(ctx, store.Change{Project: only, Action: "backup", Target: cmp.Or(only, "all projects")}); err != nil {
+		h.Log.Error("a backup was not given, because of the audit")
+		return nil, errors.Join(errors.New("the backup was not given: it could not be written in the audit"), b.Close())
 	}
 	return b, nil
 }
@@ -234,12 +239,18 @@ func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) 
 	if err := h.place(theirHome, all); err != nil {
 		return out, err
 	}
+	// What was brought is there, whatever happens next.
+	var lost error
+	for _, name := range all {
+		lost = cmp.Or(lost, h.changed(ctx, store.Change{Project: name, Action: "restore", Target: name}))
+	}
 	if !out.Whole {
-		return out, nil
+		return out, lost
 	}
 	if err := h.Store.Adopt(ctx, from); err != nil {
 		return out, err
 	}
+	lost = cmp.Or(lost, h.changed(ctx, store.Change{Action: "restore", Target: "users, keys, settings and vault"}))
 	conf := filepath.Join(h.Conf, config.File)
 	if _, err := os.Stat(conf); errors.Is(err, os.ErrNotExist) {
 		// Written again, because the settings can be on another disk.
@@ -258,10 +269,12 @@ func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) 
 			}
 		}
 	}
-	if !theirs.IsOpen() {
-		return out, nil
+	if theirs.IsOpen() {
+		if err := h.Vault.Open(ctx, password); err != nil {
+			return out, err
+		}
 	}
-	return out, h.Vault.Open(ctx, password)
+	return out, lost
 }
 
 // readIn does not follow a link to outside of dir.

@@ -100,6 +100,6 @@ The program sends it in each request, in the header `Authorization: Bearer cops_
 
 ## Limits
 
-- On the servers, everything goes in with the SSH key of the server. Who did what is in the history of capiops, and not in the logs of each server.
+- On the servers, everything goes in with the SSH key of the server. Who did what is in the history and in the [audit](audit.md) of capiops, and not in the logs of each server.
 - A viewer sees the outputs of all the executions, of all the hosts of the project.
 - The users of Linux, inside the servers, are another thing: they are of the module [`user`](../tasks/builtin.md).

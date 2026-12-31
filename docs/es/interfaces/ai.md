@@ -70,6 +70,7 @@ Vale al momento, también para los agentes que ya están dentro. El límite es d
 | Ver los servidores, y añadir uno | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Usar la caja fuerte, sin ver los valores | `list_secrets`, `set_secret`, `delete_secret` |
 | Ver y cambiar los ajustes | `list_settings`, `change_setting` |
+| Ver quién cambió qué, para un admin | `list_audit` |
 | Ver los proyectos, y crear uno | `list_projects`, `create_project` |
 
 Un archivo con un error no se guarda, y el agente recibe la línea y qué está mal. El historial dice qué ejecutó un agente: `by an AI agent`.

@@ -422,11 +422,17 @@ func (s *server) agentsInside() {
 		if !in.Approve {
 			return AgentBack{withQuery(x.to, "error", "access_denied", "error_description", "the person refused", "state", x.state, "iss", origin(r))}, nil
 		}
+		u, err := url.Parse(x.to)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.home.AllowAgent(r.Context(), x.agent.Name, u.Host, in.ReadOnly); err != nil {
+			return nil, errors.New("the agent was not let in: it could not be written in the audit")
+		}
 		code := rand.Text() + rand.Text()
 		given := &allowed{asking: *x, by: caller(r), readOnly: in.ReadOnly, grant: rand.Text(), forget: time.Now().Add(askTime)}
 		given.ends = time.Now().Add(codeTime)
 		s.agents.codes[string(app.Hash(code))] = given
-		s.log.Info("an AI agent was let in", "by", nameOf(caller(r)), "agent", x.agent.Name, "read_only", in.ReadOnly)
 		return AgentBack{withQuery(x.to, "code", code, "state", x.state, "iss", origin(r))}, nil
 	})
 }
@@ -521,7 +527,7 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 	who.Most = most
 	r.Header.Set("Accept", "application/json, text/event-stream") // some forget to say it
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
-	tools := MCP(version, s.desk(who), who.ReadOnly || most == app.Viewer)
+	tools := MCP(version, s.desk(who, hostOf(r.RemoteAddr)), who.ReadOnly || most == app.Viewer)
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return tools }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true,
 		// It refuses a server behind a proxy of the same computer. The key and
@@ -532,10 +538,11 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 
 // desk opens a project for one call. The routes are the same of everybody, with
 // the role of who asks.
-func (s *server) desk(who app.Who) Opener {
+func (s *server) desk(who app.Who, address string) Opener {
 	home := Local(middleware.Recoverer(s.router)) // it answers outside of the one of the network
 	return func(ctx context.Context, name string, need Need, do func(context.Context, Desk) error) error {
 		ctx = context.WithValue(context.WithValue(ctx, chi.RouteCtxKey, nil), callerKey{}, who)
+		ctx = context.WithValue(ctx, addressKey{}, address)
 		d := Desk{Home: home}
 		if need == NeedProject {
 			if name == "" {

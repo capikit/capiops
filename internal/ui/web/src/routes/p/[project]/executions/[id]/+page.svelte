@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { api, follow, get, message, withVault } from '#lib/api.js';
+	import { cut } from '#lib/audit.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { colors, many, outcome, runBy, runName, took, when, words } from '#lib/format.js';
@@ -368,6 +369,13 @@
 			</li>
 		{/each}
 	</ul>
+	{#if run?.files?.length}
+		<p class="mt-3 text-xs wrap-anywhere text-muted-foreground">
+			Made of
+			{#each run.files as f, i (f.file + f.mark)}{i ? ', ' : ''}{f.file}
+				<span class="font-mono" title={f.mark}>{cut(f.mark)}</span>{/each}
+		</p>
+	{/if}
 </Page>
 
 {#snippet told(texts?: string[])}

@@ -20,6 +20,7 @@ Each backup is opened and read until the end before capiops says that it is read
 | The history and the saved passwords | What a link inside a project points to: only the link goes |
 | The settings, the identities of the servers that you confirmed, and the certificate of the [web interface](../interfaces/web.md) | Older backups that are inside a project |
 | The users and their keys, which go on working. Not in the backup of only one project | |
+| The [audit](../server/audit.md). Not in the backup of only one project | |
 
 ## Bring it back
 
@@ -32,7 +33,7 @@ In the browser, it is **Restore a backup**, in the page of the projects. Add `--
 **It never writes over a project.** If one with the same name is there, nothing is restored: rename the directory of the old one first, or bring only another. If something goes wrong halfway, nothing is left behind. The settings that a new server already has, like its address, stay. The projects come back to `~/.local/share/capiops/projects`: move them to where you want, and run `cops init` there.
 
 - **On a computer where capiops was not used yet,** the users, the settings and the master password come too. It is all as it was. Put your SSH key back as well.
-- **Where it was,** the projects come in under the master password that you use there. The users and the settings stay the ones that you have.
+- **Where it was,** the projects come in under the master password that you use there. The users and the settings stay the ones that you have. The audit too.
 
 ## The password
 

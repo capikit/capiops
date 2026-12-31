@@ -53,7 +53,7 @@ func (s *server) schedules() {
 		return nil, at(r).SaveSchedule(r.Context(), in.stored(), false)
 	})
 	on("DELETE /projects/{project}/schedules/{name}", func(r *http.Request) (any, error) {
-		return nil, at(r).Store.DeleteSchedule(r.Context(), param(r, "name"))
+		return nil, at(r).DeleteSchedule(r.Context(), param(r, "name"))
 	})
 }
 

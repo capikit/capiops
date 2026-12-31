@@ -37,6 +37,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Projects (proyectos) | Crear uno, restaurar una copia de seguridad |
 | General settings (ajustes generales) | El tema, los ajustes de todos los proyectos, y su copia de seguridad |
 | Users (usuarios), y tus claves | Solo en [un servidor](../server/server.md): quién más puede entrar, y [en qué proyectos](../server/users.md#en-qué-proyectos) |
+| Audit (auditoría) | Solo para un admin: [quién cambió qué](../server/audit.md), cuándo y desde dónde |
 
 `Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`. En el móvil, usa la lupa de Overview.
 

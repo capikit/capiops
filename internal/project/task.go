@@ -269,9 +269,12 @@ func (p *Project) module(name string) (*Module, error) {
 		return nil, unknown
 	}
 	m := &Module{Dir: filepath.Join(p.Dir, "modules", name)}
-	err := decodeFile(filepath.Join(m.Dir, "module.yaml"), m)
+	text, err := os.ReadFile(filepath.Join(m.Dir, "module.yaml"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, unknown
+	}
+	if err == nil {
+		err = decode("module.yaml", text, m)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("modules/%s/%w", name, err)
@@ -279,6 +282,7 @@ func (p *Project) module(name string) (*Module, error) {
 	if err := m.valid(name); err != nil {
 		return nil, err
 	}
+	p.used.add(m.file("module.yaml"), text)
 	return m, nil
 }
 

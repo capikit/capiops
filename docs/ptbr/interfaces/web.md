@@ -37,6 +37,7 @@ Com mais de um [projeto](../projects/projects.md), escolha no topo do menu, ou n
 | Projects (projetos) | Criar um, restaurar um backup |
 | General settings (configurações gerais) | O tema, as configurações de todos os projetos, e o backup deles |
 | Users (usuários), e as suas chaves | Só em [um servidor](../server/server.md): quem mais pode entrar, e [em quais projetos](../server/users.md#em-quais-projetos) |
+| Audit (auditoria) | Só para um admin: [quem mudou o quê](../server/audit.md), quando e de onde |
 
 `Ctrl+K` procura servidores, tarefas e páginas, e também roda uma tarefa: digite `run site`. No celular, use a lupa da Overview.
 
