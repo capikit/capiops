@@ -1,4 +1,4 @@
-# A capiops server, kept by Docker. How to use it: docs/docker.md
+# A capiops server, kept by Docker. How to use it: docs/en/server/docker.md
 services:
   capiops:
     image: ghcr.io/capikit/capiops:latest

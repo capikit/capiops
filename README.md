@@ -35,7 +35,7 @@ installed on every server, and for programming inside files that were meant to b
 
 capiops is one program on your computer. You write how things must be in short files, or
 type a command, and it does that on every server at the same time over the SSH that you
-already have. Nothing stays installed on them. Run it again and it changes only what is not
+already have. Nothing has to be installed on them. Run it again and it changes only what is not
 right yet, and it always says what it changed.
 
 It is one of a family, and each works alone. capiops looks after the servers from outside.
@@ -47,12 +47,12 @@ The project is capiops, and the command that you type is `cops`.
 ### What you can do with it
 
 - **Commands on many servers:** one line, on all of them or on a group, with the answer of each one apart.
-- **Tasks:** steps in a file that say how things must be, for [packages, services, files, users, schedules and more](docs/builtin.md). `--check` shows what would change before anything does.
-- **Real shell when you need it:** a `run` step is a normal script, with conditions, loops and values passed from one step to the next. [Modules of your own](docs/modules.md) can be in any language.
-- **Passwords in a vault:** encrypted, and one master password opens the ones of [all your projects](docs/projects.md). A server [opens them by itself](docs/vault.md#on-a-server). The files have only their names, and the screen and the history show `***`.
-- **A web interface:** the same things on a computer or on a phone, live, with a history of who ran what. On a server, other people can have [a user and a role](docs/users.md).
-- **Schedules:** a server [runs a task by itself](docs/schedules.md), every night or whenever you say.
-- **Backup in one file:** all your projects, encrypted, and [one command to bring them back](docs/backup.md).
+- **Tasks:** steps in a file that say how things must be, for [packages, services, files, users, schedules and more](docs/en/tasks/builtin.md). `--check` shows what would change before anything does.
+- **Real shell when you need it:** a `run` step is a normal script, with conditions, loops and values passed from one step to the next. [Modules of your own](docs/en/tasks/modules.md) can be in any language.
+- **Passwords in a vault:** encrypted, and one master password opens the ones of [all your projects](docs/en/projects/projects.md). A server [opens them by itself](docs/en/projects/vault.md#on-a-server). The files have only their names, and the screen and the history show `***`.
+- **A web interface:** the same things on a computer or on a phone, live, with a history of who ran what. On a server, other people can have [a user and a role](docs/en/server/users.md).
+- **Schedules:** a server [runs a task by itself](docs/en/server/schedules.md), every night or whenever you say.
+- **Backup in one file:** all your projects, encrypted, and [one command to bring them back](docs/en/projects/backup.md).
 - **An API:** everything above through REST, with keys for your programs.
 
 ![An execution: what was already right, and what changed on each server.](docs/images/execution.png)
@@ -96,7 +96,7 @@ source <(cops completion zsh)
 | To start | `cops init shop` | `sudo cops server install` there, and `cops login` here |
 | Where everything stays | In the directory of the project | In the server, and nothing in your computer |
 
-The commands are the same in both. Start on your computer, as below: it needs no login, no user and no service. The rest of this page is about it. When you need the other one, read [On a server](docs/server.md).
+The commands are the same in both. Start on your computer, as below: it needs no login, no user and no service. The rest of this page is about it. When you need the other one, read [On a server](docs/en/server/server.md).
 
 ### The first five minutes
 
@@ -162,7 +162,7 @@ cops run site --check
 cops run site
 ```
 
-There are tasks ready to copy in the [templates](docs/tasks.md#start-from-a-template) and in the [recipes](docs/recipes.md). Something went wrong? See [Troubleshooting](docs/troubleshooting.md).
+There are tasks ready to copy in the [templates](docs/en/tasks/tasks.md#start-from-a-template) and in the [recipes](docs/en/tasks/recipes.md). Something went wrong? See [Troubleshooting](docs/en/troubleshooting.md).
 
 ### The commands
 
@@ -183,7 +183,7 @@ There are tasks ready to copy in the [templates](docs/tasks.md#start-from-a-temp
 | See where everything is | `cops status` |
 | Create a project, or see all | `cops init shop` and `cops project list` |
 | Change to another project | Go into its directory, or `--project shop` in any command |
-| Use the capiops of [a server](docs/server.md) | `cops login 192.0.2.10:7070` |
+| Use the capiops of [a server](docs/en/server/server.md) | `cops login 192.0.2.10:7070` |
 | Add a host | `cops host create web1 192.0.2.10 --user root` |
 | Change a task, or the hosts | `cops task edit site` and `cops host edit` |
 | See the options of a module | `cops module show copy` |
@@ -193,7 +193,7 @@ There are tasks ready to copy in the [templates](docs/tasks.md#start-from-a-temp
 | Save all projects in one file | `cops backup` |
 | Use the browser | `cops ui` |
 | Open the vault for a while | `cops vault open` |
-| Connect an AI agent | `cops mcp`, that [the agent starts](docs/ai.md) |
+| Connect an AI agent | `cops mcp`, that [the agent starts](docs/en/interfaces/ai.md) |
 | Change a setting | `cops config edit forks 20` |
 
 The commands follow a single rule: **the part of the project and what to do with it**, like `cops task list`. The verbs repeat: `list`, `show`, `create`, `edit`, `delete`. What is about the whole project stands alone, like `run` and `lint`. The plural and `ls` work too: `hosts ls` is the same as `host list`.
@@ -208,35 +208,46 @@ Do you prefer to click, or are you on your phone? The same things, with a screen
 cops ui
 ```
 
-On the phone, [point the camera at the QR code](docs/web.md#use-it-on-your-phone).
+On the phone, [point the camera at the QR code](docs/en/interfaces/web.md#use-it-on-your-phone).
 
 ### How it is built
 
-One Go program, with the web interface (SvelteKit) and the small program that it sends to each server inside it. That one runs from a temporary directory, talks over the SSH connection and is deleted at the end. The history and the passwords of a project are in a SQLite file inside of it, so a project is only a directory. [Internals](docs/internals.md) tells the rest.
+One Go program, with the web interface (SvelteKit) and the small program that it sends to each server inside it. That one runs from a temporary directory and talks over the SSH connection. It is a file and not a service: nothing runs there afterwards. The history and the passwords of a project are in a SQLite file inside of it, so a project is only a directory. [Internals](docs/en/internals.md) tells the rest.
 
 ### Documentation
 
-1. [Projects](docs/projects.md): where they are, and the password that opens them.
-2. [Hosts](docs/hosts.md): addresses, groups, keys and variables.
-3. [Tasks](docs/tasks.md): the steps, the conditions and how to read the result.
-4. [Built-in modules](docs/builtin.md): packages, services, files, users and the rest.
-5. [Your own modules](docs/modules.md): in any language.
-6. [Vault](docs/vault.md): passwords, without repeating them or leaving them in files.
-7. [Web interface](docs/web.md): use it from the browser and the phone.
-8. [Settings](docs/settings.md): the options and where they live.
-9. [Backup](docs/backup.md): one encrypted file, and how to bring it back.
-10. [Editor](docs/editor.md): errors and completion in Neovim and others.
-11. [With an AI agent](docs/ai.md): it writes tasks and runs them, as you do.
-12. [Recipes](docs/recipes.md): examples ready to copy.
-13. [Troubleshooting](docs/troubleshooting.md): what each error means.
-14. [Internals](docs/internals.md): how it works, the API and the code.
+**Projects**
 
-Only for a server:
+- [Projects](docs/en/projects/projects.md): where they are, and the password that opens them.
+- [Hosts](docs/en/projects/hosts.md): addresses, groups, keys and variables.
+- [Vault](docs/en/projects/vault.md): passwords, without repeating them or leaving them in files.
+- [Settings](docs/en/projects/settings.md): the options and where they live.
+- [Backup](docs/en/projects/backup.md): one encrypted file, and how to bring it back.
 
-1. [On a server](docs/server.md): install it, and use it from any terminal.
-2. [Users](docs/users.md): who else can come in, and what each one can do.
-3. [Schedules](docs/schedules.md): tasks that it runs by itself.
-4. [With Docker](docs/docker.md): the server in a container.
+**Tasks**
+
+- [Tasks](docs/en/tasks/tasks.md): the steps, the conditions and how to read the result.
+- [Built-in modules](docs/en/tasks/builtin.md): packages, services, files, users and the rest.
+- [Your own modules](docs/en/tasks/modules.md): in any language.
+- [Recipes](docs/en/tasks/recipes.md): examples ready to copy.
+
+**Other ways to use it**
+
+- [Web interface](docs/en/interfaces/web.md): from the browser and the phone.
+- [Editor](docs/en/interfaces/editor.md): errors and completion in Neovim and others.
+- [With an AI agent](docs/en/interfaces/ai.md): it writes tasks and runs them, as you do.
+
+**On a server**
+
+- [On a server](docs/en/server/server.md): install it, and use it from any terminal.
+- [Users](docs/en/server/users.md): who else can come in, and what each one can do.
+- [Schedules](docs/en/server/schedules.md): tasks that it runs by itself.
+- [With Docker](docs/en/server/docker.md): the server in a container.
+
+**When you need it**
+
+- [Troubleshooting](docs/en/troubleshooting.md): what each error means.
+- [Internals](docs/en/internals.md): how it works, the API and the code.
 
 ### License
 
@@ -262,7 +273,7 @@ simples.
 
 O capiops é um programa só, no seu computador. Você escreve como as coisas devem estar em
 arquivos curtos, ou digita um comando, e ele faz isso em todos os servidores ao mesmo tempo,
-pelo SSH que você já tem. Nada fica instalado neles. Rode de novo e ele muda só o que ainda
+pelo SSH que você já tem. Não precisa instalar nada neles. Rode de novo e ele muda só o que ainda
 não está certo, e sempre diz o que mudou.
 
 Ele faz parte de uma família, e cada um funciona sozinho. O capiops cuida dos servidores
@@ -274,12 +285,12 @@ O projeto é o capiops, e o comando que você digita é `cops`.
 ### O que dá para fazer
 
 - **Comandos em vários servidores:** uma linha, em todos ou em um grupo, com a resposta de cada um separada.
-- **Tarefas:** passos em um arquivo que dizem como as coisas devem estar, para [pacotes, serviços, arquivos, usuários, agendamentos e mais](docs/builtin.md). O `--check` mostra o que mudaria antes de mudar.
-- **Shell de verdade quando precisar:** um passo `run` é um script normal, com condições, repetições e valores que passam de um passo para outro. [Seus próprios módulos](docs/modules.md) podem ser em qualquer linguagem.
-- **Senhas em um cofre:** cifradas, e uma senha mestra só abre as de [todos os seus projetos](docs/projects.md). Um servidor [as abre sozinho](docs/vault.md#on-a-server). Os arquivos têm só os nomes delas, e a tela e o histórico mostram `***`.
-- **Um painel web:** as mesmas coisas no computador ou no celular, ao vivo, com o histórico de quem rodou o quê. Em um servidor, outras pessoas podem ter [um usuário e um papel](docs/users.md).
-- **Agendamentos:** um servidor [roda uma tarefa sozinho](docs/schedules.md), toda noite ou quando você disser.
-- **Backup em um arquivo:** todos os seus projetos, cifrados, e [um comando para trazer de volta](docs/backup.md).
+- **Tarefas:** passos em um arquivo que dizem como as coisas devem estar, para [pacotes, serviços, arquivos, usuários, agendamentos e mais](docs/ptbr/tasks/builtin.md). O `--check` mostra o que mudaria antes de mudar.
+- **Shell de verdade quando precisar:** um passo `run` é um script normal, com condições, repetições e valores que passam de um passo para outro. [Seus próprios módulos](docs/ptbr/tasks/modules.md) podem ser em qualquer linguagem.
+- **Senhas em um cofre:** cifradas, e uma senha mestra só abre as de [todos os seus projetos](docs/ptbr/projects/projects.md). Um servidor [as abre sozinho](docs/ptbr/projects/vault.md#em-um-servidor). Os arquivos têm só os nomes delas, e a tela e o histórico mostram `***`.
+- **Um painel web:** as mesmas coisas no computador ou no celular, ao vivo, com o histórico de quem rodou o quê. Em um servidor, outras pessoas podem ter [um usuário e um papel](docs/ptbr/server/users.md).
+- **Agendamentos:** um servidor [roda uma tarefa sozinho](docs/ptbr/server/schedules.md), toda noite ou quando você disser.
+- **Backup em um arquivo:** todos os seus projetos, cifrados, e [um comando para trazer de volta](docs/ptbr/projects/backup.md).
 - **Uma API:** tudo isso por REST, com chaves para os seus programas.
 
 ![Uma execução: o que já estava certo e o que mudou em cada servidor.](docs/images/execution.png)
@@ -323,7 +334,7 @@ source <(cops completion zsh)
 | Para começar | `cops init shop` | `sudo cops server install` lá, e `cops login` aqui |
 | Onde fica tudo | Na pasta do projeto | No servidor, e nada no seu computador |
 
-Os comandos são os mesmos nos dois. Comece no seu computador, como abaixo: não precisa de login, de usuário nem de serviço. O resto desta página é sobre ele. Quando precisar do outro, leia [Em um servidor](docs/server.md).
+Os comandos são os mesmos nos dois. Comece no seu computador, como abaixo: não precisa de login, de usuário nem de serviço. O resto desta página é sobre ele. Quando precisar do outro, leia [Em um servidor](docs/ptbr/server/server.md).
 
 ### Os primeiros cinco minutos
 
@@ -389,7 +400,7 @@ cops run site --check
 cops run site
 ```
 
-Há tarefas prontas para copiar nos [modelos](docs/tasks.md#start-from-a-template) e nas [receitas](docs/recipes.md). Algo deu errado? Veja [Troubleshooting](docs/troubleshooting.md).
+Há tarefas prontas para copiar nos [modelos](docs/ptbr/tasks/tasks.md#começar-de-um-modelo) e nas [receitas](docs/ptbr/tasks/recipes.md). Algo deu errado? Veja [Problemas](docs/ptbr/troubleshooting.md).
 
 ### Os comandos
 
@@ -410,7 +421,7 @@ Há tarefas prontas para copiar nos [modelos](docs/tasks.md#start-from-a-templat
 | Ver onde está cada coisa | `cops status` |
 | Criar um projeto, ou ver todos | `cops init shop` e `cops project list` |
 | Mudar de projeto | Entre na pasta dele, ou use `--project shop` em qualquer comando |
-| Usar o capiops de [um servidor](docs/server.md) | `cops login 192.0.2.10:7070` |
+| Usar o capiops de [um servidor](docs/ptbr/server/server.md) | `cops login 192.0.2.10:7070` |
 | Adicionar um servidor | `cops host create web1 192.0.2.10 --user root` |
 | Mudar uma tarefa, ou os servidores | `cops task edit site` e `cops host edit` |
 | Ver as opções de um módulo | `cops module show copy` |
@@ -420,7 +431,7 @@ Há tarefas prontas para copiar nos [modelos](docs/tasks.md#start-from-a-templat
 | Guardar todos os projetos em um arquivo | `cops backup` |
 | Usar o navegador | `cops ui` |
 | Abrir o cofre por um tempo | `cops vault open` |
-| Conectar um agente de IA | `cops mcp`, que [o agente abre](docs/ai.md) |
+| Conectar um agente de IA | `cops mcp`, que [o agente abre](docs/ptbr/interfaces/ai.md) |
 | Mudar uma configuração | `cops config edit forks 20` |
 
 Os comandos seguem uma regra só: **a parte do projeto e o que fazer com ela**, como `cops task list`. Os verbos se repetem: `list`, `show`, `create`, `edit`, `delete`. O que é do projeto inteiro fica sozinho, como `run` e `lint`. O plural e o `ls` também funcionam: `hosts ls` é o mesmo que `host list`.
@@ -435,37 +446,46 @@ Prefere clicar, ou está no celular? As mesmas coisas, com uma tela, só para vo
 cops ui
 ```
 
-No celular, [aponte a câmera para o QR code](docs/web.md#use-it-on-your-phone).
+No celular, [aponte a câmera para o QR code](docs/ptbr/interfaces/web.md#usar-no-celular).
 
 ### Como é feito
 
-Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele envia a cada servidor dentro dele. Esse roda de uma pasta temporária, conversa pela conexão SSH e é apagado no final. O histórico e as senhas de um projeto ficam em um arquivo SQLite dentro dele, então um projeto é só uma pasta. [Internals](docs/internals.md) conta o resto.
+Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele envia a cada servidor dentro dele. Esse roda de uma pasta temporária e conversa pela conexão SSH. É um arquivo, e não um serviço: nada continua rodando lá depois. O histórico e as senhas de um projeto ficam em um arquivo SQLite dentro dele, então um projeto é só uma pasta. [Por dentro](docs/ptbr/internals.md) conta o resto.
 
 ### Documentação
 
-Os guias estão em inglês.
+**Projetos**
 
-1. [Projetos](docs/projects.md): onde ficam, e a senha que os abre.
-2. [Servidores](docs/hosts.md): endereços, grupos, chaves e variáveis.
-3. [Tarefas](docs/tasks.md): os passos, as condições e como ler o resultado.
-4. [Módulos prontos](docs/builtin.md): pacotes, serviços, arquivos, usuários e o resto.
-5. [Seus módulos](docs/modules.md): em qualquer linguagem.
-6. [Cofre](docs/vault.md): senhas, sem repetir e sem deixar em arquivos.
-7. [Painel web](docs/web.md): usar pelo navegador e pelo celular.
-8. [Configurações](docs/settings.md): as opções e onde elas ficam.
-9. [Backup](docs/backup.md): um arquivo cifrado, e como trazer de volta.
-10. [Editor](docs/editor.md): erros e sugestões no Neovim e em outros.
-11. [Com um agente de IA](docs/ai.md): ele escreve e executa tarefas, como você.
-12. [Receitas](docs/recipes.md): exemplos prontos para copiar.
-13. [Problemas](docs/troubleshooting.md): o que cada erro quer dizer.
-14. [Por dentro](docs/internals.md): como funciona, a API e o código.
+- [Projetos](docs/ptbr/projects/projects.md): onde ficam, e a senha que os abre.
+- [Servidores](docs/ptbr/projects/hosts.md): endereços, grupos, chaves e variáveis.
+- [Cofre](docs/ptbr/projects/vault.md): senhas, sem repetir e sem deixar em arquivos.
+- [Configurações](docs/ptbr/projects/settings.md): as opções e onde elas ficam.
+- [Backup](docs/ptbr/projects/backup.md): um arquivo cifrado, e como trazer de volta.
 
-Só para um servidor:
+**Tarefas**
 
-1. [Em um servidor](docs/server.md): instalar, e usar de qualquer terminal.
-2. [Usuários](docs/users.md): quem mais pode entrar, e o que cada um pode fazer.
-3. [Agendamentos](docs/schedules.md): tarefas que ele roda sozinho.
-4. [Com Docker](docs/docker.md): o servidor em um contêiner.
+- [Tarefas](docs/ptbr/tasks/tasks.md): os passos, as condições e como ler o resultado.
+- [Módulos prontos](docs/ptbr/tasks/builtin.md): pacotes, serviços, arquivos, usuários e o resto.
+- [Seus próprios módulos](docs/ptbr/tasks/modules.md): em qualquer linguagem.
+- [Receitas](docs/ptbr/tasks/recipes.md): exemplos prontos para copiar.
+
+**Outros jeitos de usar**
+
+- [Painel web](docs/ptbr/interfaces/web.md): pelo navegador e pelo celular.
+- [Editor](docs/ptbr/interfaces/editor.md): erros e sugestões no Neovim e em outros.
+- [Com um agente de IA](docs/ptbr/interfaces/ai.md): ele escreve e executa tarefas, como você.
+
+**Em um servidor**
+
+- [Em um servidor](docs/ptbr/server/server.md): instalar, e usar de qualquer terminal.
+- [Usuários](docs/ptbr/server/users.md): quem mais pode entrar, e o que cada um pode fazer.
+- [Agendamentos](docs/ptbr/server/schedules.md): tarefas que ele roda sozinho.
+- [Com Docker](docs/ptbr/server/docker.md): o servidor em um contêiner.
+
+**Quando precisar**
+
+- [Problemas](docs/ptbr/troubleshooting.md): o que cada erro quer dizer.
+- [Por dentro](docs/ptbr/internals.md): como funciona, a API e o código.
 
 ### Licença
 
@@ -491,7 +511,7 @@ archivos que deberían ser simples.
 
 capiops es un solo programa en tu ordenador. Escribes cómo deben estar las cosas en archivos
 cortos, o tecleas un comando, y lo hace en todos los servidores a la vez, por el SSH que ya
-tienes. Nada queda instalado en ellos. Ejecútalo otra vez y cambia solo lo que aún no está
+tienes. No hace falta instalar nada en ellos. Ejecútalo otra vez y cambia solo lo que aún no está
 bien, y siempre dice qué cambió.
 
 Es parte de una familia, y cada uno funciona solo. capiops cuida de los servidores desde
@@ -503,12 +523,12 @@ El proyecto es capiops, y el comando que escribes es `cops`.
 ### Qué puedes hacer
 
 - **Comandos en muchos servidores:** una línea, en todos o en un grupo, con la respuesta de cada uno por separado.
-- **Tareas:** pasos en un archivo que dicen cómo deben estar las cosas, para [paquetes, servicios, archivos, usuarios, horarios y más](docs/builtin.md). `--check` muestra qué cambiaría antes de cambiarlo.
-- **Shell de verdad cuando haga falta:** un paso `run` es un script normal, con condiciones, repeticiones y valores que pasan de un paso a otro. [Tus propios módulos](docs/modules.md) pueden estar en cualquier lenguaje.
-- **Contraseñas en una caja fuerte:** cifradas, y una sola contraseña maestra abre las de [todos tus proyectos](docs/projects.md). Un servidor [las abre solo](docs/vault.md#on-a-server). Los archivos solo tienen sus nombres, y la pantalla y el historial muestran `***`.
-- **Un panel web:** lo mismo en el ordenador o en el móvil, en vivo, con el historial de quién ejecutó qué. En un servidor, otras personas pueden tener [un usuario y un rol](docs/users.md).
-- **Programación:** un servidor [ejecuta una tarea solo](docs/schedules.md), cada noche o cuando digas.
-- **Copia de seguridad en un archivo:** todos tus proyectos, cifrados, y [un comando para recuperarlos](docs/backup.md).
+- **Tareas:** pasos en un archivo que dicen cómo deben estar las cosas, para [paquetes, servicios, archivos, usuarios, horarios y más](docs/es/tasks/builtin.md). `--check` muestra qué cambiaría antes de cambiarlo.
+- **Shell de verdad cuando haga falta:** un paso `run` es un script normal, con condiciones, repeticiones y valores que pasan de un paso a otro. [Tus propios módulos](docs/es/tasks/modules.md) pueden estar en cualquier lenguaje.
+- **Contraseñas en una caja fuerte:** cifradas, y una sola contraseña maestra abre las de [todos tus proyectos](docs/es/projects/projects.md). Un servidor [las abre solo](docs/es/projects/vault.md#en-un-servidor). Los archivos solo tienen sus nombres, y la pantalla y el historial muestran `***`.
+- **Un panel web:** lo mismo en el ordenador o en el móvil, en vivo, con el historial de quién ejecutó qué. En un servidor, otras personas pueden tener [un usuario y un rol](docs/es/server/users.md).
+- **Programación:** un servidor [ejecuta una tarea solo](docs/es/server/schedules.md), cada noche o cuando digas.
+- **Copia de seguridad en un archivo:** todos tus proyectos, cifrados, y [un comando para recuperarlos](docs/es/projects/backup.md).
 - **Una API:** todo lo anterior por REST, con claves para tus programas.
 
 ![Una ejecución: lo que ya estaba bien y lo que cambió en cada servidor.](docs/images/execution.png)
@@ -552,7 +572,7 @@ source <(cops completion zsh)
 | Para empezar | `cops init shop` | `sudo cops server install` allí, y `cops login` aquí |
 | Dónde queda todo | En la carpeta del proyecto | En el servidor, y nada en tu ordenador |
 
-Los comandos son los mismos en las dos. Empieza en tu ordenador, como abajo: no necesita login, ni usuario, ni servicio. El resto de esta página trata de él. Cuando necesites la otra, lee [En un servidor](docs/server.md).
+Los comandos son los mismos en las dos. Empieza en tu ordenador, como abajo: no necesita login, ni usuario, ni servicio. El resto de esta página trata de él. Cuando necesites la otra, lee [En un servidor](docs/es/server/server.md).
 
 ### Los primeros cinco minutos
 
@@ -618,7 +638,7 @@ cops run site --check
 cops run site
 ```
 
-Hay tareas listas para copiar en las [plantillas](docs/tasks.md#start-from-a-template) y en las [recetas](docs/recipes.md). ¿Algo salió mal? Mira [Troubleshooting](docs/troubleshooting.md).
+Hay tareas listas para copiar en las [plantillas](docs/es/tasks/tasks.md#empezar-desde-una-plantilla) y en las [recetas](docs/es/tasks/recipes.md). ¿Algo salió mal? Mira [Problemas](docs/es/troubleshooting.md).
 
 ### Los comandos
 
@@ -639,7 +659,7 @@ Hay tareas listas para copiar en las [plantillas](docs/tasks.md#start-from-a-tem
 | Ver dónde está cada cosa | `cops status` |
 | Crear un proyecto, o ver todos | `cops init shop` y `cops project list` |
 | Cambiar de proyecto | Entra en su carpeta, o usa `--project shop` en cualquier comando |
-| Usar el capiops de [un servidor](docs/server.md) | `cops login 192.0.2.10:7070` |
+| Usar el capiops de [un servidor](docs/es/server/server.md) | `cops login 192.0.2.10:7070` |
 | Añadir un servidor | `cops host create web1 192.0.2.10 --user root` |
 | Cambiar una tarea, o los servidores | `cops task edit site` y `cops host edit` |
 | Ver las opciones de un módulo | `cops module show copy` |
@@ -649,7 +669,7 @@ Hay tareas listas para copiar en las [plantillas](docs/tasks.md#start-from-a-tem
 | Guardar todos los proyectos en un archivo | `cops backup` |
 | Usar el navegador | `cops ui` |
 | Abrir la caja fuerte por un tiempo | `cops vault open` |
-| Conectar un agente de IA | `cops mcp`, que [el agente abre](docs/ai.md) |
+| Conectar un agente de IA | `cops mcp`, que [el agente abre](docs/es/interfaces/ai.md) |
 | Cambiar un ajuste | `cops config edit forks 20` |
 
 Los comandos siguen una sola regla: **la parte del proyecto y qué hacer con ella**, como `cops task list`. Los verbos se repiten: `list`, `show`, `create`, `edit`, `delete`. Lo que es de todo el proyecto va solo, como `run` y `lint`. El plural y `ls` también funcionan: `hosts ls` es lo mismo que `host list`.
@@ -664,37 +684,46 @@ No hace falta recordar los nombres. Deja uno fuera, como en `cops run`, y muestr
 cops ui
 ```
 
-En el móvil, [apunta la cámara al código QR](docs/web.md#use-it-on-your-phone).
+En el móvil, [apunta la cámara al código QR](docs/es/interfaces/web.md#úsalo-en-el-móvil).
 
 ### Cómo está hecho
 
-Un programa en Go, con el panel web (SvelteKit) y el pequeño programa que envía a cada servidor dentro. Ese se ejecuta desde una carpeta temporal, habla por la conexión SSH y se borra al final. El historial y las contraseñas de un proyecto están en un archivo SQLite dentro de él, así que un proyecto es solo una carpeta. [Internals](docs/internals.md) cuenta el resto.
+Un programa en Go, con el panel web (SvelteKit) y el pequeño programa que envía a cada servidor dentro. Ese se ejecuta desde una carpeta temporal y habla por la conexión SSH. Es un archivo, y no un servicio: nada sigue ejecutándose allí después. El historial y las contraseñas de un proyecto están en un archivo SQLite dentro de él, así que un proyecto es solo una carpeta. [Por dentro](docs/es/internals.md) cuenta el resto.
 
 ### Documentación
 
-Las guías están en inglés.
+**Proyectos**
 
-1. [Proyectos](docs/projects.md): dónde están, y la contraseña que los abre.
-2. [Servidores](docs/hosts.md): direcciones, grupos, claves y variables.
-3. [Tareas](docs/tasks.md): los pasos, las condiciones y cómo leer el resultado.
-4. [Módulos incluidos](docs/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
-5. [Tus módulos](docs/modules.md): en cualquier lenguaje.
-6. [Caja fuerte](docs/vault.md): contraseñas, sin repetirlas ni dejarlas en archivos.
-7. [Panel web](docs/web.md): úsalo desde el navegador y el móvil.
-8. [Ajustes](docs/settings.md): las opciones y dónde están.
-9. [Copia de seguridad](docs/backup.md): un archivo cifrado, y cómo recuperarlo.
-10. [Editor](docs/editor.md): errores y sugerencias en Neovim y otros.
-11. [Con un agente de IA](docs/ai.md): él escribe y ejecuta tareas, como tú.
-12. [Recetas](docs/recipes.md): ejemplos listos para copiar.
-13. [Problemas](docs/troubleshooting.md): qué significa cada error.
-14. [Por dentro](docs/internals.md): cómo funciona, la API y el código.
+- [Proyectos](docs/es/projects/projects.md): dónde están, y la contraseña que los abre.
+- [Servidores](docs/es/projects/hosts.md): direcciones, grupos, claves y variables.
+- [Caja fuerte](docs/es/projects/vault.md): contraseñas, sin repetirlas ni dejarlas en archivos.
+- [Ajustes](docs/es/projects/settings.md): las opciones y dónde están.
+- [Copia de seguridad](docs/es/projects/backup.md): un archivo cifrado, y cómo recuperarlo.
 
-Solo para un servidor:
+**Tareas**
 
-1. [En un servidor](docs/server.md): instalarlo, y usarlo desde cualquier terminal.
-2. [Usuarios](docs/users.md): quién más puede entrar, y qué puede hacer cada uno.
-3. [Programación](docs/schedules.md): tareas que ejecuta solo.
-4. [Con Docker](docs/docker.md): el servidor en un contenedor.
+- [Tareas](docs/es/tasks/tasks.md): los pasos, las condiciones y cómo leer el resultado.
+- [Módulos incluidos](docs/es/tasks/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
+- [Tus propios módulos](docs/es/tasks/modules.md): en cualquier lenguaje.
+- [Recetas](docs/es/tasks/recipes.md): ejemplos listos para copiar.
+
+**Otras formas de usarlo**
+
+- [Panel web](docs/es/interfaces/web.md): desde el navegador y el móvil.
+- [Editor](docs/es/interfaces/editor.md): errores y sugerencias en Neovim y otros.
+- [Con un agente de IA](docs/es/interfaces/ai.md): escribe tareas y las ejecuta, como tú.
+
+**En un servidor**
+
+- [En un servidor](docs/es/server/server.md): instalarlo, y usarlo desde cualquier terminal.
+- [Usuarios](docs/es/server/users.md): quién más puede entrar, y qué puede hacer cada uno.
+- [Programación](docs/es/server/schedules.md): tareas que ejecuta solo.
+- [Con Docker](docs/es/server/docker.md): el servidor en un contenedor.
+
+**Cuando lo necesites**
+
+- [Problemas](docs/es/troubleshooting.md): qué significa cada error.
+- [Por dentro](docs/es/internals.md): cómo funciona, la API y el código.
 
 ### Licencia
 

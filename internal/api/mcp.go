@@ -83,8 +83,7 @@ func (t tools) write() {
 			if !slices.Contains(guides, in.Name) {
 				return nil, fmt.Errorf("there is no guide %q. There is: %s", in.Name, strings.Join(guides, ", "))
 			}
-			text, err := docs.FS.ReadFile(in.Name + ".md")
-			return string(text), err
+			return docs.Guide(in.Name)
 		})
 	t.need = usual
 	tool(t, "list_hosts", "The servers of the project, with their groups, variables and system.", looks,

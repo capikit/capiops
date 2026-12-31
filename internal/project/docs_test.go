@@ -49,7 +49,13 @@ func anchor(heading string) string {
 // work, and every link has to lead somewhere.
 func TestGuides(t *testing.T) {
 	root := filepath.Join("..", "..")
-	pages, err := filepath.Glob(filepath.Join(root, "docs", "*.md"))
+	var pages []string
+	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, _ os.DirEntry, err error) error {
+		if filepath.Ext(path) == ".md" {
+			pages = append(pages, path)
+		}
+		return err
+	})
 	if err != nil || len(pages) == 0 {
 		t.Fatal("no guides", err)
 	}

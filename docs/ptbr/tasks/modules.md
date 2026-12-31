@@ -1,0 +1,99 @@
+# Seus próprios módulos
+
+Para usar os mesmos passos em várias tarefas, você não precisa de um módulo: [uma tarefa pode usar outra](tasks.md#uma-tarefa-dentro-de-outra).
+
+Um módulo seu é um programa, em qualquer linguagem. Ele serve para quando é preciso pensar em algo antes de mudar o servidor, e os [que já vêm prontos](builtin.md) não bastam. É uma pasta em `modules/`, com um `module.yaml` e o programa. Este garante que um arquivo tenha uma linha:
+
+```yaml
+# modules/setting/module.yaml
+module: setting
+description: Makes sure that a file has a setting
+params:
+  file: { required: true }
+  line: { required: true }
+run: setting.sh
+check: true
+```
+
+```bash
+#!/bin/bash
+# modules/setting/setting.sh
+answer() { echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":$1,\"message\":\"$2\"}}"; }
+
+if grep -qxF -- "$line" "$file" 2>/dev/null; then
+  answer false "already there"
+  exit
+fi
+if ! grep -q '"check":true'; then
+  echo "$line" >> "$file" || exit
+fi
+answer true "new line"
+```
+
+```yaml
+# tasks/example-setting.yaml
+- name: example-setting
+  hosts: web
+  sudo: true
+  steps:
+    - name: name of the database
+      setting:
+        file: /etc/hosts
+        line: "10.0.0.5 db"
+```
+
+O programa roda **no servidor** e some de lá quando termina.
+
+### O que ele recebe
+
+- Cada parâmetro, como uma variável de ambiente (`$file`). As [variáveis do servidor](../projects/hosts.md#variáveis) também, e o que se [sabe sobre ele](tasks.md#sobre-o-servidor), com `_` no lugar do ponto: `$host_name`, `$host_os`. O que é da tarefa, como o `vars` dela e um `save_as`, precisa ser passado em um parâmetro: `file: ${{ path }}`.
+- Uma linha no stdin, em [JSON-RPC](https://www.jsonrpc.org/specification):
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"params":{"file":"/etc/hosts","line":"10.0.0.5 db"}}}
+```
+
+Os valores dos parâmetros são texto. Uma lista ou um grupo chega como JSON.
+
+### O que ele responde
+
+Uma linha no stdout. `changed` diz se ele mudou algo; `message` aparece ao lado do passo:
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"new line"}}
+```
+
+Se deu errado:
+
+```json
+{"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"the file does not exist"}}
+```
+
+Tudo o que não é a resposta vira a saída do passo, então use `echo` e `print` à vontade. Um código de saída diferente de zero também é uma falha.
+
+### `--check`
+
+Sem `check: true` no `module.yaml`, o programa nem roda com `--check`. Só escreva `check: true` se ele olha o `check` que recebe e, quando é `true`, **não muda nada**.
+
+### Em Python
+
+```python
+#!/usr/bin/env python3
+import json, sys
+
+request = json.load(sys.stdin)
+params = request["params"]["params"]
+
+print("this shows up in the output of the step")
+print(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"changed": False, "message": "all good"}}))
+```
+
+O servidor precisa ter Python. Muitos não têm: confira com `cops exec all -- python3 --version`.
+
+### Em Go, Rust e outras linguagens compiladas
+
+Elas não precisam de nada no servidor. Com `run: mine`, coloque um arquivo para cada tipo de processador: `mine-amd64` e `mine-arm64`. Em Go:
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modules/x/mine-amd64 .
+```
