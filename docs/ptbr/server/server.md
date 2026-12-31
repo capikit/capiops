@@ -92,6 +92,7 @@ No próprio servidor central:
 | Entrar de novo, quando o link se perdeu | `sudo cops server link`. O anterior para de funcionar |
 | Mudar o endereço em que ele está | `sudo cops server install --listen 192.0.2.10:7070` |
 | Remover. Os dados ficam | `sudo cops server uninstall` |
+| Remover com tudo, os dados também | A linha acima, e depois `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup \| sudo bash -s -- --purge` |
 
 Faça um [backup](../projects/backup.md) de vez em quando, para outro computador. Em um servidor novo, instale e restaure o backup: tudo volta, os usuários também. A chave SSH não vai no backup, então o servidor novo mostra a dele.
 

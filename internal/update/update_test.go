@@ -18,7 +18,7 @@ import (
 
 // The installer and the program take the releases of the same key.
 func TestKeyOfTheInstaller(t *testing.T) {
-	script, err := os.ReadFile("../../deploy/install.sh")
+	script, err := os.ReadFile("../../deploy/setup")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestKeyOfTheInstaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(script), "CAPIOPS_PUBLIC_KEY:-"+key.String()+"}") {
-		t.Error("deploy/install.sh has another key")
+		t.Error("deploy/setup has another key")
 	}
 }
 

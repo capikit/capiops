@@ -3,6 +3,7 @@ package deploy
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"aead.dev/minisign"
@@ -83,12 +85,12 @@ func TestInstallerChecksWhoSigned(t *testing.T) {
 			defer srv.Close()
 			home := t.TempDir()
 			// From standard input, as "curl | sh" gives it.
-			script, err := os.Open("install.sh")
+			script, err := os.Open("setup")
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer script.Close()
-			cmd := exec.Command("sh", append([]string{"-s", "--"}, c.args...)...)
+			cmd := exec.Command("bash", append([]string{"-s", "--"}, c.args...)...)
 			cmd.Dir, cmd.Stdin = home, script
 			cmd.Env = append(os.Environ(), "HOME="+home, "TMPDIR="+t.TempDir(), "CAPIOPS_DOWNLOAD_URL="+srv.URL, "CAPIOPS_PUBLIC_KEY="+pub.String())
 			out, err := cmd.CombinedOutput()
@@ -112,22 +114,22 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(path string, args ...string) (string, error) {
-		cmd := exec.Command("sh", append([]string{"install.sh"}, args...)...)
+		cmd := exec.Command("bash", append([]string{"setup"}, args...)...)
 		cmd.Env = append(os.Environ(), "HOME="+home, "PATH="+path+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
 	for _, c := range []struct{ version, says string }{
-		{"v1.2.3", "Installing capiops v1.2.3 at " + bin},
+		{"v1.2.3", "capiops v1.2.3 installed  ~/.local/bin/cops"},
 		{"v1.2.3", "v1.2.3 is already installed"},
-		{"v1.2.4", "(replacing v1.2.3)"},
+		{"v1.2.4", "installed, in the place of v1.2.3"},
 	} {
 		build := filepath.Join(builds, c.version)
 		if err := os.WriteFile(build, []byte("#!/bin/sh\necho capiops "+c.version+"\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		out, err := run(filepath.Dir(bin)+":", "--binary", build)
-		if err != nil || !strings.Contains(out, c.says) || strings.Contains(out, "PATH") || !strings.Contains(out, "    cops ui") {
+		if err != nil || !strings.Contains(out, c.says) || strings.Contains(out, "PATH") || !strings.Contains(out, "  cops ui") {
 			t.Fatalf("%s: %v\n%s", c.version, err, out)
 		}
 		if out, err := exec.Command(bin, "version").Output(); err != nil || string(out) != "capiops "+c.version+"\n" {
@@ -135,13 +137,13 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 		}
 	}
 	// Who does not have the folder in the PATH is told how to run it.
-	if out, err := run("", "--binary", filepath.Join(builds, "v1.2.4")); err != nil || !strings.Contains(out, "is not on your PATH") || !strings.Contains(out, "    "+bin+" ui") {
+	if out, err := run("", "--binary", filepath.Join(builds, "v1.2.4")); err != nil || !strings.Contains(out, "is not on your PATH") || !strings.Contains(out, "  ~/.local/bin/cops ui") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if out, err := run("", "--binary", "/etc/hostname"); err == nil || !strings.Contains(out, "does not run") {
 		t.Errorf("%v\n%s", err, out)
 	}
-	if out, err := run("", "--uninstall"); err != nil || !strings.Contains(out, "Removed") {
+	if out, err := run("", "--uninstall"); err != nil || !strings.Contains(out, "capiops removed") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if _, err := os.Lstat(bin); !os.IsNotExist(err) {
@@ -150,7 +152,95 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 	if _, err := os.Stat(mine); err != nil {
 		t.Errorf("the projects went with the program: %v", err)
 	}
-	if out, err := run("", "--purge"); err == nil || !strings.Contains(out, "unknown option --purge") {
+	if out, err := run("", "--clean"); err == nil || !strings.Contains(out, "there is no option --clean") {
 		t.Errorf("an option that does not exist: %v\n%s", err, out)
+	}
+	if out, err := exec.Command("sh", "setup", "--help").CombinedOutput(); err == nil && !strings.Contains(string(out), "--purge") || err != nil && !strings.Contains(string(out), "needs bash") {
+		t.Errorf("with another shell: %v\n%s", err, out)
+	}
+}
+
+// --purge leaves nothing of capiops, and does not touch what is not of it.
+func TestPurge(t *testing.T) {
+	if runtime.GOOS != "linux" || os.Getuid() == 0 {
+		t.Skip("installs in a home folder, on Linux")
+	}
+	setup := func(t *testing.T) (home string, run func(env []string, args ...string) (string, error)) {
+		home = t.TempDir()
+		for path, text := range map[string]string{
+			".local/bin/cops":                                 "#!/bin/sh\necho capiops v1.2.3\n",
+			".local/bin/other":                                "",
+			".local/share/capiops/.capiops/home.db":           "",
+			".local/share/capiops/projects/inside/hosts.yaml": "",
+			".local/share/other/data":                         "",
+			".config/capiops/config.yaml":                     "",
+			".config/other/config":                            "",
+			"run/capiops/socket":                              "",
+			"run/other":                                       "",
+			"my shop/hosts.yaml":                              "",
+			"my shop/tasks/site.yaml":                         "",
+			"my shop/.capiops/project.db":                     "",
+			"my shop/.git/HEAD":                               "",
+			"not-a-project/.capiops/x":                        "",
+		} {
+			at := filepath.Join(home, path)
+			if err := errors.Join(os.MkdirAll(filepath.Dir(at), 0o700), os.WriteFile(at, []byte(text), 0o700)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for name, to := range map[string]string{"shop": "my shop", "gone": "gone", "other": "not-a-project"} {
+			if err := os.Symlink(filepath.Join(home, to), filepath.Join(home, ".local/share/capiops/projects", name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return home, func(env []string, args ...string) (string, error) {
+			cmd := exec.Command("bash", append([]string{"setup"}, args...)...)
+			cmd.Env = append(append(os.Environ(), "HOME="+home, "XDG_DATA_HOME=", "XDG_CONFIG_HOME=", "XDG_RUNTIME_DIR="+home+"/run", "CAPIOPS_HOME="), env...)
+			// Without a terminal, so that nothing can be asked.
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+			out, err := cmd.CombinedOutput()
+			return string(out), err
+		}
+	}
+	look := func(t *testing.T, home string, there bool, paths ...string) {
+		t.Helper()
+		for _, p := range paths {
+			if _, err := os.Lstat(filepath.Join(home, p)); (err == nil) != there {
+				t.Errorf("%s: want there=%v, %v", p, there, err)
+			}
+		}
+	}
+	mine := []string{".local/bin/other", ".local/share/other/data", ".config/other/config", "run/other", "my shop/hosts.yaml", "my shop/tasks/site.yaml", "my shop/.git/HEAD", "not-a-project/.capiops/x"}
+	its := []string{".local/bin/cops", ".local/share/capiops", ".config/capiops", "run/capiops", "my shop/.capiops"}
+
+	t.Run("without a question", func(t *testing.T) {
+		home, run := setup(t)
+		out, err := run(nil, "--purge", "--yes")
+		if err != nil || !strings.Contains(out, "the project inside, which is only there") || !strings.Contains(out, "Nothing of capiops is left") {
+			t.Errorf("%v\n%s", err, out)
+		}
+		look(t, home, false, its...)
+		look(t, home, true, mine...)
+		if out, err := run(nil, "--purge", "--yes"); err == nil || !strings.Contains(out, "there is nothing of capiops here") {
+			t.Errorf("the second time: %v\n%s", err, out)
+		}
+	})
+	for name, c := range map[string]struct {
+		env  []string
+		args []string
+		want string
+	}{
+		"nobody to ask":     {nil, []string{"--purge"}, "add --yes"},
+		"a home of its own": {[]string{"CAPIOPS_HOME=/srv/mine"}, []string{"--purge", "--yes"}, "/srv/mine"},
+		"yes to an install": {nil, []string{"--yes"}, "only for --purge"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, run := setup(t)
+			if out, err := run(c.env, c.args...); err == nil || !strings.Contains(out, c.want) {
+				t.Errorf("%v\n%s", err, out)
+			}
+			look(t, home, true, its...)
+			look(t, home, true, mine...)
+		})
 	}
 }
