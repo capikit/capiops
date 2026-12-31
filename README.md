@@ -282,124 +282,21 @@ One Go program, with the web interface (SvelteKit) and the small program that it
 
 ## 🇧🇷 Português
 
-**Cuide de vários servidores Linux por SSH, do seu próprio computador ou de um servidor para todo mundo: terminal, YAML, painel web e API.**
+**Cuide de vários servidores Linux de uma vez, sem instalar nada neles.**
 
-> As primeiras versões já saíram: o capiops funciona e é testado, e tudo ainda pode mudar antes da v1.
+Você descreve em um arquivo como os servidores devem ficar, e o capiops entra por SSH e deixa todos assim. Se preferir clicar, o painel web faz as mesmas coisas.
+
+> O capiops já funciona e é testado a cada mudança. Mas ainda é novo: até a v1, alguma coisa pode mudar de uma versão para outra.
 
 ### Por que ele existe
 
-Cuidar de alguns servidores costuma virar uma pasta de scripts, comandos guardados em uma
-anotação e a memória do que foi feito em cada um. Funciona até um script rodar duas vezes,
-ou até outra pessoa precisar fazer. As ferramentas feitas para isso resolvem, mas pedem uma
-linguagem instalada em cada servidor e programação dentro de arquivos que deveriam ser
-simples.
+Quem cuida de alguns servidores conhece a história: uma pasta de scripts, uns comandos anotados e a memória do que foi feito em cada máquina. Funciona, até o dia em que um script roda duas vezes ou outra pessoa precisa assumir.
 
-O capiops é um programa só, no seu computador. Você escreve como as coisas devem estar em
-arquivos curtos, ou digita um comando, e ele faz isso em todos os servidores ao mesmo tempo,
-pelo SSH que você já tem. Não precisa instalar nada neles. Rode de novo e ele muda só o que ainda
-não está certo, e sempre diz o que mudou.
+O capiops troca isso por arquivos curtos, que qualquer pessoa da equipe consegue ler. Você pode rodar a mesma tarefa quantas vezes quiser: ele confere cada servidor, muda só o que falta e mostra o que mudou.
 
-Ele faz parte de uma família, e cada um funciona sozinho. O capiops cuida dos servidores
-por fora. O que roda o tempo todo dentro de um servidor, como containers e fluxos, é
-trabalho do [capivaraflow](https://github.com/capikit/capivaraflow).
+### Um exemplo
 
-O projeto é o capiops, e o comando que você digita é `cops`.
-
-### O que dá para fazer
-
-- **Comandos em vários servidores:** uma linha, em todos ou em um grupo, com a resposta de cada um separada.
-- **Tarefas:** passos em um arquivo que dizem como as coisas devem estar, para [pacotes, serviços, arquivos, usuários, agendamentos e mais](docs/ptbr/tasks/builtin.md). O `--check` mostra o que mudaria antes de mudar.
-- **Shell de verdade quando precisar:** um passo `run` é um script normal, com condições, repetições e valores que passam de um passo para outro. [Seus próprios módulos](docs/ptbr/tasks/modules.md) podem ser em qualquer linguagem.
-- **Senhas em um cofre:** cifradas, e uma senha mestra só abre as de [todos os seus projetos](docs/ptbr/projects/projects.md). Um servidor [as abre sozinho](docs/ptbr/projects/vault.md#em-um-servidor). Os arquivos têm só os nomes delas, e a tela e o histórico mostram `***`.
-- **Um painel web:** as mesmas coisas no computador ou no celular, ao vivo, com o histórico de quem rodou o quê. Em um servidor, outras pessoas podem ter [um usuário e um papel](docs/ptbr/server/users.md).
-- **Agendamentos:** um servidor [roda uma tarefa sozinho](docs/ptbr/server/schedules.md), toda noite ou quando você disser.
-- **Aprovações:** o que mexe em produção pode [esperar outra pessoa aprovar](docs/ptbr/server/approvals.md), também quando é um agente de IA que pede.
-- **Auditoria:** [quem mudou o quê, quando e de onde](docs/ptbr/server/audit.md), e qual versão de uma tarefa cada execução rodou.
-- **Backup em um arquivo:** todos os seus projetos, cifrados, e [um comando para trazer de volta](docs/ptbr/projects/backup.md).
-- **Uma API:** tudo isso por REST, com chaves para os seus programas.
-
-![Uma execução: o que já estava certo e o que mudou em cada servidor.](docs/images/execution.png)
-
-*Uma execução: o que já estava certo e o que mudou em cada servidor.*
-
-![Uma tarefa, com os passos e onde ela roda. Dá para escrever aqui ou em um arquivo.](docs/images/task.png)
-
-*Uma tarefa, com os passos e onde ela roda. Dá para escrever aqui ou em um arquivo.*
-
-### Instalação
-
-Você precisa de Linux com `ssh`. Isto coloca um programa em `~/.local/bin`, e mais nada:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
-```
-
-Ele só aceita versões assinadas. Para ir para uma versão nova, rode `cops update`.
-
-Para remover só o programa, e manter os seus projetos, senhas e configurações:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --uninstall
-```
-
-Para não deixar nada do capiops neste computador, com o histórico, as senhas e as configurações. Ele mostra o que vai sair e pergunta antes, e pergunta de novo sobre as pastas dos seus projetos:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --purge
-```
-
-Para compilar você mesmo, use [Go](https://go.dev) 1.27 e [Bun](https://bun.sh) 1.5 ou mais novos:
-
-```bash
-git clone https://github.com/capikit/capiops.git
-cd capiops
-make build
-deploy/setup.sh --binary dist/cops
-```
-
-Para o Tab completar comandos, servidores e tarefas, coloque isto no fim do `~/.zshrc` (para bash e fish, veja `cops completion`):
-
-```bash
-source <(cops completion zsh)
-```
-
-### Dois jeitos de usar
-
-| | No seu computador | Em um servidor |
-|---|---|---|
-| Para | Cuidar dos servidores sozinho | Mais pessoas, mais computadores, ou algo sempre ligado |
-| Para começar | `cops init shop` | `sudo cops server install` lá, e `cops login` aqui |
-| Onde fica tudo | Na pasta do projeto | No servidor, e nada no seu computador |
-
-Os comandos são os mesmos nos dois. Comece no seu computador, como abaixo: não precisa de login, de usuário nem de serviço. O resto desta página é sobre ele. Quando precisar do outro, leia [Em um servidor](docs/ptbr/server/server.md).
-
-### Os primeiros cinco minutos
-
-**1. Abra no navegador.** Ele abre sozinho:
-
-```bash
-cops ui
-```
-
-Ele pede três coisas, uma de cada vez: uma **senha mestra**, que protege as outras (ele dá uma forte, para guardar em um gerenciador de senhas), um nome para o seu primeiro **projeto**, e o seu primeiro **servidor**, por um formulário. Ele mostra quem é o servidor, testa, e está pronto.
-
-**2. Ou faça o mesmo no terminal:**
-
-```bash
-cops init shop
-cd shop
-cops host create web1 192.0.2.10 --user root --group web
-```
-
-Use também `--ask-password` se você entra com senha, e não com uma chave SSH. Um projeto é uma pasta, e os comandos valem para aquele em que você está. Os servidores ficam no `hosts.yaml` dele, que você também pode escrever à mão.
-
-**3. Teste um comando que só olha:**
-
-```bash
-cops exec all -- uptime
-```
-
-**4. Escreva uma tarefa.** Esta precisa de um arquivo seu, `files/site.conf`, na pasta do projeto:
+Este arquivo instala o nginx e publica uma página:
 
 ```yaml
 # tasks/site.yaml
@@ -412,128 +309,166 @@ cops exec all -- uptime
         name: nginx
         state: installed
 
-    - name: config
+    - name: page
       copy:
-        from: site.conf
-        to: /etc/nginx/conf.d/site.conf
+        from: index.html
+        to: /var/www/html/index.html
 
-    - name: check the config
-      run: nginx -t
-
-    - name: reload nginx
+    - name: start nginx
       service:
         name: nginx
-        state: reloaded
-      if_changed: config
+        state: running
 ```
 
-**5. Veja o que mudaria** e depois aplique:
+Com `cops run site`, ele roda em todos os servidores do grupo `web` ao mesmo tempo:
+
+```
+web2           changed  package    install nginx (installed nginx) 7.1s
+web2           changed  copy       page (created it)
+web2           changed  service    start nginx (started it)
+web1           changed  package    install nginx (installed nginx) 8.0s
+web1           changed  copy       page (created it)
+web1           changed  service    start nginx (started it)
+
+HOST  OK  CHANGED  RAN  SKIPPED  RESULT  TIME
+web1  0   3        0    0        ok      8.3s
+web2  0   3        0    0        ok      7.3s
+```
+
+Na segunda vez, tudo aparece como `ok`, porque não há mais nada para mudar.
+
+### O que dá para fazer
+
+- **Rodar um comando em todos os servidores** e comparar as respostas.
+- **Automatizar com tarefas**: pacotes, serviços, arquivos, usuários [e muito mais](docs/ptbr/tasks/builtin.md). Dá para ver o que mudaria antes de aplicar.
+- **Usar o painel web**, no computador ou no celular, e acompanhar tudo ao vivo.
+- **Guardar senhas em um cofre** protegido por criptografia. Elas nunca ficam nos seus arquivos. [Como funciona](docs/ptbr/projects/vault.md)
+- **Criar os seus próprios módulos**, na linguagem que quiser. [Veja como](docs/ptbr/tasks/modules.md)
+- **Trabalhar em equipe**: instale o capiops em um servidor e ganhe [usuários](docs/ptbr/server/users.md), [agendamentos](docs/ptbr/server/schedules.md), [aprovações](docs/ptbr/server/approvals.md) e o [registro de quem mudou o quê](docs/ptbr/server/audit.md).
+- **Conectar outros programas**, pela API, ou [um agente de IA](docs/ptbr/interfaces/ai.md).
+
+![Uma execução no painel: o que já estava certo e o que mudou em cada servidor.](docs/images/execution.png)
+
+*Uma execução no painel: o que já estava certo e o que mudou em cada servidor.*
+
+### Instalação
+
+O capiops roda no Linux e só precisa do `ssh`. Para instalar:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
+```
+
+O programa se chama capiops, mas o comando é mais curto: `cops`. Ele fica em `~/.local/bin`, e o instalador só aceita versões assinadas.
+
+Quando sair uma versão nova, atualize com `cops update`.
+
+<details>
+<summary><b>Completar com Tab, compilar ou desinstalar</b></summary>
+
+**Completar com Tab.** No zsh, coloque esta linha no fim do `~/.zshrc`. Para bash e fish, veja `cops completion --help`.
+
+```bash
+source <(cops completion zsh)
+```
+
+**Compilar você mesmo.** Precisa do [Go](https://go.dev) 1.27 e do [Bun](https://bun.sh) 1.5, ou mais novos:
+
+```bash
+git clone https://github.com/capikit/capiops.git
+cd capiops
+make build
+deploy/setup.sh --binary dist/cops
+```
+
+**Desinstalar.** Isto remove só o programa. Projetos, senhas e configurações continuam no computador:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --uninstall
+```
+
+Isto apaga também o histórico, as senhas e as configurações. Antes, ele mostra a lista do que vai sair e pede a sua confirmação:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --purge
+```
+
+</details>
+
+### Os primeiros cinco minutos
+
+Prefere clicar? Rode `cops ui`. O painel abre no navegador e ajuda você a criar o primeiro projeto e a adicionar o primeiro servidor.
+
+No terminal, são quatro passos:
+
+**1. Crie um projeto.** Um projeto é uma pasta comum, com os servidores e as tarefas:
+
+```bash
+cops init shop
+cd shop
+```
+
+**2. Adicione um servidor.** Troque o endereço pelo do seu:
+
+```bash
+cops host create web1 192.0.2.10 --user root --group web
+```
+
+Se você entra nele com senha, e não com uma chave SSH, acrescente `--ask-password`.
+
+**3. Veja se ele responde:**
+
+```bash
+cops exec all -- uptime
+```
+
+**4. Rode a sua primeira tarefa.** Salve o exemplo lá de cima em `tasks/site.yaml` e coloque uma página qualquer em `files/index.html`. Primeiro, veja o que mudaria:
 
 ```bash
 cops run site --check
 ```
 
+Se estiver tudo certo, aplique:
+
 ```bash
 cops run site
 ```
 
-Há tarefas prontas para copiar nos [modelos](docs/ptbr/tasks/tasks.md#começar-de-um-modelo) e nas [receitas](docs/ptbr/tasks/recipes.md). Algo deu errado? Veja [Problemas](docs/ptbr/troubleshooting.md).
+Daqui, você pode copiar uma das [receitas](docs/ptbr/tasks/recipes.md) ou aprender mais sobre [tarefas](docs/ptbr/tasks/tasks.md). Se algo deu errado, veja [Problemas](docs/ptbr/troubleshooting.md).
 
-### Os comandos
+### Comandos do dia a dia
 
-| Eu quero | Comando |
+| Para | Use |
 |---|---|
-| Rodar um comando agora | `cops exec web -- df -h` |
+| Rodar um comando em um grupo de servidores | `cops exec web -- df -h` |
 | Entrar em um servidor | `cops ssh web1` |
 | Ver o que uma tarefa mudaria | `cops run site --check` |
 | Aplicar uma tarefa | `cops run site` |
-| Aplicar só em alguns servidores | `cops run site --on web1,web2` |
-| Ver a saída de cada passo | `cops run site -v` |
-| Ver o que é feito por trás de cada passo | `cops run site -vv` |
-| Rodar de novo só onde falhou | `cops run site --failed` |
-| Ver o que rodou, ou está rodando | `cops execution list` |
-| Acompanhar ou rever uma execução | `cops execution show 12` (sem número, a última) |
-| Dar o que ele mostra a outro programa | `cops host list -o json` |
-| Parar uma execução | `Ctrl+C`, ou `cops execution stop 12` em outro terminal |
-| Começar uma tarefa no meu editor | `cops task create site` |
-| Começar de uma pronta | `cops template list` e `cops task create shop --from nginx` |
-| Ver onde está cada coisa | `cops status` |
-| Criar um projeto, ou ver todos | `cops init shop` e `cops project list` |
-| Mudar de projeto | Entre na pasta dele, ou use `--project shop` em qualquer comando |
-| Usar o capiops de [um servidor](docs/ptbr/server/server.md) | `cops login 192.0.2.10:7070` |
-| Adicionar um servidor | `cops host create web1 192.0.2.10 --user root` |
-| Mudar uma tarefa, ou os servidores | `cops task edit site` e `cops host edit` |
-| Ver as opções de um módulo | `cops module show copy` |
-| Guardar uma senha | `cops vault set db_password` |
-| Listar servidores e tarefas | `cops host list` e `cops task list` |
+| Tentar de novo só onde falhou | `cops run site --failed` |
+| Rever a última execução | `cops execution show` |
+| Guardar uma senha no cofre | `cops vault set db_password` |
 | Procurar erros nos arquivos | `cops lint` |
-| Guardar todos os projetos em um arquivo | `cops backup` |
-| Usar o navegador | `cops ui` |
-| Abrir o cofre por um tempo | `cops vault open` |
-| Conectar um agente de IA | `cops mcp`, que [o agente abre](docs/ptbr/interfaces/ai.md) |
-| Mudar uma configuração | `cops config edit forks 20` |
+| Abrir o painel web | `cops ui` |
 
-Os comandos seguem uma regra só: **a parte do projeto e o que fazer com ela**, como `cops task list`. Os verbos se repetem: `list`, `show`, `create`, `edit`, `delete`. O que é do projeto inteiro fica sozinho, como `run` e `lint`. O plural e o `ls` também funcionam: `hosts ls` é o mesmo que `host list`.
+Esqueceu um nome? Digite só `cops run` e escolha em uma lista. Todos os comandos explicam o que fazem com `--help`.
 
-Você não precisa decorar os nomes. Deixe um de fora, como em `cops run`, e ele mostra uma lista para escolher. Em um script ele não pergunta nada, e a saída é texto simples. Todos têm `--help`.
+### Sozinho ou em equipe
 
-### No navegador
+Comece no seu computador: não precisa de login nem de deixar nada ligado.
 
-Prefere clicar, ou está no celular? As mesmas coisas, com uma tela, só para você e até você fechar:
-
-```bash
-cops ui
-```
-
-No celular, [aponte a câmera para o QR code](docs/ptbr/interfaces/web.md#usar-no-celular).
-
-### Como é feito
-
-Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele envia a cada servidor dentro dele. Esse roda de uma pasta temporária e conversa pela conexão SSH. É um arquivo, e não um serviço: nada continua rodando lá depois. O histórico e as senhas de um projeto ficam em um arquivo SQLite dentro dele, então um projeto é só uma pasta. [Por dentro](docs/ptbr/internals.md) conta o resto.
+Quando mais gente for usar, ou quando uma tarefa tiver que rodar de madrugada, instale o capiops em um servidor. Os comandos continuam os mesmos. [Veja como](docs/ptbr/server/server.md)
 
 ### Documentação
 
-**Projetos**
+- **Para começar:** [projetos](docs/ptbr/projects/projects.md), [servidores](docs/ptbr/projects/hosts.md), [tarefas](docs/ptbr/tasks/tasks.md) e [receitas prontas](docs/ptbr/tasks/recipes.md)
+- **Para consultar:** [módulos](docs/ptbr/tasks/builtin.md), [configurações](docs/ptbr/projects/settings.md) e [problemas comuns](docs/ptbr/troubleshooting.md)
+- **Para contribuir:** [como o capiops funciona por dentro](docs/ptbr/internals.md)
 
-- [Projetos](docs/ptbr/projects/projects.md): onde ficam, e a senha que os abre.
-- [Servidores](docs/ptbr/projects/hosts.md): endereços, grupos, chaves e variáveis.
-- [Cofre](docs/ptbr/projects/vault.md): senhas, sem repetir e sem deixar em arquivos.
-- [Configurações](docs/ptbr/projects/settings.md): as opções e onde elas ficam.
-- [Backup](docs/ptbr/projects/backup.md): um arquivo cifrado, e como trazer de volta.
-
-**Tarefas**
-
-- [Tarefas](docs/ptbr/tasks/tasks.md): os passos, as condições e como ler o resultado.
-- [Módulos prontos](docs/ptbr/tasks/builtin.md): pacotes, serviços, arquivos, usuários e o resto.
-- [Módulos oficiais](docs/ptbr/tasks/official.md): o firewall e outros, que você só instala quando precisa.
-- [Seus próprios módulos](docs/ptbr/tasks/modules.md): em qualquer linguagem.
-- [O protocolo dos módulos](docs/ptbr/tasks/module-spec.md): cada detalhe, e como fazer um SDK para outra linguagem.
-- [Receitas](docs/ptbr/tasks/recipes.md): exemplos prontos para copiar.
-
-**Outros jeitos de usar**
-
-- [Painel web](docs/ptbr/interfaces/web.md): pelo navegador e pelo celular.
-- [Terminal](docs/ptbr/interfaces/terminal.md): escolha como os comandos escrevem, para você ou para outro programa.
-- [Editor](docs/ptbr/interfaces/editor.md): erros e sugestões no Neovim e em outros.
-- [Com um agente de IA](docs/ptbr/interfaces/ai.md): ele escreve e executa tarefas, como você.
-
-**Em um servidor**
-
-- [Em um servidor](docs/ptbr/server/server.md): instalar, e usar de qualquer terminal.
-- [Usuários](docs/ptbr/server/users.md): quem mais pode entrar, e o que cada um pode fazer.
-- [Agendamentos](docs/ptbr/server/schedules.md): tarefas que ele roda sozinho.
-- [Aprovações](docs/ptbr/server/approvals.md): outra pessoa olha antes de rodar em produção.
-- [Auditoria](docs/ptbr/server/audit.md): quem mudou o quê, quando e de onde.
-- [Com Docker](docs/ptbr/server/docker.md): o servidor em um contêiner.
-
-**Quando precisar**
-
-- [Problemas](docs/ptbr/troubleshooting.md): o que cada erro quer dizer.
-- [Por dentro](docs/ptbr/internals.md): como funciona, a API e o código.
+A lista completa está no [índice dos guias](docs/ptbr/README.md).
 
 ### Licença
 
-[Apache 2.0](LICENSE). Para avisar sobre um problema de segurança, veja [SECURITY.md](SECURITY.md).
+[Apache 2.0](LICENSE). Encontrou um problema de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 
 ---
 
