@@ -349,6 +349,37 @@ func TestCertificate(t *testing.T) {
 	}
 }
 
+// A server that sends to https the ones that come without it is found by the same
+// address, and by no other.
+func TestLoginGoesToHTTPS(t *testing.T) {
+	to := ""
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Error("a key went without encryption")
+		}
+		if to != "" {
+			http.Redirect(w, r, strings.ReplaceAll(to, "HOST", r.Host), http.StatusTemporaryRedirect)
+		}
+	}))
+	defer s.Close()
+	safe := strings.Replace(s.URL, "http://", "https://", 1)
+	for _, x := range []struct{ to, want, said string }{
+		{"", s.URL, ""}, {"/cops/", s.URL, ""}, {"https://HOST/", safe, ""},
+		{"https://other.example.com/x", "", `cops login "https://other.example.com"`}, {"http://other.example.com", "", "another address"},
+	} {
+		to = x.to
+		got, err := encrypted(t.Context(), s.URL)
+		if got != x.want || (err == nil) != (x.said == "") || err != nil && !strings.Contains(err.Error(), x.said) {
+			t.Errorf("%q: %q %v", x.to, got, err)
+		}
+	}
+	to = "https://other.example.com"
+	onlyHome(t)
+	if _, err := typed(t, "secret", "login", s.URL, "--with-token"); err == nil || !strings.Contains(err.Error(), "write it: cops login") {
+		t.Error(err)
+	}
+}
+
 func TestServerAddress(t *testing.T) {
 	for in, want := range map[string]string{
 		"infra.example.com": "https://infra.example.com:7070", "srv": "https://srv:7070", "https://Infra.example.com/": "https://infra.example.com", "192.0.2.10:7070": "https://192.0.2.10:7070",

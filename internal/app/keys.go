@@ -44,6 +44,9 @@ func (h *Home) WhoHas(ctx context.Context, hash []byte) (Who, error) {
 	if err != nil {
 		return Who{}, err
 	}
+	if h.out.has(outKey(k.ID)) || u != nil && h.out.has(outUser(u.Name)) {
+		return Who{}, store.ErrNotFound
+	}
 	w := Owner
 	if u != nil {
 		w = Who{Name: u.Name, Access: u.Access}
@@ -100,7 +103,7 @@ func (h *Home) DeleteKey(ctx context.Context, by Who, id int64) error {
 		return store.ErrNotFound
 	}
 	c := store.Change{Action: "key delete", Target: have[i].Name, Detail: aboutKey(have[i])}
-	return h.changing(ctx, c, func(ctx context.Context) error { return h.Store.DeleteKey(ctx, by.Name, id) })
+	return h.takingBack(ctx, c, outKey(id), func(ctx context.Context) error { return h.Store.DeleteKey(ctx, by.Name, id) })
 }
 
 // OwnerLink gives the owner of a server another key to come in, and the one

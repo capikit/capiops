@@ -163,7 +163,7 @@ func (s *server) backup(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Length", strconv.FormatInt(b.Size, 10))
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, b)
+	_, _ = io.Copy(w, checked{b, s.still(r, app.Admin, nil)})
 }
 
 // restore reads a form, because it brings a file: first the password and the
@@ -180,7 +180,7 @@ func (s *server) restore(r *http.Request) (any, error) {
 			return nil, app.Invalid(errNoFile)
 		}
 		if part.FormName() == "file" {
-			return s.home.Restore(r.Context(), part, said["password"], said["project"])
+			return s.home.Restore(r.Context(), checked{part, s.still(r, app.Admin, nil)}, said["password"], said["project"])
 		}
 		b, err := io.ReadAll(io.LimitReader(part, 4<<10))
 		if err != nil {
