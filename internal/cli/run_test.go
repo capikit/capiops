@@ -289,8 +289,22 @@ func forget(t *testing.T, id int) {
 	}
 }
 
+func TestWrong(t *testing.T) {
+	bad, halt, not := core.HostSummary{Failed: true}, core.HostSummary{Stopped: true}, core.HostSummary{NotRun: true}
+	for want, hosts := range map[string][]core.HostSummary{
+		"ok":                             {{}},
+		"1 stopped":                      {{}, halt},
+		"1 failed, 1 stopped, 2 not run": {not, halt, bad, not},
+	} {
+		if got := result(store.Run{State: store.Ended, Summary: &core.Summary{Hosts: hosts}}); got != want {
+			t.Errorf("%q is not %q", got, want)
+		}
+	}
+}
+
 func TestAgain(t *testing.T) {
 	ok, bad, not := core.HostSummary{Host: "a"}, core.HostSummary{Host: "b", Failed: true}, core.HostSummary{Host: "c", NotRun: true}
+	halt := core.HostSummary{Host: "d", Stopped: true, Error: "interrupted"}
 	line := "Run it again only there: cops run site --failed\n"
 	for _, x := range []struct {
 		want  string
@@ -300,6 +314,8 @@ func TestAgain(t *testing.T) {
 	}{
 		{line, false, options{}, []core.HostSummary{ok, bad}},
 		{line, false, options{}, []core.HostSummary{bad, not}},
+		{line, false, options{}, []core.HostSummary{ok, halt}},
+		{"", false, options{}, []core.HostSummary{halt, halt}},
 		{"", false, options{}, []core.HostSummary{ok}},
 		{"", false, options{}, []core.HostSummary{bad, bad}},
 		{"", true, options{}, []core.HostSummary{ok, bad}},

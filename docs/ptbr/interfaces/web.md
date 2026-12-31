@@ -42,7 +42,7 @@ Com mais de um [projeto](../projects/projects.md), escolha no topo do menu, ou n
 
 `Ctrl+K` procura servidores, tarefas e páginas, e também roda uma tarefa: digite `run site`. No celular, use a lupa do topo. O menu da sua conta, ao lado dela, troca entre escuro e claro.
 
-As barrinhas ao lado de um servidor ou de uma tarefa são as últimas 12 execuções, com a mais nova à direita. As cores são as [dos passos](#as-cores-dos-passos). A luz de um servidor fala da última vez em que algo rodou nele: o capiops não vigia os servidores nesse meio-tempo.
+As barrinhas ao lado de um servidor ou de uma tarefa são as últimas 12 execuções, com a mais nova à direita. As cores são as [dos passos](#as-cores-dos-passos). O que se diz de um servidor fala da última vez em que algo rodou nele: o capiops não vigia os servidores nesse meio-tempo.
 
 Quando você roda uma tarefa, o botão principal mostra primeiro **o que mudaria**, e então aparece o botão **Apply** (aplicar). **Run now** (rodar agora) pula isso.
 
@@ -58,9 +58,9 @@ O editor ajuda enquanto você digita, com as mesmas respostas que o seu próprio
 - **Erros:** sublinhados, e explicados abaixo do texto. Clique em um para ir até a linha dele.
 - **Ajuda:** pare o mouse em cima de um nome.
 
-Um `-` novo vai sozinho para o lugar do próximo passo. Selecione as linhas e aperte `#` para comentar ou descomentar. No computador, `Ctrl+/` faz o mesmo.
+Um `-` novo vai sozinho para o lugar do próximo passo. Selecione as linhas e aperte **Comment lines** (comentar linhas) para comentar ou descomentar. No computador, `Ctrl+/` faz o mesmo.
 
-Ele escreve nos mesmos arquivos YAML. Se você editar um arquivo em outro lugar enquanto ele está aberto na tela, ele avisa você e não escreve por cima. Ele não edita `files/` nem `modules/`, e não apaga tarefas: isso ainda é com o seu editor.
+Ele escreve nos mesmos arquivos YAML. Se você editar um arquivo em outro lugar enquanto ele está aberto na tela, ele não escreve por cima: guarda o seu texto e marca o que está diferente, para você escolher em cada parte. O que você digitou também continua ali quando a sessão acaba e você entra de novo. Ele não edita `files/` nem `modules/`, e não apaga tarefas: isso ainda é com o seu editor.
 
 O que roda no terminal também aparece aqui ao vivo, e vice-versa.
 

@@ -42,7 +42,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 
 `Ctrl+K` busca servidores, tareas y páginas, y también ejecuta una tarea: escribe `run site`. En el móvil, usa la lupa de arriba. El menú de tu cuenta, a su lado, cambia entre oscuro y claro.
 
-Las barritas al lado de un servidor o de una tarea son sus últimas 12 ejecuciones, con la más nueva a la derecha. Los colores son los [de los pasos](#los-colores-de-los-pasos). La luz de un servidor habla de la última vez que se ejecutó algo allí: capiops no vigila los servidores entre una vez y otra.
+Las barritas al lado de un servidor o de una tarea son sus últimas 12 ejecuciones, con la más nueva a la derecha. Los colores son los [de los pasos](#los-colores-de-los-pasos). Lo que se dice de un servidor habla de la última vez que se ejecutó algo allí: capiops no vigila los servidores entre una vez y otra.
 
 Cuando ejecutas una tarea, el botón principal muestra primero **qué cambiaría**, y después aparece el botón **Apply** (aplicar). **Run now** (ejecutar ahora) se salta eso.
 
@@ -58,9 +58,9 @@ El editor ayuda mientras escribes, con las mismas respuestas que recibiría tu p
 - **Errores:** subrayados, y explicados debajo del texto. Haz clic en uno para ir a su línea.
 - **Ayuda:** deja el ratón quieto sobre un nombre.
 
-Un `-` nuevo va solo al lugar del siguiente paso. Selecciona las líneas y pulsa `#` para comentarlas o quitarles el comentario. En el ordenador, `Ctrl+/` hace lo mismo.
+Un `-` nuevo va solo al lugar del siguiente paso. Selecciona las líneas y pulsa **Comment lines** (comentar líneas) para comentarlas o quitarles el comentario. En el ordenador, `Ctrl+/` hace lo mismo.
 
-Escribe en los mismos archivos YAML. Si editas un archivo en otro lugar mientras está abierto en la pantalla, te avisa y no escribe encima. No edita `files/` ni `modules/`, y no borra tareas: eso sigue siendo cosa de tu editor.
+Escribe en los mismos archivos YAML. Si editas un archivo en otro lugar mientras está abierto en la pantalla, no escribe encima: guarda tu texto y marca lo que es diferente, para que elijas en cada parte. Lo que escribiste también sigue ahí cuando la sesión termina y vuelves a entrar. No edita `files/` ni `modules/`, y no borra tareas: eso sigue siendo cosa de tu editor.
 
 Lo que se ejecuta en la terminal también aparece aquí en vivo, y al revés.
 

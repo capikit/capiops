@@ -28,11 +28,15 @@ export function outcome(r: Run): { text: string; bad: boolean } {
 	if (r.state === 'running') return { text: 'running', bad: false };
 	if (r.state === 'missed') return { text: 'did not run', bad: false };
 	if (r.state === 'lost' || !r.summary) return { text: 'stopped without notice', bad: true };
-	const failed = r.summary.hosts.filter((h) => h.failed && !halted(h)).length;
+	const failed = r.summary.hosts.filter((h) => h.failed).length;
+	const cut = r.summary.hosts.filter((h) => h.stopped).length;
 	const rest = r.summary.hosts.filter((h) => h.not_run).length;
-	if (!failed && r.summary.hosts.some(halted)) return { text: 'stopped', bad: false };
+	if (!failed && cut) return { text: 'stopped', bad: false };
 	return failed
-		? { text: `${failed} failed${rest ? `, ${rest} not run` : ''}`, bad: true }
+		? {
+				text: `${failed} failed${cut ? `, ${cut} stopped` : ''}${rest ? `, ${rest} not run` : ''}`,
+				bad: true
+			}
 		: { text: 'ok', bad: false };
 }
 
@@ -95,13 +99,8 @@ export function ago(iso: string) {
 
 export const gb = (mb?: string) => (mb ? `${(Number(mb) / 1024).toFixed(1)} GB` : '');
 
-/** A person stopped it before the end: neither the host nor the task is to blame. */
-export const halted = (h: HostSummary) => h.failed && h.error === HALTED;
-export const HALTED = 'interrupted';
-
 /** It could not even start there. */
-export const silent = (h: HostSummary) =>
-	h.failed && !halted(h) && !h.ok && !h.changed && !h.ran && !h.skipped;
+export const silent = (h: HostSummary) => h.failed && !h.ok && !h.changed && !h.ran && !h.skipped;
 
 /** How much of the disk is in use, from 0 to 100. */
 export function diskUse(h: Host) {

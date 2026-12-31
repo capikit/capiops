@@ -19,6 +19,7 @@ import (
 	"github.com/sethvargo/go-diceware/diceware"
 
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
@@ -91,8 +92,8 @@ func OpenHome(dir, conf string) (*Home, error) {
 	if err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: stop, open: map[string]*App{}, backups: make(chan struct{}, 1)}, nil
+	ctx, stop := context.WithCancelCause(context.Background())
+	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: func() { stop(core.ErrClosed) }, open: map[string]*App{}, backups: make(chan struct{}, 1)}, nil
 }
 
 // hide keeps keys and history out of Git, whatever is done with the directory.

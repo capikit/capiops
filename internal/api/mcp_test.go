@@ -153,9 +153,20 @@ func TestAgentRuns(t *testing.T) {
 	if out, ok := ask("stop_execution", map[string]any{"id": 4}); !ok {
 		t.Fatal(out)
 	}
-	if out, _ := ask("get_execution", map[string]any{"id": 4, "wait": 10}); !strings.Contains(out, `"state":"ended"`) || !strings.Contains(out, "interrupted") {
+	if out, _ := ask("get_execution", map[string]any{"id": 4, "wait": 10}); !strings.Contains(out, `"state":"ended"`) || !strings.Contains(out, `"stopped":true`) || strings.Contains(out, `"failed":true`) {
 		t.Error(out)
 	}
+	// Stopped is not failed, but it is still where the task has to be repeated.
+	if out, _ := ask("list_executions", map[string]any{"failed": true, "task": "lento"}); strings.TrimSpace(out) != "[]" {
+		t.Error(out)
+	}
+	if out, ok := ask("run_task", map[string]any{"task": "lento", "failed": true, "wait": 1}); !ok || !strings.Contains(out, `"state":"running"`) {
+		t.Errorf("%v %s", ok, out)
+	}
+	if out, ok := ask("stop_execution", map[string]any{"id": 5}); !ok {
+		t.Error(out)
+	}
+	ask("get_execution", map[string]any{"id": 5, "wait": 10})
 }
 
 func TestAgentManages(t *testing.T) {

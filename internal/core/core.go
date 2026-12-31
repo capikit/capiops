@@ -43,9 +43,18 @@ type Event struct {
 	Host   string        `json:"host"`
 	Result *proto.Result `json:"result,omitempty"` // a step ended
 	Error  string        `json:"error,omitempty"`  // the server could not be used, or the connection broke
-	Trace  []string      `json:"trace,omitempty"`  // what was done behind this step
-	Way    []string      `json:"way,omitempty"`    // how the connection went, in the first event
+	// Stopped is that it was told to stop before the end. Error says so too.
+	Stopped bool     `json:"stopped,omitempty"`
+	Trace   []string `json:"trace,omitempty"` // what was done behind this step
+	Way     []string `json:"way,omitempty"`   // how the connection went, in the first event
 }
+
+// interrupted is what is told of a host that was stopped before the end.
+const interrupted = "interrupted"
+
+// ErrClosed is the cause of the end of a run that nobody asked to stop: capiops
+// itself was closed, as when its server starts again. There, it failed.
+var ErrClosed = errors.New("capiops was closed before the end")
 
 type HostSummary struct {
 	Host    string        `json:"host"`
@@ -54,7 +63,8 @@ type HostSummary struct {
 	Ran     int           `json:"ran"`
 	Skipped int           `json:"skipped"`
 	Failed  bool          `json:"failed"`
-	NotRun  bool          `json:"not_run,omitempty"` // a host of an earlier batch failed
+	Stopped bool          `json:"stopped,omitempty"` // told to stop before the end, which is not a failure
+	NotRun  bool          `json:"not_run,omitempty"` // a host of an earlier batch did not end well
 	Error   string        `json:"error,omitempty"`
 	Took    time.Duration `json:"took_ns"`
 }
@@ -67,26 +77,31 @@ type Summary struct {
 	Hosts   []HostSummary `json:"hosts"`
 }
 
-// NotRun is how many hosts were left as they were, because another one failed.
-func (s *Summary) NotRun() int {
+// Unfinished is whether something is left to do there: it failed, it was
+// stopped, or it was not its turn yet.
+func (h HostSummary) Unfinished() bool { return h.Failed || h.Stopped || h.NotRun }
+
+func (s *Summary) many(is func(HostSummary) bool) int {
 	n := 0
 	for _, h := range s.Hosts {
-		if h.NotRun {
+		if is(h) {
 			n++
 		}
 	}
 	return n
 }
 
-func (s *Summary) Failed() int {
-	n := 0
-	for _, h := range s.Hosts {
-		if h.Failed {
-			n++
-		}
-	}
-	return n
-}
+// NotRun is how many hosts were left as they were, because another one did not
+// end well.
+func (s *Summary) NotRun() int { return s.many(func(h HostSummary) bool { return h.NotRun }) }
+
+func (s *Summary) Failed() int { return s.many(func(h HostSummary) bool { return h.Failed }) }
+
+// Stopped is how many hosts were told to stop before the end.
+func (s *Summary) Stopped() int { return s.many(func(h HostSummary) bool { return h.Stopped }) }
+
+// Well is whether it got to the end in all the hosts.
+func (s *Summary) Well() bool { return s.many(HostSummary.Unfinished) == 0 }
 
 // Job is a task ready to run: every mistake that can be found without the
 // servers was already looked for.
@@ -232,7 +247,7 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 			hs := &sum.Hosts[i]
 			hs.Host = h.Name
 			start := time.Now()
-			ended := 0
+			ended, cut := 0, false
 			var behind []string // the connection, until there is a result to go with
 			access := j.access[i]
 			if j.trace {
@@ -247,7 +262,12 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 				way := behind
 				res.Trace, behind = nil, nil
 				res.Name, res.Detail, res.Output = hide.in(res.Name), hide.in(res.Detail), hide.in(res.Output)
-				hs.count(res)
+				// What fails after the order to stop fails because of it.
+				if res.Status == proto.Failed && ctx.Err() != nil {
+					cut = true
+				} else {
+					hs.count(res)
+				}
 				ended++
 				mu.Lock()
 				defer mu.Unlock()
@@ -271,10 +291,20 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 				return res, value
 			})
 			hs.Took = time.Since(start)
-			if err != nil {
-				if ctx.Err() != nil {
-					err = errors.New("interrupted")
+			if ctx.Err() != nil && (err != nil || cut) {
+				asked, why := true, interrupted
+				if errors.Is(context.Cause(ctx), ErrClosed) {
+					asked, why = false, ErrClosed.Error()
 				}
+				if !hs.Failed { // before the order
+					hs.Stopped, hs.Failed, hs.Error = asked, !asked, why
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				on(Event{Host: h.Name, Error: why, Stopped: asked, Way: behind})
+				return
+			}
+			if err != nil {
 				hs.Failed, hs.Error = true, hide.in(err.Error())
 				mu.Lock()
 				defer mu.Unlock()
@@ -284,7 +314,7 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 	}
 	next := 0
 	for _, n := range j.turns {
-		stop := sum.Failed() > 0
+		stop := sum.Failed()+sum.Stopped() > 0
 		for i := next; i < next+n; i++ {
 			if stop {
 				sum.Hosts[i] = HostSummary{Host: j.hosts[i].Name, NotRun: true}

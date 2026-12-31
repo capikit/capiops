@@ -11,6 +11,8 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import HostPicker from './HostPicker.svelte';
 	import Panel from './Panel.svelte';
@@ -26,7 +28,7 @@
 		about
 	}: { open: boolean } & Asked = $props();
 
-	let hosts = $state<Host[]>([]);
+	let hosts = $state<Host[]>();
 	let targets = $state<string[]>([]);
 	let command = $state('');
 	let vars = $state<Record<string, string>>({});
@@ -38,9 +40,9 @@
 	let error = $state('');
 	let busy = $state(false);
 
-	const reached = $derived(reach(hosts, targets).length);
-	const waits = $derived(reach(hosts, targets).filter((h) => h.protected));
-	const mine = $derived(reachable(hosts));
+	const reached = $derived(reach(hosts ?? [], targets).length);
+	const waits = $derived(reach(hosts ?? [], targets).filter((h) => h.protected));
+	const mine = $derived(reachable(hosts ?? []));
 	// An operator gives only the values that the task asks for.
 	const asked = $derived(
 		Object.entries(task?.vars ?? {}).filter(([k]) => isAdmin() || task?.needs?.includes(k))
@@ -49,7 +51,7 @@
 	$effect(() => {
 		if (!open) return;
 		let late = false;
-		hosts = []; // nothing runs before it is known which hosts there are now
+		hosts = undefined; // nothing runs before it is known which hosts there are now
 		targets = [...(first.length || old ? first : (task?.hosts ?? []))];
 		vars = {};
 		if (again) command = again;
@@ -124,6 +126,7 @@
 
 <Panel
 	{error}
+	typed={(!task && !!command.trim()) || !!reason || Object.values(vars).some(Boolean)}
 	bind:open
 	title={task ? `Run ${task.name}` : 'Run a command'}
 	about={about ??
@@ -149,10 +152,17 @@
 	{/if}
 	<fieldset class="space-y-2">
 		<legend class="mb-2 text-sm font-medium">
-			Where <span class="font-normal text-muted-foreground">· {many(reached, 'host')}</span>
+			Where
+			{#if hosts}<span class="ml-1 font-normal text-muted-foreground">
+					{many(reached, 'host')}
+				</span>{/if}
 		</legend>
 		<Problem text={missing} warning />
-		<HostPicker {hosts} only={mine} bind:value={targets} />
+		{#if hosts}
+			<HostPicker {hosts} only={mine} bind:value={targets} />
+		{:else if !error}
+			<Skeleton class="h-40 rounded-xl" aria-hidden="true" />
+		{/if}
 	</fieldset>
 	{#if asked.length}
 		<fieldset class="space-y-3">
@@ -188,7 +198,7 @@
 		</Label>
 	</div>
 	{#if waits.length}
-		<div class="space-y-2">
+		<div class="space-y-2 border-t pt-4">
 			<p class="text-sm">
 				{waits.length > 3 ? many(waits.length, 'host') : waits.map((h) => h.name).join(', ')}
 				{waits.length === 1 ? 'is' : 'are'} protected: it runs only after another person approves it.
@@ -199,11 +209,12 @@
 	{/if}
 	{#snippet footer()}
 		{#if task}
-			<Button variant="outline" disabled={busy} onclick={() => run(false)}>
+			<Button variant="outline" disabled={busy || !hosts} onclick={() => run(false)}>
 				{waits.length ? 'Ask to run it' : 'Run now'}
 			</Button>
 		{/if}
-		<Button type="submit" disabled={busy}>
+		<Button type="submit" disabled={busy || !hosts}>
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
 			{task
 				? 'See what would change'
 				: `${waits.length ? 'Ask to run' : 'Run'} on ${many(reached, 'host')}`}

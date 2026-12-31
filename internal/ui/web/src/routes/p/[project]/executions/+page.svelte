@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import Play from '@lucide/svelte/icons/play';
+	import Plus from '@lucide/svelte/icons/plus';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
-	import { fleet, light, type Light } from '#lib/fleet.svelte.js';
+	import { fleet, light, readProject, readRuns, type Light } from '#lib/fleet.svelte.js';
 	import { get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { runName } from '#lib/format.js';
@@ -11,16 +13,22 @@
 	import type { Run } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
-	import Problem from '#lib/components/Problem.svelte';
 	import RunList from '#lib/components/RunList.svelte';
+	import Section from '#lib/components/Section.svelte';
 	import Waiting from '#lib/components/Waiting.svelte';
 
 	let search = $state('');
 	let only = $state<Light | ''>('');
-	const filters: [Light, string][] = [
+	const results: [Light | '', string][] = [
+		['', 'Any result'],
+		['failed', 'Failed'],
 		['changed', 'Changed something'],
+		['stopped', 'Stopped'],
 		['running', 'Running']
 	];
 
@@ -30,9 +38,11 @@
 	const path = $derived(here(`/runs?limit=200&${query}`));
 	let found = $state<{ path: string; runs: Run[] }>();
 	let error = $state('');
+	let tries = $state(0);
 	const runs = $derived(!query ? fleet.runs : found?.path === path ? found.runs : undefined);
 
 	$effect(() => {
+		void tries;
 		void fleet.error; // again when the connection is back
 		error = '';
 		if (!query || !fleet.runs) return; // and again when something runs or ends
@@ -56,6 +66,12 @@
 			.filter((t) => t && t !== 'exec')
 			.sort()
 	);
+	/** Only the failed ones are looked for by the API, in the whole history. */
+	const result = $derived(filter.failed ? 'failed' : only);
+	function chooseResult(value: Light | '') {
+		only = value === 'failed' ? '' : value;
+		if (filter.failed !== (value === 'failed')) choose({ failed: value === 'failed' });
+	}
 	const called = (task: string) => (task === 'exec' ? 'Commands' : task || 'All tasks');
 
 	function choose(change: Partial<Filter>) {
@@ -102,27 +118,48 @@
 	});
 </script>
 
-<Page title="Executions">
-	{#snippet bar()}
-		{#if isAdmin()}<Button onclick={() => ask({})}><SquareTerminal /> Run a command</Button>{/if}
-	{/snippet}
-	<Problem text={fleet.error || error} />
+{#snippet tools()}
+	<Button onclick={() => ask({})}>
+		<SquareTerminal data-icon="inline-start" /> Run a command
+	</Button>
+{/snippet}
+
+<Page title="Executions" tools={isAdmin() && fleet.hosts?.length ? tools : undefined}>
+	<LoadFailed
+		text={fleet.error || error}
+		retry={() => (readProject(), readRuns(), tries++)}
+		class="mb-6"
+	/>
 	<Waiting />
 	{#if fleet.runs?.length === 0}
-		<p class="py-10 text-center text-muted-foreground">
-			Nothing has run yet. Start with a command that only looks, like <code>uptime</code>.
-		</p>
+		<Nothing
+			pose="waving"
+			title="Nothing has run yet"
+			text={isAdmin()
+				? 'Start with a command that only looks: it also reads the system, the memory and the disk of each host.'
+				: 'What runs on the hosts of this project stays here, with what each one answered.'}
+		>
+			{#if isAdmin() && fleet.hosts?.length}
+				<Button variant="outline" onclick={() => ask({ command: 'uptime', hosts: ['all'] })}>
+					<Play data-icon="inline-start" /> Try with uptime
+				</Button>
+			{:else if isAdmin() && fleet.hosts}
+				<Button variant="outline" href={link('/hosts/new')}>
+					<Plus data-icon="inline-start" /> Add a host first
+				</Button>
+			{/if}
+		</Nothing>
 	{:else if fleet.runs}
-		<div class="mb-5 flex flex-wrap gap-2">
+		<div class="mb-6 grid grid-cols-2 gap-2 md:flex">
 			<Input
 				bind:value={search}
 				type="search"
-				placeholder="Task or host"
+				placeholder="Name, host or number"
 				aria-label="Search executions"
-				class="md:w-64"
+				class="max-md:col-span-2 md:w-64"
 			/>
 			<Select.Root type="single" value={filter.task} onValueChange={(task) => choose({ task })}>
-				<Select.Trigger class="w-full md:w-48" aria-label="Task">
+				<Select.Trigger class="w-full md:w-44" aria-label="Task">
 					<span class="truncate">{called(filter.task)}</span>
 				</Select.Trigger>
 				<Select.Content>
@@ -131,45 +168,45 @@
 					{/each}
 				</Select.Content>
 			</Select.Root>
-			<Button
-				variant="outline"
-				aria-pressed={filter.failed}
-				onclick={() => {
-					only = '';
-					choose({ failed: !filter.failed });
-				}}
+			<Select.Root
+				type="single"
+				value={result}
+				onValueChange={(v) => chooseResult(v as Light | '')}
 			>
-				Only failed
-			</Button>
-			{#each filters as [value, label] (value)}
-				<Button
-					variant="outline"
-					aria-pressed={only === value}
-					onclick={() => {
-						only = only === value ? '' : value;
-						if (filter.failed) choose({ failed: false });
-					}}
-				>
-					{label}
-				</Button>
-			{/each}
+				<Select.Trigger class="w-full md:w-44" aria-label="Result">
+					<span class="truncate">{results.find(([v]) => v === result)?.[1]}</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each results as [value, label] (value)}
+						<Select.Item {value} class="min-h-10">{label}</Select.Item>
+					{/each}
+				</Select.Content>
+			</Select.Root>
 		</div>
-		<div class="space-y-6">
+		<div class="flex flex-col gap-7">
 			{#each days as d (d.name + d.runs[0].id)}
-				<section>
-					<h2 class="mb-2 text-sm font-medium text-muted-foreground">{d.name}</h2>
-					<RunList runs={d.runs} />
-				</section>
+				<Section title={d.name}><RunList runs={d.runs} /></Section>
 			{:else}
 				{#if runs}
-					<div class="space-y-3 py-10 text-center">
-						<p class="wrap-anywhere text-muted-foreground">
-							{search.trim() || only ? 'No execution like this.' : noneOf(filter)}
-						</p>
+					<Nothing title={search.trim() || only ? 'No execution like this' : noneOf(filter)}>
 						<Button variant="outline" onclick={clear}>Take the filters out</Button>
-					</div>
+					</Nothing>
+				{:else if !error}
+					{@render loading()}
 				{/if}
 			{/each}
 		</div>
+		{#if (runs?.length ?? 0) >= 200}
+			<p class="mt-6 text-center text-xs text-muted-foreground">
+				Only the newest 200 are here. Choose a task to look further back.
+			</p>
+		{/if}
+	{:else if !fleet.error}
+		{@render loading()}
 	{/if}
 </Page>
+
+{#snippet loading()}
+	<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
+	<p class="sr-only" role="status">Loading</p>
+{/snippet}

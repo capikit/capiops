@@ -157,13 +157,23 @@ func TestBigFile(t *testing.T) {
 	}
 }
 
+// When it was capiops that was closed, nobody stopped the run: it failed.
+func TestClosed(t *testing.T) {
+	ctx, cancel := context.WithTimeoutCause(t.Context(), time.Second, ErrClosed)
+	defer cancel()
+	sum, _ := run(t, ctx, "hosts: a\nsteps:\n  - run: sleep 20\n", false)
+	if h := sum.Hosts[0]; sum.Failed() != 1 || sum.Stopped() != 0 || h.Error != ErrClosed.Error() {
+		t.Errorf("%+v", h)
+	}
+}
+
 // Stopping here has to stop there too, including what the script started.
 func TestInterrupt(t *testing.T) {
 	alive := filepath.Join(t.TempDir(), "vivo")
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
 	sum, _ := run(t, ctx, "hosts: a\nsteps:\n  - run: |\n      (while true; do date +%N > "+alive+"; sleep 0.1; done) &\n      wait\n", false)
-	if sum.Failed() != 1 || sum.Hosts[0].Error != "interrupted" {
+	if sum.Failed() != 0 || sum.Stopped() != 1 || sum.Well() || sum.Hosts[0].Error != "interrupted" {
 		t.Errorf("%+v", sum.Hosts[0])
 	}
 	time.Sleep(500 * time.Millisecond)

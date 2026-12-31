@@ -24,13 +24,15 @@ export function noneOf(f: Filter) {
 }
 
 /**
- * The hosts where a task failed in this execution, and the ones that it did not
- * reach because of that. Empty when there is nothing to repeat, or when it is
+ * The hosts that did not get to the end of a task in this execution: it failed
+ * or was stopped there, or did not get to them because of that. Empty when there is nothing to repeat, or when it is
  * all of them, which is just to run it again.
  */
 export function unfinished(run?: Run): string[] {
 	if (!run?.summary || run.state !== 'ended' || run.check || run.task === 'exec') return [];
-	const left = run.summary.hosts.filter((h) => h.failed || h.not_run).map((h) => h.host);
+	const left = run.summary.hosts
+		.filter((h) => h.failed || h.stopped || h.not_run)
+		.map((h) => h.host);
 	return left.length < run.hosts.length ? left : [];
 }
 

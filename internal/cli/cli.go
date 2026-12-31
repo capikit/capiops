@@ -416,7 +416,7 @@ func runCmd(o *options) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "run TASK",
 		Short: "Run a task, by its name",
-		Long: "Run a task, by its name.\n\nWith --failed, it runs again only on the hosts where it failed the last time, and on the ones that it\n" +
+		Long: "Run a task, by its name.\n\nWith --failed, it runs again only on the hosts where it failed or was stopped the last time, and on the ones that it\n" +
 			"did not reach because of that. If it failed nowhere, nothing runs. The variables of that time are not\nrepeated: give them again with --var.",
 		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080\n  cops run nginx --failed",
 		Args:    takes("TASK"),
@@ -455,7 +455,7 @@ func runCmd(o *options) *cobra.Command {
 		ValidArgsFunction: o.taskNames(true),
 	}
 	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own. web+production is who is in both")
-	c.Flags().BoolVar(&o.failed, "failed", false, "only on the hosts where it failed the last time")
+	c.Flags().BoolVar(&o.failed, "failed", false, "only on the hosts where it failed or was stopped the last time")
 	c.MarkFlagsMutuallyExclusive("on", "failed")
 	c.Flags().StringArrayVar(&o.vars, "var", nil, "a variable, as `name=value` (can be repeated)")
 	_ = c.RegisterFlagCompletionFunc("on", o.targets())
@@ -539,10 +539,10 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 	return run, err
 }
 
-// again is the command that repeats a run only where it failed, if that is not
-// everywhere.
+// again is the command that repeats a run only where it did not get to the end,
+// if that is not everywhere.
 func (o *options) again(run *store.Run) string {
-	if n := run.Summary.Failed(); run.Check || n == 0 || n == len(run.Summary.Hosts) {
+	if n := run.Summary.Failed() + run.Summary.Stopped(); run.Check || n == 0 || n == len(run.Summary.Hosts) {
 		return ""
 	}
 	line := "Run it again only there: cops run " + shown(run.Task) + " --failed"
@@ -599,7 +599,7 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 	} else if !s.command || s.fancy { // a program only wants the output
 		s.summary(run.Summary)
 	}
-	if run.Summary.Failed() > 0 {
+	if !run.Summary.Well() {
 		return run, errFailed
 	}
 	return run, nil
