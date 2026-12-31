@@ -38,7 +38,7 @@ Abrir uma conexão SSH leva tempo, por isso o capiops mantém cada uma aberta po
 
 Só o seu usuário tem acesso a essa conexão. Mas, enquanto ela está aberta, qualquer programa que roda com o seu usuário pode entrar naquele servidor sem a senha, como acontece com um `ssh-agent`.
 
-Cada projeto tem as próprias conexões, mesmo quando o servidor é igual. Se o seu `~/.ssh/config` tem um `ControlPath` para o servidor, vale o que está lá. Quando uma conexão aberta não responde em 10 segundos, o capiops abre outra. O `cops ssh` sempre abre uma nova.
+Cada projeto tem as próprias conexões, mesmo quando o servidor é igual, e cada credencial do cofre também: depois que uma é trocada, a conexão da antiga não é mais usada. Se o seu `~/.ssh/config` tem um `ControlPath` para o servidor, vale o que está lá, mas nunca quando o servidor tem `access`. Quando uma conexão aberta não responde em 10 segundos, o capiops abre outra. O `cops ssh` sempre abre uma nova.
 
 ## O que há nas pastas
 
@@ -69,6 +69,18 @@ São três chaves, uma dentro da outra:
 É por isso que você pode trocar a senha mestra sem mexer nos projetos. A saída dos comandos é cifrada do mesmo jeito. Quando só um projeto vai em um backup, a chave dele é cifrada de novo no computador onde chega.
 
 Em [um servidor](projects/vault.md#em-um-servidor), ninguém digita senha: no lugar dela há uma chave aleatória daquele computador (`internal/vault/server.go`), e `params` em `home.db` diz isso. A cópia de `home.db` que vai em um backup é cifrada com a senha do backup.
+
+O que é secreto é cifrado junto com o nome e com o que se sabe dele. Se alguém trocar duas linhas do banco de dados entre si, nenhuma das duas abre. O usuário, a chave pública, a descrição e as datas não são secretos, e não são cifrados.
+
+### Como uma credencial entra em um servidor
+
+O `ssh` nunca recebe uma chave privada do cofre. Para cada conexão, o capiops cria um pequeno agente (`internal/remote/keeper.go`) em uma pasta que só o usuário dele consegue abrir:
+
+1. O `ssh` recebe a chave pública e o caminho de um socket, e nenhuma outra chave do computador.
+2. Ele pede ao agente que assine a entrada. O agente aceita uma conexão, só desse `ssh`, e não assina nada além de uma entrada por SSH.
+3. Quando a conexão termina, o socket e a pasta são apagados. O que um programa que caiu deixou para trás é apagado depois, e não tem nada secreto.
+
+Uma senha segue o mesmo caminho: o `ssh` pede a senha por um socket como esse. Nenhum segredo fica nos argumentos ou no ambiente de um programa, e o agente nunca é repassado ao servidor.
 
 ## A API
 
@@ -108,7 +120,8 @@ As de todos os projetos:
 | `GET /status` | Onde ficam o programa, os dados e as configurações |
 | `GET` e `POST /projects` | Os projetos que você pode ver, e um novo |
 | `POST /backup`, `POST /restore` | Todos os projetos em um arquivo, ou um só com `project`, e de volta |
-| `GET /vault`, `POST /vault`, `POST /vault/open`, `PUT /vault/password`, `GET /vault/suggestion` | A senha mestra |
+| `GET /vault`, `POST /vault`, `POST /vault/open`, `POST /vault/close`, `PUT /vault/password`, `GET /vault/suggestion` | A senha mestra |
+| `GET /vault/kinds` | Os [tipos](projects/vault.md#o-que-dá-para-guardar) de segredos, com os campos de cada um |
 | `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Quem é você, e a sessão de um navegador |
 | `GET` e `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | Em um servidor, as senhas: cadastrar o administrador, aceitar um convite e mudar a sua. Só para a página do próprio capiops, nunca com uma chave |
 | `GET` e `POST /api-keys`, `DELETE /api-keys/{id}` | As suas [chaves](server/users.md#chaves-para-programas) |
@@ -126,7 +139,7 @@ As de um projeto, em `/api/v1/projects/{project}`:
 | `GET` e `PUT /hosts/{host}/identity` | Quem é um servidor de `hosts.yaml`, e que uma pessoa confia nele |
 | `GET /templates`, `/templates/{name}?as=NEW` | Os modelos para tarefas novas |
 | `GET /files/{name}`, `PUT /files/{name}` | Lê e escreve `hosts.yaml`, `config.yaml` e as tarefas |
-| `GET /check` | Os erros nos arquivos do projeto |
+| `GET /lint` | Os erros nos arquivos do projeto |
 | `POST /editor/problems`, `/editor/complete`, `/editor/help` | Os erros, as sugestões e a ajuda para um texto que ainda não foi salvo |
 | `POST /plan` | Confere um pedido sem conectar a nada |
 | `POST /runs` | Executa `{"task": "site"}` ou `{"command": "uptime", "hosts": ["web"]}` |
@@ -134,7 +147,8 @@ As de um projeto, em `/api/v1/projects/{project}`:
 | `GET /runs/{id}/events` | Os passos, ao vivo (server-sent events) |
 | `POST /runs/{id}/cancel` | Para a execução |
 | `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | O que espera [outra pessoa](server/approvals.md). Ao rodar, `POST /runs` responde 409 com o código `waits_for_approval` e o número, em `approval` |
-| `GET /secrets`, `PUT` e `DELETE /secrets/{name}` | Os segredos, sem os valores |
+| `GET /secrets`, `GET`, `PUT` e `DELETE /secrets/{name}` | Os segredos, sem os valores: o que se sabe de cada um e onde é usado. `DELETE` responde com o erro `used` quando algo precisa dele, a não ser com `?force=true` |
+| `POST /hosts/try` | Testa uma credencial em um endereço que ainda não é um servidor do projeto. Só para um admin |
 | `GET /settings`, `PUT /settings/{name}` | As configurações do projeto |
 
 Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em todo lugar, venha de onde vier.
@@ -170,12 +184,14 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/api/agents.go`, `internal/app/agents.go` | Como um agente entra em um servidor do capiops pelo navegador (OAuth 2.1 com PKCE), as chaves dele, e `/api/v1/mcp` |
 | `internal/api/mcp.go`, `internal/cli/mcp.go` | As ferramentas para um [agente de IA](interfaces/ai.md), feitas de pedidos à API, e o comando que ele inicia. Tudo fica aberto entre as chamadas, para o que está rodando continuar |
 | `internal/core` | O único lugar que executa coisas nos servidores |
-| `internal/remote` | A conexão SSH e o envio do helper |
+| `internal/remote` | A conexão SSH e o envio do helper. O `keeper.go` entrega uma credencial ao `ssh` sem passar pelo disco |
 | `internal/helper`, `cmd/helper` | O que roda no servidor |
 | `internal/proto` | O que os dois lados dizem um ao outro, em JSON-RPC |
 | `internal/store` | O banco de dados, com um arquivo para cada tabela. O esquema fica em `migrations/` |
 | `internal/update`, `internal/cli/update.go` | O `cops update`: encontra uma versão, confere quem a assinou e a coloca no lugar |
-| `internal/vault` | O cofre |
+| `internal/vault` | O cofre: as chaves, e como cada segredo é cifrado |
+| `internal/secret` | Os tipos de segredos, os campos deles, e o que torna um deles válido. Não sabe nada de arquivos nem de servidores |
+| `internal/app/secrets.go`, `internal/project/uses.go` | As regras do cofre, e onde cada segredo é usado, o que é sempre lido dos arquivos |
 
 As cores do painel web ficam no começo de `internal/ui/web/src/routes/layout.css`. Nenhuma tela tem uma cor própria, e o `test/colours.test.ts` confere. O menu está em `src/lib/places.ts`, e o que a Overview e a página de uma execução dizem está em `src/lib/overview.ts` e `src/lib/execution.ts`, separado da tela, com testes. Para ver ao vivo o que você muda nele, deixe um `cops server run` aberto e rode `bun --bun run dev` em `internal/ui/web`.
 
