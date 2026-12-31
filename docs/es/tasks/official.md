@@ -113,6 +113,87 @@ Abre y cierra puertos con el firewall del servidor: `ufw`, de Debian y Ubuntu, o
 - Con `firewalld`, cambia la zona por defecto.
 - Los puertos que publica Docker no pasan por `ufw`: ciérralos en Docker.
 
+## libvirt
+
+Crea, cambia y borra máquinas virtuales y sus redes en un ordenador Linux con [libvirt](https://libvirt.org). Con [`hosts: here`](tasks.md#la-tarea-entera), es en tu propio ordenador. Con un servidor, es en él.
+
+```yaml
+# tasks/lab.yaml
+- name: lab-create
+  hosts: here
+  steps:
+    - name: network
+      module.libvirt.network:
+        name: lab
+        cidr: 192.168.150.0/24
+        state: present
+    - name: machine
+      module.libvirt.vm:
+        name: k3s-01
+        network: lab
+        ip: 192.168.150.10
+        image: noble-server-cloudimg-amd64.img
+        cpus: 4
+        memory: 4GB
+        disk: 60GB
+        ssh_key: ~/.ssh/id_ed25519.pub
+        state: running
+      save_as: vm
+    - name: SSH answers
+      wait:
+        port: 22
+        address: ${{ saved.vm.ip }}
+        timeout: 180
+
+- name: lab-delete
+  hosts: here
+  steps:
+    - name: machine
+      module.libvirt.vm:
+        name: k3s-01
+        state: absent
+    - name: network
+      module.libvirt.network:
+        name: lab
+        state: absent
+```
+
+Necesita `virsh`, y un usuario del grupo `libvirt` o `sudo: true`. La imagen es una imagen de nube de cualquier sistema que tenga cloud-init, como las de [Ubuntu](https://cloud-images.ubuntu.com), en un pool de libvirt. Solo se lee, así que muchas máquinas pueden usar la misma. Por ahora, solo crea máquinas amd64.
+
+**`module.libvirt.network`** es una red que sale a internet por este ordenador:
+
+| Opción | Qué es |
+|---|---|
+| `name` | El nombre. Obligatoria |
+| `cidr` | Sus direcciones, como `192.168.150.0/24`. La primera es de este ordenador. Obligatoria para crearla |
+| `mode` | `nat`, que es lo normal, o `isolated`, sin internet |
+| `state` | `present`, que es lo normal, o `absent` |
+
+Devuelve `name`, `cidr` y `gateway`. No reparte direcciones por sí sola, así que cada máquina dice su `ip`.
+
+**`module.libvirt.vm`** es una máquina, con su disco:
+
+| Opción | Qué es |
+|---|---|
+| `name` | El nombre, que también es el hostname. Obligatoria |
+| `image` | La imagen de nube: el nombre de un volumen del pool, o una ruta. Obligatoria para crearla |
+| `ssh_key` | La clave pública que entra en ella, como archivo o como texto, o una lista de ellas. Obligatoria para crearla |
+| `network` | Su red. Sin ella, una nueva queda en `default` |
+| `ip` | Su dirección, siempre la misma. Sin ella, la red da una, como hace `default` |
+| `cpus`, `memory`, `disk` | Su tamaño. Sin ellas, una nueva tiene 2, `2GB` y `10GB` |
+| `state` | `running` (encendida), que es lo normal, `stopped` (apagada) o `absent` (borrada) |
+| `autostart` | `true` la enciende junto con el ordenador |
+| `rebuild` | `true` permite borrarla y crearla de nuevo, cuando un cambio lo necesita |
+| `pool` | El pool de su disco. Sin ella, `default` |
+
+Devuelve `name`, `ip` e `id`. Las dos partes también aceptan `uri`, para usar otro libvirt.
+
+- **Solo lo que hizo él.** Cada máquina y cada red tiene una marca. Una sin la marca nunca se cambia ni se borra: el paso falla y lo dice.
+- **Sin el paso, la máquina sigue.** Para borrarla, con su disco, usa `state: absent`.
+- `cpus` y `memory` pueden cambiar, y la máquina se reinicia para eso. Si no se apaga sola, nada cambia: nunca se apaga a la fuerza. `disk` puede crecer mientras está encendida.
+- Otra `image`, `network`, `ip` o `ssh_key`, o un `disk` más pequeño, necesita un disco nuevo. El paso falla, salvo que tenga `rebuild: true`. Entonces **se pierde todo lo que hay en la máquina**. Quita esa opción después.
+- Si algo sale mal mientras se crea, lo que ya estaba hecho se borra.
+
 ## Hacer un módulo oficial
 
 Cualquiera puede proponer uno, en un pull request en [el repositorio](https://github.com/capikit/capiops). Siempre es en Go, y pequeño. Allí solo va el código: lo compila GitHub.
@@ -145,7 +226,7 @@ func run(r *sdk.Request) error {
 
 Todo lo que cambia el servidor va dentro de `Change`: con `--check` solo se dice, y no se hace. Un módulo tuyo puede usar el mismo paquete, en su propio repositorio.
 
-Para algo que existe o no, como un usuario, una red o una página, `Keep` hace el resto: mira, compara, hace solo lo que falta y dice qué era diferente. El módulo dice cómo encontrarlo, crearlo, cambiarlo y borrarlo. Lo que es `fixed` es un error, salvo que el paso permita hacerlo de nuevo, con `Rebuild`:
+Para algo que existe o no, como un usuario, una red o una página, `Keep` hace el resto: mira, compara, hace solo lo que falta y dice qué era diferente. El módulo dice cómo encontrarlo, crearlo, cambiarlo y borrarlo. Un número que puede aumentar y nunca bajar, como el tamaño de un disco, es `grows`. Lo que es `fixed` es un error, salvo que el paso permita hacerlo de nuevo, con `Rebuild`:
 
 ```go
 type page struct {

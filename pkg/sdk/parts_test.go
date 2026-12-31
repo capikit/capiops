@@ -184,6 +184,20 @@ func TestKeep(t *testing.T) {
 	if Keep(New(false, nil), Resource[disk]{Find: found}) == nil || Keep(New(false, nil), Resource[disk]{}) == nil {
 		t.Error("it did what it cannot do")
 	}
+	// A size that only grows.
+	type box struct {
+		Size *Size `sdk:"size,grows"`
+	}
+	for size, fixed := range map[Size]bool{1: true, 3: false} {
+		was, did := Size(2), false
+		err := Keep(New(false, nil), Resource[box]{
+			Name: "a", Want: &box{&size}, Find: func() (*box, error) { return &box{&was}, nil },
+			Create: func() error { return nil }, Change: func(*box, []string) error { did = true; return nil },
+		})
+		if errors.As(err, &Fixed{}) != fixed || did == fixed {
+			t.Error(size, err, did)
+		}
+	}
 	// Without Change, nothing can be changed.
 	if err := Keep(New(false, nil), Resource[disk]{Name: "x", Want: &disk{Size: 1}, Find: found, Create: func() error { return nil }}); !errors.As(err, &Fixed{}) {
 		t.Error(err)

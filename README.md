@@ -4,6 +4,8 @@
 
 # capiops
 
+### One binary. One capybara.
+
 **Look after many Linux servers over SSH, from your own computer or from one server for everybody: terminal, YAML, web interface and API.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
