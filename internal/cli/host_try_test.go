@@ -12,6 +12,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/project"
+	"github.com/capikit/capiops/internal/remote"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -72,20 +73,33 @@ func TestHostCreateTests(t *testing.T) {
 		}
 	}()
 	_, port, _ := net.SplitHostPort(l.Addr().String())
-	create := func(name, user string) error {
+	create := func(name, user string, more ...string) error {
 		c := hostCreateCmd(&options{quiet: true})
 		c.SilenceErrors, c.SilenceUsage = true, true
-		c.SetArgs([]string{name, "127.0.0.1", "--port", port, "--user", user, "--trust", ssh.FingerprintSHA256(signer.PublicKey())})
+		c.SetArgs(append([]string{name, "127.0.0.1", "--port", port, "--user", user}, more...))
 		return c.ExecuteContext(t.Context())
 	}
-	if err := create("good", "root"); err != nil {
+	// Without a terminal nobody is asked, and nothing is written.
+	if err := create("nobody", "root"); err == nil || !strings.Contains(err.Error(), "--yes") {
 		t.Error(err)
 	}
-	if err := create("bad", "ana"); err == nil || !strings.Contains(err.Error(), "was added, but the test did not work: the host did not accept") {
+	if err := create("both", "root", "--yes", "--trust", "SHA256:x"); err == nil || !strings.Contains(err.Error(), "none of the o") {
+		t.Error(err)
+	}
+	if err := create("good", "root", "--yes"); err != nil {
+		t.Error(err)
+	}
+	if err := create("bad", "ana", "--trust", ssh.FingerprintSHA256(signer.PublicKey())); err == nil || !strings.Contains(err.Error(), "was added, but the test did not work: the host did not accept") {
 		t.Error(err)
 	}
 	b, err := os.ReadFile(project.HostsFile)
-	if err != nil || !strings.Contains(string(b), "good:") || !strings.Contains(string(b), "bad:") {
+	if err != nil || !strings.Contains(string(b), "good:") || !strings.Contains(string(b), "bad:") || strings.Contains(string(b), "nobody:") || strings.Contains(string(b), "both:") {
 		t.Errorf("%s %v", b, err)
+	}
+
+	// Another identity than the known one is never taken, not even with --yes.
+	print := ""
+	if err := (&client{}).believe(remote.Identity{Changed: true, Fingerprint: "SHA256:x"}, &print, "good", true); err == nil || print != "" {
+		t.Errorf("%q %v", print, err)
 	}
 }

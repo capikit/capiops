@@ -6,7 +6,7 @@ O jeito fácil é **Add a host** (adicionar um servidor), no [painel web](../int
 cops host create web1 192.0.2.10 --user root --group web
 ```
 
-Ele mostra a identidade do servidor, para você confirmar, escreve o servidor em `hosts.yaml`, na pasta do projeto, e testa a conexão. O teste já deixa o servidor pronto, então os próximos comandos já são rápidos. Se o servidor está desligado agora, use `--no-check`. Se você entra com senha, use `--ask-password`: ela vai cifrada para o [cofre](vault.md). Você também pode escrever o arquivo à mão, e depois confirmar cada servidor com `cops host trust NAME`:
+Ele mostra a identidade do servidor, para você confirmar, escreve o servidor em `hosts.yaml`, na pasta do projeto, e testa a conexão. O teste já deixa o servidor pronto, então os próximos comandos já são rápidos. Para ele não perguntar, use `--yes`: ele confia na identidade que o servidor mostrar, sem ninguém comparar, então deixe para um servidor que você acabou de criar ou uma rede em que você confia. Se você já sabe a identidade, `--trust FINGERPRINT` compara por você. Se o servidor está desligado agora, use `--no-check`. Se você entra com senha, use `--ask-password`: ela vai cifrada para o [cofre](vault.md). Você também pode escrever o arquivo à mão, e depois confirmar cada servidor com `cops host trust NAME`:
 
 ```yaml
 # hosts.yaml
