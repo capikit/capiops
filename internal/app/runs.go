@@ -40,8 +40,10 @@ type RunRequest struct {
 type Event struct {
 	ID int64 `json:"id"`
 	core.Event
-	// NoOutput says that there was an output and it was not kept.
+	// NoOutput says that there was an output, and it is not here.
 	NoOutput bool `json:"no_output,omitempty"`
+	// Sealed says that this output is kept, and shows with the vault open.
+	Sealed bool `json:"sealed,omitempty"`
 }
 
 // Began is the step that a host is at. It is told to who follows the run, and it
@@ -254,6 +256,8 @@ func (a *App) Events(ctx context.Context, run, after int64) ([]Event, error) {
 		if e.NoOutput {
 			if text, ok := a.output(ctx, run, row); ok {
 				e.Result.Output, e.NoOutput = text, false
+			} else {
+				e.Sealed = row.Sealed != nil
 			}
 		}
 		out = append(out, e)

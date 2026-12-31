@@ -105,7 +105,7 @@ func TestVaultAndRuns(t *testing.T) {
 	if run, e := watch(t, c, "1"); len(e) != 1 || e[0].Result.Output != "oi" || run.Summary.Failed() != 0 {
 		t.Errorf("%+v %+v", run, e)
 	}
-	if _, e := watch(t, client(t, dir, ""), "1"); len(e) != 1 || e[0].Result.Output != "" || !e[0].NoOutput {
+	if _, e := watch(t, client(t, dir, ""), "1"); len(e) != 1 || e[0].Result.Output != "" || !e[0].NoOutput || e[0].Sealed {
 		t.Errorf("%+v", e)
 	}
 
@@ -131,6 +131,10 @@ func TestVaultAndRuns(t *testing.T) {
 	}
 	// With the vault open, the output reaches the other program too, masked.
 	if _, e := watch(t, c, "2"); len(e) != 1 || e[0].Result.Output != "tenho ***" {
+		t.Errorf("%+v", e)
+	}
+	// With it closed, it is said that the output is kept, but not what it was.
+	if _, e := watch(t, client(t, dir, ""), "2"); len(e) != 1 || e[0].Result.Output != "" || !e[0].NoOutput || !e[0].Sealed {
 		t.Errorf("%+v", e)
 	}
 	// What is behind the steps comes only when asked, masked too, and only from
@@ -197,6 +201,8 @@ func TestRefusals(t *testing.T) {
 	}{
 		{http.MethodPost, "/runs", app.RunRequest{}, "invalid"},
 		{http.MethodPost, "/runs", app.RunRequest{Task: "errado", Hosts: []string{"a"}}, "invalid"},
+		{http.MethodPost, "/runs", app.RunRequest{Task: "lento", Hosts: []string{""}}, "invalid"},
+		{http.MethodPost, "/runs", app.RunRequest{Task: "lento", Hosts: []string{"a", " "}}, "invalid"},
 		{http.MethodPost, "/plan", app.RunRequest{Task: "../hosts"}, "invalid"},
 		{http.MethodPost, "/plan", app.RunRequest{Command: "ls", Hosts: []string{"a"}, Vars: map[string]string{"PATH": "x"}}, "invalid"},
 		{http.MethodPost, "/plan", map[string]string{"taks": "x"}, "invalid"},

@@ -233,9 +233,22 @@ func parse(dir string, text []byte) (*Project, error) {
 	return p, nil
 }
 
+// CheckTargets refuses an empty name, which a program gives by mistake.
+func CheckTargets(targets []string) error {
+	for _, t := range targets {
+		if strings.TrimSpace(t) == "" {
+			return fmt.Errorf("there is an empty name (%q) in the list of hosts: give hosts, groups or all", t)
+		}
+	}
+	return nil
+}
+
 // Select turns names of servers and groups, or "all", into servers, in the order
 // that they were said. The ones of a group go by their name.
 func (p *Project) Select(targets []string) ([]*Host, error) {
+	if err := CheckTargets(targets); err != nil {
+		return nil, err
+	}
 	if len(p.Hosts) == 0 {
 		return nil, fmt.Errorf("this project has no hosts yet: add them to %s", HostsFile)
 	}

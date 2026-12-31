@@ -95,8 +95,11 @@ Se borró allí, o se borró el usuario. Ejecuta `cops login` otra vez.
 
 **La tarea se detuvo a la mitad.** El paso con `✗ failed` muestra la salida del comando. Corrígelo y ejecuta otra vez: lo que ya estaba bien aparece como `ok` y no se vuelve a hacer. Cada `run` sin `creates` se ejecuta una vez más.
 
-**there was output, but it is only kept when the vault is open** (hubo salida, pero solo se guarda con la caja fuerte abierta)
-La salida de los comandos solo se guarda cifrada. Crea la caja fuerte con `cops vault init` y deja definida la contraseña maestra.
+**the output is kept in the vault, which is closed** (la salida está guardada en la caja fuerte, que está cerrada)
+La salida de los comandos solo se guarda cifrada. Abre la caja fuerte con `cops vault open` y mira otra vez.
+
+**there was output, but it was not kept** (hubo salida, pero no se guardó)
+La caja fuerte no estaba abierta cuando se ejecutó, así que no se guardó nada, y ya no se puede ver. Para las próximas, crea la caja fuerte con `cops vault init` y deja definida la contraseña maestra.
 
 **the task x needs root** (la tarea x necesita root)
 Una tarea que tiene `sudo: true` fue usada por otra que no lo tiene. Escribe `sudo: true` en la que ejecutas.

@@ -437,7 +437,7 @@ func execution(ctx context.Context, c *Client, id int64, host string, failed boo
 		return nil, err
 	}
 	out.Steps = []Done{}
-	hidden := false
+	hidden, sealed := false, false
 	// At least the time to read what there is.
 	short, stop := context.WithTimeout(ctx, time.Duration(min(max(wait, 1), mostWait))*time.Second)
 	if out.Run.State != store.Running {
@@ -450,7 +450,7 @@ func execution(ctx context.Context, c *Client, id int64, host string, failed boo
 		if r := e.Result; r != nil {
 			d.Step, d.Module, d.Status, d.Detail, d.Output = r.Name, r.Module, string(r.Status), r.Detail, r.Output
 			if e.NoOutput {
-				hidden = true
+				hidden, sealed = true, sealed || e.Sealed
 			}
 			if len(d.Output) > mostOutput {
 				d.Output = "(cut) …" + strings.ToValidUTF8(d.Output[len(d.Output)-mostOutput:], "")
@@ -467,8 +467,11 @@ func execution(ctx context.Context, c *Client, id int64, host string, failed boo
 	if err := c.Do(ctx, http.MethodGet, path, nil, &out.Run); err != nil {
 		return nil, err
 	}
-	if hidden {
-		out.Note = fmt.Sprintf("There was an output that is not shown, because the vault is or was closed. If you need it, ask the person to run: cops vault open. Then use get_execution %d", id)
+	switch {
+	case sealed:
+		out.Note = fmt.Sprintf("There was an output that is not shown, because the vault is closed. If you need it, ask the person to run: cops vault open. Then use get_execution %d.", id)
+	case hidden:
+		out.Note = "There was an output that was not kept, because the vault was not open at the time."
 	}
 	if out.Run.State == store.Running {
 		out.Note = strings.TrimSpace(out.Note + fmt.Sprintf(" It still runs. Follow it with get_execution %d, or stop it with stop_execution.", id))

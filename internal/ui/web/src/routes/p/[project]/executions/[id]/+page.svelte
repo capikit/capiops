@@ -7,7 +7,7 @@
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { colors, many, outcome, runBy, runName, took, when, words } from '#lib/format.js';
 	import { ask, checks, commands, isAdmin, isOperator, session } from '#lib/session.svelte.js';
-	import type { Began, Event, Run, Task, Vault } from '#lib/types.js';
+	import type { Began, Event, Run, Task } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Page from '#lib/components/Page.svelte';
@@ -22,7 +22,6 @@
 	let onlyFailed = $state(false);
 	let error = $state('');
 	let busy = $state(false);
-	let vault = $state<Vault>();
 	let again = $state(0);
 	let behind = $state(true);
 
@@ -41,8 +40,6 @@
 				const first = await get<Run>(here(`/runs/${n}`));
 				if (stop.signal.aborted) return;
 				run = first;
-				vault = await get<Vault>('/vault');
-				if (stop.signal.aborted) return;
 				const last = await follow(
 					n,
 					(e) => (events[e.host] = [...(events[e.host] ?? []), e]),
@@ -118,6 +115,11 @@
 			.flat()
 			.some((e) => e.no_output)
 	);
+	const kept = $derived(
+		Object.values(events)
+			.flat()
+			.some((e) => e.sealed)
+	);
 
 	async function unlock() {
 		if (await new Promise<boolean>((done) => (session.unlock = done))) again++;
@@ -192,9 +194,9 @@
 		{#if run?.check}<Badge variant="secondary" class="mt-2">check only</Badge>{/if}
 	{/snippet}
 	<Problem text={error} />
-	{#if hidden && vault}
+	{#if hidden}
 		<div class="mb-3 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm">
-			{#if vault.exists && !vault.open}
+			{#if kept}
 				<p class="flex-1">The output of the commands is in the vault.</p>
 				{#if isAdmin('all')}
 					<Button variant="outline" size="sm" onclick={unlock}>Open the vault</Button>

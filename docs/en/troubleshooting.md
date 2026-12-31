@@ -95,8 +95,11 @@ It was deleted there, or the user was. Run `cops login` again.
 
 **The task stopped halfway.** The step with `✗ failed` shows the output of the command. Fix it and run again: what was already right shows up as `ok` and is not done again. Each `run` without `creates` runs once more.
 
-**there was output, but it is only kept when the vault is open**
-The output of the commands is only saved encrypted. Create the vault with `cops vault init` and keep the master password set.
+**the output is kept in the vault, which is closed**
+The output of the commands is only saved encrypted. Open the vault with `cops vault open` and look again.
+
+**there was output, but it was not kept**
+The vault was not open when it ran, so nothing was saved, and it cannot be seen anymore. For the next ones, create the vault with `cops vault init` and keep the master password set.
 
 **the task x needs root**
 A task that has `sudo: true` was used by another that does not. Write `sudo: true` in the one that you run.

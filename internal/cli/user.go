@@ -31,7 +31,7 @@ func userCmd(o *options) *cobra.Command {
 	var on []string
 	flags := func(c *cobra.Command) *cobra.Command {
 		c.Flags().StringVar(&role, "role", "", "viewer, operator or admin")
-		c.Flags().StringSliceVar(&on, "on", nil, "where an operator can run: `hosts`, groups or all, with commas")
+		c.Flags().Var(hostList{&on}, "on", "where an operator can run: `hosts`, groups or all, with commas")
 		c.Flags().BoolVar(&all, "all-projects", false, "in every project, also in the ones that you create later")
 		_ = c.RegisterFlagCompletionFunc("role", cobra.FixedCompletions(roleHelp, noFiles))
 		_ = c.RegisterFlagCompletionFunc("on", o.targets())

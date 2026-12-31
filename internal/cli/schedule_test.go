@@ -43,6 +43,7 @@ func TestSchedule(t *testing.T) {
 	bad("--task", "schedule", "create", "nightly")
 	bad("--when", "schedule", "create", "nightly", "--task", "backup")
 	bad("not a time", "schedule", "create", "nightly", "--task", "backup", "--when", "tomorrow")
+	bad("no host was given", "schedule", "create", "nightly", "--task", "backup", "--when", "every day at 3:00", "--on", "")
 	good("The next time: ", "schedule", "create", "nightly", "--task", "backup", "--when", "every day at 3:00", "--on", "web1", "--var", "days=30", "--var", "to=/srv")
 	good("every day at 3:00", "schedules", "ls")
 	// The data of a server, for other programs, never has the key.
@@ -54,7 +55,9 @@ func TestSchedule(t *testing.T) {
 	}
 	good("nightly\n", "schedule", "list", "-o", "jsonpath=$[*].name")
 	bad("say what changes", "schedule", "edit", "nightly")
+	bad("no host was given", "schedule", "edit", "nightly", "--pause", "--on", " ")
 	bad("unknown schedule", "schedule", "edit", "other", "--pause")
+	bad("no host was given", "user", "create", "maria", "--role", "operator", "--all-projects", "--on", "")
 	// Only what was said changes.
 	good("is paused", "schedule", "edit", "nightly", "--pause", "--var", "to=")
 	good("days", "schedule", "show", "nightly")

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"unicode"
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
@@ -332,6 +333,29 @@ func (o *options) maybe(without bool, do action) func(*cobra.Command, []string) 
 	})
 }
 
+// hostList is the value of --on. An empty one is what a script gives when its
+// list comes out empty, and it never means all the hosts of the task.
+type hostList struct{ to *[]string }
+
+func (l hostList) String() string { return strings.Join(*l.to, ",") }
+
+func (l hostList) Type() string { return "stringSlice" } // Tab offers it more than once
+
+func (l hostList) Set(text string) error {
+	on, err := hostsIn(text)
+	*l.to = append(*l.to, on...)
+	return err
+}
+
+// hostsIn takes the names with commas, spaces or one in each line, as -o gives them.
+func hostsIn(text string) ([]string, error) {
+	on := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+	if len(on) == 0 {
+		return nil, errors.New("no host was given: say hosts, groups or all, as in web1,web2")
+	}
+	return on, nil
+}
+
 func (o *options) runFlags(c *cobra.Command) {
 	c.Flags().BoolVar(&o.sudo, "sudo", false, "run as root")
 	c.Flags().BoolVar(&o.askSudo, "ask-sudo", false, "ask for the sudo password (and run as root)")
@@ -380,7 +404,7 @@ func runCmd(o *options) *cobra.Command {
 		}),
 		ValidArgsFunction: o.taskNames(),
 	}
-	c.Flags().StringSliceVar(&o.on, "on", nil, "`hosts` or groups, instead of the task's own")
+	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own")
 	c.Flags().StringArrayVar(&o.vars, "var", nil, "a variable, as `name=value` (can be repeated)")
 	_ = c.RegisterFlagCompletionFunc("on", o.targets())
 	_ = c.RegisterFlagCompletionFunc("var", o.taskVars())
@@ -405,7 +429,11 @@ func execCmd(o *options) *cobra.Command {
 		Args:              someCommand,
 		ValidArgsFunction: first(o.targets()),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-			_, err := o.execute(ctx, c, app.RunRequest{Command: strings.Join(args[1:], " "), Hosts: strings.Split(args[0], ",")})
+			on, err := hostsIn(args[0])
+			if err != nil {
+				return err
+			}
+			_, err = o.execute(ctx, c, app.RunRequest{Command: strings.Join(args[1:], " "), Hosts: on})
 			return err
 		}),
 	}
