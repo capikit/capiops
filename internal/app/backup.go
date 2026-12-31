@@ -203,6 +203,31 @@ func void(ctx context.Context, db string) error {
 	return errors.Join(s.VoidApprovals(ctx, "it came in a backup"), s.Close())
 }
 
+// room is how to give their names to other projects. Only one that is in a
+// directory that somebody chose can leave the list: the others are renamed.
+func (h *Home) room(taken []string) string {
+	var kept, commands, how []string
+	for _, name := range taken {
+		if h.Kept(name) {
+			kept = append(kept, name)
+		} else {
+			commands = append(commands, "`cops project delete "+name+"`")
+		}
+	}
+	if len(commands) > 0 {
+		how = append(how, "take it out of the list with "+strings.Join(commands, " and ")+", which deletes no file")
+	}
+	if len(kept) > 0 {
+		word := "directory"
+		if len(kept) > 1 {
+			word = "directories"
+		}
+		how = append(how, "rename the "+word+" "+strings.Join(kept, ", ")+" in "+filepath.Join(h.Dir, projects))
+	}
+	how[0] = strings.ToUpper(how[0][:1]) + how[0][1:]
+	return strings.Join(how, ", and ")
+}
+
 // Restored says what came from a backup.
 type Restored struct {
 	Projects []string `json:"projects"`
@@ -258,7 +283,7 @@ func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) 
 		return errors.Is(err, os.ErrNotExist)
 	})
 	if len(taken) > 0 {
-		return out, fmt.Errorf("%w: %s. A backup never replaces one: rename its directory first, or say which project to bring", ErrProjectTaken, strings.Join(taken, ", "))
+		return out, fmt.Errorf("%w: %s. A backup never replaces one. %s. Or say which other project to bring, with --project", ErrProjectTaken, strings.Join(taken, ", "), h.room(taken))
 	}
 
 	for _, name := range all {
