@@ -211,58 +211,63 @@ func (s *screen) rule(host, more string) string {
 
 // lines is what an event looks like: complete lines, or nothing.
 func (s *screen) lines(e app.Event) string {
-	if s.fancy && !s.command {
-		return s.show(e)
-	}
-	if s.command && s.fancy {
+	switch {
+	case !s.fancy:
+		return s.plain(e)
+	case s.command:
 		return s.said(e)
 	}
-	host := s.paint(strong, pad(e.Host, 14))
+	return s.show(e)
+}
+
+// plain is for other programs, like grep and awk: there are no colours, frames
+// or marks, every line starts with its host, and the result comes after it. What
+// went wrong always says failed.
+func (s *screen) plain(e app.Event) string {
+	host := pad(e.Host, 14) + " "
 	var b strings.Builder
 	for _, text := range append(e.Way, e.Trace...) {
 		for line := range strings.SplitSeq(text, "\n") {
-			b.WriteString(host + "   " + s.paint(faint, "· "+line) + "\n")
+			b.WriteString(host + "  · " + line + "\n")
 		}
 	}
-	if e.Error != "" {
-		return b.String() + host + " " + s.paint(bad, "✗ "+e.Error) + "\n"
-	}
-	r := e.Result
-	l, width := looks[r.Status], len("changed")
+	width := len("changed")
 	if s.check {
 		width = len("would change")
 	}
+	if e.Error != "" {
+		return b.String() + host + pad(looks[proto.Failed].word, width) + "  " + pad("-", 9) + "  " + e.Error + "\n"
+	}
+	r := e.Result
+	word := looks[r.Status].word
 	if s.check && r.Status == proto.Changed {
-		l.word = "would change"
+		word = "would change"
 	}
 	if !s.command || r.Status == proto.Failed {
-		line := host + " " + s.paint(l.style, l.mark+" "+pad(l.word, width)) + " " + pad(r.Module, 9)
+		line := host + pad(word, width) + "  " + pad(r.Module, 9)
 		if r.Name != r.Module {
-			line += " " + r.Name
+			line += "  " + r.Name
 		}
 		if r.Detail != "" {
-			line += s.paint(faint, " ("+r.Detail+")")
+			line += " (" + r.Detail + ")"
 		}
 		if r.Took >= 100*time.Millisecond {
-			line += s.paint(faint, " "+short(r.Took))
+			line += " " + short(r.Took)
 		}
-		b.WriteString(line + "\n")
+		b.WriteString(strings.TrimRight(line, " ") + "\n")
 	}
 	if !(s.verbose || r.Status == proto.Failed || r.Status == proto.Unknown) {
 		return b.String()
 	}
-	bar := s.paint(faint, "│ ")
+	if !s.command {
+		host += "  | "
+	}
 	if e.NoOutput {
-		b.WriteString(host + "   " + bar + s.paint(faint, notKept) + "\n")
+		b.WriteString(host + notKept + "\n")
 	}
-	if r.Output == "" {
-		return b.String()
-	}
-	for line := range strings.SplitSeq(r.Output, "\n") {
-		if s.command {
-			b.WriteString(host + " " + line + "\n")
-		} else {
-			b.WriteString(host + "   " + bar + s.paint(faint, line) + "\n")
+	if r.Output != "" {
+		for line := range strings.SplitSeq(r.Output, "\n") {
+			b.WriteString(host + line + "\n")
 		}
 	}
 	return b.String()

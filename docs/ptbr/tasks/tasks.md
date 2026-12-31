@@ -602,7 +602,13 @@ Mostra o que cada servidor mudaria, sem mudar. Para scripts, mostra o texto, por
 | `- skipped` | A condição não foi atendida, ou nada mudou no passo que ele espera |
 | `✗ failed` | Algo deu errado. A saída está logo abaixo |
 
-Com poucos servidores, cada um aparece inteiro quando termina. Em um pipe ou em um arquivo, cada linha começa com o nome do servidor.
+Com poucos servidores, cada um aparece inteiro quando termina. Em um pipe ou em um arquivo sai só texto simples: sem cores, molduras ou símbolos. Cada linha começa com o nome do servidor, e depois vem o resultado, com `failed` em tudo o que deu errado:
+
+```bash
+cops run site | grep failed
+cops execution show 12 | grep web1
+cops execution list | grep failed
+```
 
 ### Ver mais
 
