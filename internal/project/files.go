@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -46,31 +47,46 @@ func markOf(b []byte) string {
 // new file. What cannot be read back is refused. The warning is about
 // something that is wrong only for now, like a server not written yet.
 func WriteText(dir, name, text, mark string) (newMark, warning string, err error) {
-	root, inside, err := openRoot(dir, name)
-	if err != nil {
+	if err := Editable(dir, name); err != nil {
 		return "", "", err
 	}
-	defer root.Close()
 	if warning, err = check(dir, name, text); err != nil {
 		return "", "", err
 	}
-	unlock, err := files.Lock(dir)
+	err = replacing(dir, name, mark, func(root *os.Root, inside string) error {
+		if IsHosts(dir, name) && strings.Contains(inside, "/") { // nothing else makes hosts/
+			if err := root.MkdirAll(path.Dir(inside), 0o755); err != nil {
+				return err
+			}
+		}
+		return files.Replace(root, inside, []byte(text), 0o644)
+	})
 	if err != nil {
 		return "", "", err
 	}
-	defer unlock()
+	return markOf([]byte(text)), warning, nil
+}
 
+// replacing does something with a file that is still as the mark says.
+func replacing(dir, name, mark string, do func(root *os.Root, inside string) error) error {
+	root, inside, err := openRoot(dir, name)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	unlock, err := files.Lock(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	_, now, err := readText(root, inside)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", "", err
+		return err
 	}
 	if now != mark {
-		return "", "", ErrConflict
+		return ErrConflict
 	}
-	if err := files.Replace(root, inside, []byte(text), 0o644); err != nil {
-		return "", "", err
-	}
-	return markOf([]byte(text)), warning, nil
+	return do(root, inside)
 }
 
 // Editable says whether a file can be read and written from outside.
@@ -86,8 +102,10 @@ func openRoot(dir, name string) (root *os.Root, inside string, err error) {
 	inside = name
 	if d := taskDirOf(dir, name); d != "" {
 		dir, inside = d, strings.TrimPrefix(name, d+"/")
-	} else if name != HostsFile && name != config.File && !taskFile.MatchString(name) && !templateFile.MatchString(name) {
-		return nil, "", fmt.Errorf("%q cannot be edited here: only %s, %s and the files of tasks/ that end in .yaml", name, HostsFile, config.File)
+	} else if d := hostDirOf(dir, name); d != "" {
+		dir, inside = d, strings.TrimPrefix(name, d+"/")
+	} else if name != HostsFile && !hostFile.MatchString(name) && name != config.File && !taskFile.MatchString(name) && !templateFile.MatchString(name) {
+		return nil, "", fmt.Errorf("%q cannot be edited here: only %s, %s and the files of hosts/ and tasks/ that end in .yaml", name, HostsFile, config.File)
 	}
 	root, err = os.OpenRoot(dir) // a link cannot lead out of it
 	return root, inside, err
@@ -97,8 +115,8 @@ func check(dir, name, text string) (warning string, err error) {
 	if name == config.File {
 		return "", config.Check(config.Project, []byte(text))
 	}
-	if name == HostsFile {
-		_, err := parse(dir, []byte(text))
+	if IsHosts(dir, name) {
+		_, err := ParseHosts(dir, name, []byte(text))
 		return "", err
 	}
 	all, err := parseTasks(name, []byte(text))

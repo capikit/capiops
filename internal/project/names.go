@@ -3,7 +3,6 @@ package project
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -124,14 +123,16 @@ func (p *Project) hasModule(name string) error {
 	}
 	dir, part := PartOf(rest, p.ownModules())
 	bad := func(format string, args ...any) error { return moduleError(fmt.Sprintf(format, args...)) }
-	here := exists(filepath.Join(p.Dir, "modules", dir, "module.yaml"))
+	places := p.modulePlaces(dir)
 	all, err := p.Installed()
 	switch one := all[dir]; {
 	case err != nil:
 		return bad("it is not known which modules are disabled: %v", err)
 	case one.Disabled:
 		return bad("the module %q is disabled in this project. To use it again: cops module enable %s", name, dir)
-	case here:
+	case len(places) > 1:
+		return bad("there is more than one module %q: in %s. Leave only one of them", dir, strings.Join(places, " and in "))
+	case len(places) == 1:
 		if m, err := p.look(dir); err == nil { // what is wrong in it is told later
 			_, err = m.Part(part)
 			return err

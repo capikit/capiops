@@ -204,3 +204,15 @@ No necesitan nada en el servidor. Con `run: mine`, pon un archivo para cada tipo
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modules/x/mine-amd64 .
 ```
+
+### De otras carpetas
+
+Para usar el mismo módulo en muchos proyectos, sin copiarlo, `module_dirs` tiene más carpetas, además de `modules/`:
+
+```yaml
+# config.yaml
+module_dirs:
+  - ~/shared/modules
+```
+
+Un paso los usa por el nombre, como los demás. Si un nombre está en dos lugares, es un error y capiops dice dónde están. `cops module disable` vale solo para este proyecto, y `cops module delete` no los borra, porque otro proyecto puede estar usándolos.

@@ -15,6 +15,7 @@ import (
 // vault.
 type HostEntry struct {
 	Name, Address, User    string
+	Key                    string
 	Port                   int
 	Groups                 []string
 	Password, SudoPassword string
@@ -42,15 +43,15 @@ func SecretName(s string) string {
 // AddHost gives the text with one more host. The lines that are there do not
 // change.
 func AddHost(dir, text string, e HostEntry) (string, error) {
-	before, err := parse(dir, []byte(text))
+	before, err := ParseHosts(dir, HostsFile, []byte(text))
 	if err != nil {
 		return "", err
 	}
 	if !hostName.MatchString(e.Name) || e.Name == "all" {
 		return "", fmt.Errorf("%q is not a valid host name: use letters, numbers, - and _, like web1", e.Name)
 	}
-	if before.Hosts[e.Name] != nil {
-		return "", fmt.Errorf("there is already a host %q", e.Name)
+	if h := before.Hosts[e.Name]; h != nil {
+		return "", fmt.Errorf("there is already a host %q, in %s", e.Name, h.File)
 	}
 	if e.Port < 0 || e.Port > 65535 {
 		return "", errors.New("the port goes from 1 to 65535")
@@ -85,7 +86,7 @@ func AddHost(dir, text string, e HostEntry) (string, error) {
 	out := slices.Insert(lines, at, append(head, e.lines(indent)...)...)
 	result := strings.TrimLeft(strings.Join(out, "\n"), "\n") + "\n"
 	// Read again: a file written in some rare way is refused, never damaged.
-	after, err := parse(dir, []byte(result))
+	after, err := ParseHosts(dir, HostsFile, []byte(result))
 	if err == nil && after.Hosts[e.Name] != nil {
 		added := *after.Hosts[e.Name]
 		delete(after.Hosts, e.Name)
@@ -128,6 +129,9 @@ func (e HostEntry) lines(indent string) []string {
 	}
 	if e.Port != 0 && e.Port != 22 {
 		add("port", plain(e.Port))
+	}
+	if e.Key != "" {
+		add("key", plain(e.Key))
 	}
 	if len(e.Groups) > 0 {
 		add("groups", "["+strings.Join(e.Groups, ", ")+"]")

@@ -144,6 +144,14 @@ Crea, cambia y borra máquinas virtuales y sus redes en un ordenador Linux con [
         port: 22
         address: ${{ saved.vm.ip }}
         timeout: 180
+    - name: it is a host of the project
+      host:
+        name: k3s-01
+        address: ${{ saved.vm.ip }}
+        user: ubuntu
+        groups: [k3s]
+        trust: true
+        state: present
 
 - name: lab-delete
   hosts: here
@@ -152,11 +160,17 @@ Crea, cambia y borra máquinas virtuales y sus redes en un ordenador Linux con [
       module.libvirt.vm:
         name: k3s-01
         state: absent
+    - name: not a host anymore
+      host:
+        name: k3s-01
+        state: absent
     - name: network
       module.libvirt.network:
         name: lab
         state: absent
 ```
+
+Después de `cops run lab-create`, la máquina ya es un servidor más: `cops exec k3s-01 -- uptime`. Eso es el paso [`host`](builtin.md#host), que sirve para una máquina hecha por cualquier cosa.
 
 Necesita `virsh`, y un usuario del grupo `libvirt` o `sudo: true`. La imagen es una imagen de nube de cualquier sistema que tenga cloud-init, como las de [Ubuntu](https://cloud-images.ubuntu.com), en un pool de libvirt. Solo se lee, así que muchas máquinas pueden usar la misma. Tiene que ser del mismo procesador que el ordenador, amd64 o arm64.
 

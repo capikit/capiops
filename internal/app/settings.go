@@ -1,13 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -26,6 +29,24 @@ func (a *App) SetSetting(ctx context.Context, name, value string) error {
 	if name == config.Approval {
 		if err := a.checkApproval(ctx, value); err != nil {
 			return err
+		}
+	}
+	if slices.Contains([]string{config.TaskDirs, config.HostDirs, config.ModuleDirs}, name) {
+		all := strings.FieldsFunc(value, func(r rune) bool { return r == ',' })
+		for i := range all {
+			all[i] = strings.TrimSpace(all[i])
+		}
+		if err := project.CheckDirs(a.Dir, name, all); err != nil {
+			return Invalid(err)
+		}
+	}
+	if name == config.HostDirs && askerOf(ctx).Agent { // the protected hosts can be there
+		p, err := a.Project()
+		if err != nil {
+			return Invalid(err)
+		}
+		if g, err := a.guardOf(ctx, p); err != nil || g.all || len(g.hosts) > 0 {
+			return cmp.Or(err, errAgentGuard)
 		}
 	}
 	return a.guarding(ctx, func() error {

@@ -31,6 +31,8 @@ type App struct {
 	ctx  context.Context
 	runs sync.WaitGroup
 
+	hosting sync.Mutex // while a step changes the hosts
+
 	mu      sync.Mutex
 	outputs map[int64]string           // by event, of the runs of this program that could not be sealed
 	traces  map[int64][2][]string      // by event. They are never saved

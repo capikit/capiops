@@ -71,7 +71,7 @@
 					const { can, gone, refused } = stillThere(targets, h, reachable(h));
 					targets = can;
 					missing = [
-						gone.length && `Not in hosts.yaml anymore: ${gone.join(', ')}.`,
+						gone.length && `Not in the project anymore: ${gone.join(', ')}.`,
 						refused.length && `You cannot run on: ${refused.join(', ')}.`,
 						(gone.length || refused.length) && 'Nothing will run there.'
 					]

@@ -227,7 +227,7 @@ func (s *server) file(ctx context.Context, uri string) *lang.File {
 	}
 	dir, err := project.Find(filepath.Dir(u.Path))
 	if err != nil && root != "" { // a task from a directory of the settings
-		if dir, err = project.Find(root); err == nil && project.IsTask(dir, u.Path) {
+		if dir, err = project.Find(root); err == nil && outside(dir, u.Path) {
 			return lang.Open(dir, u.Path, d.Text, s.secrets(ctx, dir))
 		}
 	}
@@ -242,11 +242,16 @@ func (s *server) file(ctx context.Context, uri string) *lang.File {
 	// A copy that `cops task edit` opened stands for the real file.
 	if rest, ok := strings.CutPrefix(name, files.Private+"/"+files.EditPrefix); ok {
 		_, name, _ = strings.Cut(rest, "/")
-		if project.IsTask(dir, "/"+name) {
+		if outside(dir, "/"+name) {
 			name = "/" + name
 		}
 	}
 	return lang.Open(dir, name, d.Text, s.secrets(ctx, dir))
+}
+
+// outside says whether a file is of the project by its settings.
+func outside(dir, name string) bool {
+	return project.IsTask(dir, name) || project.IsHosts(dir, name) || project.IsModule(dir, name)
 }
 
 // secrets are read again each time: the vault can change in a terminal.

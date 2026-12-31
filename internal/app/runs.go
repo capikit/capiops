@@ -170,7 +170,12 @@ func (a *App) Plan(ctx context.Context, r RunRequest) (*Planned, error) {
 			complain(a.Store.SetDebt(keep, t.Name, host, d.Name, d.Owed))
 		},
 		OnFacts: func(host string, facts map[string]string) { complain(a.Store.SetFacts(keep, host, facts)) },
-		Task:    t, Hosts: r.Hosts, Vars: r.Vars, Check: r.Check, Trace: r.Trace,
+		OnHost: func(_ context.Context, h proto.Host, check bool) (bool, string, error) {
+			by := askerOf(ctx)
+			by.Agent = by.Agent || r.Agent
+			return a.keepHost(Asking(keep, by), h, check)
+		},
+		Task: t, Hosts: r.Hosts, Vars: r.Vars, Check: r.Check, Trace: r.Trace,
 		Forks:  cmp.Or(r.Forks, conf.GetInt(config.Forks)),
 		Secret: a.secret(keep),
 		Remote: with,

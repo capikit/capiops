@@ -22,7 +22,7 @@ import (
 )
 
 func hostCmd(o *options) *cobra.Command {
-	return thing("host", "The hosts in hosts.yaml", nil,
+	return thing("host", "The hosts of the project", nil,
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List the hosts", Args: takes(),
 			RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
@@ -54,6 +54,9 @@ func hostCmd(o *options) *cobra.Command {
 					return o.write(h)
 				}
 				rows := [][]string{{"name", h.Name}, {"address", address(h)}}
+				if h.File != "" {
+					rows = append(rows, []string{"file", h.File})
+				}
 				if h.Protected {
 					rows = append(rows, []string{"protected", "yes: what runs there waits for approval"})
 				}
@@ -83,9 +86,21 @@ func hostCmd(o *options) *cobra.Command {
 		hostCreateCmd(o),
 		hostTrustCmd(o),
 		&cobra.Command{
-			Use: "edit", Short: "Open hosts.yaml in your editor", Args: takes(),
-			RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
-				return c.edit(ctx, project.HostsFile, app.HostsTemplate, false)
+			Use: "edit [NAME]", Short: "Open hosts.yaml in your editor, or the file where a host is", Args: cobra.MaximumNArgs(1),
+			ValidArgsFunction: o.hostNames(),
+			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
+				if len(args) == 0 {
+					return c.edit(ctx, project.HostsFile, app.HostsTemplate, false)
+				}
+				hosts, err := c.hosts(ctx)
+				if err != nil {
+					return err
+				}
+				i := slices.IndexFunc(hosts, func(h api.Host) bool { return h.Name == args[0] })
+				if i < 0 {
+					return fmt.Errorf("unknown host %q", args[0])
+				}
+				return c.edit(ctx, hosts[i].File, "", false)
 			}),
 		},
 	)

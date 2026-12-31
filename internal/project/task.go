@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/capikit/capiops/internal/config"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -98,6 +100,9 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 	if s.Module == "" {
 		return fmt.Errorf("line %d: the step does not say what to do", n.Line)
 	}
+	if s.Module == "host" { // the hosts of the project are nowhere else
+		s.Here = true
+	}
 	if _, own := OwnModule(s.Module); s.SaveAs != "" && !own && !slices.Contains(saveModules, s.Module) {
 		return fmt.Errorf("line %d: save_as is only for %s and the modules of the project that return something", n.Line, strings.Join(saveModules, ", "))
 	}
@@ -112,7 +117,7 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 
 // What touches files or programs stays out: a mistake would be in the computer
 // of who is only taking care of others.
-var hereModules = []string{"run", "http", "wait"}
+var hereModules = []string{"host", "run", "http", "wait"}
 
 var saveModules = []string{"run", "http", "task"}
 
@@ -257,18 +262,20 @@ type Module struct {
 	Needs   string           `yaml:"needs" help:"The oldest capiops that it works with, like v0.2.0. Only for an official one."`
 	Check   bool             `yaml:"check" help:"The program changes nothing when it gets check: true."` // the program knows how to only look
 	Dir     string           `yaml:"-"`
+	at      string           // the same, as a name of the project
 }
 
 // look opens the one of a directory of modules/, also when it is disabled. A step
 // asks hasModule first.
 func (p *Project) look(name string) (*Module, error) {
-	m := &Module{Dir: filepath.Join(p.Dir, "modules", name)}
+	at := p.ModulePath(name)
+	m := &Module{Dir: Path(p.Dir, at), at: at}
 	text, err := os.ReadFile(filepath.Join(m.Dir, "module.yaml"))
 	if err == nil {
 		err = decode("module.yaml", text, m)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("modules/%s/%w", name, err)
+		return nil, fmt.Errorf("%s/%w", at, err)
 	}
 	if err := m.valid(name); err != nil {
 		return nil, err
@@ -277,28 +284,70 @@ func (p *Project) look(name string) (*Module, error) {
 }
 
 func (m *Module) valid(name string) error {
+	at := cmp.Or(m.at, "modules/"+name)
 	if m.Name != name {
-		return fmt.Errorf("modules/%s/module.yaml says `module: %s`; the two names must be the same", name, Plain(m.Name))
+		return fmt.Errorf("%s/module.yaml says `module: %s`; the two names must be the same", at, Plain(m.Name))
 	}
 	if m.Run == "" {
-		return fmt.Errorf("modules/%s/module.yaml needs `run`, with the program. To reuse steps, use another task: `task: NAME`", name)
+		return fmt.Errorf("%s/module.yaml needs `run`, with the program. To reuse steps, use another task: `task: NAME`", at)
 	}
 	if !filepath.IsLocal(m.Run) {
-		return fmt.Errorf("modules/%s: `run` is the name of a file in the module's directory", name)
+		return fmt.Errorf("%s: `run` is the name of a file in the module's directory", at)
 	}
 	if err := m.partsValid(); err != nil {
-		return fmt.Errorf("modules/%s: %w", name, err)
+		return fmt.Errorf("%s: %w", at, err)
 	}
 	return nil
 }
 
-// Modules are the directories of modules/. A step writes them with OwnPrefix.
-func (p *Project) Modules() []string {
-	dir := filepath.Join(p.Dir, "modules")
-	return names(dir, func(e fs.DirEntry) string {
-		if _, err := os.Stat(filepath.Join(dir, e.Name(), "module.yaml")); err != nil {
-			return ""
+// ModuleDirs are the directories with modules: the one of the project, and then
+// the ones of the settings.
+func ModuleDirs(dir string) []string { return dirs(dir, "modules", config.ModuleDirs) }
+
+func (p *Project) moduleDirs() []string {
+	p.dirs.once.Do(func() { p.dirs.all = ModuleDirs(p.Dir) })
+	return p.dirs.all
+}
+
+// modulePlaces are the directories that have a module: one, or it is not known
+// which one a step uses.
+func (p *Project) modulePlaces(name string) (out []string) {
+	seen := map[string]bool{}
+	for i, d := range p.moduleDirs() {
+		at := filepath.Join(d, name)
+		real, err := filepath.EvalSymlinks(filepath.Join(at, "module.yaml"))
+		if err != nil || seen[real] {
+			continue
 		}
-		return e.Name()
-	})
+		seen[real] = true
+		if i == 0 {
+			at = "modules/" + name
+		}
+		out = append(out, at)
+	}
+	return out
+}
+
+// ModulePath is where a module is: modules/NAME, or a whole path when it is of
+// a directory of the settings.
+func (p *Project) ModulePath(name string) string {
+	if all := p.modulePlaces(name); len(all) > 0 {
+		return all[0]
+	}
+	return "modules/" + name
+}
+
+// Modules are the names of all of them. A step writes them with OwnPrefix.
+func (p *Project) Modules() []string {
+	var out []string
+	for _, dir := range p.moduleDirs() {
+		out = append(out, names(dir, func(e fs.DirEntry) string {
+			if !exists(filepath.Join(dir, e.Name(), "module.yaml")) {
+				return ""
+			}
+			return e.Name()
+		})...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

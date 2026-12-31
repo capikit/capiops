@@ -204,3 +204,15 @@ They need nothing on the host. With `run: mine`, put a file for each kind of pro
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o modules/x/mine-amd64 .
 ```
+
+### From other directories
+
+To use the same module in many projects, without copying it, `module_dirs` has more directories, besides `modules/`:
+
+```yaml
+# config.yaml
+module_dirs:
+  - ~/shared/modules
+```
+
+A step uses them by the name, like the others. If a name is in two places, it is an error and capiops says where they are. `cops module disable` is only for this project, and `cops module delete` does not delete them, because another project can be using them.

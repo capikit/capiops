@@ -149,7 +149,7 @@ var endpoints = []Endpoint{
 		Fields: hostFields, Body: app.NewHost{Name: "web1", Address: "192.0.2.10", User: "root"}},
 	{Group: "Project", Method: "POST", Path: inProject + "/hosts/identity", Summary: "Asks a server for its identity, for a person to confirm before the first connection.",
 		Fields: map[string]string{"address": hostFields["address"], "port": hostFields["port"]}, Body: Server{Address: "192.0.2.10"}},
-	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/identity", Summary: "Asks a host of hosts.yaml for its identity, and says whether it is known."},
+	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/identity", Summary: "Asks a host of the project for its identity, and says whether it is known."},
 	{Group: "Project", Method: "PUT", Path: inProject + "/hosts/{host}/identity", Summary: "Trusts the identity of a host, after a person confirmed it. It is asked again, and has to be the same.",
 		Fields: map[string]string{"trust": hostFields["trust"]}, Body: Trust{Trust: "SHA256:..."}},
 	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/terminal", Summary: "Opens a host in a terminal, by WebSocket, and writes it in the audit. Not in a protected host, nor with a key that is read-only. The first message is the size, as {\"rows\": 24, \"cols\": 80}, and another one like it follows the window. What is typed goes in binary messages, and what the host writes comes in them. It ends with {\"type\": \"exit\", \"code\": 0} or {\"type\": \"error\", \"code\", \"message\"}."},

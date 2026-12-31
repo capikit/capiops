@@ -106,6 +106,7 @@ type Step struct {
 	UserGroup *UserGroup `json:"user_group,omitempty"`
 	Hostname  *Hostname  `json:"hostname,omitempty"`
 	Wait      *Wait      `json:"wait,omitempty"`
+	Host      *Host      `json:"host,omitempty"` // only here
 	Exec      *Exec      `json:"exec,omitempty"`
 	Group     []Step     `json:"group,omitempty"`
 	Return    *Return    `json:"return,omitempty"` // of the group
@@ -140,6 +141,18 @@ type Copy struct {
 	SHA256 string   `json:"sha256"`
 	Needs  []string `json:"needs,omitempty"` // one of these programs must be on the host
 	Attributes
+}
+
+// Host is one that the project gets, or loses.
+type Host struct {
+	Name    string   `json:"name"`
+	Address string   `json:"address,omitempty"`
+	User    string   `json:"user,omitempty"`
+	Port    int      `json:"port,omitempty"`
+	Key     string   `json:"key,omitempty"`
+	Groups  []string `json:"groups,omitempty"`
+	Trust   bool     `json:"trust,omitempty"`
+	Absent  bool     `json:"absent,omitempty"`
 }
 
 type Package struct {

@@ -6,6 +6,7 @@
 
 	const line = Number(page.url.searchParams.get('line')) || 0;
 	const host = page.url.searchParams.get('host');
+	const file = page.url.searchParams.get('file') || 'hosts.yaml';
 	const find = host ? new RegExp(`^\\s+["']?${host.replace(/[^\w-]/g, '\\$&')}["']?:`) : undefined;
 	const template = `hosts:
   web1:
@@ -15,10 +16,10 @@
 </script>
 
 <FileEditor
-	name="hosts.yaml"
+	name={file}
 	title={isAdmin() ? 'Edit hosts' : 'Hosts'}
 	back={link(host ? `/hosts/${encodeURIComponent(host)}` : '/hosts')}
-	{template}
+	template={file === 'hosts.yaml' ? template : ''}
 	{line}
 	{find}
 />

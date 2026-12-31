@@ -26,7 +26,7 @@ The terminal and the web interface can change the file at the same time: one wai
 
 ## A list
 
-`task_dirs` is a list: more [directories with tasks](../tasks/tasks.md#tasks-from-other-directories). In the command and in the environment variable, separate them with commas:
+Three options are lists of directories to share between projects, besides the ones of the project: `task_dirs`, with [tasks](../tasks/tasks.md#tasks-from-other-directories), `host_dirs`, with [hosts](hosts.md#more-files), and `module_dirs`, with [modules](../tasks/modules.md#from-other-directories). In the command and in the environment variable, separate them with commas:
 
 ```bash
 cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"

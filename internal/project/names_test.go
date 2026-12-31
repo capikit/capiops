@@ -30,6 +30,7 @@ var steps = map[string]string{
 	"file":      "{path: /x, content: '${{ key }}', state: present}",
 	"git":       "{repo: a, to: /srv/x}",
 	"group":     "{name: x, state: present}",
+	"host":      "{name: b, state: present}",
 	"hostname":  "x",
 	"http":      "https://a/b",
 	"lines":     "{path: /x, content: a, state: present}",

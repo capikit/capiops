@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -208,4 +209,41 @@ func Trust(id Identity, o Options, fingerprint string) error {
 	}
 	_, err = f.WriteString(knownhosts.Line([]string{knownhosts.Normalize(id.at.address())}, id.key) + "\n")
 	return errors.Join(err, f.Close())
+}
+
+// Forget takes a host out of the ones that capiops trusts. What ssh itself knows
+// stays as it is.
+func Forget(ctx context.Context, h *project.Host, o Options) error {
+	at, err := whereIs(ctx, h, o)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(o.KnownHosts)
+	unlock, err := files.Lock(filepath.Dir(dir))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	text, err := os.ReadFile(o.KnownHosts)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	name, out := knownhosts.Normalize(at.address()), ""
+	for line := range strings.Lines(string(text)) {
+		if first, _, _ := strings.Cut(line, " "); first != name { // as Trust writes it
+			out += line
+		}
+	}
+	if out == string(text) {
+		return nil
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return files.Replace(root, filepath.Base(o.KnownHosts), []byte(out), 0o600)
 }
