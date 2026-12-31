@@ -22,7 +22,7 @@
 		section?: string;
 		/** Beside the title, like a badge. */
 		actions?: Snippet;
-		/** What can be done, below the title. */
+		/** What can be done, at the right of the title. */
 		tools?: Snippet;
 		/** The same, that on a phone stays at the thumb, for a form or an editor. */
 		bar?: Snippet;

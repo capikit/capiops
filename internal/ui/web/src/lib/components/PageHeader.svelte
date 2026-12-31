@@ -4,7 +4,7 @@
 
 	// The top of a main page, the same everywhere: a small breadcrumb with the
 	// section's icon, the title with how many things the page lists, a line on
-	// what the page is for, then the page's tools (create, edit, actions).
+	// what the page is for, and at the right the page's tools (create, edit, actions).
 	let {
 		icon: Icon,
 		section,
@@ -25,7 +25,7 @@
 		lead?: string;
 		/** beside the title (tabs, a badge) */
 		extra?: Snippet;
-		/** the row under the lead */
+		/** at the right of the title, and under the lead when there is no room, as on a phone */
 		tools?: Snippet;
 	} = $props();
 </script>
@@ -42,16 +42,20 @@
 		{#if back}<ChevronLeft class="size-4" />{:else if Icon}<Icon class="size-4" />{/if}{section ??
 			title}
 	</svelte:element>
-	<div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-		<h1 class="flex min-w-0 items-baseline gap-2.5 page-title wrap-anywhere">
-			{title}{#if count != null}<span
-					class="text-[18px] font-normal text-muted-foreground tabular-nums"
-				>
-					{count}
-				</span>{/if}
-		</h1>
-		{@render extra?.()}
+	<div class="mt-4 flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
+		<div class="min-w-0 max-md:basis-full md:flex-[1_1_20rem]">
+			<div class="flex min-h-10 flex-wrap items-center gap-x-5 gap-y-3">
+				<h1 class="flex min-w-0 items-baseline gap-2.5 page-title wrap-anywhere">
+					{title}{#if count != null}<span
+							class="text-[18px] font-normal text-muted-foreground tabular-nums"
+						>
+							{count}
+						</span>{/if}
+				</h1>
+				{@render extra?.()}
+			</div>
+			{#if lead}<p class="page-lead">{lead}</p>{/if}
+		</div>
+		{#if tools}<div class="flex flex-wrap items-center gap-2.5">{@render tools()}</div>{/if}
 	</div>
-	{#if lead}<p class="page-lead">{lead}</p>{/if}
-	{#if tools}<div class="mt-6 flex flex-wrap items-center gap-2.5">{@render tools()}</div>{/if}
 </header>
