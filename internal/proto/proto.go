@@ -343,6 +343,8 @@ type Began struct {
 	Name   string `json:"name"`
 	Module string `json:"module"`
 	Doing  string `json:"doing,omitempty"` // what a module says in the middle of the step
+	// Percent is only from the helper to here, where it becomes a part of Doing.
+	Percent *int `json:"percent,omitempty"`
 }
 
 // Debt begins or ends.
