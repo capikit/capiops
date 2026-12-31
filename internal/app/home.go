@@ -48,8 +48,8 @@ const All = "all"
 // ErrProjectTaken is for the name of a project that exists.
 var ErrProjectTaken = errors.New("there is already a project, or another directory, with this name")
 
-// HostsTemplate is all comments: a new project has nothing that is not of its
-// owner.
+// HostsTemplate only says where to begin: the hosts are written below it, and
+// examples there would be in the way.
 //
 //go:embed skeleton/hosts.yaml
 var HostsTemplate string
