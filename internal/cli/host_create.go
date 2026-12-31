@@ -76,15 +76,20 @@ func hostCreateCmd(o *options) *cobra.Command {
 					return o.result(added)
 				}
 			}
-			if !password && c.at != nil {
+			if !password {
 				var st app.Status
-				if err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st); err == nil && st.SSHKey != "" {
-					s.value(c.at.Name+" gets in with its own SSH key. If it is not there yet, put this line in the ~/.ssh/authorized_keys\nof "+in.Name+":", st.SSHKey)
+				err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st)
+				switch {
+				case err == nil && st.SSHKey != "":
+					who := "This server"
+					if c.at != nil {
+						who = c.at.Name
+					}
+					s.value(who+" gets in with its own SSH key, which `cops status` shows. If it is not there yet, put this line\nin the ~/.ssh/authorized_keys of "+in.Name+":", st.SSHKey)
+				case failed != nil && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key"):
+					s.print("\n")
+					s.value("To get in with your SSH key, "+in.Name+" has to know it. If it takes a password, this puts it there:", copyKey(in))
 				}
-			}
-			if failed != nil && !password && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key") {
-				s.print("\n")
-				s.value("To get in with your SSH key, "+in.Name+" has to know it. If it takes a password, this puts it there:", copyKey(in))
 			}
 			if failed != nil {
 				return errors.Join(o.result(added), fmt.Errorf("the host was added, but the test did not work: %w. Test it again with `cops exec %s -- uptime`", failed, in.Name))

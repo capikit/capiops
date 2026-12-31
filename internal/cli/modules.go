@@ -97,7 +97,7 @@ func moduleListCmd(o *options) *cobra.Command {
 	var installed, available bool
 	c := &cobra.Command{
 		Use: "list", Aliases: []string{"ls"}, Short: "List the modules: built in, official and your own", Args: takes(),
-		Long: "List the modules: the ones that are built in, the ones of this project and the official ones that you\ncan install. To see the last ones it asks GitHub; without internet, it shows the others and says so.",
+		Long: "List the modules: the ones that are built in, the ones of this project and the official ones\nthat you can install. To see the last ones it asks GitHub; without internet, it shows the others\nand says so.",
 		RunE: o.perhaps(func(ctx context.Context, c *client, _ []string) error {
 			all, unseen, err := c.near().Modules(ctx, !installed)
 			if err != nil {

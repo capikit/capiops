@@ -50,6 +50,29 @@ func TestTree(t *testing.T) {
 	}
 }
 
+// The long help fits in 100 columns, and a line only ends early where the
+// paragraph does. What has spaces before it is a command to copy.
+func TestLongHelp(t *testing.T) {
+	var look func(*cobra.Command)
+	look = func(c *cobra.Command) {
+		for paragraph := range strings.SplitSeq(c.Long, "\n\n") {
+			lines := strings.Split(paragraph, "\n")
+			for i, line := range lines {
+				if len(line) > 100 {
+					t.Errorf("%s: %d letters in %q", c.CommandPath(), len(line), line)
+				}
+				if i < len(lines)-1 && len(line) < 60 && !strings.HasPrefix(line, " ") {
+					t.Errorf("%s: %q ends in the middle of the paragraph", c.CommandPath(), line)
+				}
+			}
+		}
+		for _, x := range c.Commands() {
+			look(x)
+		}
+	}
+	look(root())
+}
+
 // A thing answers by its plural too, and its list by ls.
 func TestOtherNames(t *testing.T) {
 	r := root()

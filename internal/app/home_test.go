@@ -181,6 +181,51 @@ func TestDeleteProject(t *testing.T) {
 	}
 }
 
+// Who already has a project with that name is told what can be done with it, and
+// it is something that works.
+func TestRestoreOverAnother(t *testing.T) {
+	backup.Cost = 10
+	ctx := t.Context()
+	const password = "a long password"
+	h, user := newHome(t)
+	if err := errors.Join(h.Create("mine", filepath.Join(user, "mine")), h.Create("kept", ""), h.Vault.Create(ctx, password)); err != nil {
+		t.Fatal(err)
+	}
+	restore := func(only string) error {
+		b, err := h.Backup(ctx, password, only)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer b.Close()
+		_, err = h.Restore(ctx, b, password, only)
+		return err
+	}
+	take := "ake it out of the list with `cops project delete mine`, which deletes no file"
+	rename := "ename the directory kept in " + filepath.Join(h.Dir, "projects")
+	for only, want := range map[string][]string{"mine": {take}, "kept": {rename}, "": {take, rename}} {
+		err := restore(only)
+		if !errors.Is(err, ErrProjectTaken) {
+			t.Fatal(only, err)
+		}
+		for _, text := range []string{take, rename} {
+			if strings.Contains(err.Error(), text) != slices.Contains(want, text) {
+				t.Errorf("%q: %v", only, err)
+			}
+		}
+	}
+	b, err := h.Backup(ctx, password, "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if _, err := h.DeleteProject(ctx, "mine"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Restore(ctx, b, password, "mine"); err != nil {
+		t.Error(err)
+	}
+}
+
 // What is in another place, and the settings, go in the backup too. They come
 // back to the usual places.
 func TestBackupOfAnotherPlace(t *testing.T) {

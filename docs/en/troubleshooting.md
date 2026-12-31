@@ -24,6 +24,7 @@ If you are sure that it was installed again, run the command that the message sh
 The user, the key or the password is not the right one for this host. To find out which, try without capiops: `ssh user@address`.
 
 - **If it asks for a password,** your key is not there yet. Run `ssh-copy-id user@address` to put it there.
+- **If you use a [capiops server](server/server.md),** the key is the one of that server, and not yours. An admin sees it with `cops status`. Put that line at the end of `~/.ssh/authorized_keys` in the host.
 - **If it works there and not in capiops,** check `user`, `port` and `key` in `hosts.yaml`.
 - **If your key has a password,** use `ssh-agent`, or save that password in the [vault](projects/vault.md) and use it in `key_password`.
 

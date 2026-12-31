@@ -96,6 +96,21 @@ func TestModuleFileIsChecked(t *testing.T) {
 	}
 }
 
+// What the error asks for is what is taken, as docs/en/tasks/module-spec.md says.
+func TestNameOfModuleFile(t *testing.T) {
+	read := func(name string) error { _, err := ReadModule([]byte("module: " + name + "\nrun: go\n")); return err }
+	for _, name := range []string{"m", "My-Module", "7zip", "a_b.c", strings.Repeat("a", 64)} {
+		if err := read(name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"_a", "a/b", ".a", "\"a b\"", "caf\u00e9", strings.Repeat("a", 65)} {
+		if err := read(name); err == nil || !strings.Contains(err.Error(), "use letters, numbers, -, _ and ., with a letter or a number first, and up to 64") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestParamTypes(t *testing.T) {
 	for _, x := range []struct {
 		param Param

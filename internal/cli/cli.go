@@ -210,7 +210,15 @@ func (o *options) choose(h *app.Home) (string, error) {
 		return "", errNoHome
 	}
 	// Never a guess, not even with only one: it would be a surprise.
-	return "", fmt.Errorf("%w. Go into the directory of one, or say which with --project: %s", project.ErrNoProject, strings.Join(all, ", "))
+	return "", fmt.Errorf("%w. Go into the directory of one, or add %s", project.ErrNoProject, sayProject(all))
+}
+
+// sayProject is what to type to say one of these projects.
+func sayProject(names []string) string {
+	if len(names) == 1 {
+		return "--project " + names[0]
+	}
+	return "--project NAME, with one of these: " + strings.Join(names, ", ")
 }
 
 // pick is choose, also for a server. There is no directory there, so the project
@@ -232,7 +240,14 @@ func (o *options) pick(ctx context.Context, c *client) (string, error) {
 	if len(all) == 0 {
 		return "", fmt.Errorf("%w: %s has no project for you yet. To start one there: `cops init NAME`", errWhich, c.at.Name)
 	}
-	return "", fmt.Errorf("%w. Choose one of %s with `cops use PROJECT`, or say it with --project: %s", errWhich, c.at.Name, projectList(all))
+	names := make([]string, 0, len(all))
+	for _, p := range all {
+		names = append(names, p.Name)
+	}
+	if len(names) == 1 {
+		return "", fmt.Errorf("%w. To choose the one of %s, run `cops use %s`, or add %s", errWhich, c.at.Name, names[0], sayProject(names))
+	}
+	return "", fmt.Errorf("%w. Choose one of %s with `cops use NAME`, or add %s", errWhich, c.at.Name, sayProject(names))
 }
 
 var errWhich = errors.New("no project was chosen")
@@ -454,8 +469,8 @@ func runCmd(o *options) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "run TASK",
 		Short: "Run a task, by its name",
-		Long: "Run a task, by its name.\n\nWith --failed, it runs again only on the hosts where it failed or was stopped the last time, and on the ones that it\n" +
-			"did not reach because of that. If it failed nowhere, nothing runs. The variables of that time are not\nrepeated: give them again with --var.",
+		Long: "Run a task, by its name.\n\nWith --failed, it runs again only on the hosts where it failed or was stopped the last time, and on\n" +
+			"the ones that it did not reach because of that. If it failed nowhere, nothing runs. The variables\nof that time are not repeated: give them again with --var.",
 		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080\n  cops run nginx --failed",
 		Args:    takes("TASK"),
 		RunE: o.with(o.orNothing(func(ctx context.Context, c *client, args []string) error {

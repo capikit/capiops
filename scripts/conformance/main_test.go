@@ -77,6 +77,10 @@ func TestWrongPrograms(t *testing.T) {
 		{"the progress has no percent", "copying\", percent=40", "copying\"", "output: what is not a message"},
 		{"two answers", "    sys.exit(1)", `    say({"id": id, "result": {"changed": False}})` + "\n    sys.exit(1)", "request: a part"},
 		{"no answer to an error", "    say({\"id\": id, \"error\"", "    str({\"id\": id, \"error\"", "request: something that is not one"},
+		{"it does not look at the method", `if request["method"] != "run":`, "if False:", "request: another method"},
+		{"null is a text", "if value is None:", "if False:", "options: null in a list"},
+		{"a list inside of a list is taken", "isinstance(value, (list, dict))", "isinstance(value, dict)", "options: a list inside of a list"},
+		{"a group inside of a list is taken", "isinstance(value, (list, dict))", "isinstance(value, list)", "options: a group inside of a list"},
 		{"no jsonrpc", `{"jsonrpc": "2.0", **message}`, "message", "file: it creates one"},
 	} {
 		if strings.Count(string(code), x.from) != 1 {

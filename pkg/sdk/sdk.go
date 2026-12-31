@@ -52,6 +52,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime/debug"
 	"strings"
 )
 
@@ -85,14 +86,16 @@ func (r *Request) List(name string) ([]string, error) {
 	text := strings.TrimSpace(r.params[name])
 	if strings.HasPrefix(text, "[") {
 		var items []any
-		dec := json.NewDecoder(strings.NewReader(text))
-		dec.UseNumber() // as it was written
-		if err := dec.Decode(&items); err != nil {
+		if err := decode(strings.NewReader(text), &items); err != nil {
 			return nil, fmt.Errorf("%s: this is not a list: %w", name, err)
 		}
 		out := make([]string, 0, len(items))
-		for _, x := range items {
-			out = append(out, strings.TrimSpace(fmt.Sprint(x)))
+		for i, x := range items {
+			value, ok := simple(x)
+			if !ok {
+				return nil, fmt.Errorf("%s: the item %d has to be a simple value, and not a list or a group", name, i+1)
+			}
+			out = append(out, strings.TrimSpace(value))
 		}
 		return out, nil
 	}
@@ -197,7 +200,8 @@ func run(name string, args ...string) (string, error) {
 
 type question struct {
 	ID     json.RawMessage `json:"id"`
-	Params struct {
+	Method string          `json:"method"`
+	Params *struct {
 		Check  bool              `json:"check"`
 		Part   string            `json:"part"`
 		Params map[string]string `json:"params"`
@@ -266,16 +270,23 @@ func Main[T func(*Request) error | Parts](do T) {
 func serve(in io.Reader, out io.Writer, do func(*Request) error) bool {
 	var ask question
 	a := answer{Version: "2.0", ID: json.RawMessage("1")}
-	err := json.NewDecoder(in).Decode(&ask)
-	if err != nil {
-		err = fmt.Errorf("this program is a module of capiops, and is started by it: %w", err)
-	} else {
-		if len(ask.ID) > 0 {
-			a.ID = ask.ID
-		}
+	err := decode(in, &ask)
+	if len(ask.ID) > 0 { // also when something else in it was wrong
+		a.ID = ask.ID
+	}
+	switch {
+	case err != nil:
+		err = notRequest(err)
+	case ask.Method == "":
+		err = notRequest(errors.New("it has no `method`"))
+	case ask.Method != "run":
+		err = fmt.Errorf("this module does not know the method %q, only run", ask.Method)
+	case ask.Params == nil:
+		err = notRequest(errors.New("it has no `params`"))
+	default:
 		r := New(ask.Params.Check, ask.Params.Params)
 		r.part, r.out = ask.Params.Part, out
-		if err = do(r); err == nil {
+		if err = safely(do, r); err == nil {
 			a.Result = &result{Data: r.data}
 			a.Result.Changed, a.Result.Message = r.Result()
 		}
@@ -292,4 +303,58 @@ func serve(in io.Reader, out io.Writer, do func(*Request) error) bool {
 	}
 	_, wrong := fmt.Fprintf(out, "\n%s\n", line)
 	return err == nil && wrong == nil
+}
+
+// notRequest is for who started the program by hand, or wrote what starts it.
+func notRequest(why error) error {
+	var kind *json.UnmarshalTypeError
+	if errors.As(why, &kind) {
+		if why = fmt.Errorf("it is a JSON %s, and not an object", kind.Value); kind.Field != "" {
+			why = fmt.Errorf("`%s` cannot be a JSON %s", kind.Field, kind.Value)
+		}
+	}
+	return fmt.Errorf("this program is a module of capiops, and is started by it. What came on stdin is not a request: %w", why)
+}
+
+// safely gives an error also when the module panics, so that there is always an
+// answer. Where it was goes to the output of the step.
+func safely(do func(*Request) error, r *Request) (err error) {
+	defer func() {
+		if x := recover(); x != nil {
+			fmt.Fprintf(os.Stderr, "%s", debug.Stack())
+			err = fmt.Errorf("the module has a defect and stopped in the middle: %v", x)
+		}
+	}()
+	return do(r)
+}
+
+// decode reads only one value, with each number as it was written.
+func decode(from io.Reader, into any) error {
+	dec := json.NewDecoder(from)
+	dec.UseNumber()
+	err := dec.Decode(into)
+	switch {
+	case errors.Is(err, io.EOF):
+		return errors.New("it is empty")
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return errors.New("the JSON ends in the middle")
+	case err != nil:
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("there is something after the end of the JSON")
+	}
+	return nil
+}
+
+// simple is the text of a value of a list or a group. ok is false when it is
+// another list or group.
+func simple(v any) (text string, ok bool) {
+	switch v.(type) {
+	case nil:
+		return "", true
+	case map[string]any, []any:
+		return "", false
+	}
+	return fmt.Sprint(v), true
 }

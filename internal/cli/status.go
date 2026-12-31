@@ -125,6 +125,9 @@ func (c *client) status(ctx context.Context, o *options) error {
 		return o.write(state{Version: version, Status: st, Vault: v, Interface: at, Project: now, Projects: all})
 	}
 	rows := append(placesOf(st, ""), []string{"Vault", vaultState(v)})
+	if st.SSHKey != "" {
+		rows = append(rows, []string{"SSH key", st.SSHKey})
+	}
 	if on {
 		rows = append(rows, []string{"Interface", "open at " + at})
 	} else {

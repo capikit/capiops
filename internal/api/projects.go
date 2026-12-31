@@ -93,7 +93,13 @@ func (s *server) projects() {
 	})
 	on("GET /status", func(r *http.Request) (any, error) {
 		st, err := h.Status(r.Context())
-		if s.central {
+		if err != nil {
+			return nil, err
+		}
+		// Also for who types in the computer of the server, or in its container:
+		// only the vault of a server opens by itself.
+		v, err := h.Vault.Status(r.Context())
+		if s.central || v.Alone {
 			st.SSHKey = remote.PublicKey()
 		}
 		return st, err
