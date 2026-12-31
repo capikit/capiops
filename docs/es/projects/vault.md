@@ -16,12 +16,7 @@ cops vault set production --kind ssh_key --user deploy --generate
 
 En tu ordenador, la primera vez, capiops crea la caja fuerte y te pide que elijas la [contraseña maestra](projects.md#la-contraseña-maestra). **Guárdala en un gestor de contraseñas.** Si la pierdes, nadie puede recuperar lo que hay en la caja fuerte.
 
-**2. Pon la parte pública de la clave en el servidor.** Ejecuta esto en un ordenador que ya entra en el servidor con ese usuario, con contraseña o con otra clave:
-
-```bash
-cops vault show production -o jsonpath='$.fields.public_key' > production.pub
-ssh-copy-id -f -i production.pub deploy@192.0.2.10
-```
+**2. Autoriza la clave en el servidor.** La respuesta del primer paso tiene un comando que empieza por `k='ssh-ed25519`. Entra en el servidor con ese usuario, como ya lo haces, pega el comando allí y pulsa Enter. Escribe la parte pública de la clave en el archivo correcto, y no pasa nada si lo ejecutas dos veces.
 
 La parte privada nunca sale de la caja fuerte. La pública no es secreta: `cops vault show production` la muestra cuando quieras. Si vas a crear el servidor en el panel de un proveedor, pégala allí, donde el panel pide una clave SSH.
 
@@ -120,7 +115,7 @@ El valor nuevo cuenta desde el siguiente comando. Pero un archivo que una tarea 
 
 ### Cambiar la clave SSH de los servidores
 
-**No guardes una clave nueva encima de una que está en uso.** Los servidores solo conocen la antigua, así que capiops se quedaría fuera de todos a la vez, y una clave antigua que generó capiops no se puede recuperar. Crea otra al lado y haz el cambio al final:
+Crea otra clave al lado de la antigua y haz el cambio al final. Los servidores solo conocen la antigua, así que, con una nueva en su lugar, capiops se quedaría fuera de todos a la vez. Por eso se detiene cuando lo intentas: en un terminal muestra dónde se usa la clave y pregunta, y en un script lo rechaza, salvo con `--force`. Una clave antigua que generó capiops no se puede recuperar.
 
 **1. Crea la clave nueva,** con otro nombre:
 

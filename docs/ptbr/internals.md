@@ -147,7 +147,7 @@ As de um projeto, em `/api/v1/projects/{project}`:
 | `GET /runs/{id}/events` | Os passos, ao vivo (server-sent events) |
 | `POST /runs/{id}/cancel` | Para a execução |
 | `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | O que espera [outra pessoa](server/approvals.md). Ao rodar, `POST /runs` responde 409 com o código `waits_for_approval` e o número, em `approval` |
-| `GET /secrets`, `GET`, `PUT` e `DELETE /secrets/{name}` | Os segredos, sem os valores: o que se sabe de cada um e onde é usado. `DELETE` responde com o erro `used` quando algo precisa dele, a não ser com `?force=true` |
+| `GET /secrets`, `GET`, `PUT` e `DELETE /secrets/{name}` | Os segredos, sem os valores: o que se sabe de cada um e onde é usado. `DELETE` responde com o erro `used` quando algo precisa dele, a não ser com `?force=true`. `PUT` faz o mesmo, sem `force` no corpo, quando colocaria outra chave privada no lugar de uma que abre servidores |
 | `POST /hosts/try` | Testa uma credencial em um endereço que ainda não é um servidor do projeto. Só para um admin |
 | `GET /settings`, `PUT /settings/{name}` | As configurações do projeto |
 

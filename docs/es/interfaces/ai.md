@@ -43,7 +43,7 @@ El agente nunca recibe el valor de un secreto de la [caja fuerte](../projects/va
 
 - **Cuando una tarea necesite la caja fuerte,** ábrela en tu terminal con `cops vault open`. Se cierra después de 15 minutos sin uso, salvo que hayas cambiado ese [ajuste](../projects/vault.md#cuánto-tiempo-queda-abierta), o cuando ejecutas `cops vault close`. En un servidor de capiops siempre está abierta.
 - **Para crear una contraseña o una clave SSH nueva,** pídesela al agente. Nadie ve lo que se guarda, ni siquiera él. De una clave SSH recibe la parte pública, que va a los servidores.
-- **Para guardar una que ya tienes,** ejecuta tú `cops vault set db_password`, y no la escribas en la conversación. Si un agente intenta enviar una clave privada, capiops la rechaza.
+- **Para guardar una que ya tienes,** ejecuta tú `cops vault set db_password`, y no la escribas en la conversación. Si un agente intenta enviar una clave privada, capiops la rechaza. Tampoco puede cambiar la clave que abre tus servidores: eso solo lo hace una persona.
 - **Para dejar que las tareas usen una clave privada,** hazlo tú también. Un agente no puede.
 
 ### Qué puede ver el agente

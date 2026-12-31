@@ -43,7 +43,7 @@ The agent never gets the value of a secret from the [vault](../projects/vault.md
 
 - **When a task needs the vault,** open it in your terminal with `cops vault open`. It closes after 15 minutes without use, unless you changed that [setting](../projects/vault.md#how-long-it-stays-open), or when you run `cops vault close`. On a capiops server it is always open.
 - **To make a new password or a new SSH key,** ask the agent. Nobody sees what is saved, not even the agent. Of an SSH key, it gets the public part, which goes to the hosts.
-- **To save one that you already have,** use `cops vault set db_password` yourself, and do not write it in the conversation. If an agent tries to send a private key, capiops refuses it.
+- **To save one that you already have,** use `cops vault set db_password` yourself, and do not write it in the conversation. If an agent tries to send a private key, capiops refuses it. It also cannot replace the key that opens your hosts: only a person does.
 - **To let the tasks use a private key,** do it yourself too. An agent cannot.
 
 ### What the agent can see

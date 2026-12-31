@@ -24,8 +24,8 @@ Si tienes la certeza de que se reinstaló, ejecuta el comando que muestra el men
 *El servidor no aceptó tu clave SSH o tu contraseña.* El usuario, la clave o la contraseña no es la correcta para ese servidor. Para saber cuál, prueba sin capiops: `ssh user@address`.
 
 - **Si pide una contraseña,** tu clave todavía no está allí. Ejecuta `ssh-copy-id user@address` para ponerla.
-- **Si el servidor tiene [`access`](projects/hosts.md#cómo-entra-capiops),** la clave es la de la caja fuerte, y no la tuya. Mira su parte pública y su usuario con `cops vault show NAME`, y [ponla en el servidor](projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh). Si alguien acaba de cambiar esa clave, los servidores todavía tienen la antigua.
-- **Si usas un [servidor de capiops](server/server.md) y no hay `access`,** la clave es la de ese servidor. Un administrador la ve con `cops status`. Pon esa línea al final del archivo `~/.ssh/authorized_keys` del servidor que la rechazó.
+- **Si el servidor tiene [`access`](projects/hosts.md#cómo-entra-capiops),** la clave es la de la caja fuerte, y no la tuya. Mira su parte pública y su usuario con `cops vault show NAME`, y [ponla en el servidor](projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh). Si alguien cambió esa clave con `--force`, los servidores todavía tienen la antigua.
+- **Si usas un [servidor de capiops](server/server.md) y no hay `access`,** la clave es la de ese servidor. Un administrador la ve con `cops status`. Pon esa línea al final del archivo `~/.ssh/authorized_keys` del servidor que la rechazó, o pasa a usar una [clave de la caja fuerte](projects/vault.md#entrar-en-los-servidores-con-una-clave-ssh).
 - **Si así funciona y en capiops no,** revisa `user`, `port`, `key` y `access` en `hosts.yaml`, también en `defaults`. Un `user` escrito allí gana al de la credencial.
 - **Si tu clave tiene contraseña,** usa `ssh-agent`, o guarda la clave con su contraseña en la [caja fuerte](projects/vault.md#guardar-uno-que-ya-tienes) y úsala en `access`.
 

@@ -44,9 +44,15 @@ Then, to use it from the terminal of your computer:
 
   cops login 192.0.2.10:7070
 
-The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:
+To get in the hosts, make a key in the vault of the project. One is enough for all of them:
 
-  ssh-ed25519 AAAA... capiops@office
+  cops vault set production --kind ssh_key --user root --generate
+
+A host without `access` is entered with the key of this server itself. Only for those:
+
+Open a terminal on each one as the user that gets in, the way you always do. Paste this there, and press Enter:
+
+  k='ssh-ed25519 AAAA... capiops@office'; mkdir -p ~/.ssh && ...
 ```
 
 **3. Register the administrator.** Open the address in the browser of your computer, type the code, and choose a name and a password. From then on, you sign in with them. You are the owner of this server, who can do everything. While nobody registered, whoever opens the page can do nothing without the code.
@@ -76,13 +82,13 @@ cops init shop
 cops use shop
 ```
 
-**3. Make the key that gets into the hosts.** A host is each machine that capiops looks after. The key stays in the vault of the server, and one is enough for all the hosts. The last command puts its public part on the host, in the way that you already use to get in there:
+**3. Make the key that gets into the hosts.** A host is each machine that capiops looks after. The key stays in the vault of the server, and one is enough for all the hosts:
 
 ```bash
 cops vault set production --kind ssh_key --user root --generate
-cops vault show production -o jsonpath='$.fields.public_key' > production.pub
-ssh-copy-id -f -i production.pub root@192.0.2.20
 ```
+
+The answer has a command to paste. Get into the host as that user, the way you already do, paste it there and press Enter.
 
 [Vault](../projects/vault.md#get-into-the-hosts-with-an-ssh-key) explains it, and how to write the key only once for all the hosts. If the host only takes a password, skip this step and, in the next one, use `--user root --ask-password` instead of `--access production`.
 
@@ -93,7 +99,7 @@ cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
 
-The installation also showed a key of the server itself. A host without `access` uses that one, which is the same for all the projects and does not go in the backup. You can ignore it if you use the vault.
+The installation also showed the key of the server itself. A host without `access` uses that one, which is the same for all the projects and does not go in the backup. You can ignore it if you use the vault.
 
 From here on, you work as you would without a server. The projects stay there and no directory is made in your computer. Before a command changes something, it says where:
 

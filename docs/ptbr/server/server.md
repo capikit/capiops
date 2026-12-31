@@ -44,9 +44,15 @@ Then, to use it from the terminal of your computer:
 
   cops login 192.0.2.10:7070
 
-The server gets in the hosts with its own SSH key. Put this line in the ~/.ssh/authorized_keys of each one:
+To get in the hosts, make a key in the vault of the project. One is enough for all of them:
 
-  ssh-ed25519 AAAA... capiops@office
+  cops vault set production --kind ssh_key --user root --generate
+
+A host without `access` is entered with the key of this server itself. Only for those:
+
+Open a terminal on each one as the user that gets in, the way you always do. Paste this there, and press Enter:
+
+  k='ssh-ed25519 AAAA... capiops@office'; mkdir -p ~/.ssh && ...
 ```
 
 **3. Cadastre o administrador.** Abra o endereço no navegador do seu computador, digite o código e escolha um nome e uma senha. Daí em diante, é com eles que você entra. Você é o dono deste servidor, que pode fazer tudo. Enquanto ninguém se cadastra, quem abrir a página não consegue fazer nada sem o código.
@@ -76,13 +82,13 @@ cops init shop
 cops use shop
 ```
 
-**3. Crie a chave que entra nas máquinas de que ele vai cuidar.** A chave fica no cofre do servidor do capiops, e uma só serve para todas. O último comando coloca a parte pública dela na máquina, do jeito que você já usa para entrar lá:
+**3. Crie a chave que entra nas máquinas de que ele vai cuidar.** A chave fica no cofre do servidor do capiops, e uma só serve para todas:
 
 ```bash
 cops vault set production --kind ssh_key --user root --generate
-cops vault show production -o jsonpath='$.fields.public_key' > production.pub
-ssh-copy-id -f -i production.pub root@192.0.2.20
 ```
+
+A resposta tem um comando para colar. Entre na máquina com esse usuário, do jeito que você já entra, cole o comando lá e aperte Enter.
 
 A página [Cofre](../projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh) explica isso, e como escrever a chave uma vez só para todas. Se a máquina só aceita senha, pule este passo e, no próximo, use `--user root --ask-password` no lugar de `--access production`.
 
@@ -93,7 +99,7 @@ cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
 
-A instalação também mostrou uma chave do próprio servidor do capiops. Uma máquina sem `access` usa essa chave, que é a mesma para todos os projetos e não vai no backup. Se você usa o cofre, pode ignorar.
+A instalação também mostrou a chave do próprio servidor do capiops. Uma máquina sem `access` usa essa chave, que é a mesma para todos os projetos e não vai no backup. Se você usa o cofre, pode ignorar.
 
 Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os projetos ficam lá, e nenhuma pasta é criada no seu computador. Antes de mudar alguma coisa, cada comando diz onde vai mexer:
 

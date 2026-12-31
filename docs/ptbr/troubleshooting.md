@@ -24,8 +24,8 @@ Se você tem certeza de que ele foi reinstalado, rode o comando que a mensagem m
 *O servidor não aceitou a sua chave SSH ou senha.* O usuário, a chave ou a senha não é a certa para esse servidor. Para descobrir qual, tente sem o capiops: `ssh user@address`.
 
 - **Se ele pedir uma senha,** a sua chave ainda não está lá. Rode `ssh-copy-id user@address` para colocar.
-- **Se o servidor tem [`access`](projects/hosts.md#como-o-capiops-entra),** a chave é a do cofre, e não a sua. Veja a parte pública e o usuário dela com `cops vault show NAME`, e [coloque no servidor](projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh). Se alguém acabou de trocar essa chave, os servidores ainda têm a antiga.
-- **Se você usa um [servidor do capiops](server/server.md) e não há `access`,** a chave é a desse servidor. Um administrador vê essa chave com `cops status`. Coloque essa linha no fim do arquivo `~/.ssh/authorized_keys` do servidor que recusou.
+- **Se o servidor tem [`access`](projects/hosts.md#como-o-capiops-entra),** a chave é a do cofre, e não a sua. Veja a parte pública e o usuário dela com `cops vault show NAME`, e [coloque no servidor](projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh). Se alguém trocou essa chave com `--force`, os servidores ainda têm a antiga.
+- **Se você usa um [servidor do capiops](server/server.md) e não há `access`,** a chave é a desse servidor. Um administrador vê essa chave com `cops status`. Coloque essa linha no fim do arquivo `~/.ssh/authorized_keys` do servidor que recusou, ou passe a usar uma [chave do cofre](projects/vault.md#entrar-nos-servidores-com-uma-chave-ssh).
 - **Se funcionar assim e não no capiops,** confira `user`, `port`, `key` e `access` no `hosts.yaml`, também em `defaults`. Um `user` escrito ali vale mais que o da credencial.
 - **Se a sua chave tem senha,** use o `ssh-agent`, ou guarde a chave com a senha dela no [cofre](projects/vault.md#guardar-o-que-você-já-tem) e use em `access`.
 

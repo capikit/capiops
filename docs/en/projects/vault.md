@@ -16,12 +16,7 @@ cops vault set production --kind ssh_key --user deploy --generate
 
 On your own computer, the first time, capiops creates the vault and asks you to choose the [master password](projects.md#the-master-password). **Keep it in a password manager.** If you lose it, nobody can recover what is in the vault.
 
-**2. Put the public part of the key on the host.** Run this in a computer that already gets into the host as that user, with a password or with another key:
-
-```bash
-cops vault show production -o jsonpath='$.fields.public_key' > production.pub
-ssh-copy-id -f -i production.pub deploy@192.0.2.10
-```
+**2. Let the key in on the host.** The answer of the first step has a command that starts with `k='ssh-ed25519`. Get into the host as that user, the way you already do, paste the command there and press Enter. It writes the public part of the key in the right file, and it does no harm to run it twice.
 
 The private part never leaves the vault. The public one is not secret: `cops vault show production` shows it whenever you want. If you are going to create the host in the panel of a provider, paste it there, where the panel asks for an SSH key.
 
@@ -120,7 +115,7 @@ The new value counts from the next command. But a file that a task has already w
 
 ### Replace the SSH key of the hosts
 
-**Do not save a new key over one that is in use.** The hosts only know the old one, so capiops would be locked out of all of them at once, and an old key that capiops generated cannot be recovered. Make another key beside it, and change at the end:
+Make another key beside the old one, and change at the end. The hosts only know the old one, so with a new one in its place capiops would be locked out of all of them at once. That is why capiops stops when you try: in a terminal it shows where the key is used and asks, and in a script it refuses, unless you add `--force`. An old key that capiops generated cannot be recovered.
 
 **1. Make the new key,** with another name:
 

@@ -16,12 +16,7 @@ cops vault set production --kind ssh_key --user deploy --generate
 
 No seu computador, na primeira vez, o capiops cria o cofre e pede para você escolher a [senha mestra](projects.md#a-senha-mestra). **Guarde essa senha em um gerenciador de senhas.** Se você perder a senha mestra, ninguém consegue recuperar o que está no cofre.
 
-**2. Coloque a parte pública da chave no servidor.** Rode isto em um computador que já entra no servidor com esse usuário, com senha ou com outra chave:
-
-```bash
-cops vault show production -o jsonpath='$.fields.public_key' > production.pub
-ssh-copy-id -f -i production.pub deploy@192.0.2.10
-```
+**2. Libere a chave no servidor.** A resposta do primeiro passo tem um comando que começa com `k='ssh-ed25519`. Entre no servidor com esse usuário, do jeito que você já entra, cole o comando lá e aperte Enter. Ele escreve a parte pública da chave no arquivo certo, e não tem problema rodar duas vezes.
 
 A parte privada nunca sai do cofre. A pública não é segredo: o `cops vault show production` mostra quando você quiser. Se você ainda vai criar o servidor no painel de um provedor, cole a parte pública lá, onde o painel pede uma chave SSH.
 
@@ -120,7 +115,7 @@ O valor novo vale a partir do próximo comando. Mas um arquivo que uma tarefa j�
 
 ### Trocar a chave SSH dos servidores
 
-**Não guarde uma chave nova por cima de uma que está em uso.** Os servidores só conhecem a antiga, então o capiops ficaria do lado de fora de todos de uma vez, e não há como recuperar uma chave antiga que ele mesmo criou. Crie outra ao lado dela e troque no final:
+Crie outra chave ao lado da antiga e troque no final. Os servidores só conhecem a antiga, então, com uma nova no lugar dela, o capiops ficaria do lado de fora de todos de uma vez. Por isso ele para quando você tenta: em um terminal, mostra onde a chave é usada e pergunta; em um script, recusa, a não ser com `--force`. Não há como recuperar uma chave antiga que o próprio capiops criou.
 
 **1. Crie a chave nova,** com outro nome:
 

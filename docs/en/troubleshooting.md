@@ -24,8 +24,8 @@ If you are sure that it was installed again, run the command that the message sh
 The user, the key or the password is not the right one for this host. To find out which, try without capiops: `ssh user@address`.
 
 - **If it asks for a password,** your key is not there yet. Run `ssh-copy-id user@address` to put it there.
-- **If the host has [`access`](projects/hosts.md#how-capiops-gets-in),** the key is the one of the vault, and not yours. See its public part and its user with `cops vault show NAME`, and [put it on the host](projects/vault.md#get-into-the-hosts-with-an-ssh-key). If somebody has just replaced that key, the hosts still have the old one.
-- **If you use a [capiops server](server/server.md) and the host has no `access`,** the key is the one of that server. An admin sees it with `cops status`. Put that line at the end of `~/.ssh/authorized_keys` in the host.
+- **If the host has [`access`](projects/hosts.md#how-capiops-gets-in),** the key is the one of the vault, and not yours. See its public part and its user with `cops vault show NAME`, and [put it on the host](projects/vault.md#get-into-the-hosts-with-an-ssh-key). If somebody replaced that key with `--force`, the hosts still have the old one.
+- **If you use a [capiops server](server/server.md) and the host has no `access`,** the key is the one of that server. An admin sees it with `cops status`. Put that line at the end of `~/.ssh/authorized_keys` in the host, or change to a [key of the vault](projects/vault.md#get-into-the-hosts-with-an-ssh-key).
 - **If it works there and not in capiops,** check `user`, `port`, `key` and `access` in `hosts.yaml`, also in `defaults`. A `user` written there wins over the one of the credential.
 - **If your key has a password,** use `ssh-agent`, or save the key with its password in the [vault](projects/vault.md#save-one-that-you-already-have) and use it in `access`.
 

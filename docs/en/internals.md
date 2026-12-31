@@ -147,7 +147,7 @@ The ones of a project, in `/api/v1/projects/{project}`:
 | `GET /runs/{id}/events` | The steps, live (server-sent events) |
 | `POST /runs/{id}/cancel` | Stops it |
 | `GET /approvals`, `/approvals/{id}`, `POST /approvals/{id}/check`, `/approve`, `/refuse` | What waits for [another person](server/approvals.md). To run it, `POST /runs` answers 409 with the code `waits_for_approval` and the number, in `approval` |
-| `GET /secrets`, `GET`, `PUT` and `DELETE /secrets/{name}` | The secrets, without the values: what is known of each one and where it is used. `DELETE` answers with the error `used` when something needs it, unless it has `?force=true` |
+| `GET /secrets`, `GET`, `PUT` and `DELETE /secrets/{name}` | The secrets, without the values: what is known of each one and where it is used. `DELETE` answers with the error `used` when something needs it, unless it has `?force=true`. So does `PUT`, without `force` in the body, when it would put another private key in the place of one that opens hosts |
 | `POST /hosts/try` | Tries a credential in an address that is not a host yet. Only for an admin |
 | `GET /settings`, `PUT /settings/{name}` | The settings of the project |
 
