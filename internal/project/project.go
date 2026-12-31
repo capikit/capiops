@@ -130,6 +130,7 @@ type Project struct {
 	tasks []TaskRef // read by Tasks
 
 	sources sources
+	used    used
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -331,14 +332,6 @@ func (p *Project) VarsFor(h *Host, extra ...Vars) Vars {
 	}
 	add(about(h.Name, h.Address, h.Groups))
 	return out
-}
-
-func decodeFile(path string, into any) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	return decode(filepath.Base(path), b, into)
 }
 
 func decode(name string, b []byte, into any) error {

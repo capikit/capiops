@@ -101,6 +101,7 @@ As de todos os projetos:
 | `GET` e `POST /api-keys`, `DELETE /api-keys/{id}` | As suas [chaves](server/users.md#chaves-para-programas) |
 | `GET /users`, `POST /users`, `PUT` e `DELETE /users/{name}`, `POST /users/{name}/token` | Os [usuários](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | As configurações de todos os projetos |
+| `GET /audit` | A [auditoria](server/audit.md): quem mudou o quê |
 
 As de um projeto, em `/api/v1/projects/{project}`:
 
@@ -137,6 +138,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/ui` | O painel web em Svelte, embutido no programa. Ele só usa a API |
 | `internal/app` | O lugar com todos os projetos, um projeto aberto e as execuções dele |
 | `internal/app/schedules.go`, `internal/when` | O que um servidor do capiops roda sozinho, e as frases que dizem a hora. `internal/store/schedules.go` guarda tudo no banco de dados do projeto |
+| `internal/app/audit.go` | A auditoria. O que muda algo passa por `changing` ou `changed`, e um teste experimenta todas as rotas. `internal/store/audit.go` guarda tudo no banco de dados de todos os projetos |
 | `internal/config` | O `config.yaml` e quem avisa quando ele muda |
 | `internal/files` | A trava e a escrita dos arquivos |
 | `internal/lan` | A porta: HTTP para este computador, HTTPS para a rede |

@@ -70,6 +70,7 @@ Vale na hora, também para os agentes que já entraram. O limite é de `/api/v1/
 | Ver os servidores, e adicionar um | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Usar o cofre, sem ver os valores | `list_secrets`, `set_secret`, `delete_secret` |
 | Ver e mudar as configurações | `list_settings`, `change_setting` |
+| Ver quem mudou o quê, para um admin | `list_audit` |
 | Ver os projetos, e criar um | `list_projects`, `create_project` |
 
 Um arquivo com erro não é salvo, e o agente recebe a linha e o que está errado. O histórico diz o que um agente executou: `by an AI agent`.

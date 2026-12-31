@@ -279,7 +279,15 @@ func executionCmd(o *options) *cobra.Command {
 			if by != "" {
 				by = ", by " + by
 			}
-			fmt.Printf("Execution %d: %s, %s%s\n\n", run.ID, run.Task, run.Started.Local().Format("2006-01-02 15:04"), by)
+			fmt.Printf("Execution %d: %s, %s%s\n", run.ID, run.Task, run.Started.Local().Format("2006-01-02 15:04"), by)
+			if len(run.Files) > 0 {
+				made := make([]string, len(run.Files))
+				for i, f := range run.Files {
+					made[i] = f.File + " " + cut(f.Mark)
+				}
+				fmt.Println(o.paint(faint, "Made of "+strings.Join(made, ", ")))
+			}
+			fmt.Println()
 			if run.State == store.Missed {
 				fmt.Println("It did not run: " + run.Note)
 				return nil

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,7 +127,7 @@ func TestBackupOfAnotherPlace(t *testing.T) {
 	const password = "a long password"
 	h, user := newHome(t)
 	mine := filepath.Join(user, "mine")
-	if err := errors.Join(h.Create("mine", mine), h.Create("usual", ""), h.Vault.Create(ctx, password), h.SetSetting(config.LogLevel, "warn")); err != nil {
+	if err := errors.Join(h.Create("mine", mine), h.Create("usual", ""), h.Vault.Create(ctx, password), h.SetSetting(ctx, config.LogLevel, "warn")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(h.Dir, config.File)); err == nil {
@@ -171,7 +172,7 @@ func TestBackupOfAnotherPlace(t *testing.T) {
 		if v, err := a.Vault.Get(ctx, "s"); v != "secret" {
 			t.Error(v, err)
 		}
-		if s, err := to.Settings(); err != nil || only == "" && s[2].Value != "warn" {
+		if s, err := to.Settings(); err != nil || only == "" && !slices.ContainsFunc(s, func(x config.Setting) bool { return x.Name == config.LogLevel && x.Value == "warn" }) {
 			t.Error(s, err)
 		}
 	}

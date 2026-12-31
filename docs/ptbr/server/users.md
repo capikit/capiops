@@ -100,6 +100,6 @@ O programa a envia em cada pedido, no cabeçalho `Authorization: Bearer cops_...
 
 ## Limites
 
-- Nos servidores, tudo entra com a chave SSH do servidor central. Quem fez o quê está no histórico do capiops, e não nos logs de cada servidor.
+- Nos servidores, tudo entra com a chave SSH do servidor central. Quem fez o quê está no histórico e na [auditoria](audit.md) do capiops, e não nos logs de cada servidor.
 - Um viewer vê as saídas de todas as execuções, de todos os servidores do projeto.
 - Os usuários do Linux, dentro dos servidores, são outra coisa: quem cuida deles é o módulo [`user`](../tasks/builtin.md).

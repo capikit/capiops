@@ -37,6 +37,7 @@ With more than one [project](../projects/projects.md), choose it at the top of t
 | Projects | Create one, restore a backup |
 | General settings | Theme, the settings of all projects, and their backup |
 | Users, and your keys | Only in [a server](../server/server.md): who else can come in, and [in which projects](../server/users.md#in-which-projects) |
+| Audit | Only for an admin: [who changed what](../server/audit.md), when and from where |
 
 `Ctrl+K` searches hosts, tasks and pages, and also runs a task: type `run site`. On the phone, use the magnifying glass of the Overview.
 

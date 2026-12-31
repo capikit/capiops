@@ -74,7 +74,7 @@ func (s *server) projects() {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		return nil, h.Create(in.Name, in.Dir)
+		return nil, h.CreateProject(r.Context(), in.Name, in.Dir)
 	})
 	on("GET /status", func(r *http.Request) (any, error) {
 		st, err := h.Status(r.Context())

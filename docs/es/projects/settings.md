@@ -34,7 +34,7 @@ cops config edit task_dirs "~/shared/tasks, /srv/team/tasks"
 
 ## El registro
 
-El panel web cuenta en su terminal, y [un servidor](../server/server.md) en su registro, las ejecuciones que empiezan y lo que sale mal. Con `log_level` eliges cuánto: `debug` muestra también cada petición, y `warn` y `error` muestran menos. Ningún token ni contraseña va allí.
+El panel web cuenta en su terminal, y [un servidor](../server/server.md) en su registro, las ejecuciones que empiezan y lo que sale mal. Con `log_level` eliges cuánto: `debug` muestra también cada petición, y `warn` y `error` muestran menos. Ningún token ni contraseña va allí. Cada cambio de la [auditoría](../server/audit.md) está allí con cualquier nivel.
 
 ```bash
 cops config edit log_level debug

@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/capikit/capiops/internal/config"
@@ -45,10 +48,60 @@ func (a *App) SaveSchedule(ctx context.Context, x store.Schedule, create bool) e
 	x.When = times.String()
 	next := times.Next(time.Now())
 	x.Next = &next
+	c := store.Change{Action: "schedule create", Target: x.Name, After: scheduleText(x)}
 	if create {
-		return a.Store.AddSchedule(ctx, x)
+		err = a.Store.AddSchedule(ctx, x)
+	} else {
+		c.Action = "schedule edit"
+		if c.Before, err = a.scheduleNow(ctx, x.Name); err == nil {
+			err = a.Store.EditSchedule(ctx, x)
+		}
 	}
-	return a.Store.EditSchedule(ctx, x)
+	if err != nil {
+		return err
+	}
+	return a.changed(ctx, c)
+}
+
+// DeleteSchedule leaves what it ran in the history.
+func (a *App) DeleteSchedule(ctx context.Context, name string) error {
+	before, err := a.scheduleNow(ctx, name)
+	if err == nil {
+		err = a.Store.DeleteSchedule(ctx, name)
+	}
+	if err != nil {
+		return err
+	}
+	return a.changed(ctx, store.Change{Action: "schedule delete", Target: name, Before: before})
+}
+
+func (a *App) scheduleNow(ctx context.Context, name string) (string, error) {
+	all, err := a.Store.Schedules(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, x := range all {
+		if x.Name == name {
+			return scheduleText(x), nil
+		}
+	}
+	return "", store.ErrNotFound
+}
+
+// scheduleText has only the names of the variables: somebody can have written a
+// password in one.
+func scheduleText(x store.Schedule) string {
+	out := x.Task + ", " + x.When
+	if len(x.Hosts) > 0 {
+		out += ", on " + strings.Join(x.Hosts, ", ")
+	}
+	if len(x.Vars) > 0 {
+		out += ", with the variables " + strings.Join(slices.Sorted(maps.Keys(x.Vars)), ", ")
+	}
+	if x.Paused {
+		out += ", paused"
+	}
+	return out
 }
 
 // scheduled is what one runs. Only an admin makes one, so it can do what an

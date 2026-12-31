@@ -10,6 +10,7 @@
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Play from '@lucide/svelte/icons/play';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Search from '@lucide/svelte/icons/search';
 	import Server from '@lucide/svelte/icons/server';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -19,7 +20,7 @@
 	import { enter, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { runName } from '#lib/format.js';
 	import { link, linkIn, project } from '#lib/here.js';
-	import { isAdmin, session, start } from '#lib/session.svelte.js';
+	import { isAdmin, seesAudit, session, start } from '#lib/session.svelte.js';
 	import type { Project } from '#lib/types.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
@@ -56,6 +57,8 @@
 		admin?: boolean;
 		/** Only in a server, where there are more people. */
 		central?: boolean;
+		/** Also of who is an admin of only some projects. */
+		audit?: boolean;
 	};
 	const inProject: Place[][] = [
 		[
@@ -77,6 +80,7 @@
 		[
 			{ href: '/', label: 'Projects', icon: LayoutGrid },
 			{ href: '/users', label: 'Users', icon: Users, admin: true, central: true },
+			{ href: '/audit', label: 'Audit', icon: ScrollText, audit: true },
 			{ href: '/settings', label: 'Settings', icon: Settings }
 		]
 	];
@@ -84,7 +88,12 @@
 	const groups = $derived(
 		(now ? inProject : ofAll).map((g) =>
 			g
-				.filter((p) => (!p.admin || isAdmin()) && (!p.central || session.me?.central))
+				.filter(
+					(p) =>
+						(!p.audit || seesAudit()) &&
+						(!p.admin || isAdmin()) &&
+						(!p.central || session.me?.central)
+				)
 				.map((p) => ({ ...p, href: now ? linkIn(now, p.href) : p.href }))
 		)
 	);

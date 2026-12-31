@@ -66,7 +66,7 @@ func tree(o *options) *cobra.Command {
 		}
 	}
 	add(groupAct, runCmd(o), execCmd(o), sshCmd(o))
-	add(groupThings, projectCmd(o), hostCmd(o), taskCmd(o), templateCmd(o), moduleCmd(o), executionCmd(o), vaultCmd(o), configCmd(o))
+	add(groupThings, projectCmd(o), hostCmd(o), taskCmd(o), templateCmd(o), moduleCmd(o), executionCmd(o), auditCmd(o), vaultCmd(o), configCmd(o))
 	add(groupProject, initCmd(o), statusCmd(o), lintCmd(o), versionCmd(o), updateCmd(o), uiCmd(o), backupCmd(o), restoreCmd(o))
 	add(groupServer, loginCmd(), useCmd(o), logoutCmd(o), userCmd(o), keyCmd(o), scheduleCmd(o), serverCmd())
 	add(groupTools, completionCmd(), lspCmd(), mcpCmd(o))
@@ -77,7 +77,7 @@ func tree(o *options) *cobra.Command {
 
 // single are the things that there is only one of. The others also take their
 // plural, as in capibox: `hosts list` is `host list`.
-var single = []string{"config", "editor", "server", "vault"}
+var single = []string{"audit", "config", "editor", "server", "vault"}
 
 // thing is a command that only holds others.
 func thing(use, short string, old []string, verbs ...*cobra.Command) *cobra.Command {

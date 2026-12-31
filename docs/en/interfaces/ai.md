@@ -70,6 +70,7 @@ It counts at once, also for the agents that are already in. The limit is of `/ap
 | See the servers, and add one | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Use the vault, without seeing the values | `list_secrets`, `set_secret`, `delete_secret` |
 | See and change the settings | `list_settings`, `change_setting` |
+| See who changed what, for an admin | `list_audit` |
 | See the projects, and make one | `list_projects`, `create_project` |
 
 A file with a mistake is not saved, and the agent gets the line and what is wrong. The history says what an agent ran: `by an AI agent`.

@@ -57,7 +57,9 @@ const (
 	CodeLocked   = "vault_locked"
 	CodeNoVault  = "no_vault"
 	CodePassword = "wrong_password"
-	CodeNothing  = "nothing_to_repeat" // and nothing ran
+	// The change was made, and only its line in the audit is missing.
+	CodeUnrecorded = "not_recorded"
+	CodeNothing    = "nothing_to_repeat" // and nothing ran
 )
 
 type Task struct {
@@ -179,6 +181,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.terminalsInside()
 	s.agentsInside()
 	s.schedules()
+	s.audit()
 	on("GET /projects/{project}/hosts", func(r *http.Request) (any, error) {
 		a := at(r)
 		p, err := a.Project()
@@ -273,10 +276,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		mark, warning, err := project.WriteText(a.Dir, param(r, "*"), in.Text, in.Mark)
-		if err != nil && !errors.Is(err, project.ErrConflict) {
-			err = app.Invalid(err)
-		}
+		mark, warning, err := a.WriteFile(r.Context(), param(r, "*"), in.Text, in.Mark)
 		return File{Text: in.Text, Mark: mark, Warning: warning}, err
 	})
 
@@ -349,11 +349,10 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if in.Value == "" {
 			return nil, app.Invalid(errors.New("the value is empty"))
 		}
-		return nil, a.Vault.Set(r.Context(), name, in.Value)
+		return nil, a.SetSecret(r.Context(), name, in.Value)
 	})
 	on("DELETE /projects/{project}/secrets/{name}", func(r *http.Request) (any, error) {
-		a := at(r)
-		return nil, a.Store.DeleteSecret(r.Context(), param(r, "name"))
+		return nil, at(r).DeleteSecret(r.Context(), param(r, "name"))
 	})
 
 	on("GET /projects/{project}/settings", func(r *http.Request) (any, error) { return at(r).Settings() })
@@ -363,7 +362,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		return nil, a.SetSetting(param(r, "name"), in.Value)
+		return nil, a.SetSetting(r.Context(), param(r, "name"), in.Value)
 	})
 	// Vault. No route gives the value of a secret back.
 	on("GET /vault", func(r *http.Request) (any, error) { return h.Vault.Status(r.Context()) })
@@ -376,9 +375,9 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 			return nil, do(r, in.Password)
 		}
 	}
-	on("POST /vault", password(func(r *http.Request, p string) error { return h.Vault.Create(r.Context(), p) }))
+	on("POST /vault", password(func(r *http.Request, p string) error { return h.CreateVault(r.Context(), p) }))
 	on("POST /vault/open", password(func(r *http.Request, p string) error { return h.Vault.Open(r.Context(), p) }))
-	on("PUT /vault/password", password(func(r *http.Request, p string) error { return h.Vault.ChangePassword(r.Context(), p) }))
+	on("PUT /vault/password", password(func(r *http.Request, p string) error { return h.ChangePassword(r.Context(), p) }))
 	on("GET /vault/suggestion", func(*http.Request) (any, error) {
 		p, err := app.SuggestPassword()
 		return Password{p}, err
@@ -389,7 +388,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		return nil, h.SetSetting(param(r, "name"), in.Value)
+		return nil, h.SetSetting(r.Context(), param(r, "name"), in.Value)
 	})
 	s.router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, fmt.Errorf("%s: %w. GET /api/v1 lists the routes", r.URL.Path, store.ErrNotFound))
@@ -491,7 +490,7 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	e := errorOf(err)
 	if e.Status == http.StatusInternalServerError && r.Context().Err() == nil {
 		s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "by", caller(r).Name, "error", err)
-		if !caller(r).Everywhere().Role.Includes(app.Admin) { // it can tell about this computer
+		if e.Code != CodeUnrecorded && !caller(r).Everywhere().Role.Includes(app.Admin) { // it can tell about this computer
 			e.Message = "something went wrong: who runs capiops can see what in its log"
 		}
 	}
@@ -502,6 +501,8 @@ func errorOf(err error) Error {
 	e := Error{Message: err.Error(), Code: "internal", Status: http.StatusInternalServerError}
 	var invalid app.InvalidError
 	switch {
+	case errors.Is(err, app.ErrUnrecorded):
+		e.Code = CodeUnrecorded
 	case errors.Is(err, vault.ErrLocked):
 		e.Code, e.Status = CodeLocked, http.StatusLocked
 	case errors.Is(err, vault.ErrServer), errors.Is(err, vault.ErrKey), errors.Is(err, vault.ErrAlone):

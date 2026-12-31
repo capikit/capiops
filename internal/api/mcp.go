@@ -298,6 +298,19 @@ func (t tools) manage() {
 			err := d.Home.Do(ctx, http.MethodGet, "/projects", nil, &all)
 			return all, err
 		})
+	tool(t, "list_audit", "Who changed what in capiops, when and from where, the newest first: users, keys, passwords (never their values), hosts, files, settings. What ran on the servers is in list_executions. Only for an admin.", looks,
+		func(ctx context.Context, d Desk, in struct {
+			Project string `json:"project,omitempty" jsonschema:"only of this one. Without it, all that you can see"`
+			User    string `json:"user,omitempty" jsonschema:"only by this one, or owner"`
+			Since   string `json:"since,omitempty" jsonschema:"only from this day on, like 2026-12-01"`
+			Until   string `json:"until,omitempty" jsonschema:"only until this day"`
+			Limit   int    `json:"limit,omitempty" jsonschema:"how many, up to 100. 20 if not said"`
+		}) (any, error) {
+			q := url.Values{"project": {in.Project}, "user": {in.User}, "since": {in.Since}, "until": {in.Until}, "limit": {fmt.Sprint(min(max(in.Limit, 0), 100))}}
+			var all []store.Change
+			err := d.Home.Do(ctx, http.MethodGet, "/audit?"+q.Encode(), nil, &all)
+			return all, err
+		})
 	t.need = NeedNothing
 	tool(t, "create_project", "Makes a project: a directory with its servers and tasks. If the directory has one already, its files stay as they are.", changes,
 		func(ctx context.Context, d Desk, in struct {
@@ -596,7 +609,7 @@ func answer[In any](ctx context.Context, t tools, args json.RawMessage, schema *
 		}
 	}
 	err = open(ctx, project, t.need, func(ctx context.Context, d Desk) (err error) {
-		out, err = do(ctx, d, in)
+		out, err = do(ctx, Desk{Project: d.Project, In: d.In.byAgent(), Home: d.Home.byAgent()}, in)
 		return err
 	})
 	if err != nil {

@@ -101,6 +101,7 @@ The ones of all projects:
 | `GET` and `POST /api-keys`, `DELETE /api-keys/{id}` | Your [keys](server/users.md#keys-for-programs) |
 | `GET /users`, `POST /users`, `PUT` and `DELETE /users/{name}`, `POST /users/{name}/token` | The [users](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | The settings of all projects |
+| `GET /audit` | The [audit](server/audit.md): who changed what |
 
 The ones of a project, in `/api/v1/projects/{project}`:
 
@@ -137,6 +138,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/ui` | The web interface in Svelte, embedded in the program. It only uses the API |
 | `internal/app` | The home with all projects, an open project and its executions |
 | `internal/app/schedules.go`, `internal/when` | What a server runs by itself, and the sentences that say the time. `internal/store/schedules.go` keeps them in the database of the project |
+| `internal/app/audit.go` | The audit. What changes something goes through `changing` or `changed`, and a test tries every route. `internal/store/audit.go` keeps it in the database of the home |
 | `internal/config` | `config.yaml` and who tells when it changes |
 | `internal/files` | The lock and the writing of files |
 | `internal/lan` | The port: HTTP for this computer, HTTPS for the network |

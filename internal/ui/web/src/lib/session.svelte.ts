@@ -48,6 +48,11 @@ function access(where: string): Access | undefined {
 export const isAdmin = (where = project() || 'all') =>
 	access(where)?.role === 'admin' && !session.me!.read_only;
 
+/** Whether there is something for them in the audit. Looking is also for a key that is read-only. */
+export const seesAudit = (where = '') =>
+	!!session.me?.owner ||
+	(where ? access(where)?.role === 'admin' : !!session.me?.access.some((a) => a.role === 'admin'));
+
 /** They run some tasks of this project, on some hosts. */
 export const isOperator = () => access(project())?.role === 'operator' && !session.me!.read_only;
 

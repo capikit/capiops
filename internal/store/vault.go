@@ -23,10 +23,14 @@ func (s *Home) VaultKey(ctx context.Context) (params string, wrapped []byte, err
 
 // SetVaultKey creates the key. With replace, it changes the one that is there.
 func (s *Home) SetVaultKey(ctx context.Context, params string, wrapped []byte, replace bool) error {
-	q := s.db.NewInsert().Model(&vaultRow{ID: 1, Params: params, Wrapped: wrapped})
-	if replace {
-		q = q.On("CONFLICT (id) DO UPDATE").Set("params = EXCLUDED.params").Set("wrapped = EXCLUDED.wrapped")
-	}
-	_, err := q.Exec(ctx)
-	return err
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		q := tx.NewInsert().Model(&vaultRow{ID: 1, Params: params, Wrapped: wrapped})
+		if replace {
+			q = q.On("CONFLICT (id) DO UPDATE").Set("params = EXCLUDED.params").Set("wrapped = EXCLUDED.wrapped")
+		}
+		if _, err := q.Exec(ctx); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
+	})
 }
