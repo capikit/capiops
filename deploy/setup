@@ -1,0 +1,465 @@
+#!/usr/bin/env bash
+# Installs capiops, which is one program, upgrades it and takes it out. Safe to
+# run again.
+#
+#   curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash
+#   curl -fsSL .../setup | sudo bash                 # for every user of the computer
+#   deploy/setup --binary dist/cops                  # a build of your own
+#   curl -fsSL .../setup | bash -s -- --uninstall    # only the program
+#   curl -fsSL .../setup | bash -s -- --purge        # everything
+#
+# Where it goes:
+#   as a user:   ~/.local/bin/cops
+#   as root:     /usr/local/bin/cops
+#
+# It changes nothing else. Only --purge touches your data, and it asks first.
+#
+# Everything runs from main, called on the last line, so a download cut short by
+# "curl | bash" never runs half a script.
+[ -n "${BASH_VERSION:-}" ] || { echo "error: this needs bash. Run it with | bash, not with | sh" >&2; exit 1; }
+set -euo pipefail
+
+REPO="${CAPIOPS_REPO:-capikit/capiops}"
+# Releases come from GitHub; a mirror serving the same paths can stand in.
+DOWNLOAD_URL="${CAPIOPS_DOWNLOAD_URL:-https://github.com}"
+# The minisign key that signs the releases of the family. A repository of your
+# own signs with its own key.
+PUBLIC_KEY="${CAPIOPS_PUBLIC_KEY:-RWQX4dS0hN1LnnBen2VJ0lLEZoCegZ63vuY0mEg6mIIQLVbHqrQr0wN8}"
+
+UNIT=/etc/systemd/system/capiops.service
+BINARY="" VERSION=latest ACTION=install YES=0 SKIP_SIGNATURE=0
+TMP="" DST="" WORK="" CHILD="" SAFE=1
+
+# ---- What the person sees, as in cops: a moving line while something goes on,
+# and one that stays when it ends. In a pipe or in a log, only plain text.
+
+FANCY=0 ACCENT="" FAINT="" GOOD="" BAD="" NOTICE="" BOLD="" OFF=""
+look() {
+	[ -t 1 ] && [ "${TERM:-dumb}" != dumb ] || return 0
+	FANCY=1
+	[ -z "${NO_COLOR:-}" ] || return 0
+	ACCENT=$'\033[38;5;172m' FAINT=$'\033[90m' GOOD=$'\033[32m' BAD=$'\033[31m'
+	NOTICE=$'\033[33m' BOLD=$'\033[1m' OFF=$'\033[0m'
+	case "${COLORTERM:-}" in truecolor | 24bit) ACCENT=$'\033[38;2;224;123;44m' ;; esac
+}
+
+tilde() { local t='~'; printf '%s' "${1/#"$HOME"\//$t/}"; }
+warn() { printf '%swarning:%s %s\n' "$NOTICE" "$OFF" "$*" >&2; }
+
+# die: in the work of a step, who draws the step tells why.
+die() {
+	if [ -n "${IN_STEP:-}" ]; then printf '%s' "$*" >"$TMP/why"; else printf '%serror:%s %s\n' "$BAD" "$OFF" "$*" >&2; fi
+	exit 1
+}
+
+# done_line TEXT [NOTE]: something that ended.
+done_line() {
+	if [ "$FANCY" -eq 1 ]; then
+		printf '%s✓%s %s%s\n' "$GOOD" "$OFF" "$1" "${2:+  $FAINT$2$OFF}"
+	else
+		printf '%s%s\n' "$1" "${2:+  $2}"
+	fi
+}
+
+now_ms() { # thousandths of a second; before bash 5, only whole seconds
+	if [ -n "${EPOCHREALTIME:-}" ]; then
+		local t="${EPOCHREALTIME/[.,]/}"
+		REPLY=$((10#$t / 1000))
+	else
+		REPLY=$((SECONDS * 1000))
+	fi
+}
+
+megabytes() { REPLY="$(($1 / 1000000)).$(($1 % 1000000 / 100000)) MB"; }
+
+# draw FRAME DOING TOOK: the line of now. What is being downloaded says how much.
+draw() {
+	local line="$ACCENT$1$OFF $2" total="" now=0 part full bar="" i
+	if [ -s "$TMP/file" ]; then
+		now="$(wc -c <"$TMP/file")"
+		total="$(tr -d '\r' <"$TMP/headers" 2>/dev/null | awk 'tolower($1) == "content-length:" { n = $2 } END { print n }')"
+	fi
+	if [[ "$total" =~ ^[1-9][0-9]*$ ]] && [ "$COLUMNS" -ge 80 ]; then
+		part=$((now * 100 / total)) full=$((now * 30 / total))
+		for ((i = 0; i < 30; i++)); do
+			[ "$i" -ne "$full" ] || bar+="$FAINT"
+			if [ "$i" -lt "$full" ]; then bar+="━"; else bar+="─"; fi
+		done
+		line+="  $ACCENT$bar$OFF $(printf '%3d%%' "$part")"
+		megabytes "$now"; line+="  $FAINT$REPLY of "
+		megabytes "$total"; line+="$REPLY$OFF"
+	elif [ "$now" -gt 0 ]; then
+		megabytes "$now"; line+="  $FAINT$REPLY$OFF"
+	elif [ "$3" -ge 2000 ]; then
+		line+="  $FAINT$(($3 / 1000))s$OFF"
+	fi
+	printf '\r\033[K%s' "$line"
+}
+
+# step DOING DONE WORK...: does the work, showing it. The work runs apart: it
+# leaves a note to show in $TMP/note, and why it failed in $TMP/why.
+step() {
+	local doing="$1" ended="$2" start took code=0 i=0 note=""
+	local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+	shift 2
+	rm -f "$TMP/note" "$TMP/why"
+	now_ms; start=$REPLY
+	[ "$FANCY" -eq 1 ] || printf '%s\n' "$doing"
+	(
+		IN_STEP=1
+		trap 'kill "$CHILD" 2>/dev/null; exit 1' TERM
+		"$@"
+	) </dev/null &
+	WORK=$!
+	if [ "$FANCY" -eq 1 ]; then
+		COLUMNS="$({ stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true)"
+		[[ "$COLUMNS" =~ ^[1-9][0-9]*$ ]] || COLUMNS=80
+		printf '\033[?25l'
+		while kill -0 "$WORK" 2>/dev/null; do
+			now_ms
+			draw "${frames[i++ % 10]}" "$doing" $((REPLY - start))
+			sleep 0.08
+		done
+	fi
+	wait "$WORK" || code=$?
+	WORK=""
+	[ "$FANCY" -eq 0 ] || printf '\r\033[K\033[?25h'
+	if [ "$code" -ne 0 ]; then
+		[ "$FANCY" -eq 0 ] || printf '%s✗%s %s\n' "$BAD" "$OFF" "$doing"
+		die "$(cat "$TMP/why" 2>/dev/null || echo "this did not work: $doing")"
+	fi
+	[ "$FANCY" -eq 1 ] || return 0
+	note="$(cat "$TMP/note" 2>/dev/null || true)"
+	now_ms; took=$((REPLY - start))
+	[ "$took" -lt 1000 ] || note+="${note:+ }in $((took / 1000)).$((took % 1000 / 100))s"
+	done_line "$ended" "$note"
+}
+
+# ask QUESTION: only a yes is a yes. The script can be what comes in standard
+# input, so the answer comes from the terminal.
+ask() {
+	local answer=""
+	printf '%s?%s %s%s%s %s[y/N]%s ' "$ACCENT" "$OFF" "$BOLD" "$1" "$OFF" "$FAINT" "$OFF" >/dev/tty
+	read -r answer </dev/tty || true
+	[[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]
+}
+
+leave() {
+	[ -z "$WORK" ] || kill "$WORK" 2>/dev/null || true
+	[ "$FANCY" -eq 0 ] || printf '\033[?25h'
+	[ -z "$TMP" ] || rm -rf "$TMP"
+}
+
+stopped() {
+	[ "$FANCY" -eq 0 ] || printf '\r\033[K'
+	if [ "$SAFE" -eq 1 ]; then die "stopped. Nothing was changed"; fi
+	die "stopped before the end. Run it again to finish"
+}
+
+usage() {
+	cat <<'EOF'
+Install, upgrade or remove capiops, in ~/.local/bin (or /usr/local/bin, as root).
+
+  curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash
+
+  --version VERSION   release to install, such as v1.2.3 (default: the latest)
+  --binary PATH       install this binary instead of downloading a release
+  --skip-signature    do not check who signed the release; its checksum is still checked
+  --uninstall         remove the program. Your projects, passwords and settings stay
+  --purge             remove the program and all that it kept on this computer: the
+                      history, the passwords, the settings and the logins. It shows
+                      what goes and asks, and asks again for the folders of your
+                      projects. The servers that you look after are not touched
+  --yes               with --purge, do not ask. The folders of your projects stay
+
+After "| bash", options go like this: | bash -s -- --purge
+EOF
+}
+
+# ---- Installing
+
+# fetch URL FILE [HEADERS]
+fetch() {
+	if command -v curl >/dev/null; then
+		curl -fsSL --retry 3 ${3:+-D "$3"} -o "$2" "$1" 2>/dev/null &
+	elif command -v wget >/dev/null; then
+		wget -q -O "$2" "$1" &
+	else
+		die "curl or wget is needed to download capiops"
+	fi
+	CHILD=$!
+	wait "$CHILD"
+}
+
+sha256() { sha256sum "$1" | cut -d' ' -f1; }
+
+# signed FILE SIGNATURE: FILE carries this Ed25519 signature (64 bytes) of PUBLIC_KEY.
+signed() {
+	openssl pkeyutl -verify -pubin -keyform DER -inkey "$TMP/key.der" -rawin -in "$1" -sigfile "$2" >/dev/null 2>&1
+}
+
+# check_signature: SHA256SUMS was signed with PUBLIC_KEY, for this version. A
+# minisign signature is four lines: a comment, the signature in base64 (2 bytes
+# saying how, 8 of key id, 64 of signature), a trusted comment, and the
+# signature of those 64 bytes and that comment.
+check_signature() {
+	local sums="$TMP/SHA256SUMS" sig="$TMP/SHA256SUMS.minisig" bad other comment
+	fetch "$1/SHA256SUMS" "$sums" || die "could not download $1/SHA256SUMS"
+	fetch "$1/SHA256SUMS.minisig" "$sig" ||
+		die "this release is not signed (yet), so it was not installed. To install it anyway, add --skip-signature"
+	bad="the release's signature is not from capiops's key. Nothing was changed"
+	comment="$(sed -n '3s/^trusted comment: //p' "$sig")"
+	if command -v minisign >/dev/null; then
+		minisign -Vqm "$sums" -x "$sig" -P "$PUBLIC_KEY" >/dev/null 2>&1 || die "$bad"
+	elif [[ "$(openssl pkeyutl -help 2>&1)" == *-rawin* ]]; then
+		{
+			printf '\060\052\060\005\006\003\053\145\160\003\041\000'
+			echo "$PUBLIC_KEY" | openssl base64 -d -A | tail -c 32
+		} >"$TMP/key.der"
+		sed -n 2p "$sig" | openssl base64 -d -A >"$TMP/sig" 2>/dev/null || die "$bad"
+		sed -n 4p "$sig" | openssl base64 -d -A >"$TMP/sig.comment" 2>/dev/null || die "$bad"
+		tail -c 64 "$TMP/sig" >"$TMP/sig.sums"
+		{ cat "$TMP/sig.sums"; printf '%s' "$comment"; } >"$TMP/commented"
+		case "$(head -c 2 "$TMP/sig" | tr -d '\0')" in
+		ED) openssl dgst -blake2b512 -binary "$sums" >"$TMP/message" || die "$bad" ;;
+		Ed) cp "$sums" "$TMP/message" ;;
+		*) die "$bad" ;;
+		esac
+		signed "$TMP/message" "$TMP/sig.sums" && signed "$TMP/commented" "$TMP/sig.comment" || die "$bad"
+	else
+		die "this computer cannot check who signed the release. Install openssl 3 or minisign and run this again, or add --skip-signature to do without"
+	fi
+	# The comment ties the signature to one version of capiops: the same key signs
+	# the other versions and capiops's sisters.
+	other="the signature belongs to another release ($comment). Nothing was changed"
+	case "$comment" in
+	"capiops v"*) [ "$VERSION" = latest ] || [ "$comment" = "capiops $VERSION" ] || die "$other" ;;
+	*) die "$other" ;;
+	esac
+	printf '%s' "${comment#capiops }" >"$TMP/note"
+}
+
+only_sums() { fetch "$1/SHA256SUMS" "$TMP/SHA256SUMS" || die "could not download $1/SHA256SUMS"; }
+
+# get URL: the program, as it is in the SHA256SUMS that was checked.
+get() {
+	local want
+	fetch "$1" "$TMP/file" "$TMP/headers" || die "could not download $1"
+	want="$(awk -v a="${1##*/}" '{ f = $2; sub(/^\*/, "", f); if (f == a) print $1 }' "$TMP/SHA256SUMS")"
+	[ -n "$want" ] && [ "$want" = "$(sha256 "$TMP/file")" ] ||
+		die "what was downloaded does not match the checksum of the release. Nothing was changed"
+	megabytes "$(wc -c <"$TMP/file")"
+	printf '%s' "$REPLY" >"$TMP/note"
+	chmod 0755 "$TMP/file"
+	mv "$TMP/file" "$TMP/cops"
+}
+
+# download brings the program for this computer. Sets BINARY.
+download() {
+	local arch base what="$VERSION"
+	case "$(uname -m)" in
+	x86_64 | amd64) arch=amd64 ;;
+	aarch64 | arm64) arch=arm64 ;;
+	*) die "there is no capiops release for $(uname -m). Build it from the source and pass --binary" ;;
+	esac
+	if [ "$VERSION" = latest ]; then
+		base="$DOWNLOAD_URL/$REPO/releases/latest/download" what="the latest version"
+	else
+		base="$DOWNLOAD_URL/$REPO/releases/download/$VERSION"
+	fi
+	if [ "$SKIP_SIGNATURE" -eq 1 ]; then
+		warn "nobody checks who made this release"
+		step "Looking for $what" "Found $what" only_sums "$base"
+	else
+		step "Checking who signed $what" "The signature is the one of capiops" check_signature "$base"
+	fi
+	step "Downloading $what" "Downloaded $what" get "$base/capiops_linux_$arch"
+	BINARY="$TMP/cops"
+}
+
+# version BINARY: what "cops version" says, without the name.
+version() { "$1" version 2>/dev/null | sed -n '1s/^capiops //p'; }
+
+try() {
+	version "$BINARY" >"$TMP/version" || true
+	[ -s "$TMP/version" ] || die "$BINARY does not run on this computer. It can be the one of another kind of processor"
+}
+
+place() {
+	if [ "$(id -u)" -eq 0 ]; then DST=/usr/local/bin/cops; else DST="$HOME/.local/bin/cops"; fi
+}
+
+install_program() {
+	local new old="" dir run=cops
+	[ -n "$BINARY" ] || download
+	[ -f "$BINARY" ] || die "there is no file $BINARY"
+	step "Trying it on this computer" "It works on this computer" try
+	new="$(cat "$TMP/version")" dir="$(dirname "$DST")"
+	if [ -f "$DST" ] && cmp -s "$BINARY" "$DST"; then
+		done_line "capiops $new is already installed" "$(tilde "$DST")"
+	else
+		[ ! -x "$DST" ] || old="$(version "$DST" || true)"
+		mkdir -p "$dir"
+		# All at once, so an upgrade never leaves half a file.
+		cp "$BINARY" "$DST.new"
+		chmod 0755 "$DST.new"
+		mv -f "$DST.new" "$DST"
+		done_line "capiops $new installed${old:+, in the place of $old}" "$(tilde "$DST")"
+	fi
+	case ":$PATH:" in
+	*":$dir:"*) ;;
+	*)
+		run="$(tilde "$DST")"
+		warn "$(tilde "$dir") is not on your PATH. Open the terminal again or, if that is not enough, add this line to the file of your shell (~/.bashrc or ~/.zshrc):"
+		echo "  export PATH=\"$dir:\$PATH\"" >&2
+		;;
+	esac
+	command -v ssh >/dev/null || warn "capiops needs the program ssh (openssh-client), which is not on this computer"
+	printf '\nTo start:\n'
+	printf '  %s%s init ~/shop%s   in the terminal\n' "$ACCENT" "$run" "$OFF"
+	printf '  %s%s ui%s            in the browser\n' "$ACCENT" "$run" "$OFF"
+	if [ -f "$UNIT" ]; then
+		printf '\nThere is a server here. To update it too (what is running there stops):\n'
+		printf '  %ssudo %s server install%s\n' "$ACCENT" "$DST" "$OFF"
+	fi
+}
+
+# ---- Removing
+
+# still_in_shell: the line for Tab gives an error in each new terminal, when the
+# program is not there anymore.
+still_in_shell() {
+	local f
+	for f in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.config/fish/config.fish"; do
+		if grep -qs '^[^#]*cops completion' "$f"; then
+			warn "$(tilde "$f") still has a line with \"cops completion\". Take it out, or each new terminal shows an error"
+		fi
+	done
+}
+
+uninstall() {
+	[ -e "$DST" ] || [ -L "$DST" ] || die "there is no $(tilde "$DST")"
+	rm -f "$DST"
+	done_line "capiops removed" "$(tilde "$DST")"
+	echo "Your projects, passwords and settings were not touched. To delete them too: --purge"
+	still_in_shell
+}
+
+# project_at LINK: the folder of a project that is in a place of the person.
+# Fails when it is gone, or cannot be of a project. Sets AT.
+project_at() {
+	[ -L "$1" ] || return 1
+	AT="$(readlink -f "$1")" || return 1
+	[ -f "$AT/hosts.yaml" ] && [ "$AT" != / ] && [ "$AT" != "$(readlink -f "$HOME")" ]
+}
+
+purge() {
+	local data="$HOME/.local/share" conf="$HOME/.config" sockets="" p f all=0
+	local what=() where=() folders=()
+	[ -z "${CAPIOPS_HOME:-}" ] ||
+		die "CAPIOPS_HOME says that the data is in $CAPIOPS_HOME, which can have other things. Delete it yourself, and run this without that variable"
+	[ ! -f "$UNIT" ] || [ "$(id -u)" -ne 0 ] || die "there is a server here. Take it out first: sudo $DST server uninstall"
+	# As the program does: only a whole path counts.
+	[[ "${XDG_DATA_HOME:-}" != /* ]] || data="$XDG_DATA_HOME"
+	[[ "${XDG_CONFIG_HOME:-}" != /* ]] || conf="$XDG_CONFIG_HOME"
+	[[ "${XDG_RUNTIME_DIR:-}" != /* ]] || sockets="$XDG_RUNTIME_DIR/capiops"
+	data+=/capiops conf+=/capiops
+
+	# One that is open would write its data again.
+	for p in /proc/[0-9]*; do
+		case "$(readlink "$p/exe" 2>/dev/null || true)" in
+		"$DST" | "$DST (deleted)") die "cops is running (process ${p#/proc/}). Close it first, also in your editor" ;;
+		esac
+	done
+
+	note_down() { if [ -e "$2" ] || [ -L "$2" ]; then what+=("$1") where+=("$2"); fi; }
+	note_down "the history, the passwords and the list of projects" "$data"
+	note_down "the settings and the logins" "$conf"
+	if [ "$(id -u)" -eq 0 ]; then
+		note_down "the data of the server" /var/lib/capiops
+		note_down "the key of the server" /etc/credstore.encrypted/capiops.server_key
+	fi
+	note_down "the program" "$DST"
+	[ "${#what[@]}" -gt 0 ] || die "there is nothing of capiops here"
+
+	printf '%sThis is deleted, for good:%s\n' "$BOLD" "$OFF"
+	for f in "${!what[@]}"; do printf '  %-52s %s%s%s\n' "${what[f]}" "$FAINT" "$(tilde "${where[f]}")" "$OFF"; done
+	for p in "$data"/projects/*; do
+		if project_at "$p"; then
+			folders+=("$AT")
+		elif [ -d "$p" ] && [ ! -L "$p" ]; then
+			printf '  %-52s %s%s%s\n' "the project ${p##*/}, which is only there" "$FAINT" "$(tilde "$p")" "$OFF"
+		fi
+	done
+	if [ "${#folders[@]}" -gt 0 ]; then
+		for p in "${folders[@]}"; do printf '  %-52s %s%s%s\n' "the history and the passwords of a project" "$FAINT" "$(tilde "$p")/.capiops" "$OFF"; done
+	fi
+	echo
+	if [ "$YES" -eq 0 ]; then
+		(: </dev/tty) 2>/dev/null || die "there is no terminal to ask in. To do it without a question, add --yes"
+		ask "Delete it?" || die "nothing was changed"
+		if [ "${#folders[@]}" -gt 0 ] && ask "Delete also the hosts, the tasks, the files and the modules in the folders of your projects?"; then all=1; fi
+	fi
+
+	SAFE=0
+	# What the terminals remember of the vault is in the memory of the system.
+	if [ -x "$DST" ] && [ -f "$data/.capiops/home.db" ]; then
+		(cd / && "$DST" vault close --context local) >/dev/null 2>&1 </dev/null || true
+	fi
+	if [ "${#folders[@]}" -gt 0 ]; then
+		for p in "${folders[@]}"; do
+			rm -rf "${p:?}/.capiops"
+			if [ "$all" -eq 0 ]; then
+				done_line "Kept the hosts, tasks, files and modules" "$(tilde "$p")"
+				continue
+			fi
+			# Only what is of a project: there can be other things, like .git.
+			for f in hosts.yaml config.yaml modules.yaml tasks templates files modules; do rm -rf "${p:?}/$f"; done
+			if rmdir "$p" 2>/dev/null; then done_line "Project deleted" "$(tilde "$p")"; else warn "$(tilde "$p") stays, because it has other files"; fi
+		done
+	fi
+	[ -z "$sockets" ] || rm -rf "$sockets"
+	for f in "${!what[@]}"; do
+		rm -rf "${where[f]:?}"
+		done_line "Deleted ${what[f]}"
+	done
+	if [ "$(id -u)" -eq 0 ] && [[ "$(getent passwd capiops)" == *:/var/lib/capiops:* ]]; then
+		userdel capiops && done_line "Deleted the user of the server"
+	fi
+	echo "Nothing of capiops is left on this computer."
+	still_in_shell
+}
+
+main() {
+	look
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--version | --binary)
+			[ -n "${2:-}" ] || die "$1 needs a value"
+			if [ "$1" = --binary ]; then BINARY="$2"; elif [ "$2" != latest ]; then VERSION="v${2#v}"; fi
+			shift
+			;;
+		--skip-signature) SKIP_SIGNATURE=1 ;;
+		--uninstall) [ "$ACTION" = purge ] || ACTION=uninstall ;;
+		--purge) ACTION=purge ;;
+		--yes | -y) YES=1 ;;
+		-h | --help) usage; return ;;
+		*) die "there is no option $1. To see them: --help" ;;
+		esac
+		shift
+	done
+	[ "$YES" -eq 0 ] || [ "$ACTION" = purge ] || die "--yes is only for --purge"
+	[ "$(uname -s)" = Linux ] || die "the releases of capiops are for Linux. Elsewhere, build it from the source"
+
+	trap leave EXIT
+	trap stopped INT TERM
+	TMP="$(mktemp -d)"
+	place
+	case "$ACTION" in
+	install) install_program ;;
+	uninstall) uninstall ;;
+	purge) purge ;;
+	esac
+}
+
+main "$@"

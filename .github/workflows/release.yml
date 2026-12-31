@@ -4,7 +4,7 @@
 # nothing happens. The tests ran in the pull request.
 #
 # It stays a pre-release until its owner has built the same files and signed them
-# (make sign-release): deploy/install.sh takes only signed ones.
+# (make sign-release): deploy/setup takes only signed ones.
 name: Release
 
 on:

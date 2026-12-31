@@ -92,6 +92,7 @@ In the server itself:
 | Come in again, when the link was lost | `sudo cops server link`. The one before it stops working |
 | Change the address where it is | `sudo cops server install --listen 192.0.2.10:7070` |
 | Take it out. The data stays | `sudo cops server uninstall` |
+| Remove it with everything, the data too | The line above, and then `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup \| sudo bash -s -- --purge` |
 
 Make a [backup](../projects/backup.md) now and then, to another computer. On a new server, install it and restore the backup: everything comes back, also the users. The SSH key does not go in the backup, so the new server shows its own one.
 
