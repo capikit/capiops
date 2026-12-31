@@ -21,7 +21,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func loginCmd() *cobra.Command {
+func loginCmd(o *options) *cobra.Command {
 	var (
 		name, print string
 		withToken   bool
@@ -37,7 +37,7 @@ func loginCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {
-				return errors.New("say the address, as in: cops login https://infra.example.com")
+				return errors.New("say the address, as in: `cops login https://infra.example.com`")
 			}
 			server, err := serverAddress(args[0])
 			if err != nil {
@@ -104,9 +104,12 @@ func loginCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Printf("Signed in to %s as %s. The commands are now about it.\n\n", x.Name, whoIs(me))
-			fmt.Print("To make a project there: `cops init NAME`\nTo choose one of there:  `cops use NAME`\n\nIn the directory of a project of this computer, the commands are about that project.\n")
-			return nil
+			s := o.say()
+			s.done("Signed in to "+x.Name+" as "+whoIs(me), "the commands are now about it")
+			s.next([2]string{"cops init NAME", "make a project there"}, [2]string{"cops use NAME", "choose one of there"})
+			s.print("\n")
+			s.text("In the directory of a project of this computer, the commands are about that project.")
+			return o.result(outcome{Kind: "server", Name: x.Name, Result: "signed in"})
 		},
 	}
 	f := c.Flags()
@@ -142,13 +145,13 @@ func (x login) browser(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("%s did not answer as capiops does", x.Server)
 	}
 	link := x.Server + "/cli-login?code=" + url.QueryEscape(s.Code)
-	out := os.Stderr
-	fmt.Fprintf(out, "Allow this terminal in the browser, if the code there is this one: %s\n\n  %s\n\n", strongCode(s.Code), link)
+	tell := aside()
+	tell.value("Allow this terminal in the browser, if the code there is this one: "+strongCode(s.Code), link)
 	if !openBrowser(link) {
-		fmt.Fprintln(out, "Open this address in a browser, on this or on another device.")
+		tell.text("Open this address in a browser, on this or on another device.")
 	}
 	var token string
-	err := steps.Do(out, "Waiting for the answer. Ctrl+C gives up", func(step *steps.Step) (err error) {
+	err := steps.Do(os.Stderr, "Waiting for the answer. Ctrl+C gives up", func(step *steps.Step) (err error) {
 		step.Done("Allowed in the browser", "")
 		token, err = x.answer(ctx, c, s)
 		return err
@@ -164,7 +167,7 @@ func (x login) answer(ctx context.Context, c *api.Client, s api.TerminalStart) (
 	for {
 		select {
 		case <-ctx.Done():
-			return "", errors.New("nothing was changed")
+			return "", errUnchanged
 		case <-ends:
 			return "", errors.New("nobody answered in time: run it again")
 		case <-every.C:
@@ -212,7 +215,8 @@ func logoutCmd(o *options) *cobra.Command {
 		Long:              "Forget a login, and its key in this computer. Without a name, it is the one in use.\n\nThe key itself works until you delete it there, in Settings.",
 		ValidArgsFunction: first(o.contextNames()),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return changeLogins(func(l *logins) error {
+			var forgot string
+			err := changeLogins(func(l *logins) error {
 				name := cmp.Or(o.context, l.Current)
 				if len(args) > 0 {
 					name = args[0]
@@ -223,13 +227,19 @@ func logoutCmd(o *options) *cobra.Command {
 				}
 				server := x.Server
 				l.All = slices.DeleteFunc(l.All, func(x login) bool { return x.Name == name })
-				fmt.Printf("Forgot %s. Its key works until you delete it in %s/settings\n", name, server)
+				forgot = name
+				o.say().done("Forgot "+name, "")
+				o.say().text("Its key works until you delete it in %s/settings", server)
 				if l.Current == name {
 					l.Current = ""
-					fmt.Println("The commands are now only about this computer.")
+					o.say().text("The commands are now only about this computer.")
 				}
 				return nil
 			})
+			if err != nil {
+				return err
+			}
+			return o.result(outcome{Kind: "server", Name: forgot, Result: "forgotten"})
 		},
 	}
 }
@@ -263,7 +273,7 @@ func useCmd(o *options) *cobra.Command {
 			}
 			if x == nil {
 				if x = l.find(cmp.Or(o.context, l.Current)); x == nil {
-					return errors.New("you did not sign in to any server, so there is nothing to choose: go into the directory of the project. For a server: cops login ADDRESS")
+					return errors.New("you did not sign in to any server, so there is nothing to choose: go into the directory of the project. For a server: `cops login ADDRESS`")
 				}
 				in = server
 			}
@@ -291,16 +301,22 @@ func useCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			project := in
 			if in != "" {
 				in = ", project " + in
 			}
-			fmt.Printf("The commands are now about %s%s.\n", name, in)
+			o.say().done("The commands are now about "+name+in, "")
 			if inProject() {
-				fmt.Println("But not in this directory: it is of a project of this computer.")
+				aside().warn("not in this directory: it is of a project of this computer")
 			}
-			return nil
+			return o.result(outcome{Kind: "server", Name: name, Result: "chosen", Detail: chosen{Project: project}})
 		},
 	}
+}
+
+// chosen is the project of the server that the commands are about.
+type chosen struct {
+	Project string `json:"project,omitempty"`
 }
 
 // toUse are the servers, and the projects of the one in use.
@@ -392,15 +408,15 @@ func (o *options) showLogins(ctx context.Context) error {
 		return o.write(data)
 	}
 	if len(all) == 0 {
-		fmt.Println("You did not sign in to any server: everything is in this computer. For a server: cops login ADDRESS")
+		o.say().text("You did not sign in to any server: everything is in this computer. For a server: `cops login ADDRESS`")
 		return nil
 	}
 	showTable(os.Stdout, o.pretty(), append([][]string{{"", "SERVER", "ADDRESS", "PROJECT", "YOU ARE", "VERSION"}}, rows...))
 	if now == nil && inProject() {
-		fmt.Println("\nThe directory where you are is of a project of this computer, so here the commands are about it.")
+		o.say().text("The directory where you are is of a project of this computer, so here the commands are about it.")
 	}
 	if now != nil && now.fromEnv {
-		fmt.Printf("\n%s chooses in this terminal.\n", envServer)
+		o.say().text("%s chooses in this terminal.", envServer)
 	}
 	return nil
 }

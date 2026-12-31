@@ -29,7 +29,7 @@ func hostCreateCmd(o *options) *cobra.Command {
 		Example: "  cops host create web1 192.0.2.10 --user root --ask-password\n  cops host create web2 web2.example.com --group web\n  cops host create web3 192.0.2.12 --user root --yes",
 		RunE: o.inside(func(ctx context.Context, c *client, args []string) error {
 			if len(args) < 2 {
-				return errors.New("say the name and the address, as in: cops host create web1 192.0.2.10")
+				return errors.New("say the name and the address, as in: `cops host create web1 192.0.2.10`")
 			}
 			in.Name, in.Address = args[0], args[1]
 			c.recall(ctx)
@@ -63,32 +63,34 @@ func hostCreateCmd(o *options) *cobra.Command {
 			if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/hosts", in, nil) }); err != nil {
 				return err
 			}
-			fmt.Printf("%s added.\n", in.Name)
+			s, added := o.say(), outcome{Kind: "host", Name: in.Name, Result: "created"}
+			s.done("Host "+in.Name+" added", in.Address)
 			var failed error
 			if !noCheck && c.waitsOn(ctx, in.Name) {
-				fmt.Printf("It is protected, so the connection was not tried. To try it: cops exec %s -- uptime\n", in.Name)
-				return nil
+				s.text("It is protected, so the connection was not tried. To try it: `cops exec %s -- uptime`", in.Name)
+				return o.result(added)
 			}
 			if !noCheck {
 				if failed = c.try(ctx, in.Name, sudo); failed == nil {
-					fmt.Printf("The connection works. Run something there with `cops exec %s -- uptime`.\n", in.Name)
-					return nil
+					s.next([2]string{"cops exec " + in.Name + " -- uptime", "run something there"})
+					return o.result(added)
 				}
 			}
 			if !password && c.at != nil {
 				var st app.Status
 				if err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st); err == nil && st.SSHKey != "" {
-					fmt.Printf("%s gets in with its own SSH key. If it is not there yet, put this line in the ~/.ssh/authorized_keys\nof %s:\n\n  %s\n\n", c.at.Name, in.Name, st.SSHKey)
+					s.value(c.at.Name+" gets in with its own SSH key. If it is not there yet, put this line in the ~/.ssh/authorized_keys\nof "+in.Name+":", st.SSHKey)
 				}
 			}
 			if failed != nil && !password && c.at == nil && strings.Contains(failed.Error(), "did not accept your SSH key") {
-				fmt.Printf("\nTo get in with your SSH key, %s has to know it. If it takes a password, this puts it there:\n\n  %s\n\n", in.Name, copyKey(in))
+				s.print("\n")
+				s.value("To get in with your SSH key, "+in.Name+" has to know it. If it takes a password, this puts it there:", copyKey(in))
 			}
 			if failed != nil {
-				return fmt.Errorf("the host was added, but the test did not work: %w. Test it again with `cops exec %s -- uptime`", failed, in.Name)
+				return errors.Join(o.result(added), fmt.Errorf("the host was added, but the test did not work: %w. Test it again with `cops exec %s -- uptime`", failed, in.Name))
 			}
-			fmt.Printf("Test it with `cops exec %s -- uptime`.\n", in.Name)
-			return nil
+			s.next([2]string{"cops exec " + in.Name + " -- uptime", "test it"})
+			return o.result(added)
 		}),
 	}
 	f := c.Flags()
@@ -132,8 +134,8 @@ func hostTrustCmd(o *options) *cobra.Command {
 				return err
 			}
 			if id.Known {
-				fmt.Printf("%s is known already, and it is still the same.\n", args[0])
-				return nil
+				o.say().done(args[0]+" is known already, and it is still the same", "")
+				return o.result(outcome{Kind: "host", Name: args[0], Result: "unchanged"})
 			}
 			fingerprint := expected
 			if err := c.believe(id, &fingerprint, args[0], yes); err != nil {
@@ -142,8 +144,9 @@ func hostTrustCmd(o *options) *cobra.Command {
 			if err := c.Do(ctx, http.MethodPut, path, api.Trust{Trust: fingerprint}, nil); err != nil {
 				return err
 			}
-			fmt.Printf("%s is trusted now. Test it with `cops exec %s -- uptime`.\n", args[0], args[0])
-			return nil
+			o.say().done(args[0]+" is trusted now", "")
+			o.say().next([2]string{"cops exec " + args[0] + " -- uptime", "test it"})
+			return o.result(outcome{Kind: "host", Name: args[0], Result: "trusted"})
 		}),
 	}
 	c.Flags().StringVar(&expected, "trust", "", "the `fingerprint` that it has to have, to not ask")
@@ -211,7 +214,7 @@ func (c *client) believe(id remote.Identity, trust *string, name string, yes boo
 	}
 	*trust = id.Fingerprint
 	if yes {
-		fmt.Printf("Trusting %s without asking: %s\n", name, id.Fingerprint)
+		aside().text("Trusting %s without asking: %s", name, id.Fingerprint)
 		return nil
 	}
 	if !interactive() {
@@ -219,7 +222,7 @@ func (c *client) believe(id remote.Identity, trust *string, name string, yes boo
 	}
 	ok, err := confirm("Is this your server?", "It is the first time that "+c.computer()+" talks to "+name+". Its identity ("+id.Type+") is:\n\n"+id.Fingerprint, "Yes, it is mine")
 	if err == nil && !ok {
-		err = errors.New("nothing was changed")
+		err = errUnchanged
 	}
 	return err
 }

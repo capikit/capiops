@@ -90,7 +90,7 @@ func userCmd(o *options) *cobra.Command {
 				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks}}}, &out); err != nil {
 					return err
 				}
-				return c.showToken(args[0], out.Token)
+				return c.showToken("created", args[0], out.Token)
 			}),
 		}),
 		editFlags(&cobra.Command{
@@ -123,7 +123,7 @@ func userCmd(o *options) *cobra.Command {
 				})
 				if remove {
 					if len(access) == 0 {
-						return fmt.Errorf("that is all that %s has. To take them out: cops user delete %s", args[0], args[0])
+						return fmt.Errorf("that is all that %s has. To take them out: `cops user delete %s`", args[0], args[0])
 					}
 				} else {
 					now.Role = cmp.Or(role, now.Role)
@@ -140,7 +140,11 @@ func userCmd(o *options) *cobra.Command {
 					}
 					access = append(access, now)
 				}
-				return c.home.Do(ctx, http.MethodPut, "/users/"+url.PathEscape(args[0]), api.User{Access: access}, nil)
+				if err := c.home.Do(ctx, http.MethodPut, "/users/"+url.PathEscape(args[0]), api.User{Access: access}, nil); err != nil {
+					return err
+				}
+				o.say().done("User "+args[0]+" changed", "in "+in)
+				return o.result(outcome{Kind: "user", Name: args[0], Result: "changed", Detail: access})
 			}),
 		}),
 		&cobra.Command{
@@ -151,7 +155,7 @@ func userCmd(o *options) *cobra.Command {
 				if err := c.home.Do(ctx, http.MethodPost, "/users/"+url.PathEscape(args[0])+"/token", nil, &out); err != nil {
 					return err
 				}
-				return c.showToken(args[0], out.Token)
+				return c.showToken("has another token", args[0], out.Token)
 			}),
 		},
 		&cobra.Command{
@@ -161,10 +165,14 @@ func userCmd(o *options) *cobra.Command {
 				if interactive() {
 					ok, err := confirm("Delete "+args[0]+"?", "Their keys stop working at once. What they ran stays in the history.", "Delete")
 					if err != nil || !ok {
-						return err
+						return cmp.Or(err, errUnchanged)
 					}
 				}
-				return c.home.Do(ctx, http.MethodDelete, "/users/"+url.PathEscape(args[0]), nil, nil)
+				if err := c.home.Do(ctx, http.MethodDelete, "/users/"+url.PathEscape(args[0]), nil, nil); err != nil {
+					return err
+				}
+				o.say().done("User "+args[0]+" deleted", "their keys do not work anymore")
+				return o.result(outcome{Kind: "user", Name: args[0], Result: "deleted"})
 			}),
 		},
 	)
@@ -209,8 +217,11 @@ func (c *client) users(ctx context.Context) (out []store.User, err error) {
 	return out, c.home.Do(ctx, http.MethodGet, "/users", nil, &out)
 }
 
-func (c *client) showToken(name, token string) error {
-	fmt.Printf("Token of %s, which is not shown again:\n\n  %s\n\nTheir link:\n\n  %s/#token=%s\n", name, token, c.at.Server, token)
+func (c *client) showToken(result, name, token string) error {
+	s := c.say()
+	s.done("User "+name+" "+result, "")
+	s.value("Their token, which is not shown again:", token)
+	s.value("Their link:", c.at.Server+"/#token="+token)
 	return nil
 }
 

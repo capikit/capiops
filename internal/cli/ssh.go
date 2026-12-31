@@ -34,12 +34,12 @@ To run a command, use cops exec.`,
 		Args: func(_ *cobra.Command, args []string) error {
 			switch {
 			case len(args) == 0 && !interactive():
-				return errors.New("say which host, as in: cops ssh web1")
+				return errors.New("say which host, as in: `cops ssh web1`")
 			case len(args) < 2 || args[1] == "--":
 			case strings.HasPrefix(args[1], "-"):
-				return fmt.Errorf("the options of ssh go after --, as in: cops ssh %s -- %s", args[0], strings.Join(args[1:], " "))
+				return fmt.Errorf("the options of ssh go after --, as in: `cops ssh %s -- %s`", args[0], strings.Join(args[1:], " "))
 			default:
-				return fmt.Errorf("to run a command, use: cops exec %s -- %s", args[0], strings.Join(args[1:], " "))
+				return fmt.Errorf("to run a command, use: `cops exec %s -- %s`", args[0], strings.Join(args[1:], " "))
 			}
 			return nil
 		},

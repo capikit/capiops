@@ -315,7 +315,7 @@ func (a *App) choose(l official.List, w wish) (pick official.Pick, needed bool, 
 	case here && !have.Official:
 		return pick, false, fmt.Errorf("modules/%s is already in this project, and is not the official one. Nothing was changed. To have the official one, first give yours another name, or delete it with `cops module delete %s`", w.name, w.name)
 	case !here && !have.Official && w.update:
-		return pick, false, fmt.Errorf("the module %q is not installed: cops module install %s", w.name, w.name)
+		return pick, false, fmt.Errorf("the module %q is not installed: `cops module install %s`", w.name, w.name)
 	}
 	version := w.version
 	if have.Official && !w.update && version == "" && (w.pinned || !here) {
@@ -341,9 +341,9 @@ func (a *App) choose(l official.List, w wish) (pick official.Pick, needed bool, 
 		case version == "" && !official.Newer(pick.Version.Version, have.Version):
 			return pick, false, nil
 		case version == "" && !w.update:
-			return pick, false, fmt.Errorf("%s %s is installed, and there is the version %s: cops module update %s", w.name, have.Version, pick.Version.Version, w.name)
+			return pick, false, fmt.Errorf("%s %s is installed, and there is the version %s: `cops module update %s`", w.name, have.Version, pick.Version.Version, w.name)
 		case !ours:
-			return pick, false, fmt.Errorf("modules/%s was changed in this project, and the version %s would lose that, so it was left as it is. To keep your change, rename the directory to modules/my-%s, write that name in its module.yaml and in your tasks, and install the official one again. To lose it: cops module delete %s, and then cops module install %s", w.name, pick.Version.Version, w.name, w.name, w.name)
+			return pick, false, fmt.Errorf("modules/%s was changed in this project, and the version %s would lose that, so it was left as it is. To keep your change, rename the directory to modules/my-%s, write that name in its module.yaml and in your tasks, and install the official one again. To lose it: `cops module delete %s`, and then `cops module install %s`", w.name, pick.Version.Version, w.name, w.name, w.name)
 		}
 	}
 	return pick, true, pick.Fits(a.home.Version)
@@ -397,11 +397,11 @@ func (a *App) ModuleFrom(ctx context.Context, r io.Reader, ask ModuleAsk, act bo
 	}
 	free := func() error {
 		if _, err := os.Lstat(filepath.Join(a.Dir, "modules", m.Name)); !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("modules/%s is already in this project, and nothing takes its place. To put this one there, delete it first: cops module delete %s", m.Name, m.Name)
+			return fmt.Errorf("modules/%s is already in this project, and nothing takes its place. To put this one there, delete it first: `cops module delete %s`", m.Name, m.Name)
 		}
 		all, err := project.ReadInstalled(a.Dir)
 		if have := all[m.Name]; err == nil && have.SHA256 != "" && have.SHA256 != official.Mark(m.Files) {
-			return fmt.Errorf("%s has another %s, with other files. To have this one, delete that first: cops module delete %s", project.ModulesFile, m.Name, m.Name)
+			return fmt.Errorf("%s has another %s, with other files. To have this one, delete that first: `cops module delete %s`", project.ModulesFile, m.Name, m.Name)
 		}
 		return err
 	}

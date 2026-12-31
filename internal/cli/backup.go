@@ -43,8 +43,9 @@ func backupCmd(o *options) *cobra.Command {
 			if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 				return errors.Join(err, os.Remove(path))
 			}
-			fmt.Printf("Saved and checked: %s\nTo bring it back: cops restore %s\n", path, path)
-			return nil
+			o.say().done("Backup saved and checked", path)
+			o.say().text("To bring it back: `cops restore %s`", path)
+			return o.result(outcome{Kind: "backup", Name: path, Result: "saved"})
 		}),
 	}
 }
@@ -135,17 +136,19 @@ func restoreCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				fmt.Printf("Restored: %s\n", strings.Join(out.Projects, ", "))
+				s, where := o.say(), ""
 				if c.at == nil {
-					fmt.Println("They are in", tilde(filepath.Join(c.h.Dir, "projects")))
+					where = "in " + tilde(filepath.Join(c.h.Dir, "projects"))
 				}
+				s.done("Restored: "+strings.Join(out.Projects, ", "), where)
 				if out.Whole && c.at != nil {
-					fmt.Println("The users and their keys came too.")
+					s.text("The users and their keys came too.")
 				} else if out.Whole {
-					fmt.Println("The users, their keys and the master password came too.")
+					s.text("The users, their keys and the master password came too.")
 				}
-				fmt.Printf("\nYour SSH keys do not come in a backup. See if %s reaches the hosts with `cops exec all -- uptime`.\n", c.computer())
-				return nil
+				s.print("\n")
+				s.text("Your SSH keys do not come in a backup. See if %s reaches the hosts with `cops exec all -- uptime`.", c.computer())
+				return o.result(out)
 			})(cmd, nil)
 		},
 	}
@@ -161,7 +164,7 @@ func (c *client) restore(ctx context.Context, f *os.File, password, only string)
 
 // saving shows how much of a backup has come. Nobody knows how much is left.
 func saving(save func(io.Writer) error, f *os.File) error {
-	return steps.Do(os.Stdout, "Saving the projects", func(s *steps.Step) error {
+	return steps.Do(os.Stderr, "Saving the projects", func(s *steps.Step) error {
 		s.Done("Saved the projects", "")
 		var size written
 		size.step = s

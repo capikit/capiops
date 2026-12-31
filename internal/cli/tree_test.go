@@ -83,9 +83,9 @@ func TestWrongCommands(t *testing.T) {
 		"task list a":   `unexpected "a"`,
 		"run a --nada":  "unknown flag: --nada",
 		"ssh":           "say which host",
-		"ssh a df -h":   "use: cops exec a -- df -h",
-		"ssh a -L 1":    "as in: cops ssh a -- -L 1",
-		"ssh a b -- -t": "use: cops exec a -- b",
+		"ssh a df -h":   "use: `cops exec a -- df -h`",
+		"ssh a -L 1":    "as in: `cops ssh a -- -L 1`",
+		"ssh a b -- -t": "use: `cops exec a -- b",
 		"exec all":      "say where and what",
 		"completion so": "use bash, zsh or fish",
 	} {

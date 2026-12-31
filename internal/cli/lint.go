@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -49,16 +48,13 @@ func lintCmd(o *options) *cobra.Command {
 				if p.Rule != "" {
 					rule = " [" + p.Rule + "]"
 				}
-				fmt.Printf("%s:%d: %s: %s%s\n", p.File, p.Line, kind, p.Message, rule)
+				o.say().text("%s:%d: %s: %s%s", p.File, p.Line, kind, p.Message, rule)
 			}
 			if wrong > 0 || strict && len(all) > 0 {
 				return errFailed
 			}
-			if len(all) == 0 && !o.data() {
-				if o.pretty() {
-					fmt.Print(o.paint(good, "✓") + " ")
-				}
-				fmt.Println("All good.")
+			if len(all) == 0 {
+				o.say().done("All good", "")
 			}
 			return nil
 		}),

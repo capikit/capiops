@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -111,12 +110,7 @@ func TestInit(t *testing.T) {
 	do := func(from string, args ...string) (string, error) {
 		t.Helper()
 		t.Chdir(from)
-		var out bytes.Buffer
-		c := root()
-		c.SetOut(&out)
-		c.SetArgs(append([]string{"init"}, args...))
-		err := c.ExecuteContext(t.Context())
-		return out.String(), err
+		return typed(t, "", append([]string{"init"}, args...)...)
 	}
 	out, err := do(user, "shop")
 	if err != nil || !strings.Contains(out, "cd ~/shop") {

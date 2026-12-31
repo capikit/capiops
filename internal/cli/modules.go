@@ -41,12 +41,13 @@ func moduleCmd(o *options) *cobra.Command {
 				if o.data() {
 					return o.write(m)
 				}
-				fmt.Printf("%s: %s\n", o.paint(title, m.Name), m.Help)
+				s := o.say()
+				s.heading(m.Name, m.Help)
 				if !m.BuiltIn {
-					fmt.Printf("%s: %s\n", strings.TrimSpace(m.Source+" "+m.Version), situation(m))
+					s.text("%s: %s", strings.TrimSpace(m.Source+" "+m.Version), situation(m))
 				}
 				if len(m.Options) > 0 {
-					fmt.Println()
+					s.print("\n")
 					rows := [][]string{{"OPTION", "DESCRIPTION"}}
 					for _, x := range m.Options {
 						rows = append(rows, []string{x.Name, x.Help})
@@ -54,7 +55,8 @@ func moduleCmd(o *options) *cobra.Command {
 					showTable(os.Stdout, o.pretty(), rows)
 				}
 				if m.Available {
-					fmt.Printf("\nTo use it, in the directory of a project: `cops module install %s`. Then this shows its options.\n", ownName(m))
+					s.print("\n")
+					s.text("To use it, in the directory of a project: `cops module install %s`. Then this shows its options.", ownName(m))
 				}
 				return nil
 			}),
@@ -90,14 +92,14 @@ func moduleListCmd(o *options) *cobra.Command {
 			err = o.list(all, rows, "Every official module is already installed")
 			for _, m := range all {
 				if m.Defect != "" {
-					fmt.Fprintf(os.Stderr, "\n%s %s has a serious defect: %s\n%s\n", ownName(m), m.Version, m.Defect, afterDefect(m))
+					aside().warn("%s %s has a serious defect: %s\n%s", ownName(m), m.Version, m.Defect, afterDefect(m))
 				}
 			}
 			if unseen != nil {
-				fmt.Fprintf(os.Stderr, "\nThe official modules that you can install are not here: %v\n", unseen)
+				aside().warn("the official modules that you can install are not here: %v", unseen)
 			}
 			if c.Client == nil && o.pretty() && !available {
-				fmt.Println("\nThis is not the directory of a project. In one, its own modules are here too.")
+				o.say().text("This is not the directory of a project. In one, its own modules are here too.")
 			}
 			return err
 		}),
@@ -110,9 +112,9 @@ func moduleListCmd(o *options) *cobra.Command {
 
 func afterDefect(m api.Module) string {
 	if m.Newer != "" {
-		return "To correct it: cops module update " + ownName(m)
+		return "To correct it: `cops module update " + ownName(m) + "`"
 	}
-	return "It still works, and nothing was turned off. To stop using it: cops module disable " + ownName(m)
+	return "It still works, and nothing was turned off. To stop using it: `cops module disable " + ownName(m) + "`"
 }
 
 // situation is a few words, for the list.
@@ -184,26 +186,27 @@ you see what is inside before it is installed.`,
 				return err
 			}
 			if len(out) == 0 {
-				fmt.Println("This project uses no official module. See them with `cops module list --available`")
+				o.say().text("This project uses no official module. See them with `cops module list --available`")
 			}
 			kept := false
 			for _, x := range out {
 				switch {
 				case x.Kept != "":
 					kept = true
-					fmt.Printf("%s was not installed: %s\n", x.Name, x.Kept)
+					aside().warn("%s was not installed: %s", x.Name, x.Kept)
 				case x.From == x.To:
-					fmt.Printf("%s %s is already installed\n", x.Name, x.To)
+					o.say().done(x.Name+" "+x.To+" is already installed", "")
 				case len(args) == 0:
-					fmt.Printf("Installed %s %s\n", x.Name, x.To)
+					o.say().done("Installed "+x.Name+" "+x.To, "")
 				default:
-					fmt.Printf("Installed %s %s. A step uses it as %s%s: see its options with `cops module show %s`\n", x.Name, x.To, project.OwnPrefix, x.Name, project.OwnPrefix+x.Name)
+					o.say().done("Installed "+x.Name+" "+x.To, "")
+					o.say().text("A step uses it as %s%s: see its options with `cops module show %s`", project.OwnPrefix, x.Name, project.OwnPrefix+x.Name)
 				}
 			}
-			if kept {
-				return errFailed
+			if err := o.result(append([]app.ModuleChange{}, out...)); err != nil || !kept {
+				return err
 			}
-			return nil
+			return errFailed
 		}),
 	}
 	c.Flags().StringVar(&from, "from", "", "the `file` with the official modules, instead of the internet")
@@ -227,24 +230,24 @@ whose files you changed is left as it is, so nothing of yours is lost.`,
 				return err
 			}
 			if len(out) == 0 {
-				fmt.Println("There is no official module in this project. See them with `cops module list --available`")
+				o.say().text("There is no official module in this project. See them with `cops module list --available`")
 			}
 			kept := false
 			for _, x := range out {
 				switch {
 				case x.Kept != "":
 					kept = true
-					fmt.Printf("%s was not updated: %s\n", x.Name, x.Kept)
+					aside().warn("%s was not updated: %s", x.Name, x.Kept)
 				case x.From == x.To:
-					fmt.Printf("%s %s is the latest version\n", x.Name, x.To)
+					o.say().done(x.Name+" "+x.To+" is the latest version", "")
 				default:
-					fmt.Printf("Updated %s: %s → %s\n", x.Name, x.From, x.To)
+					o.say().done("Updated "+x.Name, x.From+" → "+x.To)
 				}
 			}
-			if kept {
-				return errFailed
+			if err := o.result(append([]app.ModuleChange{}, out...)); err != nil || !kept {
+				return err
 			}
-			return nil
+			return errFailed
 		}),
 	}
 	c.Flags().StringVar(&from, "from", "", "the `file` with the official modules, instead of the internet")
@@ -266,15 +269,18 @@ func moduleUseCmd(o *options, disable bool) *cobra.Command {
 			}
 			name := strings.TrimPrefix(args[0], project.OwnPrefix)
 			if !disable {
-				fmt.Printf("%s is enabled\n", name)
-				return nil
+				o.say().done(name+" is enabled", "")
+				return o.result(outcome{Kind: "module", Name: name, Result: "enabled"})
 			}
-			fmt.Printf("%s is disabled: a task that uses it stops before anything runs\n", name)
+			o.say().done(name+" is disabled", "a task that uses it stops before anything runs")
 			m, err := c.ownModule(ctx, args[0])
-			if err == nil && len(m.UsedBy) > 0 {
-				fmt.Println("Used by " + strings.Join(m.UsedBy, ", "))
+			if err != nil {
+				return err
 			}
-			return err
+			if len(m.UsedBy) > 0 {
+				o.say().text("Used by %s", strings.Join(m.UsedBy, ", "))
+			}
+			return o.result(outcome{Kind: "module", Name: name, Result: "disabled"})
 		}),
 	}
 }
@@ -301,17 +307,17 @@ func moduleDeleteCmd(o *options) *cobra.Command {
 					return fmt.Errorf("%s To delete %s without a question, add --yes", about, name)
 				}
 				if ok, err := confirm("Delete modules/"+name+"?", about, "Delete"); err != nil || !ok {
-					return cmp.Or(err, errors.New("nothing was changed"))
+					return cmp.Or(err, errUnchanged)
 				}
 			}
 			if err := c.Do(ctx, http.MethodDelete, "/modules/"+url.PathEscape(m.Name), nil, nil); err != nil {
 				return err
 			}
-			fmt.Println("Deleted " + name)
+			o.say().done("Module "+name+" deleted", "")
 			if yes && len(m.UsedBy) > 0 {
-				fmt.Println(about)
+				aside().warn("%s", about)
 			}
-			return nil
+			return o.result(outcome{Kind: "module", Name: name, Result: "deleted"})
 		}),
 	}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
@@ -338,7 +344,7 @@ func (c *client) ownModule(ctx context.Context, name string) (api.Module, error)
 
 // official installs or updates, from the internet or from the file with all.
 func (c *client) official(ctx context.Context, doing string, names []string, from string, update bool) (out []app.ModuleChange, err error) {
-	err = steps.Do(os.Stdout, doing, func(s *steps.Step) error {
+	err = steps.Do(os.Stderr, doing, func(s *steps.Step) error {
 		s.Hide() // what was done comes next
 		if from == "" {
 			path := "/modules"
@@ -374,9 +380,11 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 		return err
 	}
 	if in.Name == "" {
-		return fmt.Errorf("%s has the official modules. Say which one: cops module install NAME --from %s", path, path)
+		return fmt.Errorf("%s has the official modules. Say which one: `cops module install NAME --from %s`", path, path)
 	}
-	fmt.Printf("%s: %s\n\n", paint(os.Stdout, title, strings.TrimSpace(project.OwnPrefix+in.Name+" "+in.Version)), cmp.Or(in.Description, "it has no description"))
+	s := aside() // what it is, before the question
+	s.heading(strings.TrimSpace(project.OwnPrefix+in.Name+" "+in.Version), cmp.Or(in.Description, "it has no description"))
+	s.print("\n")
 	rows := [][]string{{"FILE", "SIZE", "WHAT IT IS"}}
 	for _, x := range in.Files {
 		about := "-"
@@ -389,21 +397,24 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 		}
 		rows = append(rows, []string{x.Name, size, about})
 	}
-	showTable(os.Stdout, fancy(os.Stdout), rows)
-	fmt.Printf("\nSHA-256 %s\nNobody signed this module: it is not an official one of capiops. It runs on your hosts, and with\nsudo it can do anything there.\n", in.SHA256)
+	showTable(os.Stderr, fancy(os.Stderr), rows)
+	s.print("\n")
+	s.fields([][]string{{"SHA-256", in.SHA256}})
+	s.warn("nobody signed this module: it is not an official one of capiops. It runs on your hosts, and with\nsudo it can do anything there.")
 	if !yes {
 		if !interactive() {
 			return errors.New("nothing was installed. If you trust who made it, add --yes")
 		}
 		if ok, err := confirm("Install "+in.Name+"?", "Only if you know who made it.", "Install"); err != nil || !ok {
-			return cmp.Or(err, errors.New("nothing was changed"))
+			return cmp.Or(err, errUnchanged)
 		}
 	}
 	if _, err := c.moduleFile(ctx, path, map[string]string{"trust": in.SHA256}); err != nil {
 		return err
 	}
-	fmt.Printf("Installed %s. A step uses it as %s%s\n", in.Name, project.OwnPrefix, in.Name)
-	return nil
+	c.say().done("Installed "+in.Name, "")
+	c.say().text("A step uses it as %s%s", project.OwnPrefix, in.Name)
+	return c.o.result([]app.ModuleChange{{Name: in.Name, To: in.Version}})
 }
 
 // moduleNames offers the ones that make sense. The ones of the project go

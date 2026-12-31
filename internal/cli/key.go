@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -21,11 +22,12 @@ func keyCmd(o *options) *cobra.Command {
 			if err := c.home.Do(ctx, http.MethodPost, "/api-keys", api.NewKey{Name: args[0], ReadOnly: readOnly}, &out); err != nil {
 				return err
 			}
-			fmt.Printf("Key %s, which is not shown again:\n\n  %s\n\n", args[0], out.Token)
+			o.say().done("Key "+args[0]+" created", "")
+			o.say().value("It is not shown again:", out.Token)
 			if readOnly {
-				fmt.Println("It sees everything that you see, and changes nothing.")
+				o.say().text("It sees everything that you see, and changes nothing.")
 			} else {
-				fmt.Println("It does everything that you do, on all the hosts. Treat it like a password.")
+				o.say().text("It does everything that you do, on all the hosts. Treat it like a password.")
 			}
 			return nil
 		}),
@@ -72,10 +74,14 @@ func keyCmd(o *options) *cobra.Command {
 					if interactive() {
 						ok, err := confirm("Delete "+k.Name+"?", "What uses this key stops working at once.", "Delete")
 						if err != nil || !ok {
-							return err
+							return cmp.Or(err, errUnchanged)
 						}
 					}
-					return c.home.Do(ctx, http.MethodDelete, "/api-keys/"+strconv.FormatInt(k.ID, 10), nil, nil)
+					if err := c.home.Do(ctx, http.MethodDelete, "/api-keys/"+strconv.FormatInt(k.ID, 10), nil, nil); err != nil {
+						return err
+					}
+					o.say().done("Key "+k.Name+" deleted", "it does not work anymore")
+					return o.result(outcome{Kind: "key", Name: k.Name, Result: "deleted"})
 				}
 				return fmt.Errorf("unknown key %q", args[0])
 			}),

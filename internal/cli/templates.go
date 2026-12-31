@@ -41,8 +41,11 @@ func templateCmd(o *options) *cobra.Command {
 			Example: "  cops template show nginx\n  cops template show nginx > templates/nginx.yaml   # to have your own",
 			RunE: o.perhaps(func(ctx context.Context, c *client, args []string) error {
 				text, err := c.template(ctx, args[0], "")
-				fmt.Print(text)
-				return err
+				if err != nil {
+					return err
+				}
+				o.say().print(text)
+				return o.result(source{Name: args[0], Text: text})
 			}),
 		},
 	)

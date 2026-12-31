@@ -8,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"slices"
 	"strconv"
@@ -77,7 +76,7 @@ func hostCmd(o *options) *cobra.Command {
 				} else {
 					rows = append(rows, []string{"read", "never: any run on it shows its system here"})
 				}
-				showPairs(os.Stdout, o.pretty(), rows)
+				o.say().fields(rows)
 				return nil
 			}),
 		},
@@ -142,8 +141,9 @@ func taskCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				fmt.Print(only(f.Text, t.Line))
-				return nil
+				text := only(f.Text, t.Line)
+				o.say().print(text)
+				return o.result(source{Name: t.Name, File: t.File, Text: text})
 			}),
 		},
 		taskCreateCmd(o),
@@ -158,6 +158,13 @@ func taskCmd(o *options) *cobra.Command {
 			}),
 		},
 	)
+}
+
+// source is the data of what is written in a file.
+type source struct {
+	Name string `json:"name"`
+	File string `json:"file,omitempty"`
+	Text string `json:"text"`
 }
 
 // only is the task that starts in a line, without the others of the file.
@@ -238,17 +245,18 @@ func executionCmd(o *options) *cobra.Command {
 			if yes := run.Approver(); yes != "" {
 				by += fmt.Sprintf(", approved by %s (request %d)", yes, run.Approval)
 			}
-			fmt.Printf("Execution %d: %s, %s%s\n", run.ID, run.Task, run.Started.Local().Format("2006-01-02 15:04"), by)
+			s := o.say()
+			s.heading(fmt.Sprintf("Execution %d", run.ID), run.Task+", "+run.Started.Local().Format("2006-01-02 15:04")+by)
 			if len(run.Files) > 0 {
 				made := make([]string, len(run.Files))
 				for i, f := range run.Files {
 					made[i] = f.File + " " + cut(f.Mark)
 				}
-				fmt.Println(o.paint(faint, "Made of "+strings.Join(made, ", ")))
+				s.text("%s", s.paint(faint, "Made of "+strings.Join(made, ", ")))
 			}
-			fmt.Println()
+			s.print("\n")
 			if run.State == store.Missed {
-				fmt.Println("It did not run: " + run.Note)
+				s.text("It did not run: %s", run.Note)
 				return nil
 			}
 			_, err := follow(ctx, c, run.ID, false, o.screen(o.verbose > 0 || run.Task == "exec", false, run.Check))
@@ -283,9 +291,11 @@ func executionCmd(o *options) *cobra.Command {
 					return err
 				}
 				if run.State != store.Running {
-					fmt.Printf("Execution %d had already ended.\n", run.ID)
+					o.say().text("Execution %d had already ended.", run.ID)
+					return o.result(outcome{Kind: "execution", Name: fmt.Sprint(run.ID), Result: "unchanged"})
 				}
-				return nil
+				o.say().done(fmt.Sprintf("Execution %d stopped", run.ID), "")
+				return o.result(outcome{Kind: "execution", Name: fmt.Sprint(run.ID), Result: "stopped"})
 			}, o.whileRunning),
 		},
 	)
@@ -303,10 +313,10 @@ func (o *options) whileRunning(do action) func(*cobra.Command, []string) error {
 		case err != nil:
 			return err
 		case len(runs) == 0:
-			fmt.Println("Nothing is running.")
-			return nil
+			o.say().text("Nothing is running.")
+			return o.result(nil)
 		case !interactive():
-			return fmt.Errorf("say which one, as in: cops execution stop %d", runs[0].ID)
+			return fmt.Errorf("say which one, as in: `cops execution stop %d`", runs[0].ID)
 		}
 		return do(ctx, c, args)
 	})

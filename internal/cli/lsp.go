@@ -3,7 +3,7 @@ package cli
 import (
 	_ "embed"
 	"errors"
-	"fmt"
+	"io"
 	"os"
 
 	"github.com/capikit/capiops/internal/lsp"
@@ -28,7 +28,7 @@ In Neovim with LazyVim, run this once:
 				return onlyGroup(cmd, args)
 			}
 			if term.IsTerminal(int(os.Stdin.Fd())) {
-				return errors.New("your editor starts this command, not you. For Neovim with LazyVim: cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua")
+				return errors.New("your editor starts this command, not you. For Neovim with LazyVim: `cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua`")
 			}
 			return lsp.Serve(cmd.Context(), os.Stdin, os.Stdout, version)
 		},
@@ -38,7 +38,7 @@ In Neovim with LazyVim, run this once:
 	c.AddCommand(&cobra.Command{
 		Use: "nvim", Short: "Print the setup for Neovim with LazyVim", Args: takes(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := fmt.Fprint(cmd.OutOrStdout(), nvimPlugin)
+			_, err := io.WriteString(cmd.OutOrStdout(), nvimPlugin)
 			return err
 		},
 	})

@@ -33,11 +33,19 @@ var formats = []string{
 	asPath + "=\tonly a part of the data, like jsonpath='$[*].name'",
 }
 
-// showing are the commands that take -o: all that show data.
-var showing = []string{
-	"run", "exec", "status", "lint", "version", "use", "update list",
-	"project list", "host list", "host show", "task list", "template list", "module list", "module show",
-	"execution list", "execution show", "audit list", "vault list", "config list", "user list", "key list", "schedule list", "schedule show", "approval list", "approval show",
+// noFormats are the commands that do not take -o, and why. All the others do, also
+// the ones that will come.
+var noFormats = map[string]string{
+	"ssh":              "it is a terminal in another computer",
+	"ui":               "it stays open, and shows a link that opens everything",
+	"mcp":              "it talks to a program already",
+	"lsp":              "it talks to an editor already",
+	"completion":       "it writes a file for the shell",
+	"server":           "it is for who is in that computer, and shows what systemd says",
+	"key create":       "it shows a key, which is never in the data",
+	"user create":      "it shows a key, which is never in the data",
+	"user token":       "it shows a key, which is never in the data",
+	"approval approve": "only a person approves",
 }
 
 // output is the value of -o.
@@ -76,14 +84,21 @@ func (f *output) Set(s string) error {
 }
 
 func (o *options) formats(root *cobra.Command) {
-	for _, path := range showing {
-		c, _, err := root.Find(strings.Fields(path))
-		if err != nil || c.CommandPath() != root.Name()+" "+path {
-			panic("no command " + path)
+	var all func(*cobra.Command, string)
+	all = func(c *cobra.Command, path string) {
+		if _, no := noFormats[path]; no {
+			return
+		}
+		for _, x := range c.Commands() {
+			all(x, strings.TrimSpace(path+" "+x.Name()))
+		}
+		if path == "" || !c.Runnable() || c.HasSubCommands() && path != "update" {
+			return
 		}
 		c.Flags().VarP(&o.output, "output", "o", "how to write it: pretty, text, json, yaml or jsonpath=EXPRESSION")
 		_ = c.RegisterFlagCompletionFunc("output", cobra.FixedCompletions(formats, cobra.ShellCompDirectiveNoFileComp|cobra.ShellCompDirectiveNoSpace))
 	}
+	all(root, "")
 }
 
 // data says whether another program asked for the data, and not for a text.
@@ -112,7 +127,7 @@ func (o *options) list(data any, rows [][]string, empty string) error {
 		return o.write(data)
 	}
 	if o.pretty() && len(rows) == 1 && empty != "" {
-		fmt.Println(empty)
+		o.say().text("%s", empty)
 		return nil
 	}
 	showTable(os.Stdout, o.pretty(), rows)

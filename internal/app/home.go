@@ -181,7 +181,7 @@ func (h *Home) Where(name string) (string, error) {
 		_, err = os.Stat(filepath.Join(dir, project.HostsFile))
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list: cops project delete %s", name, to, name, name)
+		return "", fmt.Errorf("the project %q is not in %s anymore. If you moved it, run `cops init --name %s` in its new place. To take it out of the list: `cops project delete %s`", name, to, name, name)
 	}
 	return dir, err
 }
@@ -422,7 +422,7 @@ func (h *Home) fits(dir, user string) error {
 		return fmt.Errorf("%s has much more than a project. Use a directory only for it, like %s", dir, filepath.Join(dir, "servers"))
 	}
 	if inside(home, dir) || inside(h.Dir, dir) {
-		return fmt.Errorf("%s is where capiops keeps its data. Choose another directory, or give the project a name here: cops init NAME", dir)
+		return fmt.Errorf("%s is where capiops keeps its data. Choose another directory, or give the project a name here: `cops init NAME`", dir)
 	}
 	return nil
 }

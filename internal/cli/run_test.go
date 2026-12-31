@@ -305,7 +305,7 @@ func TestWrong(t *testing.T) {
 func TestAgain(t *testing.T) {
 	ok, bad, not := core.HostSummary{Host: "a"}, core.HostSummary{Host: "b", Failed: true}, core.HostSummary{Host: "c", NotRun: true}
 	halt := core.HostSummary{Host: "d", Stopped: true, Error: "interrupted"}
-	line := "Run it again only there: cops run site --failed\n"
+	line := "Run it again only there: `cops run site --failed`"
 	for _, x := range []struct {
 		want  string
 		check bool
@@ -319,7 +319,7 @@ func TestAgain(t *testing.T) {
 		{"", false, options{}, []core.HostSummary{ok}},
 		{"", false, options{}, []core.HostSummary{bad, bad}},
 		{"", true, options{}, []core.HostSummary{ok, bad}},
-		{strings.TrimSpace(line) + ", with the same --var, --project\n", false, options{vars: []string{"a=b"}, project: "shop"}, []core.HostSummary{ok, bad}},
+		{line + ", with the same --var, --project", false, options{vars: []string{"a=b"}, project: "shop"}, []core.HostSummary{ok, bad}},
 	} {
 		if got := x.o.again(&store.Run{Task: "site", Check: x.check, Summary: &core.Summary{Hosts: x.hosts}}); got != x.want {
 			t.Errorf("%+v: %q", x.hosts, got)
