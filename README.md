@@ -70,7 +70,7 @@ The project is capiops, and the command that you type is `cops`.
 You need Linux with `ssh`. This puts one program in `~/.local/bin`, and nothing else:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
 ```
 
 It takes only releases that were signed. To go to a new version, run `cops update`.
@@ -78,13 +78,13 @@ It takes only releases that were signed. To go to a new version, run `cops updat
 To remove only the program, and keep your projects, passwords and settings:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --uninstall
 ```
 
 To leave nothing of capiops on this computer, with the history, the passwords and the settings. It shows what goes and asks first, and asks again for the folders of your projects:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --purge
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --purge
 ```
 
 To build it yourself, use [Go](https://go.dev) 1.27 and [Bun](https://bun.sh) 1.5 or newer:
@@ -93,7 +93,7 @@ To build it yourself, use [Go](https://go.dev) 1.27 and [Bun](https://bun.sh) 1.
 git clone https://github.com/capikit/capiops.git
 cd capiops
 make build
-deploy/setup --binary dist/cops
+deploy/setup.sh --binary dist/cops
 ```
 
 To let Tab complete commands, hosts and tasks, put this at the end of `~/.zshrc` (for bash and fish, see `cops completion`):
@@ -328,7 +328,7 @@ O projeto é o capiops, e o comando que você digita é `cops`.
 Você precisa de Linux com `ssh`. Isto coloca um programa em `~/.local/bin`, e mais nada:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
 ```
 
 Ele só aceita versões assinadas. Para ir para uma versão nova, rode `cops update`.
@@ -336,13 +336,13 @@ Ele só aceita versões assinadas. Para ir para uma versão nova, rode `cops upd
 Para remover só o programa, e manter os seus projetos, senhas e configurações:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --uninstall
 ```
 
 Para não deixar nada do capiops neste computador, com o histórico, as senhas e as configurações. Ele mostra o que vai sair e pergunta antes, e pergunta de novo sobre as pastas dos seus projetos:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --purge
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --purge
 ```
 
 Para compilar você mesmo, use [Go](https://go.dev) 1.27 e [Bun](https://bun.sh) 1.5 ou mais novos:
@@ -351,7 +351,7 @@ Para compilar você mesmo, use [Go](https://go.dev) 1.27 e [Bun](https://bun.sh)
 git clone https://github.com/capikit/capiops.git
 cd capiops
 make build
-deploy/setup --binary dist/cops
+deploy/setup.sh --binary dist/cops
 ```
 
 Para o Tab completar comandos, servidores e tarefas, coloque isto no fim do `~/.zshrc` (para bash e fish, veja `cops completion`):
@@ -586,7 +586,7 @@ El proyecto es capiops, y el comando que escribes es `cops`.
 Necesitas Linux con `ssh`. Esto pone un programa en `~/.local/bin`, y nada más:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash
 ```
 
 Solo acepta versiones firmadas. Para pasar a una versión nueva, ejecuta `cops update`.
@@ -594,13 +594,13 @@ Solo acepta versiones firmadas. Para pasar a una versión nueva, ejecuta `cops u
 Para quitar solo el programa, y conservar tus proyectos, contraseñas y ajustes:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --uninstall
 ```
 
 Para no dejar nada de capiops en este ordenador, con el historial, las contraseñas y los ajustes. Muestra lo que se va y pregunta antes, y pregunta otra vez por las carpetas de tus proyectos:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup | bash -s -- --purge
+curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh | bash -s -- --purge
 ```
 
 Para compilarlo tú mismo, usa [Go](https://go.dev) 1.27 y [Bun](https://bun.sh) 1.5 o más nuevos:
@@ -609,7 +609,7 @@ Para compilarlo tú mismo, usa [Go](https://go.dev) 1.27 y [Bun](https://bun.sh)
 git clone https://github.com/capikit/capiops.git
 cd capiops
 make build
-deploy/setup --binary dist/cops
+deploy/setup.sh --binary dist/cops
 ```
 
 Para que Tab complete comandos, servidores y tareas, pon esto al final de `~/.zshrc` (para bash y fish, mira `cops completion`):
