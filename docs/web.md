@@ -29,6 +29,7 @@ With more than one [project](projects.md), choose it at the top of the menu, or 
 | Overview | How each host is, what failed, the last executions and the tasks that you ran last |
 | Executions | Search what has run, see only what failed or changed, follow it live, stop it, run it again |
 | Tasks | Create, edit and run. Each task has its steps, its YAML and its history. The mistakes of the whole project show up at the top, as in `cops lint` |
+| Schedules | Only in [a server](server.md): what [runs by itself](schedules.md), and when |
 | Modules | What each module does, with its options |
 | Hosts | See the list, add one by a form, run a command on all or on a group, edit `hosts.yaml`. Each host has its own page: the system, the memory, the disk, what ran there and the tasks for it |
 | Vault | Create, open, save, change and delete passwords. The values are never shown |

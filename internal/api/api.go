@@ -175,6 +175,7 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.projects()
 	s.terminalsInside()
 	s.agentsInside()
+	s.schedules()
 	on("GET /projects/{project}/hosts", func(r *http.Request) (any, error) {
 		a := at(r)
 		p, err := a.Project()
@@ -505,11 +506,13 @@ func errorOf(err error) Error {
 		e.Code, e.Status = CodePassword, http.StatusForbidden
 	case errors.Is(err, project.ErrConflict):
 		e.Code, e.Status = "conflict", http.StatusConflict
+	case errors.Is(err, errNoSchedules):
+		e.Code, e.Status = errNotCentral.Code, http.StatusConflict
 	case errors.Is(err, errReadOnly):
 		e.Code, e.Status = "read_only", http.StatusForbidden
 	case errors.Is(err, app.ErrDenied):
 		e.Code, e.Status = "forbidden", http.StatusForbidden
-	case errors.Is(err, vault.ErrExists), errors.Is(err, app.ErrTaken), errors.Is(err, app.ErrKeyTaken), errors.Is(err, app.ErrProjectTaken):
+	case errors.Is(err, vault.ErrExists), errors.Is(err, app.ErrTaken), errors.Is(err, app.ErrKeyTaken), errors.Is(err, store.ErrScheduleTaken), errors.Is(err, app.ErrProjectTaken):
 		e.Code, e.Status = "exists", http.StatusConflict
 	case errors.Is(err, store.ErrNotFound):
 		e.Code, e.Status = "not_found", http.StatusNotFound

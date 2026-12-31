@@ -19,7 +19,7 @@
 	function result(r: Run) {
 		const all = outcome(r);
 		const now = light(r, host);
-		if (now === 'running' || r.state === 'lost') return all.text;
+		if (now === 'running' || now === 'missed' || r.state === 'lost') return all.text;
 		if (now === 'failed') return host ? 'failed' : all.text;
 		const n = (r.summary?.hosts ?? [])
 			.filter((h) => !host || h.host === host)
@@ -47,9 +47,11 @@
 						{#if r.check}<Badge variant="secondary">check only</Badge>{/if}
 					</span>
 					<span class="block truncate text-sm text-muted-foreground">
-						{#if compact}{ago(r.started)}{:else if !host}{where(
-								r
-							)}{:else}#{r.id}{/if}{#if runBy(r) && !compact}, by {runBy(r)}{/if}
+						{compact
+							? ago(r.started)
+							: [host ? `#${r.id}` : where(r), runBy(r) && `by ${runBy(r)}`]
+									.filter(Boolean)
+									.join(', ')}
 					</span>
 				</span>
 				{#if !compact}
@@ -61,7 +63,7 @@
 				<span
 					class="shrink-0 text-right text-sm {compact ? '' : 'md:w-32'} {now === 'failed'
 						? 'font-medium text-destructive'
-						: now === 'ok'
+						: now === 'ok' || now === 'missed'
 							? 'text-muted-foreground'
 							: 'font-medium text-changed'}"
 				>

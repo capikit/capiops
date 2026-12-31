@@ -14,6 +14,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	"github.com/capikit/capiops/internal/api"
@@ -86,6 +87,8 @@ type server struct {
 	ca      *lan.CA
 	handler http.Handler
 	page    http.Handler // the web interface
+	home    *app.Home
+	log     *slog.Logger
 	level   slog.LevelVar
 }
 
@@ -109,8 +112,9 @@ func (s *server) open(ctx context.Context) (err error) {
 			fmt.Fprintf(os.Stderr, "The passwords cannot be used: %v\n", err)
 		}
 	}
+	s.home, s.log = h, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: &s.level}))
 	r := chi.NewRouter()
-	answer := api.Serve(h, api.Network{Token: s.token, Version: version, Central: s.central, Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: &s.level}))})
+	answer := api.Serve(h, api.Network{Token: s.token, Version: version, Central: s.central, Log: s.log})
 	r.Handle("/api", answer)
 	r.Handle("/api/*", answer)
 	r.Handle("/oauth/*", answer) // an AI agent that comes in
@@ -152,6 +156,11 @@ func (s *server) run(ctx context.Context) error {
 		return err
 	}
 	if s.central {
+		// Only now: one that found the address taken is not the one that runs them.
+		until, stop := context.WithCancel(ctx)
+		var schedules sync.WaitGroup
+		schedules.Go(func() { s.home.RunSchedules(until, s.log) })
+		defer func() { stop(); schedules.Wait() }()
 		service.Opened()
 	}
 	if here := now.Addr.IP; !s.central && (here.IsLoopback() || here.IsUnspecified()) {

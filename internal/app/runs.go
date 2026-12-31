@@ -31,6 +31,7 @@ type RunRequest struct {
 	SSHConfig    string            `json:"ssh_config,omitempty"`
 	Agent        bool              `json:"agent,omitempty"` // an AI agent asks, for the history to say so
 	By           Caller            `json:"-"`               // the API says it, and never the request
+	schedule     string            // that started it
 }
 
 // Event is what happened, with its place in the run.
@@ -111,7 +112,7 @@ func (a *App) Start(ctx context.Context, r RunRequest) (int64, error) {
 	if err != nil {
 		return 0, Invalid(err)
 	}
-	id, err := a.Store.StartRun(ctx, r.By.Name, r.Agent, job.Task, job.Check, job.Hosts, job.Steps, conf.GetInt(config.KeepRuns))
+	id, err := a.Store.StartRun(ctx, store.Run{By: r.By.Name, Agent: r.Agent, Schedule: r.schedule, Task: job.Task, Check: job.Check, Hosts: job.Hosts, Steps: job.Steps}, conf.GetInt(config.KeepRuns))
 	if err != nil {
 		return 0, err
 	}

@@ -33,7 +33,7 @@ func homeAt(t *testing.T, path string) *Home {
 
 func TestSchema(t *testing.T) {
 	schema(t, homeAt(t, filepath.Join(t.TempDir(), "x.db")).file, (*vaultRow)(nil), (*userRow)(nil), (*accessRow)(nil), (*keyRow)(nil), (*sessionRow)(nil), (*agentRow)(nil), (*grantRow)(nil))
-	schema(t, at(t, filepath.Join(t.TempDir(), "x.db")).file, (*projectKeyRow)(nil), (*secretRow)(nil), (*runRow)(nil), (*eventRow)(nil), (*factsRow)(nil), (*debtRow)(nil))
+	schema(t, at(t, filepath.Join(t.TempDir(), "x.db")).file, (*projectKeyRow)(nil), (*secretRow)(nil), (*runRow)(nil), (*eventRow)(nil), (*factsRow)(nil), (*debtRow)(nil), (*scheduleRow)(nil))
 }
 
 // Every row has the columns of its table, and the other way around.
@@ -89,7 +89,7 @@ func TestOpenTogether(t *testing.T) {
 // The name of a command comes from the first event that has one.
 func TestCommand(t *testing.T) {
 	s, ctx := at(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
-	id, err := s.StartRun(ctx, "ana", true, "exec", true, []string{"web1"}, 2, 100)
+	id, err := s.StartRun(ctx, Run{By: "ana", Agent: true, Task: "exec", Check: true, Hosts: []string{"web1"}, Steps: 2}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestRuns(t *testing.T) {
 	s, ctx := at(t, filepath.Join(t.TempDir(), "x.db")), t.Context()
 	var last int64
 	for range 4 {
-		id, err := s.StartRun(ctx, "", false, "site", false, []string{"a", "b"}, 1, 2)
+		id, err := s.StartRun(ctx, Run{Task: "site", Hosts: []string{"a", "b"}, Steps: 1}, 2)
 		if err != nil {
 			t.Fatal(err)
 		}

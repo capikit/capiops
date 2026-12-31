@@ -78,23 +78,27 @@ export async function readRuns() {
 	}
 }
 
-export type Light = 'ok' | 'changed' | 'failed' | 'running';
+/** Missed is a time of a schedule when nothing ran: neither good nor bad. */
+export type Light = 'ok' | 'changed' | 'failed' | 'running' | 'missed';
 
 /** How a run ended in a host, or in all of them. */
 export function light(run: Run, host?: string): Light {
-	if (run.state === 'running') return 'running';
+	if (run.state === 'running' || run.state === 'missed') return run.state;
 	if (!run.summary) return 'failed';
 	const ends = run.summary.hosts.filter((h) => !host || h.host === host);
 	if (!ends.length || ends.some((h) => h.failed)) return 'failed';
 	return !run.check && ends.some((h) => h.changed) ? 'changed' : 'ok';
 }
 
+/** What was missed got to no host, so it says nothing of them. */
+const real = () => (fleet.runs ?? []).filter((r) => r.state !== 'missed');
+
 /** The runs that got to a host, and not the ones that stopped before its turn. */
 export const runsOf = (host: string) =>
-	(fleet.runs ?? []).filter(
+	real().filter(
 		(r) => r.hosts.includes(host) && !r.summary?.hosts.some((h) => h.host === host && h.not_run)
 	);
-export const runsOfTask = (task: string) => (fleet.runs ?? []).filter((r) => r.task === task);
+export const runsOfTask = (task: string) => real().filter((r) => r.task === task);
 
 /** It could not even start there. */
 const silent = (h: HostSummary) => h.failed && !h.ok && !h.changed && !h.ran && !h.skipped;

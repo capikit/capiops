@@ -44,7 +44,7 @@ func (s *server) users() {
 		return nil, h.Store.DeleteKey(r.Context(), caller(r).Name, id)
 	})
 	on("GET /auth/me", func(r *http.Request) (any, error) {
-		return Me{caller(r), s.central}, nil
+		return me(caller(r), s.central), nil
 	})
 	on("POST /auth/link", func(r *http.Request) (any, error) {
 		key, _ := r.Context().Value(keyKey{}).([]byte)

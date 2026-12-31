@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { get } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { canRun, condition, fleet, runsOfTask } from '#lib/fleet.svelte.js';
 	import { reach } from '#lib/format.js';
-	import { ask, isAdmin } from '#lib/session.svelte.js';
+	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import { addStep } from '#lib/writing.js';
 	import type { File, Task } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -14,6 +16,7 @@
 	import AddStep from '#lib/components/AddStep.svelte';
 	import Lamp from '#lib/components/Lamp.svelte';
 	import RunList from '#lib/components/RunList.svelte';
+	import ScheduleDialog from '#lib/components/ScheduleDialog.svelte';
 	import Steps from '#lib/components/Steps.svelte';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 
@@ -25,6 +28,7 @@
 	// A problem and a new task are for the text.
 	let view = $state(line ? 'yaml' : 'steps');
 	let adding = $state(false);
+	let scheduling = $state(false);
 	let editor = $state<FileEditor>();
 
 	function show(line: number) {
@@ -127,6 +131,11 @@
 					</p>
 				{/if}
 				{#if task?.sudo}<p class="mt-2 text-muted-foreground">As root, with sudo.</p>{/if}
+				{#if task?.name && isAdmin() && session.me?.central}
+					<Button variant="outline" class="mt-3" onclick={() => (scheduling = true)}>
+						<CalendarClock /> Schedule
+					</Button>
+				{/if}
 			</section>
 			{#if Object.keys(task?.vars ?? {}).length}
 				<section>
@@ -155,6 +164,8 @@
 		<p class="py-10 text-center text-muted-foreground">This task has not run yet.</p>
 	{/if}
 {/snippet}
+
+<ScheduleDialog bind:open={scheduling} task={task?.name} onsaved={() => goto(link('/schedules'))} />
 
 <AddStep
 	bind:open={adding}

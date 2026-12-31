@@ -66,6 +66,7 @@ It counts at once, also for the agents that are already in. The limit is of `/ap
 | See what a task would change | `preview_task` |
 | Run a task or a command | `run_task`, `run_command`, `stop_execution` |
 | See why something failed | `list_executions`, `get_execution` |
+| Run a task by itself, in a server | `list_schedules`, `save_schedule`, `delete_schedule` |
 | See the servers, and add one | `list_hosts`, `get_identity`, `add_host`, `trust_host` |
 | Use the vault, without seeing the values | `list_secrets`, `set_secret`, `delete_secret` |
 | See and change the settings | `list_settings`, `change_setting` |

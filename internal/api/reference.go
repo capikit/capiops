@@ -70,6 +70,14 @@ var (
 		"line":   "Where the cursor is, from 1.",
 		"column": "Where the cursor is, from 0, in UTF-16 units.",
 	}
+	scheduleFields = map[string]string{
+		"name":   "Lowercase letters, numbers, - and _. It does not change.",
+		"task":   "The name of the task that it runs.",
+		"when":   "In the time of the server, like: every day at 03:00; every monday, friday at 08:30; every weekday at 07:00; every month on day 1 at 04:00; every 15 minutes; every 2 hours. Or the five fields of cron: 0 3 * * *.",
+		"hosts":  "Hosts, groups or all, instead of the ones of the task.",
+		"vars":   "Variables of the task, for this schedule. They are not secret: for a password, use the vault.",
+		"paused": "It does not run until this is false.",
+	}
 	userFields = map[string]string{
 		"name":   "Lowercase letters, numbers and _. It does not change.",
 		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; and on: where an operator can run, as hosts, groups or all.",
@@ -117,6 +125,13 @@ var endpoints = []Endpoint{
 	{Group: "Executions", Method: "POST", Path: inProject + "/plan", Access: app.Operator, Summary: "Checks a request to run and says which hosts it would reach, without connecting to them.",
 		Fields: runFields, Body: app.RunRequest{Task: "site", Hosts: []string{"web1"}}},
 
+	{Group: "Schedules", Method: "GET", Path: inProject + "/schedules", Access: app.Viewer, Summary: "The schedules, with the next time and the last execution of each one. Only in a server, as the other routes of this group."},
+	{Group: "Schedules", Method: "POST", Path: inProject + "/schedules", Summary: "Makes a schedule, that runs a task by itself.",
+		Fields: scheduleFields, Body: Schedule{Name: "nightly-backup", Task: "backup", When: "every day at 03:00"}},
+	{Group: "Schedules", Method: "PUT", Path: inProject + "/schedules/{name}", Summary: "Changes a schedule. What is not said is taken out.",
+		Fields: scheduleFields, Body: Schedule{Task: "backup", When: "every day at 03:00", Paused: true}},
+	{Group: "Schedules", Method: "DELETE", Path: inProject + "/schedules/{name}", Summary: "Deletes a schedule. What it ran stays in the history."},
+
 	{Group: "Project", Method: "GET", Path: inProject + "/hosts", Access: app.Viewer, Summary: "The hosts, with what the last execution read from each one."},
 	{Group: "Project", Method: "POST", Path: inProject + "/hosts", Summary: "Adds a host to hosts.yaml. Its passwords go to the vault.",
 		Fields: hostFields, Body: app.NewHost{Name: "web1", Address: "192.0.2.10", User: "root"}},
@@ -150,7 +165,7 @@ var endpoints = []Endpoint{
 	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Summary: "Saves a secret.", Fields: map[string]string{"value": "What to keep."}, Body: Value{Value: "SECRET"}},
 	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Summary: "Deletes a secret, for good."},
 
-	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who this key is of, and what they can do. The owner has no name. With central, other people can come in too; without it, there are no users and no keys."},
+	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who this key is of, what they can do, and the time zone of the clock of capiops. The owner has no name. With central, other people can come in too; without it, there are no users and no keys."},
 	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Changes a key for the cookie of a browser. Only for a page, with the header X-Requested-With: capiops, which all its changes need. Programs send the key itself.",
 		Fields: map[string]string{"token": "The key, or the token of the link."}, Body: SignIn{Token: "cops_..."}},
 	{Group: "Access", Method: "POST", Path: "/auth/logout", Access: public, Summary: "Ends the session of the browser, with the same header."},

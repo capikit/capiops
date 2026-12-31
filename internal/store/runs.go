@@ -15,6 +15,8 @@ const (
 	Ended   State = "ended"
 	// Lost is a run whose program died without saying how it ended.
 	Lost State = "lost"
+	// Missed is a time of a schedule when nothing ran. Its note says why.
+	Missed State = "missed"
 
 	// Beat is how often a run says that it is alive.
 	Beat = 2 * time.Second
@@ -35,26 +37,33 @@ type runRow struct {
 	Steps         int           `bun:",notnull"`
 	ByUser        string        `bun:",notnull"`
 	Agent         bool          `bun:",notnull"`
+	Schedule      string        `bun:",notnull"`
+	Note          string        `bun:",notnull"`
 	Command       string        `bun:",scanonly"`
 }
 
 type Run struct {
-	ID      int64         `json:"id"`
-	Task    string        `json:"task"`
-	Command string        `json:"command,omitempty"` // of exec: how it starts, as the first answer tells
-	By      string        `json:"by,omitempty"`      // the user, or nobody when it was the owner
-	Agent   bool          `json:"agent,omitempty"`   // an AI agent asked for it, for that one
-	Check   bool          `json:"check"`
-	State   State         `json:"state"`
-	Started time.Time     `json:"started"`
-	Hosts   []string      `json:"hosts"`
-	Steps   int           `json:"steps"`             // expected in each server
-	Summary *core.Summary `json:"summary,omitempty"` // when it ended
+	ID      int64  `json:"id"`
+	Task    string `json:"task"`
+	Command string `json:"command,omitempty"` // of exec: how it starts, as the first answer tells
+	By      string `json:"by,omitempty"`      // the user, or nobody when it was the owner
+	Agent   bool   `json:"agent,omitempty"`   // an AI agent asked for it, for that one
+	// Schedule is the one that started it, or that should have.
+	Schedule string        `json:"schedule,omitempty"`
+	Note     string        `json:"note,omitempty"` // of what was missed: why
+	Check    bool          `json:"check"`
+	State    State         `json:"state"`
+	Started  time.Time     `json:"started"`
+	Hosts    []string      `json:"hosts"`
+	Steps    int           `json:"steps"`             // expected in each server
+	Summary  *core.Summary `json:"summary,omitempty"` // when it ended
 }
 
 // Who is the one that asked for it, to read. Nothing for the owner.
 func (r Run) Who() string {
 	switch {
+	case r.Schedule != "":
+		return "the schedule " + r.Schedule
 	case r.Agent && r.By != "":
 		return r.By + ", with an AI agent"
 	case r.Agent:
@@ -64,9 +73,11 @@ func (r Run) Who() string {
 }
 
 func runOf(r runRow) Run {
-	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Check: r.IsCheck, State: Running,
+	out := Run{ID: r.ID, Task: r.Task, Command: r.Command, By: r.ByUser, Agent: r.Agent, Schedule: r.Schedule, Note: r.Note, Check: r.IsCheck, State: Running,
 		Started: time.UnixMilli(r.Started), Hosts: r.Hosts, Steps: r.Steps, Summary: r.Summary}
 	switch {
+	case r.Note != "":
+		out.State = Missed
 	case r.Ended != nil:
 		out.State = Ended
 	case time.Since(time.UnixMilli(r.Alive)) > dead:
@@ -76,9 +87,22 @@ func runOf(r runRow) Run {
 }
 
 // StartRun also forgets the oldest runs, and leaves the last keep.
-func (s *Store) StartRun(ctx context.Context, by string, agent bool, task string, check bool, hosts []string, steps, keep int) (int64, error) {
+func (s *Store) StartRun(ctx context.Context, x Run, keep int) (int64, error) {
 	at := now()
-	r := &runRow{ByUser: by, Agent: agent, Task: task, IsCheck: check, Started: at, Alive: at, Hosts: hosts, Steps: steps}
+	return s.addRun(ctx, &runRow{ByUser: x.By, Agent: x.Agent, Schedule: x.Schedule, Task: x.Task, IsCheck: x.Check, Started: at, Alive: at, Hosts: x.Hosts, Steps: x.Steps}, keep)
+}
+
+// MissRun writes down a time when a schedule did not run, and why.
+func (s *Store) MissRun(ctx context.Context, x Schedule, note string, keep int) error {
+	at, hosts := x.Next.UnixMilli(), x.Hosts
+	if hosts == nil {
+		hosts = []string{}
+	}
+	_, err := s.addRun(ctx, &runRow{Schedule: x.Name, Note: note, Task: x.Task, Started: at, Alive: at, Ended: &at, Hosts: hosts}, keep)
+	return err
+}
+
+func (s *Store) addRun(ctx context.Context, r *runRow, keep int) (int64, error) {
 	if _, err := s.db.NewInsert().Model(r).Exec(ctx); err != nil {
 		return 0, err
 	}

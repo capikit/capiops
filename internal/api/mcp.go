@@ -67,6 +67,7 @@ func MCP(version string, open Opener, looking bool) *mcp.Server {
 	t := tools{server: s, open: open, looking: looking}
 	t.write()
 	t.run()
+	t.schedules()
 	t.manage()
 	return s
 }
@@ -248,6 +249,44 @@ func (t tools) run() {
 		}) (any, error) {
 			return execution(ctx, d.In, in.ID, in.Host, in.Failed, in.Wait)
 		})
+}
+
+// schedules has the tools for what runs by itself, that only a server has.
+func (t tools) schedules() {
+	tool(t, "list_schedules", "What the server runs by itself: the task, when, the next time and how the last one ended. Only in a capiops installed on a server.", looks,
+		func(ctx context.Context, d Desk, _ struct{}) (any, error) {
+			var all []store.Schedule
+			err := d.In.Do(ctx, http.MethodGet, "/schedules", nil, &all)
+			return all, err
+		})
+	tool(t, "save_schedule", "Makes a schedule, that runs a task by itself, or changes the one with this name. To change one, give all of it, as in list_schedules.", risks,
+		func(ctx context.Context, d Desk, in struct {
+			Name   string            `json:"name" jsonschema:"like nightly-backup"`
+			Task   string            `json:"task" jsonschema:"as in list_tasks"`
+			When   string            `json:"when" jsonschema:"in the time of the server: every day at 03:00; every monday, friday at 08:30; every weekday at 07:00; every month on day 1 at 04:00; every 15 minutes; every 2 hours; or the five fields of cron"`
+			Hosts  []string          `json:"hosts,omitempty" jsonschema:"servers or groups, instead of the ones of the task"`
+			Vars   map[string]string `json:"vars,omitempty" jsonschema:"variables of the task. Never a password: that is in the vault"`
+			Paused bool              `json:"paused,omitempty" jsonschema:"keep it, but do not run it"`
+		}) (any, error) {
+			x := Schedule{Task: in.Task, Hosts: in.Hosts, Vars: in.Vars, When: in.When, Paused: in.Paused}
+			err := d.In.Do(ctx, http.MethodPut, "/schedules/"+url.PathEscape(in.Name), x, nil)
+			if isMissing(err) {
+				x.Name = in.Name
+				err = d.In.Do(ctx, http.MethodPost, "/schedules", x, nil)
+			}
+			return "Saved. See its next time in list_schedules.", err
+		})
+	tool(t, "delete_schedule", "Deletes a schedule. What it ran stays in the history.", risks,
+		func(ctx context.Context, d Desk, in struct {
+			Name string `json:"name" jsonschema:"as in list_schedules"`
+		}) (any, error) {
+			return "Deleted.", d.In.Do(ctx, http.MethodDelete, "/schedules/"+url.PathEscape(in.Name), nil, nil)
+		})
+}
+
+func isMissing(err error) bool {
+	var said *Error
+	return errors.As(err, &said) && said.Status == http.StatusNotFound
 }
 
 // manage has the tools for the projects, the servers, the passwords and the settings.

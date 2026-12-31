@@ -15,11 +15,18 @@ export const many = (n: number, one: string, more = one + 's') => `${n} ${n === 
 
 // Nothing for the owner, who is the only one on their own computer.
 export const runBy = (r: Run) =>
-	r.agent ? (r.by ? `${r.by}, with an AI agent` : 'an AI agent') : (r.by ?? '');
+	r.schedule
+		? `the schedule ${r.schedule}`
+		: r.agent
+			? r.by
+				? `${r.by}, with an AI agent`
+				: 'an AI agent'
+			: (r.by ?? '');
 export const runName = (r: Run) => (r.task === 'exec' ? r.command || 'Command' : r.task);
 
 export function outcome(r: Run): { text: string; bad: boolean } {
 	if (r.state === 'running') return { text: 'running', bad: false };
+	if (r.state === 'missed') return { text: 'did not run', bad: false };
 	if (r.state === 'lost' || !r.summary) return { text: 'stopped without notice', bad: true };
 	const failed = r.summary.hosts.filter((h) => h.failed).length;
 	const rest = r.summary.hosts.filter((h) => h.not_run).length;
