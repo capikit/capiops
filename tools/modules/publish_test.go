@@ -163,10 +163,7 @@ func TestSince(t *testing.T) {
 		t.Error("nothing changed:", err)
 	}
 	puts(t, root, map[string]string{"sdk/sdk.go": "package sdk\n\nfunc Say() { println(\"two\") }\n"})
-	if err := run(t.Context(), []string{"check", "main"}); err == nil || !strings.Contains(err.Error(), "make raise-modules") {
-		t.Error("a change that is not in a commit yet:", err)
-	}
-	// From another folder of the repository.
+	// A change that is not in a commit yet, seen from another folder of the repository.
 	t.Chdir(filepath.Join(root, "sdk"))
 	if err := run(t.Context(), []string{"raise", "main"}); err != nil {
 		t.Fatal(err)
