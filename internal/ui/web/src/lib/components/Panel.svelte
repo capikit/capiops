@@ -3,7 +3,8 @@
 	import Problem from './Problem.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 
-	// The whole screen on a phone, a centered window on a computer.
+	// The whole screen on a phone, a centered window on a computer. What closes it
+	// is at the height of the title.
 	let {
 		open = $bindable(),
 		title,
@@ -29,7 +30,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content
 		interactOutsideBehavior={typed ? 'ignore' : 'close'}
-		class="p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-lg"
+		class="p-0 **:data-[slot=dialog-close]:top-2 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-lg"
 	>
 		<form
 			class="flex max-h-dvh min-h-0 flex-col max-sm:h-dvh sm:max-h-[85dvh]"

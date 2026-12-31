@@ -6,16 +6,31 @@
 	import Server from '@lucide/svelte/icons/server';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
-	import { link, linkIn, project } from '#lib/here.js';
-	import { ask, isAdmin, session } from '#lib/session.svelte.js';
-	import type { Project } from '#lib/types.js';
+	import { get } from '#lib/api.js';
+	import { here, link, linkIn, project } from '#lib/here.js';
+	import { ask, isAdmin, keepsVault, session } from '#lib/session.svelte.js';
+	import type { Project, Secret } from '#lib/types.js';
+	import { kindOf } from '#lib/vault.js';
 	import * as Command from '#lib/components/ui/command/index.js';
 
 	let { places, projects }: { places: { href: string; label: string }[]; projects: Project[] } =
 		$props();
+
+	/** The names of the vault, read each time that the search opens. */
+	let secrets = $state<Secret[]>([]);
+	$effect(() => {
+		if (!session.searching) return;
+		secrets = [];
+		if (project() && keepsVault())
+			get<Secret[]>(here('/secrets')).then(
+				(all) => (secrets = all),
+				() => {}
+			);
+	});
 
 	function then(what: () => unknown) {
 		session.searching = false;
@@ -60,6 +75,20 @@
 				</Command.Item>
 			{/each}
 		</Command.Group>
+		{#if secrets.length}
+			<Command.Group heading="Vault">
+				{#each secrets as s (s.name)}
+					<Command.Item
+						value="vault {s.name} {s.description ?? ''}"
+						onSelect={() => then(() => goto(link(`/vault/${encodeURIComponent(s.name)}`)))}
+					>
+						<KeyRound />
+						{s.name}
+						<Command.Shortcut>{kindOf(s.kind).label}</Command.Shortcut>
+					</Command.Item>
+				{/each}
+			</Command.Group>
+		{/if}
 		<Command.Group heading="Run">
 			{#if isAdmin()}
 				<Command.Item value="run a command" onSelect={() => then(() => ask({}))}>
@@ -93,7 +122,10 @@
 		</Command.Group>
 		<Command.Group heading="Pages">
 			{#each places as p (p.href)}
-				<Command.Item value="page {p.label}" onSelect={() => then(() => goto(p.href))}>
+				<Command.Item
+					value="page {p.label}{p.label === 'Vault' ? ' credentials keys passwords' : ''}"
+					onSelect={() => then(() => goto(p.href))}
+				>
 					<CornerDownRight />
 					{p.label}
 				</Command.Item>

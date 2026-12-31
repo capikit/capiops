@@ -3,7 +3,7 @@
 	import { counting, endWord, ends, type End } from '#lib/execution.js';
 	import { ago, runBy, took, when } from '#lib/format.js';
 	import { link } from '#lib/here.js';
-	import { session } from '#lib/session.svelte.js';
+	import { keepsVault, session } from '#lib/session.svelte.js';
 	import type { Run } from '#lib/types.js';
 
 	// How an execution is in all its hosts, in one bar, and then who, when, how
@@ -111,6 +111,23 @@
 					>
 						{run.task}
 					</a>
+				</dd>
+			</div>
+		{/if}
+		{#if run.secrets?.length}
+			<div>
+				<dt>Used from the vault</dt>
+				<dd class="flex flex-wrap gap-x-3">
+					{#each run.secrets as s (s)}
+						{#if keepsVault()}
+							<a
+								href={link(`/vault/${encodeURIComponent(s)}`)}
+								class="touch-area relative underline underline-offset-4"
+							>
+								{s}
+							</a>
+						{:else}<span>{s}</span>{/if}
+					{/each}
 				</dd>
 			</div>
 		{/if}

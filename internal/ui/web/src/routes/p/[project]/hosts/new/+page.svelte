@@ -6,41 +6,88 @@
 	import { api, follow, get, message, withVault } from '#lib/api.js';
 	import { fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { here, link } from '#lib/here.js';
-	import { isAdmin } from '#lib/session.svelte.js';
-	import type { Identity, NewHost, Places, Vault } from '#lib/types.js';
+	import { isAdmin, keepsVault } from '#lib/session.svelte.js';
+	import type { Identity, NewHost, Places, Secret } from '#lib/types.js';
+	import { refused } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import MasterPassword from '#lib/components/MasterPassword.svelte';
+	import AsDefault from '#lib/components/AsDefault.svelte';
+	import CredentialPicker from '#lib/components/CredentialPicker.svelte';
+	import FormField from '#lib/components/FormField.svelte';
 	import IdentityCheck from '#lib/components/IdentityCheck.svelte';
-	import CommandLine from '#lib/components/CommandLine.svelte';
 	import LeaveGuard from '#lib/components/LeaveGuard.svelte';
+	import LetIn from '#lib/components/LetIn.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
+	import SecretForm from '#lib/components/SecretForm.svelte';
 
-	type Step = 'form' | 'master' | 'identity' | 'test';
+	type Step = 'form' | 'identity' | 'test';
 	let step = $state<Step>('form');
 	let name = $state('');
 	let address = $state('');
-	let user = $state('root');
 	let port = $state('22');
+	let user = $state('root');
+	/** They wrote it, so another credential does not change it. */
+	let userTyped = $state(false);
 	let groups = $state('');
-	/** A server has a key of its own, so that is the way there. */
-	let way = $state<'password' | 'key'>('key');
-	let password = $state('');
 	let sudo = $state('');
-	/** The test uses sudo too, when there is a password for it. */
-	let withSudo = $state(false);
 	let more = $state(false);
+
+	/** The credentials that get into a host. */
+	let credentials = $state<Secret[]>();
+	let failed = $state('');
+	/** Its name, or empty for the key of the server. */
+	let access = $state<string>();
+	const credential = $derived(credentials?.find((s) => s.name === access));
+	const usual = $derived(
+		credentials?.find((s) => s.uses.some((u) => u.kind === 'defaults' && u.as === 'access'))?.name
+	);
+	let creating = $state(false);
+	/** The ones that capiops made in this page: they are on no host yet. */
+	let fresh = $state<string[]>([]);
+
+	async function load() {
+		if (!isAdmin()) return;
+		try {
+			const all = await get<Secret[]>(here('/secrets'));
+			credentials = all.filter((s) => s.kind === 'ssh_key' || s.kind === 'login');
+			failed = '';
+			if (access === undefined && usual) choose(usual);
+		} catch (e) {
+			failed = message(e);
+		}
+	}
+	load();
+
+	function choose(one: string | undefined) {
+		access = one;
+		if (!userTyped) user = credentials?.find((s) => s.name === one)?.fields.user || 'root';
+	}
+	/** It was made in this page, so it is the one that they want. */
+	function created(s: Secret, generated: boolean) {
+		credentials = [...(credentials ?? []).filter((c) => c.name !== s.name), s];
+		if (generated) fresh.push(s.name);
+		choose(s.name);
+	}
 
 	let identity = $state<Identity>();
 	let error = $state('');
+	let nameError = $state('');
 	let busy = $state(false);
 	/** It did not answer now, but it can be added anyway. */
 	let silent = $state(false);
-	let test = $state<{ ok: boolean; text: string; run: number }>();
+	let added = $state(false);
+	/** Why the credential did not get in, before the host is added. */
+	let out = $state<string>();
+	/** The first command in the host that was added. */
+	let test = $state<{ ok: boolean; text: string }>();
+	/** The new password of the credential is being typed. */
+	let replacing = $state(false);
 	/** The public one of a server: who runs it has no other. */
 	let serverKey = $state('');
 	if (isAdmin('all'))
@@ -48,25 +95,23 @@
 			(s) => (serverKey = s.ssh_key ?? ''),
 			() => {}
 		);
-	/** Safe to run again, and never at the end of a line that is already there. */
-	const letIn = $derived(
-		`mkdir -p -m 700 ~/.ssh && printf '\\n%s\\n' '${serverKey}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`
-	);
 	const stop = new AbortController();
 	onDestroy(() => stop.abort());
 
-	/** It got to the host, that did not take the key or the password. */
-	const refused = (text: string) => /permission denied|did not accept|password/i.test(text);
-
-	/** What to do about it is on the page, so its error says nothing more. */
-	const notIn = $derived(way === 'key' && !!test && !test.ok && refused(test.text));
+	/** The public key that has to be on the host, when it gets in with one. */
+	const publicKey = $derived(credential ? credential.fields.public_key : serverKey);
+	const byPassword = $derived(credential?.kind === 'login');
+	/** Nobody put it on the host yet, so there is no reason to try before. */
+	const waitsKey = $derived(!!access && fresh.includes(access) && out === undefined && !added);
+	const trouble = $derived(out ?? (test && !test.ok ? test.text : ''));
+	const notIn = $derived(refused(trouble));
 
 	/** What comes in the error of an SSH that did not get in, said for a person. */
 	function hint(text: string) {
 		if (refused(text))
-			return way === 'password'
-				? 'The host answered, but did not take this user and password.'
-				: `The host answered, but the key of capiops is not there yet, for the user ${user}.`;
+			return byPassword
+				? `The host answered, but did not take this password for the user ${user}. The name or the password is wrong, or the host only takes keys.`
+				: `The host answered, but does not have this key yet for the user ${user}.`;
 		if (/sudo/i.test(text)) return 'It got in, but could not run as root.';
 		return 'It did not work.';
 	}
@@ -79,7 +124,7 @@
 		try {
 			await what();
 		} catch (e) {
-			error = message(e);
+			if (!stop.signal.aborted) error = message(e);
 		} finally {
 			busy = false;
 		}
@@ -88,10 +133,8 @@
 	const look = () =>
 		busily(async () => {
 			silent = false;
-			if (fleet.hosts?.some((h) => h.name === name))
-				throw new Error(`There is already a host called ${name}.`);
-			if (way === 'password' && !(await get<Vault>('/vault')).exists) {
-				step = 'master';
+			if (fleet.hosts?.some((h) => h.name === name)) {
+				nameError = 'There is already a host with this name.';
 				return;
 			}
 			try {
@@ -103,34 +146,66 @@
 				silent = true;
 				throw e;
 			}
-			if (identity.known) await add();
+			out = undefined;
+			if (identity.known) await goTest();
 			else step = 'identity';
 		});
 
+	async function goTest() {
+		step = 'test';
+		if (!waitsKey) await enter();
+	}
+
+	/** Gets in with the credential and, only when it works, adds the host. */
+	async function enter() {
+		out = undefined;
+		if (access) {
+			const tried = await withVault(() =>
+				api<{ ok: boolean; message?: string }>('POST', here('/hosts/try'), {
+					address,
+					port: Number(port) || undefined,
+					user,
+					access,
+					trust: identity?.known ? undefined : identity?.fingerprint
+				})
+			);
+			if (!tried) return void (out = 'The vault is closed.');
+			if (!tried.ok) return void (out = tried.message || 'It did not work.');
+		}
+		await add();
+	}
+
 	async function add() {
+		const list = groups.split(/[\s,]+/).filter(Boolean);
 		const host: NewHost = {
 			name,
 			address,
-			user: user || undefined,
+			// What the credential says already is not written again, so it changes only there.
+			user: user === credential?.fields.user ? undefined : user,
 			port: Number(port) || undefined,
-			groups: groups.split(/[\s,]+/).filter(Boolean),
+			groups: list,
+			// The one of all the hosts too, but a group could have another.
+			access: access === usual && !list.length ? undefined : access || undefined,
 			trust: identity?.known ? undefined : identity?.fingerprint
 		};
-		if (way === 'password') host.password = password;
 		if (user !== 'root' && sudo) host.sudo_password = sudo;
 		if (!(await withVault(() => api('POST', here('/hosts'), host).then(() => true)))) return;
 		withSudo = !!host.sudo_password;
-		password = sudo = '';
-		readProject();
+		sudo = '';
+		added = true;
 		step = 'test';
+		readProject();
 		// Not awaited: the page is free while the server answers.
-		if (identity) void tryIt();
+		if (identity) void run();
 	}
 
+	/** The test uses sudo too, when there is a password for it. */
+	let withSudo = $state(false);
 	/** It is protected, so not even the test runs before somebody approves it. */
 	let waits = $state(false);
 
-	async function tryIt() {
+	/** The first command in the host, that also reads what it is. */
+	async function run() {
 		test = undefined;
 		error = '';
 		try {
@@ -151,57 +226,40 @@
 				(e) => (said = e.error || e.result?.output || e.result?.detail || said),
 				stop.signal
 			);
-			const failed = !run.summary || run.summary.hosts.some((h) => h.failed);
-			test = { ok: !failed, text: said || (run.summary?.hosts[0]?.error ?? ''), run: started.id };
+			const bad = !run.summary || run.summary.hosts.some((h) => h.failed);
+			test = { ok: !bad, text: said || (run.summary?.hosts[0]?.error ?? '') };
 			readRuns();
 		} catch (e) {
 			if (!stop.signal.aborted) error = message(e);
 		}
 	}
+	const again = () => (added ? run() : busily(enter));
 
 	/** Something was typed and the host was not added yet. */
-	const typed = $derived(
-		step !== 'test' && [name, address, password, sudo, groups].some((v) => v.trim())
-	);
+	const typed = $derived(!added && [name, address, sudo, groups].some((v) => v.trim()));
 	const steps: [Step, string][] = [
 		['form', 'How to reach it'],
 		['identity', 'Is it yours?'],
 		['test', 'Test']
 	];
-	const at = $derived(
-		Math.max(
-			steps.findIndex(([s]) => s === step),
-			0
-		)
-	);
+	const at = $derived(steps.findIndex(([s]) => s === step));
 
-	function another() {
-		name = address = groups = error = '';
-		identity = test = undefined;
+	function back() {
 		step = 'form';
+		error = '';
+		out = undefined;
+	}
+	function another() {
+		name = address = groups = sudo = error = '';
+		identity = test = out = undefined;
+		added = waits = more = false;
+		step = 'form';
+		load(); // the project can have one for all now
 	}
 </script>
 
-{#snippet allow(next: string)}
-	{#if serverKey}
-		<ol class="list-decimal space-y-3 pl-5 text-sm marker:text-muted-foreground">
-			<li>Open a terminal on the host as <b>{user || 'the user'}</b>, the way you always do.</li>
-			<li>
-				<p class="mb-2">Paste this there, and press Enter:</p>
-				<CommandLine command={letIn} />
-			</li>
-			<li>Come back here and press <b>{next}</b>.</li>
-		</ol>
-	{:else}
-		<p class="text-sm text-muted-foreground">
-			Ask an admin of the server to let capiops in. They find its key in Settings, and put it in
-			<code>~/.ssh/authorized_keys</code> of {user || 'the user'}, on the host.
-		</p>
-	{/if}
-{/snippet}
-
 <Page
-	title={step === 'test' ? name : 'Add a host'}
+	title={added ? name : 'Add a host'}
 	about={step === 'form' ? 'A machine that the server reaches. Nothing is installed on it.' : ''}
 	back={link('/hosts')}
 >
@@ -226,192 +284,244 @@
 		<div class="max-w-xl space-y-5 rounded-xl border bg-card p-4 sm:p-6">
 			{#if step === 'form'}
 				<form
-					class="space-y-5"
 					onsubmit={(e) => {
 						e.preventDefault();
 						look();
 					}}
 				>
-					<div class="grid gap-5 sm:grid-cols-2">
-						<div class="space-y-2">
-							<Label for="host-name">Name</Label>
-							<Input
-								id="host-name"
-								bind:value={name}
-								placeholder="web1"
-								pattern="[A-Za-z0-9_\-]+"
-								autocapitalize="off"
-								autocomplete="off"
-								required
-							/>
+					<Field.Group class="gap-6">
+						<FormField id="host-name" label="Name" help="How you call it here." error={nameError}>
+							{#snippet children(p)}
+								<Input
+									{...p}
+									bind:value={name}
+									oninput={() => (nameError = '')}
+									placeholder="web1"
+									pattern="[A-Za-z0-9_\-]+"
+									title="Letters, numbers, - and _"
+									autocapitalize="off"
+									autocomplete="off"
+									spellcheck={false}
+									required
+								/>
+							{/snippet}
+						</FormField>
+						<div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-4">
+							<FormField id="host-address" label="Address">
+								{#snippet children(p)}
+									<Input
+										{...p}
+										bind:value={address}
+										placeholder="192.0.2.10"
+										autocapitalize="off"
+										autocomplete="off"
+										spellcheck={false}
+										required
+									/>
+								{/snippet}
+							</FormField>
+							<FormField id="host-port" label="SSH port">
+								{#snippet children(p)}
+									<Input
+										{...p}
+										bind:value={port}
+										inputmode="numeric"
+										pattern="[0-9]+"
+										title="A number"
+										autocomplete="off"
+									/>
+								{/snippet}
+							</FormField>
 						</div>
-						<div class="space-y-2">
-							<Label for="host-address">Address</Label>
-							<Input
-								id="host-address"
-								bind:value={address}
-								placeholder="192.0.2.10"
-								autocapitalize="off"
-								autocomplete="off"
-								spellcheck={false}
-								required
+						{#if credentials}
+							<CredentialPicker
+								all={credentials}
+								bind:value={() => access, choose}
+								{usual}
+								create={keepsVault() ? () => (creating = true) : undefined}
 							/>
-						</div>
-					</div>
-					<div class="grid gap-5 sm:grid-cols-2">
-						<div class="space-y-2">
-							<Label for="host-user">User on the host</Label>
-							<Input
+						{:else if failed}
+							<LoadFailed text={failed} retry={load} />
+						{:else}
+							<Skeleton class="h-40 rounded-xl" aria-hidden="true" />
+						{/if}
+						{#if access !== undefined}
+							<FormField
 								id="host-user"
-								bind:value={user}
-								autocapitalize="off"
-								autocomplete="off"
-								spellcheck={false}
-								required
-							/>
-						</div>
-						<div class="space-y-2">
-							<Label for="host-port">SSH port</Label>
-							<Input id="host-port" bind:value={port} inputmode="numeric" pattern="[0-9]+" />
-						</div>
-					</div>
-					<fieldset>
-						<legend class="mb-2 text-sm font-medium">How does capiops get in?</legend>
-						<div class="grid grid-cols-2 gap-2">
-							<Button variant="outline" aria-pressed={way === 'key'} onclick={() => (way = 'key')}>
-								With its own key
-							</Button>
-							<Button
-								variant="outline"
-								aria-pressed={way === 'password'}
-								onclick={() => (way = 'password')}
+								label="User on the host"
+								help={credential?.fields.user
+									? 'It comes from the credential. Change it if this host has another.'
+									: 'Who capiops gets in as.'}
 							>
-								With a password
-							</Button>
-						</div>
-					</fieldset>
-					{#if way === 'password'}
-						<div class="space-y-2">
-							<Label for="host-password">Password of {user || 'the user'}</Label>
-							<Input
-								id="host-password"
-								type="password"
-								bind:value={password}
-								autocomplete="off"
-								required
-							/>
-							<p class="text-xs text-muted-foreground">
-								It is saved encrypted, in the vault, and never shown again.
-							</p>
-						</div>
-					{:else}
-						<div class="space-y-3">
-							<p class="text-sm">You do not give any private key. You only let capiops in, once:</p>
-							{@render allow('Continue')}
-						</div>
-					{/if}
-					{#if user !== 'root'}
-						<div class="space-y-2">
-							<Label for="host-sudo">Password of sudo, if it asks for one</Label>
-							<Input id="host-sudo" type="password" bind:value={sudo} autocomplete="off" />
-						</div>
-					{/if}
-					{#if more}
-						<div class="space-y-2">
-							<Label for="host-groups">Groups, separated by spaces</Label>
-							<Input
+								{#snippet children(p)}
+									<Input
+										{...p}
+										bind:value={user}
+										oninput={() => (userTyped = true)}
+										autocapitalize="off"
+										autocomplete="off"
+										spellcheck={false}
+										required
+									/>
+								{/snippet}
+							</FormField>
+						{/if}
+						{#if more}
+							<FormField
 								id="host-groups"
-								bind:value={groups}
-								placeholder="web production"
-								autocapitalize="off"
-								autocomplete="off"
-							/>
-						</div>
-					{:else}
-						<Button variant="ghost" size="sm" class="-ml-2" onclick={() => (more = true)}>
-							<Plus data-icon="inline-start" /> Groups
-						</Button>
-					{/if}
-					<div class="space-y-3">
-						<Problem text={error} />
-						<div class="flex flex-wrap gap-2">
-							<Button type="submit" disabled={busy}>
-								{#if busy}<Spinner /> Looking for it{:else}Continue{/if}
-							</Button>
-							{#if silent}
-								<Button
-									variant="outline"
-									disabled={busy}
-									onclick={() => ((identity = undefined), busily(add))}
+								label="Groups (optional)"
+								help="Separated by spaces. A task can run on a whole group."
+							>
+								{#snippet children(p)}
+									<Input
+										{...p}
+										bind:value={groups}
+										placeholder="web production"
+										autocapitalize="off"
+										autocomplete="off"
+										spellcheck={false}
+									/>
+								{/snippet}
+							</FormField>
+							{#if user !== 'root'}
+								<FormField
+									id="host-sudo"
+									label="Password of sudo (optional)"
+									help="Only if sudo asks {user || 'the user'} for one. It goes to the vault."
 								>
-									Add it anyway
-								</Button>
+									{#snippet children(p)}
+										<Input {...p} type="password" bind:value={sudo} autocomplete="new-password" />
+									{/snippet}
+								</FormField>
 							{/if}
+						{:else}
+							<Button
+								variant="ghost"
+								size="sm"
+								class="-ml-2 w-fit self-start"
+								onclick={() => (more = true)}
+							>
+								<Plus data-icon="inline-start" />
+								{user === 'root' ? 'Groups' : 'Groups and password of sudo'}
+							</Button>
+						{/if}
+						<div>
+							<div class={error && 'mb-3'}><Problem text={error} /></div>
+							<div class="flex flex-wrap gap-2">
+								<Button type="submit" disabled={busy}>
+									{#if busy}<Spinner data-icon="inline-start" /> Looking for it{:else}Continue{/if}
+								</Button>
+								{#if silent}
+									<Button
+										variant="outline"
+										disabled={busy}
+										onclick={() => ((identity = undefined), busily(add))}
+									>
+										Add it anyway
+									</Button>
+								{/if}
+							</div>
 						</div>
-					</div>
+					</Field.Group>
 				</form>
-			{:else if step === 'master'}
-				<div class="space-y-1">
-					<h2 class="text-[15px] font-semibold">First, a master password</h2>
-					<MasterPassword done={() => ((step = 'form'), look())} />
-				</div>
 			{:else if step === 'identity' && identity}
 				<IdentityCheck {identity} name={address} />
 				<Problem text={error} />
 				<div class="flex flex-wrap gap-2">
 					{#if !identity.changed}
-						<Button disabled={busy} onclick={() => busily(add)}>Yes, it is mine</Button>
+						<Button disabled={busy} onclick={() => busily(goTest)}>Yes, it is mine</Button>
 					{/if}
-					<Button variant="outline" onclick={() => ((step = 'form'), (error = ''))}>Back</Button>
+					<Button variant="outline" onclick={back}>Back</Button>
 				</div>
 			{:else}
 				{#if test?.ok}
 					<div class="flex gap-3">
-						<CircleCheck class="mt-0.5 size-5 shrink-0 text-done" aria-hidden="true" />
-						<div class="space-y-1">
-							<h2 class="text-[15px] font-semibold">It works</h2>
+						<CircleCheck class="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+						<div class="min-w-0 space-y-1">
+							<h2 class="text-[15px] font-semibold">It works, and {name} was added</h2>
 							<p class="text-sm text-muted-foreground">
-								capiops got in, and the next commands are already fast. The host says:
+								Capiops got in as {user}{access ? `, with ${access}` : ''}. The host says:
 							</p>
 						</div>
 					</div>
-				{:else if test}
-					<Problem text={hint(test.text)} />
-					{#if notIn}
-						{@render allow('Test again')}
-					{/if}
 				{:else if waits}
-					<p>
-						The host was added. It is protected, so the connection was not tried: run a command
-						there, and another person approves it.
+					<p class="text-sm">
+						The host was added. It is protected, so nothing ran there yet: run a command, and
+						another person approves it.
 					</p>
-				{:else if !identity}
-					<p>The host was added. It did not answer yet: test it when it is on.</p>
+				{:else if added && !identity && !test}
+					<p class="text-sm">The host was added. It did not answer yet: test it when it is on.</p>
+				{:else if waitsKey && !busy && !error}
+					<div class="space-y-1">
+						<h2 class="text-[15px] font-semibold">Let the new key into the host</h2>
+						<p class="text-sm text-muted-foreground">You do this once in each host.</p>
+					</div>
+				{:else if trouble && !busy}
+					<Problem text={hint(trouble)} />
 				{:else if !error}
-					<p class="flex items-center gap-2 text-muted-foreground"><Spinner /> Testing {name}</p>
+					<p class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+						<Spinner />
+						{added ? `Running a first command on ${name}` : `Getting into ${address}`}
+					</p>
 				{/if}
-				{#if test?.text && !notIn}
+				{#if !busy && !test?.ok && ((waitsKey && !error) || (notIn && !byPassword))}
+					{#if publicKey}
+						<LetIn {publicKey} {user} next={waitsKey ? 'Test' : 'Test again'} />
+					{:else}
+						<p class="text-sm text-muted-foreground">
+							Ask an admin of the server to let capiops in. They find its key in Settings, and put
+							it in <code>~/.ssh/authorized_keys</code> of {user}, on the host.
+						</p>
+					{/if}
+				{/if}
+				{#if !busy && (test?.ok ? test.text : trouble && !notIn && trouble)}
 					<pre
-						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test.text}</pre>
+						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test?.text ??
+							trouble}</pre>
 				{/if}
 				<Problem text={error} />
+				{#if !added && !busy && (trouble || error)}
+					<p class="text-sm text-muted-foreground">The host was not added yet.</p>
+				{/if}
 				<div class="flex flex-wrap gap-2">
 					{#if test?.ok || waits}
 						<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
 						<Button variant="outline" onclick={another}>Add another</Button>
-					{:else if test || error || !identity}
-						<Button onclick={tryIt}>Test again</Button>
+						{#if access}<AsDefault name={access} />{/if}
+					{:else if added && (test || error || !identity)}
+						<Button onclick={again}>Test again</Button>
 						<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
 							Edit the host
 						</Button>
-						{#if way === 'password'}
-							<Button variant="ghost" href={link('/vault')}>Change the password</Button>
+					{:else if !added && !busy}
+						{const retype = $derived(notIn && byPassword && keepsVault())}
+						{#if retype}
+							<Button onclick={() => (replacing = true)}>Type the password again</Button>
 						{/if}
+						<Button variant={retype ? 'outline' : 'default'} onclick={again}>
+							{waitsKey && !error ? 'Test' : 'Test again'}
+						</Button>
+						<Button variant="outline" onclick={back}>Back</Button>
 					{/if}
 				</div>
 			{/if}
 		</div>
 	{/if}
 </Page>
+
+<SecretForm
+	bind:open={creating}
+	forHost
+	taken={(credentials ?? []).map((s) => s.name)}
+	saved={created}
+/>
+{#if credential}
+	<SecretForm
+		bind:open={replacing}
+		forHost
+		old={credential}
+		saved={(s) => (created(s, false), again())}
+	/>
+{/if}
 
 <LeaveGuard dirty={typed} about="The host was not added, and what you typed will be lost." />

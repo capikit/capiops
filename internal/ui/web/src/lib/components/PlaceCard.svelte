@@ -50,7 +50,7 @@
 >
 	{@render mark()}
 	{#if brief}
-		<span class="min-w-0 truncate text-sm font-medium">{label}</span>
+		<span class="shrink-0 text-sm font-medium">{label}</span>
 		{#if count !== undefined}
 			<span class={['text-sm tabular-nums', count ? 'font-semibold' : 'text-muted-foreground']}>
 				{count}

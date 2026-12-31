@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { message } from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import Problem from './Problem.svelte';
@@ -13,6 +14,7 @@
 		action,
 		danger = false,
 		run,
+		other,
 		children
 	}: {
 		open: boolean;
@@ -21,6 +23,8 @@
 		action: string;
 		danger?: boolean;
 		run: () => Promise<unknown>;
+		/** Another way out, that is never the first one. */
+		other?: { action: string; run: () => void };
 		children: Snippet;
 	} = $props();
 
@@ -46,7 +50,7 @@
 
 <AlertDialog.Root bind:open>
 	<AlertDialog.Content class="gap-4">
-		<AlertDialog.Header class="text-left">
+		<AlertDialog.Header class="place-items-start text-left">
 			<AlertDialog.Title class="wrap-anywhere">{title}</AlertDialog.Title>
 			<AlertDialog.Description class="text-left wrap-anywhere">
 				{@render children()}
@@ -55,6 +59,11 @@
 		<Problem text={error} />
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+			{#if other}
+				<Button variant="outline" disabled={busy} onclick={() => ((open = false), other.run())}>
+					{other.action}
+				</Button>
+			{/if}
 			<AlertDialog.Action variant={danger ? 'destructive' : 'default'} disabled={busy} onclick={go}>
 				{#if busy}<Spinner data-icon="inline-start" />{/if}
 				{action}

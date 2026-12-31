@@ -6,6 +6,8 @@ export type Host = {
 	address: string;
 	user?: string;
 	port?: number;
+	/** The credential of the vault that gets in, also when it is of the group or of all. */
+	access?: string;
 	groups: string[];
 	/** Where it is written: hosts.yaml, or one more. */
 	file?: string;
@@ -163,6 +165,8 @@ export type Run = {
 	steps: number;
 	/** The tasks and modules that it was made of, with the fingerprint of each one. */
 	files?: { file: string; mark: string }[];
+	/** The names of what it used of the vault. */
+	secrets?: string[];
 	summary?: { took_ns: number; hosts: HostSummary[]; unsaved?: number };
 	/** The request that it waited for, and who said yes: nobody when it was the owner. */
 	approval?: number;
@@ -296,6 +300,7 @@ export type NewHost = {
 	user?: string;
 	port?: number;
 	groups?: string[];
+	access?: string;
 	password?: string;
 	sudo_password?: string;
 	trust?: string;
@@ -322,15 +327,60 @@ export type User = {
 	/** Until when their invitation is good, if there is one. */
 	invited?: string;
 };
+export type SecretKind = 'text' | 'token' | 'login' | 'ssh_key' | 'certificate' | 'fields';
+/** A place that needs a secret. */
+export type SecretUse = {
+	/** host, group, defaults, hosts, vars, task, module, file or schedule. */
+	kind: string;
+	name?: string;
+	file?: string;
+	line?: number;
+	/** To get into the hosts, or to have its value. */
+	as: 'access' | 'value';
+};
 /** What can be known of one. What is secret in it never comes. */
 export type Secret = {
 	name: string;
-	kind: 'text' | 'token' | 'login' | 'ssh_key' | 'certificate' | 'fields';
+	kind: SecretKind;
+	description?: string;
+	/** The ones that are not secret, with what they say. */
+	fields: Record<string, string>;
 	/** The names of the secret fields. */
 	hidden: string[];
+	/** The tasks can use the private key of this SSH key. */
+	tasks?: boolean;
+	created?: string;
+	created_by?: string;
+	updated: string;
+	updated_by?: string;
+	/** The last time, more or less. */
+	used?: string;
+	expires?: string;
+	/** It expired, or is going to in some days. */
+	warning?: string;
 	/** How a task writes it, without the `vault.` of the start. */
 	refs: string[];
-	updated: string;
+	uses: SecretUse[];
+};
+/** What a kind of secret has, to make a form from it. */
+export type KindInfo = {
+	kind: SecretKind;
+	help: string;
+	fields: {
+		name: string;
+		help: string;
+		secret: boolean;
+		required?: boolean;
+		/** By capiops: nobody gives it. */
+		made?: boolean;
+		lines?: boolean;
+	}[];
+	/** The fields have the names that the person gives. */
+	free?: boolean;
+	/** The field that capiops can make. */
+	generates?: string;
+	/** A host can be entered with it. */
+	access?: boolean;
 };
 /** One that is alone is of a server, and has no master password. */
 export type Vault = { exists: boolean; open: boolean; alone: boolean };

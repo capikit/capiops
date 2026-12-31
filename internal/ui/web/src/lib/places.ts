@@ -88,7 +88,7 @@ const inProject: Group[] = [
 			{
 				path: '/vault',
 				label: 'Vault',
-				help: 'The passwords that the tasks use',
+				help: 'The keys and passwords, encrypted',
 				icon: KeyRound,
 				vault: true
 			},
