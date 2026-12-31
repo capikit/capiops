@@ -1,7 +1,6 @@
 package sdk
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -72,22 +71,21 @@ func (r *Request) Group(name string) (map[string]string, error) {
 	if text == "" {
 		return nil, nil
 	}
-	in := map[string]any{}
-	dec := json.NewDecoder(strings.NewReader(text))
-	dec.UseNumber()
-	if err := dec.Decode(&in); err != nil {
+	var in map[string]any
+	err := decode(strings.NewReader(text), &in)
+	if err == nil && in == nil {
+		err = errors.New("it is null")
+	}
+	if err != nil {
 		return nil, fmt.Errorf("%s: this is not a group of names and values: %w", name, err)
 	}
 	out := make(map[string]string, len(in))
 	for k, v := range in {
-		switch v.(type) {
-		case nil:
-			out[k] = ""
-		case map[string]any, []any:
+		value, ok := simple(v)
+		if !ok {
 			return nil, fmt.Errorf("%s: %s has to be a simple value", name, k)
-		default:
-			out[k] = fmt.Sprint(v)
 		}
+		out[k] = value
 	}
 	return out, nil
 }

@@ -93,6 +93,8 @@ id = 1
 try:
     request = json.load(sys.stdin)
     id = request.get("id", 1)
+    if request["method"] != "run":
+        raise ValueError(f"this module does not know the method {request['method']!r}")
     asked = request["params"]
     part = {"file": file, "options": options, "talk": talk}[asked.get("part", "file")]
     changed, message, data = part(asked["params"], asked["check"])

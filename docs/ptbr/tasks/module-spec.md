@@ -28,7 +28,7 @@ Uma linha de JSON, em UTF-8:
 |---|---|
 | `jsonrpc` | Sempre `"2.0"` |
 | `id` | Sempre `1` nesta versão. Um SDK DEVE repetir o que veio, seja qual for. Um script pequeno PODE escrever `1` |
-| `method` | Sempre `"run"` |
+| `method` | Sempre `"run"`. Um SDK DEVERIA responder a qualquer outro com um [erro](#erros) que tenha o nome dele, sem fazer nada. Um script pequeno PODE não olhar para isto |
 | `params.check` | `true` quando [nada pode mudar](#--check). Está sempre lá |
 | `params.part` | A [parte](#partes) que o passo usa. Não aparece em um módulo sem partes |
 | `params.params` | As [opções](#as-opções) do passo, por nome. Está sempre lá, mesmo quando vazio |
@@ -52,6 +52,7 @@ O capiops confere o `type` antes de rodar qualquer coisa. Isto é o que chega no
 
 - Dentro de uma lista ou de um grupo, um número fica como foi escrito. Um SDK DEVERIA entregá-lo como o texto `1.10`, e não como o número 1.1, e NÃO DEVE perder dígitos de um número longo.
 - `null` ali DEVERIA ser o mesmo que um texto vazio.
+- Os valores ali são simples: um texto, um número, `true`, `false` ou `null`. O capiops não procura outra lista ou outro grupo lá dentro, então um SDK DEVERIA recusar isso com um erro.
 - Se a opção tem `values`, o que chega é um deles, ou nada. Em uma lista, isso vale para cada item, e um texto com vírgulas é recusado.
 - Se uma opção está errada por um motivo que só o módulo conhece, a resposta é um [erro](#erros), antes de qualquer mudança. O erro DEVERIA ter o nome da opção, e todas as erradas de uma vez.
 
@@ -91,7 +92,7 @@ Uma linha de JSON, em UTF-8:
 - `code` DEVE ser um número inteiro. É `1` quando não há nada melhor: o capiops não olha para ele.
 - Depois de um erro, o programa DEVERIA terminar com o código `1`. O passo falha com qualquer código, e um SDK NÃO DEVE terminar com `0`.
 - Se o programa termina com outro código e sem resposta, o passo também falha, e a mensagem tem só o código. Se termina com `0` e sem resposta, o passo falha com `the module ended without an answer`.
-- Um SDK DEVE responder com um erro quando o módulo diz que algo deu errado, e também quando não consegue ler o pedido. Ele DEVERIA fazer o mesmo com o que ninguém esperava, como uma exceção.
+- Um SDK DEVE responder com um erro quando o módulo diz que algo deu errado, e também quando não consegue ler o pedido, porque não é JSON. Ele DEVERIA fazer o mesmo, sem rodar o módulo, com um JSON que não tem `method` ou não tem `params`. E também com o que ninguém esperava, como uma exceção.
 
 ### Todo o resto da saída
 

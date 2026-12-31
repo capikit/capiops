@@ -1,5 +1,5 @@
 module: firewall
-version: 1.0.1
+version: 1.0.2
 description: Opens and closes ports, with ufw or firewalld, and never the one of SSH
 params:
   port:

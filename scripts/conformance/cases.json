@@ -121,6 +121,27 @@
       "exit": 1
     },
     {
+      "name": "request: only null",
+      "stdin": "null\n",
+      "after": {},
+      "error": [],
+      "exit": 1
+    },
+    {
+      "name": "request: an empty object",
+      "stdin": "{}\n",
+      "after": {},
+      "error": [],
+      "exit": 1
+    },
+    {
+      "name": "request: another method does nothing, and the error has its name",
+      "stdin": {"jsonrpc":"2.0","id":7,"method":"undo","params":{"check":false,"part":"file","params":{"path":"{dir}/a","text":"hello","state":"present"}}},
+      "after": {},
+      "error": ["undo"],
+      "exit": 1
+    },
+    {
       "name": "options: one of each type",
       "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"text":"hello","number":"-3","flag":"true","size":"4GB","list":"[\"a\",\"b\"]","map":"{\"a\":\"x\"}"}}},
       "after": {},
@@ -175,6 +196,34 @@
       "after": {},
       "result": {"changed": false, "message": "", "data": {"list": []}},
       "exit": 0
+    },
+    {
+      "name": "options: null in a list is an empty text",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[null,\"a\"]"}}},
+      "after": {},
+      "result": {"changed": false, "message": "", "data": {"list": ["", "a"]}},
+      "exit": 0
+    },
+    {
+      "name": "options: a list inside of a list",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[80,[443]]"}}},
+      "after": {},
+      "error": ["list"],
+      "exit": 1
+    },
+    {
+      "name": "options: a group inside of a list",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[{\"a\":1}]"}}},
+      "after": {},
+      "error": ["list"],
+      "exit": 1
+    },
+    {
+      "name": "options: something after the end of a list",
+      "stdin": {"jsonrpc":"2.0","id":1,"method":"run","params":{"check":false,"part":"options","params":{"list":"[80] 443"}}},
+      "after": {},
+      "error": ["list"],
+      "exit": 1
     },
     {
       "name": "options: a map of simple values, all of them texts as they were written",
