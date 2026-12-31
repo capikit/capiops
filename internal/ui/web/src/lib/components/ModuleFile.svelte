@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import { api, message } from '#lib/api.js';
 	import { here } from '#lib/here.js';
@@ -6,10 +7,11 @@
 	import type { ModuleFile } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import Chip from './Chip.svelte';
+	import FormField from './FormField.svelte';
 	import Panel from './Panel.svelte';
-	import Problem from './Problem.svelte';
 
 	// First it shows what is in the file. Only then somebody can install it.
 	let { open = $bindable(), done }: { open: boolean; done: () => unknown } = $props();
@@ -74,6 +76,7 @@
 <Panel
 	bind:open
 	{error}
+	typed={!!inside}
 	title={inside?.name ? `Install ${inside.name}?` : 'Install from a file'}
 	about={inside?.name
 		? `${inside.version ?? 'No version'}. ${inside.description ?? ''}`
@@ -81,13 +84,15 @@
 	onsubmit={submit}
 >
 	{#if !inside}
-		<div class="space-y-2">
-			<Label for="module-file">The file</Label>
-			<Input id="module-file" type="file" bind:files accept=".gz,.tgz,.zip" required />
-			<p class="text-sm text-muted-foreground">
-				You see what is inside before anything is installed.
-			</p>
-		</div>
+		<FormField
+			id="module-file"
+			label="The file"
+			help="You see what is inside before anything is installed."
+		>
+			{#snippet children(p)}
+				<Input {...p} type="file" bind:files accept=".gz,.tgz,.zip" required />
+			{/snippet}
+		</FormField>
 	{:else if inside.official}
 		<p>The signature of capiops is right. Which ones do you want?</p>
 		<div class="flex flex-wrap gap-2" role="group" aria-label="Official modules">
@@ -102,14 +107,19 @@
 			{/each}
 		</div>
 	{:else}
-		<Problem
-			text="Nobody signed this module: it is not an official one of capiops. It runs on your hosts, and with sudo it can do anything there. Install it only if you know who made it."
-		/>
-		<ul class="divide-y rounded-md border text-sm">
+		<Alert.Root variant="destructive">
+			<TriangleAlert />
+			<Alert.Title>Nobody signed this module</Alert.Title>
+			<Alert.Description class="text-foreground!">
+				It is not an official one of capiops. It runs on your hosts, and with sudo it can do
+				anything there. Install it only if you know who made it.
+			</Alert.Description>
+		</Alert.Root>
+		<ul class="divide-y rounded-lg border text-sm">
 			{#each inside.files ?? [] as f (f.name)}
 				<li class="flex items-baseline gap-3 px-3 py-2">
 					<span class="min-w-0 flex-1 font-mono break-all">{f.name}</span>
-					{#if f.program}<span class="shrink-0 text-changed">runs on the hosts</span>{/if}
+					{#if f.program}<span class="shrink-0 text-xs font-medium">runs on the hosts</span>{/if}
 					<span class="shrink-0 text-muted-foreground">{size(f.size)}</span>
 				</li>
 			{/each}
@@ -119,11 +129,10 @@
 		</p>
 	{/if}
 	{#snippet footer()}
-		{#if inside}
-			<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
-		{/if}
+		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
 		<Button type="submit" disabled={busy || (!!inside?.official && !chosen.length)}>
-			{busy ? 'One moment' : inside ? 'Install' : 'See what is inside'}
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{inside ? 'Install' : 'See what is inside'}
 		</Button>
 	{/snippet}
 </Panel>

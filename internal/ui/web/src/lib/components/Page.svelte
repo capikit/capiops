@@ -7,6 +7,7 @@
 
 	let {
 		title,
+		count,
 		about,
 		back,
 		section,
@@ -16,6 +17,8 @@
 		children
 	}: {
 		title: string;
+		/** How many things it lists, beside the title. */
+		count?: number;
 		about?: string;
 		back?: string;
 		/** The name of the page that back opens. Without it, the one of the menu. */
@@ -42,6 +45,7 @@
 			'capiops'}
 		{back}
 		{title}
+		count={count || null}
 		lead={about}
 		extra={actions}
 		{tools}

@@ -1,52 +1,52 @@
 <script lang="ts">
-	import Users from '@lucide/svelte/icons/users';
 	import { isAdmin, session } from '#lib/session.svelte.js';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import type { Access } from '#lib/types.js';
 	import Backup from '#lib/components/Backup.svelte';
 	import Keys from '#lib/components/Keys.svelte';
 	import Places from '#lib/components/Places.svelte';
 	import Page from '#lib/components/Page.svelte';
+	import Section from '#lib/components/Section.svelte';
 	import SettingsList from '#lib/components/SettingsList.svelte';
+
+	const limits = (a: Access) =>
+		a.role === 'operator' && a.project !== 'all'
+			? `, ${a.tasks?.includes('all') ? 'all the tasks' : `only ${a.tasks?.join(', ')}`} on ${a.on?.includes('all') ? 'all hosts' : a.on?.join(', ')}`
+			: '';
+	const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 </script>
 
-<Page title="Settings">
-	<div class="max-w-xl space-y-8">
+<Page
+	title="Settings"
+	about={isAdmin()
+		? 'What is for all projects. Each project also has its own settings.'
+		: 'What is yours here.'}
+>
+	<div class="flex flex-col gap-7">
 		{#if session.me?.central}
-			<section class="space-y-3">
-				<div>
-					<h2 class="text-sm font-medium">Access</h2>
-					<p class="text-sm text-muted-foreground">
-						{#if session.me?.name}
-							Signed in as {session.me.name}: {session.me.access
-								.map(
-									(a) =>
-										`${a.role} of ${a.project === 'all' ? 'all projects' : a.project}` +
-										(a.role === 'operator' && a.project !== 'all'
-											? `, ${a.tasks?.includes('all') ? 'all the tasks' : `only ${a.tasks?.join(', ')}`} on ${a.on?.join(', ')}`
-											: '')
-								)
-								.join('; ')}.
-						{:else}
-							Signed in as the owner, who can do everything.
-						{/if}
-						{#if session.me?.read_only}The key of this browser is read-only.{/if}
-					</p>
+			<Section title="You">
+				<div class="rounded-xl border bg-card p-4 text-sm">
+					<p class="text-[15px] font-medium wrap-anywhere">{session.me.name || 'The owner'}</p>
+					{#if session.me.name}
+						<ul class="mt-1 flex flex-col gap-0.5 text-muted-foreground">
+							{#each session.me.access as a (a.project)}
+								<li class="wrap-anywhere">
+									{capital(a.role)} of {a.project === 'all' ? 'all projects' : a.project}{limits(a)}
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="mt-1 text-muted-foreground">Can do everything.</p>
+					{/if}
+					{#if session.me.read_only}
+						<p class="mt-2">The key of this browser is read-only.</p>
+					{/if}
 				</div>
-				{#if isAdmin()}<Button variant="outline" href="/users"><Users /> Users</Button>{/if}
-			</section>
+			</Section>
 			<Keys />
 		{/if}
-		{#if isAdmin()}<Backup />{/if}
 		{#if isAdmin()}
-			<section class="space-y-5">
-				<div>
-					<h2 class="text-sm font-medium">All projects</h2>
-					<p class="text-sm text-muted-foreground">
-						Each project also has its own settings, in its page.
-					</p>
-				</div>
-				<SettingsList path="/settings" />
-			</section>
+			<Section title="All projects"><SettingsList path="/settings" /></Section>
+			<Backup />
 			<Places />
 		{/if}
 	</div>

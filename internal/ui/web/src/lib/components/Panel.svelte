@@ -9,6 +9,7 @@
 		title,
 		about,
 		error = '',
+		typed = false,
 		onsubmit,
 		children,
 		footer
@@ -17,6 +18,8 @@
 		title: string;
 		about?: string;
 		error?: string;
+		/** There is something to lose in it, so a click outside does not close it. */
+		typed?: boolean;
 		onsubmit: () => void;
 		children: Snippet;
 		footer: Snippet;
@@ -25,7 +28,8 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
-		class="p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-lg"
+		interactOutsideBehavior={typed ? 'ignore' : 'close'}
+		class="p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-lg"
 	>
 		<form
 			class="flex max-h-dvh min-h-0 flex-col sm:max-h-[85dvh]"

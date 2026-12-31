@@ -1,36 +1,47 @@
 <script lang="ts">
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { toast } from 'svelte-sonner';
 	import { api, get, message } from '#lib/api.js';
-	import { fleet } from '#lib/fleet.svelte.js';
 	import { stateOf } from '#lib/approval.js';
+	import { fleet, light } from '#lib/fleet.svelte.js';
 	import { ago, outcome, when } from '#lib/format.js';
 	import { here, link } from '#lib/here.js';
+	import { names, until } from '#lib/overview.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import type { Schedule } from '#lib/types.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import Blank from '#lib/components/Blank.svelte';
+	import Confirm from '#lib/components/Confirm.svelte';
+	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
+	import RowActions from '#lib/components/RowActions.svelte';
 	import ScheduleDialog from '#lib/components/ScheduleDialog.svelte';
+	import StateDot from '#lib/components/StateDot.svelte';
 
 	let schedules = $state<Schedule[]>();
-	let error = $state('');
+	let failed = $state(''); // to load
+	let error = $state(''); // of a button
+	let busy = $state(false);
 	let editing = $state(false);
 	let old = $state<Schedule>();
-	let sure = $state('');
+	let deleting = $state(false);
+	let gone = $state('');
 
-	async function load() {
-		try {
-			schedules = await get<Schedule[]>(here('/schedules'));
-		} catch (e) {
-			error = message(e);
-		}
-	}
+	const load = () =>
+		get<Schedule[]>(here('/schedules')).then(
+			(s) => ((schedules = s), (failed = '')),
+			(e) => (failed = message(e))
+		);
 	// What runs, or is missed, also changes the next time.
 	$effect(() => {
 		void fleet.runs;
@@ -45,149 +56,161 @@
 	}
 
 	const at = (name: string) => here('/schedules/' + encodeURIComponent(name));
-
-	async function change(does: () => Promise<unknown>) {
+	// Saved as it is, one that was not approved is asked again.
+	async function save(s: Schedule, paused: boolean, said: string) {
 		error = '';
+		busy = true;
 		try {
-			await does();
+			const { task, hosts, vars, when } = s;
+			await api('PUT', at(s.name), { task, hosts, vars, when, paused });
+			toast.success(said);
 			await load();
 		} catch (e) {
 			error = message(e);
+		} finally {
+			busy = false;
 		}
 	}
-	// Saved as it is, one that was not approved is asked again.
-	const save = (s: Schedule, paused: boolean) =>
-		change(() =>
-			api('PUT', at(s.name), {
-				task: s.task,
-				hosts: s.hosts,
-				vars: s.vars,
-				when: s.when,
-				paused
-			})
-		);
-	function remove() {
-		const name = sure;
-		sure = ''; // the window does not close by itself
-		change(() => api('DELETE', at(name)));
+	async function remove() {
+		await api('DELETE', at(gone));
+		toast.success(`Deleted ${gone}`);
+		load();
 	}
+
+	const actions = (s: Schedule) => [
+		{ label: 'Edit', icon: Pencil, run: () => edit(s) },
+		s.paused
+			? {
+					label: 'Resume',
+					icon: Play,
+					tip: 'Resume: it runs again at its times',
+					run: () => save(s, false, `${s.name} runs again at its times`)
+				}
+			: {
+					label: 'Pause',
+					icon: Pause,
+					tip: 'Pause: it does not run until you resume it',
+					run: () => save(s, true, `${s.name} is paused`)
+				},
+		{
+			label: 'Delete',
+			icon: Trash2,
+			danger: true,
+			run: () => ((gone = s.name), (deleting = true))
+		}
+	];
+	const tones = {
+		ok: 'off',
+		missed: 'off',
+		stopped: 'off',
+		changed: 'changed',
+		failed: 'bad',
+		running: 'busy'
+	} as const;
+	const under = 'touch-area relative hover:underline';
 </script>
+
+{#snippet tools()}
+	<Button onclick={() => edit()}><Plus data-icon="inline-start" /> New schedule</Button>
+{/snippet}
 
 <Page
 	title="Schedules"
+	count={schedules?.length}
 	about="Tasks that the server runs by itself, at the time that you say."
-	bar={isAdmin() ? bar : undefined}
+	tools={isAdmin() && schedules?.length ? tools : undefined}
 >
-	<Problem text={error} />
+	<LoadFailed text={failed} retry={load} class="mb-6" />
+	{#if error}<div class="mb-4"><Problem text={error} /></div>{/if}
 	{#if schedules?.length === 0}
-		<p class="mx-auto max-w-md py-10 text-center text-muted-foreground">
-			Nothing runs by itself yet. A schedule is good for a backup every night, for example.
-		</p>
+		<Blank
+			icon={CalendarClock}
+			title="Nothing runs by itself yet"
+			text="Choose a task and a time, like a backup every night at 03:00. The server runs it, and how it went stays in the executions."
+		>
+			{#if isAdmin()}{@render tools()}{/if}
+		</Blank>
 	{:else if schedules}
-		<ul class="divide-y rounded-lg border bg-card {error ? 'mt-3' : ''}">
+		<ListBox
+			label="Schedules"
+			heads={['Schedule', 'When', 'Next time', 'Last time', ...(isAdmin() ? ['.Actions'] : [])]}
+		>
 			{#each schedules as s (s.name)}
-				<li
-					class="grid items-center gap-x-6 gap-y-2 px-3 py-3 md:grid-cols-[minmax(0,1fr)_9rem_10rem_auto] md:px-4"
-				>
-					<div class="min-w-0">
-						<p class="flex flex-wrap items-center gap-2">
-							<span class="font-medium wrap-anywhere">{s.name}</span>
-							{#if s.paused}<Badge variant="secondary">paused</Badge>{/if}
-							{#if s.approval && s.approval.state !== 'approved'}
-								<Badge
-									variant="outline"
-									href={link(`/approvals/${s.approval.id}`)}
-									class="underline underline-offset-4"
+				{const blocked = $derived(s.approval && s.approval.state !== 'approved')}
+				<Table.Row class={row}>
+					<Table.Cell class="{isAdmin() ? first : cell} md:max-w-64">
+						<span class="block text-sm font-medium wrap-anywhere">{s.name}</span>
+						<span class="text-xs wrap-anywhere text-muted-foreground">
+							<a href={link(`/tasks/${encodeURIComponent(s.task)}`)} class={under}>{s.task}</a>{s
+								.hosts?.length
+								? ` on ${names(s.hosts)}`
+								: ''}
+						</span>
+					</Table.Cell>
+					<Table.Cell class={small}>
+						<span class="block first-letter:uppercase">{s.when}</span>
+					</Table.Cell>
+					<Table.Cell class={cell}>
+						<span class="text-muted-foreground md:hidden">Next: </span>
+						{#if s.paused}
+							<span class={['font-medium', blocked && 'mr-3']}>Paused</span>
+						{:else if s.next && !blocked}
+							<span class="font-medium">{until(s.next)}</span>
+							<span class="text-xs text-muted-foreground md:block">{when(s.next)}</span>
+						{/if}
+						{#if blocked}
+							<span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 align-middle">
+								<a
+									href={link(`/approvals/${s.approval!.id}`)}
+									class="touch-area relative inline-flex items-center gap-1.5 text-xs hover:underline"
 								>
-									{s.approval.state === 'waiting'
-										? 'waits for approval'
-										: `approval ${stateOf(s.approval)}`}
-								</Badge>
-								{#if s.approval.state !== 'waiting' && !s.paused && isAdmin()}
-									<Button variant="outline" size="sm" onclick={() => save(s, false)}>
+									<ShieldCheck class="size-3.5 text-warning" aria-hidden="true" />
+									{s.approval!.state === 'waiting'
+										? 'Waits for approval'
+										: `Approval ${stateOf(s.approval!)}`}
+								</a>
+								{#if s.approval!.state !== 'waiting' && !s.paused && isAdmin()}
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy}
+										aria-label="Ask again to approve {s.name}"
+										onclick={() => save(s, false, 'Asked again')}
+									>
 										Ask again
 									</Button>
 								{/if}
-							{/if}
-						</p>
-						<p class="text-sm wrap-anywhere text-muted-foreground">
-							<a
-								href={link(`/tasks/${encodeURIComponent(s.task)}`)}
-								class="underline underline-offset-4 hover:text-foreground"
-							>
-								{s.task}
-							</a>{s.hosts?.length ? ` on ${s.hosts.join(', ')}` : ''}, {s.when}
-						</p>
-					</div>
-					<p class="text-sm max-md:flex max-md:gap-2">
-						<span class="block text-muted-foreground max-md:w-10">Next</span>
-						{s.next ? when(s.next) : 'Not while paused'}
-					</p>
-					<p class="text-sm max-md:flex max-md:gap-2">
-						<span class="block text-muted-foreground max-md:w-10">Last</span>
-						{#if s.last}
-							<a
-								href={link(`/executions/${s.last.id}`)}
-								class="underline underline-offset-4 hover:text-muted-foreground"
-							>
-								{outcome(s.last).text}, {ago(s.last.started)}
-							</a>
-						{:else}
-							Never
+							</span>
 						{/if}
-					</p>
+					</Table.Cell>
+					<Table.Cell class="{cell} {s.last ? '' : 'max-md:hidden'}">
+						<span class="text-muted-foreground md:hidden">Last: </span>
+						{#if s.last}
+							<a href={link(`/executions/${s.last.id}`)} class="{under} inline-flex">
+								<StateDot tone={tones[light(s.last)]} label={outcome(s.last).text} />
+							</a>
+							<span class="ml-1 text-xs text-muted-foreground md:ml-0 md:block">
+								{ago(s.last.started)}
+							</span>
+						{:else}
+							<span class="text-muted-foreground">Never</span>
+						{/if}
+					</Table.Cell>
 					{#if isAdmin()}
-						<div class="flex max-md:-ml-2.5">
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label="Edit {s.name}"
-								onclick={() => edit(s)}
-							>
-								<Pencil />
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label="{s.paused ? 'Resume' : 'Pause'} {s.name}"
-								title={s.paused ? 'Resume' : 'Pause'}
-								onclick={() => save(s, !s.paused)}
-							>
-								{#if s.paused}<Play />{:else}<Pause />{/if}
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label="Delete {s.name}"
-								onclick={() => (sure = s.name)}
-							>
-								<Trash2 />
-							</Button>
-						</div>
+						<Table.Cell class="{first} max-md:-mr-2 md:w-32">
+							<RowActions of={s.name} actions={actions(s)} disabled={busy} />
+						</Table.Cell>
 					{/if}
-				</li>
+				</Table.Row>
 			{/each}
-		</ul>
+		</ListBox>
+	{:else if !failed}
+		<ListWaiting />
 	{/if}
 </Page>
 
-{#snippet bar()}
-	<Button onclick={() => edit()}><Plus /> New schedule</Button>
-{/snippet}
-
 <ScheduleDialog bind:open={editing} {old} onsaved={load} />
 
-<AlertDialog.Root bind:open={() => !!sure, (o) => !o && (sure = '')}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>Delete {sure}?</AlertDialog.Title>
-			<AlertDialog.Description>
-				The task does not run at this time anymore. What it ran stays in the history.
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={remove}>Delete</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<Confirm bind:open={deleting} title="Delete {gone}?" action="Delete" danger run={remove}>
+	The task does not run at this time anymore. What it ran stays in the executions.
+</Confirm>

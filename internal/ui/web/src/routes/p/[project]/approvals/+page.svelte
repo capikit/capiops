@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { get, message } from '#lib/api.js';
 	import { fleet } from '#lib/fleet.svelte.js';
 	import { here, link } from '#lib/here.js';
@@ -6,54 +7,69 @@
 	import type { Approval } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ApprovalList from '#lib/components/ApprovalList.svelte';
+	import Blank from '#lib/components/Blank.svelte';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
+	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Page from '#lib/components/Page.svelte';
-	import Problem from '#lib/components/Problem.svelte';
+	import Section from '#lib/components/Section.svelte';
 
 	let all = $state<Approval[]>();
 	let error = $state('');
 
-	$effect(() => {
-		void fleet.waiting; // one more, or one that has its answer
+	const load = () =>
 		get<Approval[]>(here('/approvals?limit=200')).then(
 			(a) => ((all = a), (error = '')),
 			(e) => (error = message(e))
 		);
+	$effect(() => {
+		void fleet.waiting; // one more, or one that has its answer
+		load();
 	});
 	const waiting = $derived((all ?? []).filter((a) => a.state === 'waiting'));
 	const rest = $derived((all ?? []).filter((a) => a.state !== 'waiting'));
+	const FEW = 15;
+	let every = $state(false);
 </script>
 
 <Page
 	title="Approvals"
+	count={waiting.length}
 	about="What waits for another person before it runs on the protected hosts."
 >
-	<Problem text={error} />
+	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if all?.length === 0}
-		<div class="mx-auto max-w-md space-y-4 py-10 text-center text-muted-foreground">
-			<p>
-				Nothing was asked yet. What runs on the hosts of the setting <code>approval</code> comes here
-				first, and an admin who did not ask for it says yes or no.
-			</p>
-			{#if isAdmin()}<Button variant="outline" href={link('/settings')}>
-					Choose the hosts
-				</Button>{/if}
-		</div>
+		<Blank
+			icon={ShieldCheck}
+			title="Nothing was asked yet"
+			text="Say which hosts are important, like the ones of production. What runs on them waits here until an admin who did not ask for it says yes."
+		>
+			{#if isAdmin()}
+				<Button variant="outline" href={link('/settings')}>Choose the protected hosts</Button>
+			{/if}
+		</Blank>
 	{:else if all}
-		<div class="space-y-6">
-			<section>
-				<h2 class="mb-2 text-sm font-medium text-muted-foreground">Waiting</h2>
+		<div class="flex flex-col gap-7">
+			<Section title="Waiting">
 				{#if waiting.length}
 					<ApprovalList all={waiting} />
 				{:else}
-					<p>Nothing waits now.</p>
+					<p class="rounded-xl border border-dashed px-4 py-4 text-sm text-muted-foreground">
+						Nothing waits now.
+					</p>
 				{/if}
-			</section>
+			</Section>
 			{#if rest.length}
-				<section>
-					<h2 class="mb-2 text-sm font-medium text-muted-foreground">Answered</h2>
-					<ApprovalList all={rest} />
-				</section>
+				<Section title="Answered">
+					<ApprovalList all={every ? rest : rest.slice(0, FEW)} />
+					{#if rest.length > FEW}
+						<Button variant="ghost" size="sm" class="mt-2" onclick={() => (every = !every)}>
+							{every ? 'Show fewer' : `Show ${rest.length - FEW} more`}
+						</Button>
+					{/if}
+				</Section>
 			{/if}
 		</div>
+	{:else if !error}
+		<ListWaiting head={false} />
 	{/if}
 </Page>
