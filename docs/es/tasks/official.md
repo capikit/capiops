@@ -158,7 +158,7 @@ Crea, cambia y borra máquinas virtuales y sus redes en un ordenador Linux con [
         state: absent
 ```
 
-Necesita `virsh`, y un usuario del grupo `libvirt` o `sudo: true`. La imagen es una imagen de nube de cualquier sistema que tenga cloud-init, como las de [Ubuntu](https://cloud-images.ubuntu.com), en un pool de libvirt. Solo se lee, así que muchas máquinas pueden usar la misma. Por ahora, solo crea máquinas amd64.
+Necesita `virsh`, y un usuario del grupo `libvirt` o `sudo: true`. La imagen es una imagen de nube de cualquier sistema que tenga cloud-init, como las de [Ubuntu](https://cloud-images.ubuntu.com), en un pool de libvirt. Solo se lee, así que muchas máquinas pueden usar la misma. Tiene que ser del mismo procesador que el ordenador, amd64 o arm64.
 
 **`module.libvirt.network`** es una red que sale a internet por este ordenador:
 
