@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { ModeWatcher } from 'mode-watcher';
+	import favicon from '#lib/assets/favicon.svg';
 	import { get } from '#lib/api.js';
 	import { enter, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { project } from '#lib/here.js';
@@ -71,6 +72,9 @@
 		return () => clearInterval(timer);
 	});
 </script>
+
+<!-- Its address changes with the picture, because browsers keep an old icon for long. -->
+<svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
 <svelte:window
 	onhashchange={() => start().then(hideToken)}

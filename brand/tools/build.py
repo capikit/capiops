@@ -69,7 +69,8 @@ def main():
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
         f'<image width="64" height="64" href="data:image/png;base64,{data}"/></svg>\n'
     )
-    (STATIC / "favicon.svg").write_text(svg)
+    (ASSETS / "favicon.svg").write_text(svg)  # of the page
+    (STATIC / "favicon.svg").write_text(svg)  # of the manifest
 
     # App icons are full squares (the system rounds them). 0.7 keeps the
     # capybara inside the safe circle of a maskable icon.
