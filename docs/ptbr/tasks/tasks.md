@@ -610,6 +610,8 @@ cops execution show 12 | grep web1
 cops execution list | grep failed
 ```
 
+Para escolher o formato, como JSON, veja [No terminal](../interfaces/terminal.md).
+
 ### Ver mais
 
 | Escreva | Você também vê |

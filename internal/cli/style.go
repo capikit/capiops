@@ -74,8 +74,8 @@ func paint(f *os.File, style lipgloss.Style, text string) string {
 }
 
 // showTable shows rows whose first one is the header.
-func showTable(f *os.File, rows [][]string) {
-	if !fancy(f) {
+func showTable(f *os.File, pretty bool, rows [][]string) {
+	if !pretty {
 		_, _ = io.WriteString(f, columns(rows))
 		return
 	}
@@ -103,13 +103,17 @@ func showTable(f *os.File, rows [][]string) {
 }
 
 // showPairs shows rows of a name and its value.
-func showPairs(f *os.File, rows [][]string) {
+func showPairs(f *os.File, pretty bool, rows [][]string) {
 	width := 0
 	for _, r := range rows {
 		width = max(width, utf8.RuneCountInString(r[0]))
 	}
 	for _, r := range rows {
-		_, _ = io.WriteString(f, paint(f, faint, pad(r[0], width+2))+r[1]+"\n")
+		name := pad(r[0], width+2)
+		if pretty {
+			name = paint(f, faint, name)
+		}
+		_, _ = io.WriteString(f, name+r[1]+"\n")
 	}
 }
 

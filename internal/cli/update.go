@@ -58,16 +58,23 @@ func updateCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			type release struct {
+				Version   string    `json:"version"`
+				Published time.Time `json:"published"`
+				URL       string    `json:"url"`
+				Current   bool      `json:"current"`
+			}
+			data := []release{}
 			rows := [][]string{{"", "VERSION", "PUBLISHED", "WHAT CHANGED"}}
 			for _, r := range all {
 				mark := ""
 				if r.Version == version {
 					mark = "*"
 				}
+				data = append(data, release{r.Version, r.Published, r.URL, r.Version == version})
 				rows = append(rows, []string{mark, r.Version, r.Published.Local().Format(time.DateOnly), r.URL})
 			}
-			showTable(os.Stdout, rows)
-			return nil
+			return o.list(data, rows)
 		},
 	})
 	return c

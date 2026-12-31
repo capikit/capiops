@@ -31,11 +31,19 @@ func lintCmd(o *options) *cobra.Command {
 				return err
 			}
 			wrong := 0
+			if o.data() {
+				if err := o.write(all); err != nil {
+					return err
+				}
+			}
 			for _, p := range all {
-				kind := paint(os.Stdout, notice, "warning")
+				kind := o.paint(notice, "warning")
 				if !p.Warning {
-					kind = paint(os.Stdout, bad, "error")
+					kind = o.paint(bad, "error")
 					wrong++
+				}
+				if o.data() {
+					continue
 				}
 				rule := ""
 				if p.Rule != "" {
@@ -46,9 +54,9 @@ func lintCmd(o *options) *cobra.Command {
 			if wrong > 0 || strict && len(all) > 0 {
 				return errFailed
 			}
-			if len(all) == 0 {
-				if fancy(os.Stdout) {
-					fmt.Print(paint(os.Stdout, good, "✓") + " ")
+			if len(all) == 0 && !o.data() {
+				if o.pretty() {
+					fmt.Print(o.paint(good, "✓") + " ")
 				}
 				fmt.Println("All good.")
 			}

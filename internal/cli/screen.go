@@ -12,6 +12,7 @@ import (
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/proto"
+	"github.com/capikit/capiops/internal/store"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 )
@@ -31,7 +32,11 @@ type screen struct {
 	steps   int
 	waiting map[string]*block
 	opened  bool // the name of the only host was already shown
-	beside  bool // the last answer of a command went beside the name
+	// keep and write are for a format that comes whole at the end.
+	keep  []app.Event
+	write func(any) error
+
+	beside bool // the last answer of a command went beside the name
 }
 
 // block is what a host has done so far.
@@ -45,8 +50,19 @@ func (s *screen) begin(hosts []string, steps int) {
 	s.hosts, s.steps, s.waiting = hosts, steps, map[string]*block{}
 }
 
-func newScreen(f *os.File, verbose, command, check bool) *screen {
-	s := &screen{file: f, out: f, fancy: fancy(f), verbose: verbose, command: command, check: check}
+// execution is all that there is to know about one, for another program.
+type execution struct {
+	store.Run
+	Results []app.Event `json:"results"`
+}
+
+// screen is the one for the format that was asked for.
+func (o *options) screen(verbose, command, check bool) *screen {
+	f := os.Stdout
+	s := &screen{file: f, out: f, fancy: o.pretty(), verbose: verbose, command: command, check: check}
+	if o.data() {
+		s.keep, s.write = []app.Event{}, o.write
+	}
 	if s.fancy {
 		s.out = colors(f)
 	}
@@ -72,7 +88,13 @@ func (s *screen) paint(style lipgloss.Style, text string) string {
 	return style.Render(text)
 }
 
-func (s *screen) event(e app.Event) { _, _ = io.WriteString(s.out, s.lines(e)) }
+func (s *screen) event(e app.Event) {
+	if s.write != nil {
+		s.keep = append(s.keep, e)
+		return
+	}
+	_, _ = io.WriteString(s.out, s.lines(e))
+}
 
 // show is for a person: what can be written now, after this event.
 func (s *screen) show(e app.Event) string {
@@ -398,7 +420,7 @@ func (s *screen) ending(sum *core.Summary) {
 	if s.steps == 1 { // a block already ends with an empty line
 		fmt.Fprintln(s.out)
 	}
-	showTable(s.file, rows)
+	showTable(s.file, s.fancy, rows)
 	end := s.hostsIn(sum)
 	switch {
 	case sum.Check && total[1]+total[2] == 0 && sum.Failed() == 0:
@@ -491,7 +513,7 @@ func (s *screen) summary(sum *core.Summary) {
 		rows = append(rows, []string{h.Host, fmt.Sprint(h.OK), fmt.Sprint(h.Changed), fmt.Sprint(h.Ran), fmt.Sprint(h.Skipped), result, tookIn(h)})
 	}
 	fmt.Fprintln(s.out)
-	showTable(s.file, rows)
+	showTable(s.file, s.fancy, rows)
 	end := fmt.Sprintf("%s in %s", count(len(sum.Hosts), "host"), short(sum.Took))
 	if n := sum.Failed(); n > 0 {
 		end += ", " + s.paint(bad, fmt.Sprintf("%d failed", n)) + notRun(sum)

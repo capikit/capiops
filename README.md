@@ -177,6 +177,7 @@ There are tasks ready to copy in the [templates](docs/en/tasks/tasks.md#start-fr
 | See what is done behind each step | `cops run site -vv` |
 | See what has run, or is running | `cops execution list` |
 | Follow or review an execution | `cops execution show 12` (without a number, the last one) |
+| Give what it shows to another program | `cops host list -o json` |
 | Stop an execution | `Ctrl+C`, or `cops execution stop 12` from another terminal |
 | Start a task in my editor | `cops task create site` |
 | Start it from a ready one | `cops template list` and `cops task create shop --from nginx` |
@@ -234,6 +235,7 @@ One Go program, with the web interface (SvelteKit) and the small program that it
 **Other ways to use it**
 
 - [Web interface](docs/en/interfaces/web.md): from the browser and the phone.
+- [Terminal](docs/en/interfaces/terminal.md): choose how the commands write, for you or for another program.
 - [Editor](docs/en/interfaces/editor.md): errors and completion in Neovim and others.
 - [With an AI agent](docs/en/interfaces/ai.md): it writes tasks and runs them, as you do.
 
@@ -415,6 +417,7 @@ Há tarefas prontas para copiar nos [modelos](docs/ptbr/tasks/tasks.md#começar-
 | Ver o que é feito por trás de cada passo | `cops run site -vv` |
 | Ver o que rodou, ou está rodando | `cops execution list` |
 | Acompanhar ou rever uma execução | `cops execution show 12` (sem número, a última) |
+| Dar o que ele mostra a outro programa | `cops host list -o json` |
 | Parar uma execução | `Ctrl+C`, ou `cops execution stop 12` em outro terminal |
 | Começar uma tarefa no meu editor | `cops task create site` |
 | Começar de uma pronta | `cops template list` e `cops task create shop --from nginx` |
@@ -472,6 +475,7 @@ Um programa em Go, com o painel web (SvelteKit) e o pequeno programa que ele env
 **Outros jeitos de usar**
 
 - [Painel web](docs/ptbr/interfaces/web.md): pelo navegador e pelo celular.
+- [Terminal](docs/ptbr/interfaces/terminal.md): escolha como os comandos escrevem, para você ou para outro programa.
 - [Editor](docs/ptbr/interfaces/editor.md): erros e sugestões no Neovim e em outros.
 - [Com um agente de IA](docs/ptbr/interfaces/ai.md): ele escreve e executa tarefas, como você.
 
@@ -653,6 +657,7 @@ Hay tareas listas para copiar en las [plantillas](docs/es/tasks/tasks.md#empezar
 | Ver qué se hace detrás de cada paso | `cops run site -vv` |
 | Ver qué se ejecutó, o se está ejecutando | `cops execution list` |
 | Seguir o revisar una ejecución | `cops execution show 12` (sin número, la última) |
+| Dar lo que muestra a otro programa | `cops host list -o json` |
 | Parar una ejecución | `Ctrl+C`, o `cops execution stop 12` en otra terminal |
 | Empezar una tarea en mi editor | `cops task create site` |
 | Empezar desde una ya hecha | `cops template list` y `cops task create shop --from nginx` |
@@ -710,6 +715,7 @@ Un programa en Go, con el panel web (SvelteKit) y el pequeño programa que enví
 **Otras formas de usarlo**
 
 - [Panel web](docs/es/interfaces/web.md): desde el navegador y el móvil.
+- [Terminal](docs/es/interfaces/terminal.md): elige cómo escriben los comandos, para ti o para otro programa.
 - [Editor](docs/es/interfaces/editor.md): errores y sugerencias en Neovim y otros.
 - [Con un agente de IA](docs/es/interfaces/ai.md): escribe tareas y las ejecuta, como tú.
 

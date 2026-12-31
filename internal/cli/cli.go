@@ -53,6 +53,7 @@ type options struct {
 	sudo    bool
 	askSudo bool
 	verbose int
+	output  output // -o
 	forks   int
 	sshConf string
 
@@ -70,6 +71,7 @@ func root() *cobra.Command {
 	c.CompletionOptions.SetDefaultShellCompDirective(noFiles)
 	_ = c.RegisterFlagCompletionFunc("project", o.projectNames())
 	_ = c.RegisterFlagCompletionFunc("context", o.contextNames())
+	o.formats(c)
 	texts(c)
 	return c
 }
@@ -430,7 +432,7 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 	if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/runs", r, &started) }); err != nil {
 		return nil, err
 	}
-	return follow(ctx, c, started.ID, true, newScreen(os.Stdout, o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
+	return follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
 }
 
 // follow shows a run until it ends. Ctrl+C stops the run when it is mine, and
@@ -464,7 +466,11 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 	case run.Summary == nil:
 		return nil, errors.New("the program that was running this stopped without notice")
 	}
-	if !s.command || s.fancy { // a program only wants the output
+	if s.write != nil {
+		if err := s.write(execution{Run: *run, Results: s.keep}); err != nil {
+			return nil, err
+		}
+	} else if !s.command || s.fancy { // a program only wants the output
 		s.summary(run.Summary)
 	}
 	if run.Summary.Failed() > 0 {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 
 	"github.com/capikit/capiops/internal/api"
@@ -48,8 +47,7 @@ func keyCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{k.Name, k.Prefix, access, lastUsed(k.Used)})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(keys, rows)
 			}),
 		},
 		create,

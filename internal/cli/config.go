@@ -34,8 +34,7 @@ func configCmd(o *options) *cobra.Command {
 				}
 				rows = append(rows, []string{s.Name, value, map[config.Scope]string{config.Home: "all projects", config.Project: "this one"}[s.Scope], s.Help})
 			}
-			showTable(os.Stdout, rows)
-			return nil
+			return o.list(all, rows)
 		}),
 	}
 	set := func(ctx context.Context, c *client, name, value string) error {

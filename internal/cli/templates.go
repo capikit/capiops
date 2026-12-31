@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"strings"
 
@@ -34,8 +33,7 @@ func templateCmd(o *options) *cobra.Command {
 					}
 					rows = append(rows, []string{t.Name, from, about})
 				}
-				showTable(os.Stdout, rows)
-				return nil
+				return o.list(all, rows)
 			}),
 		},
 		&cobra.Command{
