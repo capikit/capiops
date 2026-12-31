@@ -160,13 +160,16 @@ func (t tools) write() {
 			err := d.In.Do(ctx, http.MethodGet, "/lint", nil, &all)
 			return Checked{Problems: all}, err
 		})
-	tool(t, "list_modules", "What a step can do: the modules, without their options. A step writes the ones of the project as module.NAME, and no task can use one with disabled. Tell the person about one with defect.", looks,
+	tool(t, "list_modules", "What a step can do: the modules, without their options. A step writes the ones of the project as module.NAME or, when it has parts, as module.NAME.PART, and no task can use one with disabled. Tell the person about one with defect.", looks,
 		func(ctx context.Context, d Desk, in struct {
 			Available bool `json:"available,omitempty" jsonschema:"also the official ones that can be installed, and the newer versions. It needs the internet"`
 		}) (any, error) {
 			all, unseen, err := d.In.Modules(ctx, in.Available)
 			for i := range all {
-				all[i].Options = nil
+				all[i].Options, all[i].Returns = nil, nil
+				for j := range all[i].Parts {
+					all[i].Parts[j].Options, all[i].Parts[j].Returns = nil, nil
+				}
 			}
 			out := map[string]any{"modules": all}
 			if unseen != nil {
@@ -176,7 +179,7 @@ func (t tools) write() {
 		})
 	tool(t, "get_module", "The options of a module.", looks,
 		func(ctx context.Context, d Desk, in struct {
-			Name string `json:"name" jsonschema:"like package, or module.NAME for one of this project"`
+			Name string `json:"name" jsonschema:"like package, or module.NAME or module.NAME.PART for one of this project"`
 		}) (any, error) {
 			all, _, err := d.In.Modules(ctx, false)
 			if err != nil {
@@ -489,12 +492,19 @@ func problems(ctx context.Context, c *Client, file, text string) (out Checked, e
 	return out, c.Do(ctx, http.MethodPost, "/editor/problems", Open{File: file, Text: text}, &out.Problems)
 }
 
-// FindModule takes a name as a step can write it.
+// FindModule takes a name as a step can write it. The one of a part gives the
+// module with only what is of that part.
 func FindModule(all []Module, name string) (Module, error) {
 	var own []string
 	for _, m := range all {
 		if m.Name == project.ModuleName(name) {
 			return m, nil
+		}
+		for _, part := range m.Parts {
+			if part.Name == name {
+				m.Name, m.Help, m.Options, m.Returns, m.Parts = part.Name, part.Help, part.Options, part.Returns, nil
+				return m, nil
+			}
 		}
 		if dir, ok := project.OwnModule(m.Name); ok {
 			own = append(own, dir)

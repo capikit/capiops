@@ -8,7 +8,7 @@
 	import { here } from '#lib/here.js';
 	import { grouped, short, situation, told } from '#lib/modules.js';
 	import { isAdmin } from '#lib/session.svelte.js';
-	import type { Module, ModuleChange } from '#lib/types.js';
+	import type { Module, ModuleChange, Part } from '#lib/types.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -175,7 +175,17 @@
 										<Collapsible.Content>
 											<div class="flex flex-col gap-4 px-4 pt-1 pb-5 text-sm sm:pl-11">
 												{#if !m.built_in}{@render more(m)}{/if}
-												{#if !m.missing}{@render options(m)}{/if}
+												{#if m.parts?.length}
+													{#each m.parts as p (p.name)}
+														<div class="flex flex-col gap-2.5 border-t pt-4">
+															<div>
+																<h3 class="font-mono text-[13px] font-medium">{p.name}</h3>
+																<p class="text-muted-foreground">{p.help}</p>
+															</div>
+															{@render options(p)}
+														</div>
+													{/each}
+												{:else if !m.missing}{@render options(m)}{/if}
 											</div>
 										</Collapsible.Content>
 									</Collapsible.Root>
@@ -226,7 +236,7 @@
 	</span>
 {/snippet}
 
-{#snippet options(m: Module)}
+{#snippet options(m: Module | Part)}
 	{#if m.options?.length}
 		<dl class="grid gap-x-6 gap-y-1.5 md:grid-cols-[9rem_minmax(0,1fr)]">
 			{#each m.options as o (o.name)}
@@ -241,6 +251,15 @@
 	{:else}
 		<p class="text-muted-foreground">It has no options.</p>
 	{/if}
+	{#if m.returns?.length}
+		<p class="text-muted-foreground">
+			With <code>save_as</code> it gives {#each m.returns as r, i (r.name)}{i ? ', ' : ''}<code
+					title={r.help}
+				>
+					{r.name}
+				</code>{/each}.
+		</p>
+	{/if}
 {/snippet}
 
 {#snippet more(m: Module)}
@@ -252,9 +271,10 @@
 		/>
 	{/if}
 	<p class="text-muted-foreground">
-		In a step, it is <code>{m.name}</code>. {m.used_by?.length
-			? `Used by ${m.used_by.join(', ')}.`
-			: 'No task uses it.'}
+		{#if m.parts?.length}A step uses one of its parts.{:else}In a step, it is <code>
+				{m.name}
+			</code>.{/if}
+		{m.used_by?.length ? `Used by ${m.used_by.join(', ')}.` : 'No task uses it.'}
 	</p>
 	{#if isAdmin()}
 		<div class="flex flex-wrap gap-2.5">

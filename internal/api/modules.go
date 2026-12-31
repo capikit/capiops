@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -19,7 +20,23 @@ type Module struct {
 	BuiltIn bool     `json:"built_in"`
 	Help    string   `json:"help"`
 	Options []Option `json:"options,omitempty"`
+	Returns []Given  `json:"returns,omitempty"` // what save_as keeps
+	Parts   []Part   `json:"parts,omitempty"`   // when it has them, a step uses one of these and not the module
 	app.ModuleState
+}
+
+// Part is one of the things that a module looks after.
+type Part struct {
+	Name    string   `json:"name"` // as a step writes it: module.mine.part
+	Help    string   `json:"help"`
+	Options []Option `json:"options,omitempty"`
+	Returns []Given  `json:"returns,omitempty"`
+}
+
+// Given is something that a module gives back.
+type Given struct {
+	Name string `json:"name"`
+	Help string `json:"help"`
 }
 
 type Option struct {
@@ -44,14 +61,25 @@ type ModuleUse struct {
 func modulesOf(p *project.Project, states map[string]app.ModuleState) []Module {
 	out := []Module{}
 	for _, f := range p.ModuleFields() {
-		dir, own := project.OwnModule(f.Name)
-		m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help, ModuleState: app.ModuleState{Source: app.BuiltIn}}
-		if own {
-			m.ModuleState = states[dir]
-			delete(states, dir)
-		}
+		one := Part{Name: f.Name, Help: f.Help}
 		for _, o := range f.Schema.Fields {
-			m.Options = append(m.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: strings.Contains(o.Help, "Required.")})
+			one.Options = append(one.Options, Option{Name: o.Name, Help: o.Help, Values: o.Schema.Values, Required: o.Need || strings.Contains(o.Help, "Required.")})
+		}
+		for _, name := range slices.Sorted(maps.Keys(f.Gives)) {
+			one.Returns = append(one.Returns, Given{name, project.Plain(f.Gives[name])})
+		}
+		own, last := f.Dir != "", len(out)-1
+		if f.Part != "" && last >= 0 && out[last].Name == project.OwnPrefix+f.Dir {
+			out[last].Parts = append(out[last].Parts, one)
+			continue
+		}
+		m := Module{Name: f.Name, BuiltIn: !own, Help: f.Help, Options: one.Options, Returns: one.Returns, ModuleState: app.ModuleState{Source: app.BuiltIn}}
+		if f.Part != "" {
+			m.Name, m.Help, m.Options, m.Returns, m.Parts = project.OwnPrefix+f.Dir, f.Whole, nil, nil, []Part{one}
+		}
+		if own {
+			m.ModuleState = states[f.Dir]
+			delete(states, f.Dir)
 		}
 		out = append(out, m)
 	}

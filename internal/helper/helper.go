@@ -568,6 +568,9 @@ func (s *session) step(st proto.Step) (proto.Status, string, string) {
 		if s.check && !st.Exec.Check {
 			return proto.Unknown, "the module can only tell by running", ""
 		}
+		if st.Exec.Env == nil {
+			st.Exec.Env = map[string]string{}
+		}
 		for name, v := range s.saved {
 			if fact, ok := strings.CutPrefix(name, "host."); ok {
 				if _, mine := st.Exec.Env["host_"+fact]; !mine {
@@ -575,7 +578,7 @@ func (s *session) step(st proto.Step) (proto.Status, string, string) {
 				}
 			}
 		}
-		changed, detail, output, err = s.program(*st.Exec)
+		changed, detail, output, err = s.program(st)
 	default:
 		err = fmt.Errorf("unknown step: %s", st.Module)
 	}

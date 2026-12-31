@@ -40,7 +40,7 @@ type Step struct {
 	IfChanged List      `yaml:"if_changed" ref:"step" help:"Only runs if the step with this name changed something. It can be a list."`
 	For       *Loop     `yaml:"for" help:"Repeats the step for each item: person in people. The list is a variable, or is right there: [ana, bia]."`
 	Always    bool      `yaml:"always" help:"Runs even when a step before it failed, to put something back or to tell somebody. The task still counts as failed."`
-	SaveAs    string    `yaml:"save_as" help:"Saves the output of run or http, or what a task returns, in a variable for the next steps."`
+	SaveAs    string    `yaml:"save_as" help:"Saves the output of run or http, or what a task or a module returns, in a variable for the next steps."`
 	Here      bool      `yaml:"here" values:"true,once" help:"Does this step on the computer where capiops is running, and not on the host. true: for each host. once: one time only."`
 	Once      bool      `yaml:"-"` // here: once
 	Module    string    `yaml:"-"` // as ModuleName gives it
@@ -98,8 +98,8 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 	if s.Module == "" {
 		return fmt.Errorf("line %d: the step does not say what to do", n.Line)
 	}
-	if s.SaveAs != "" && !slices.Contains(saveModules, s.Module) {
-		return fmt.Errorf("line %d: save_as is only for %s, which have something to save", n.Line, strings.Join(saveModules, ", "))
+	if _, own := OwnModule(s.Module); s.SaveAs != "" && !own && !slices.Contains(saveModules, s.Module) {
+		return fmt.Errorf("line %d: save_as is only for %s and the modules of the project that return something", n.Line, strings.Join(saveModules, ", "))
 	}
 	if s.Here && !slices.Contains(hereModules, s.Module) {
 		return fmt.Errorf("line %d: here is only for %s", n.Line, strings.Join(hereModules, ", "))
@@ -246,33 +246,21 @@ func parseTasks(file string, text []byte) ([]*Task, error) {
 }
 
 // Module is a folder of modules/ with a module.yaml: a program, with a name and
-// parameters, that a step uses as `module.NAME`.
+// parameters, that a step uses as `module.NAME`. One that looks after more than
+// one thing has parts, and a step uses each one as `module.NAME.PART`.
 type Module struct {
-	Name        string           `yaml:"module" help:"The name, the same as the directory."`
-	Description string           `yaml:"description" help:"What it does."`
-	Params      map[string]Param `yaml:"params" help:"The options that it takes."`
-	Run         string           `yaml:"run" help:"The program, from the module's directory. Required."`
-	Version     string           `yaml:"version" help:"Its version, like 1.0.0. An official one needs it."`
-	Needs       string           `yaml:"needs" help:"The oldest capiops that it works with, like v0.2.0. Only for an official one."`
-	Check       bool             `yaml:"check" help:"The program changes nothing when it gets check: true."` // the program knows how to only look
-	Dir         string           `yaml:"-"`
+	Name    string `yaml:"module" help:"The name, the same as the directory."`
+	Whole   `yaml:",inline"`
+	Parts   map[string]*Part `yaml:"parts" help:"The things that it looks after, when there is more than one. A step writes module.NAME.PART."`
+	Run     string           `yaml:"run" help:"The program, from the module's directory. Required."`
+	Version string           `yaml:"version" help:"Its version, like 1.0.0. An official one needs it."`
+	Needs   string           `yaml:"needs" help:"The oldest capiops that it works with, like v0.2.0. Only for an official one."`
+	Check   bool             `yaml:"check" help:"The program changes nothing when it gets check: true."` // the program knows how to only look
+	Dir     string           `yaml:"-"`
 }
 
-type Param struct {
-	Description string `yaml:"description" help:"What it is for."`
-	Required    bool   `yaml:"required" help:"Whoever uses the module must give it."`
-	Default     *Value `yaml:"default" help:"The value when none is given."`
-}
-
-// module opens the one of a directory of modules/, for a step to use it.
-func (p *Project) module(name string) (*Module, error) {
-	if err := p.hasModule(OwnPrefix + name); err != nil {
-		return nil, err
-	}
-	return p.look(name)
-}
-
-// look opens it also when it is disabled, only to show it.
+// look opens the one of a directory of modules/, also when it is disabled. A step
+// asks hasModule first.
 func (p *Project) look(name string) (*Module, error) {
 	m := &Module{Dir: filepath.Join(p.Dir, "modules", name)}
 	text, err := os.ReadFile(filepath.Join(m.Dir, "module.yaml"))
@@ -298,10 +286,8 @@ func (m *Module) valid(name string) error {
 	if !filepath.IsLocal(m.Run) {
 		return fmt.Errorf("modules/%s: `run` is the name of a file in the module's directory", name)
 	}
-	for k := range m.Params {
-		if err := CheckVar(k); err != nil {
-			return fmt.Errorf("modules/%s: %w", name, err)
-		}
+	if err := m.partsValid(); err != nil {
+		return fmt.Errorf("modules/%s: %w", name, err)
 	}
 	return nil
 }

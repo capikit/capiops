@@ -77,6 +77,111 @@ Tudo o que não é a resposta vira a saída do passo, então use `echo` e `print
 
 Sem `check: true` no `module.yaml`, o programa nem roda com `--check`. Só escreva `check: true` se ele olha o `check` que recebe e, quando é `true`, **não muda nada**.
 
+### O tipo de cada opção
+
+Em `params`, cada opção pode dizer mais, e o capiops recusa o que está errado antes de rodar qualquer coisa. O editor e a interface web também a oferecem.
+
+| Na opção | O que faz |
+|---|---|
+| `description` | Para que serve |
+| `required: true` | Quem usa o módulo precisa informar |
+| `default` | O valor quando nada é informado |
+| `type` | `text`, que é o normal, `number`, `bool` (`true` ou `false`), `size` (como `4GB`), `list` ou `map` |
+| `values` | Os únicos que ela aceita, como `[present, absent]` |
+
+O programa continua recebendo texto: `4GB` chega como `4GB`.
+
+### Devolver algo
+
+Um módulo pode dar valores para os próximos passos, com [`save_as`](tasks.md#save_as). No `module.yaml`, `returns` tem o nome de cada um e o que ele é. Na resposta, eles vão em `data`:
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
+```
+
+Com `save_as: page`, os próximos passos têm `${{ saved.page.path }}`. Um valor também pode ser um número, uma lista ou um grupo. Com `--check`, o que o módulo mudaria ainda não é conhecido, e os passos que precisam disso avisam.
+
+### Dizer o que está fazendo
+
+Para algo que demora, escreva uma linha como esta antes da resposta, quantas vezes quiser. Quem está acompanhando a vê ao lado do passo, e ela não fica guardada. O `percent` é opcional:
+
+```json
+{"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
+```
+
+### Partes
+
+Um módulo pode cuidar de mais de uma coisa, com um programa só. Cada coisa é uma parte, em `parts`, e um passo a usa com `module.`, o módulo e a parte: `module.site.page:`. Os `params` de fora das partes valem para todas. Este é para um site de arquivos simples:
+
+```yaml
+# modules/site/module.yaml
+module: site
+description: Looks after a site of plain files
+params:
+  root: { default: /srv/site, description: Where the site is }
+parts:
+  folder:
+    description: The folder of the site
+    params:
+      state: { values: [present, absent], default: present }
+  page:
+    description: One page
+    params:
+      name: { required: true }
+      text: { required: true }
+    returns:
+      path: The file of the page
+run: site.sh
+check: true
+```
+
+```bash
+#!/bin/bash
+# modules/site/site.sh
+answer() { echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":$1,\"message\":\"$2\",\"data\":{\"path\":\"$3\"}}}"; }
+change() { [ -n "$check" ] || "$@"; }
+check=$(grep -o '"check":true')
+
+case "$CAPIOPS_PART" in
+folder)
+  now=absent; [ -d "$root" ] && now=present
+  [ "$now" = "$state" ] && { answer false "" "$root"; exit; }
+  if [ "$state" = present ]; then change mkdir -p "$root" || exit; else change rmdir "$root" || exit; fi
+  answer true "the folder is $state" "$root"
+  ;;
+page)
+  file="$root/$name.html"
+  [ "$(cat "$file" 2>/dev/null)" = "$text" ] && { answer false "" "$file"; exit; }
+  write() { echo "$text" > "$file"; }
+  change write || exit
+  answer true "wrote $name" "$file"
+  ;;
+esac
+```
+
+```yaml
+# tasks/example-site.yaml
+- name: example-site
+  hosts: web
+  sudo: true
+  steps:
+    - name: the folder
+      module.site.folder:
+        state: present
+    - name: first page
+      module.site.page:
+        name: index
+        text: Hello
+      save_as: page
+    - name: where it is
+      run: ls -l ${{ saved.page.path }}
+```
+
+- A parte chega em `$CAPIOPS_PART` e, no pedido, em `part`, ao lado do `check`.
+- Só existe um nível: `module.site.page:`, e nada depois.
+- Elas são instaladas, atualizadas e desativadas juntas, porque são um módulo só. `cops module show site` lista as partes, e `cops module show site.page` tem as opções de uma.
+- A maioria dos módulos não precisa de partes. Sem `parts`, nada muda.
+
 ### Em Python
 
 ```python

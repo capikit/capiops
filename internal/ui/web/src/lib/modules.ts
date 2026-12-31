@@ -3,6 +3,12 @@ import type { Module, ModuleChange } from './types';
 /** The name in modules/, without what a step writes before it. */
 export const short = (m: Pick<Module, 'name'>) => m.name.replace(/^module\./, '');
 
+/** What a step can use: each part of a module takes its place. */
+export const usable = (all: Module[]): Module[] =>
+	all.flatMap((m) =>
+		m.parts?.length ? m.parts.map((p) => ({ ...m, parts: undefined, ...p })) : [m]
+	);
+
 /** What is worth saying of a module, in a few words each. */
 export function situation(m: Module): { text: string; bad?: boolean }[] {
 	if (m.available) return m.problem ? [{ text: 'needs a newer capiops', bad: true }] : [];

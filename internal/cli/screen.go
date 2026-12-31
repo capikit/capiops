@@ -36,6 +36,7 @@ type screen struct {
 	keep  []app.Event
 	write func(any) error
 
+	module int  // how wide the names of the modules are, until now
 	beside bool // the last answer of a command went beside the name
 }
 
@@ -172,7 +173,8 @@ func (s *screen) row(e app.Event, named bool) string {
 	case proto.Failed:
 		calm = bad
 	}
-	line := start + s.paint(look.style, look.mark+" "+pad(look.word, width)) + "  " + s.paint(faint, pad(r.Module, 9)) + "  "
+	s.module = max(s.module, 9, len(r.Module)) // the ones after a long one stay below it
+	line := start + s.paint(look.style, look.mark+" "+pad(look.word, width)) + "  " + s.paint(faint, pad(r.Module, s.module)) + "  "
 	room := 28
 	if about == "" {
 		line += s.paint(calm, name)

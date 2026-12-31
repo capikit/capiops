@@ -3,6 +3,7 @@ package lang
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,6 +114,44 @@ func TestComplete(t *testing.T) {
 	}
 }
 
+// Each part of a module is offered by its whole name, with its own options.
+func TestCompleteParts(t *testing.T) {
+	dir := folder(t)
+	path := filepath.Join(dir, "modules/lib/module.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	text := "module: lib\ndescription: Two things\nparts:\n  disk:\n    description: A disk\n    params:\n      size: {type: size, description: How big}\n      state: {values: [present, absent]}\n    returns: {path: Where it is}\n  net: {description: A network}\nrun: go\n"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]string{
+		"steps:\n  - name: x\n    module.lib.‸":        "module.lib.disk module.lib.net module.site",
+		"steps:\n  - module.lib.disk:\n      ‸":        "size state",
+		"steps:\n  - module.lib.disk:\n      state: ‸": "present absent",
+	} {
+		f, row, col := at(dir, "tasks/t.yaml", text)
+		var got []string
+		for _, i := range f.Complete(row, col) {
+			got = append(got, i.Label)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+	f, row, col := at(dir, "tasks/t.yaml", "steps:\n  - module.lib.disk: {size: 1GB}\n    save_as: d\n  - run: echo ${{ saved.‸")
+	if !slices.ContainsFunc(f.Complete(row, col), func(i Item) bool { return strings.ReplaceAll(i.Label, " ", "") == "${{saved.d.path}}" }) {
+		t.Error("what the module returns is not offered")
+	}
+	f, row, col = at(dir, "tasks/t.yaml", "steps:\n  - module.lib.di‸sk: {size: 1GB}")
+	if got, _, _ := f.Hover(row, col); !strings.Contains(got, "A disk") || !strings.Contains(got, "- `path`: Where it is") {
+		t.Error(got)
+	}
+	if file, _, ok := f.Definition(row, col); !ok || file != path {
+		t.Error(file, ok)
+	}
+}
+
 // For an editor a dot ends a word, so a suggestion takes the place of all that
 // was typed: the prefix is never written twice.
 func TestModulePrefixes(t *testing.T) {
@@ -220,7 +259,7 @@ func TestHoverAndDefinition(t *testing.T) {
 	}{
 		{"steps:\n  - co‸py: {to: /x}", "Sends a file", "", 0},
 		{"steps:\n  - module.si‸te: {titulo: x}", "Publica", "modules/site/module.yaml", 0},
-		{"steps:\n  - module.site: {tit‸ulo: x}", "O título Required", "", 0},
+		{"steps:\n  - module.site: {tit‸ulo: x}", "O título. Required", "", 0},
 		{"steps:\n  - task: li‸b", "", "tasks/lib.yaml", 0},
 		{"steps:\n  - task: go i‸n\n---\nname: go in\nsteps: [{run: id}]", "", "tasks/t.yaml", 3},
 		{"hosts: we‸b1", "1.1.1.1", "hosts.yaml", 2},

@@ -101,6 +101,40 @@ print(json.dumps({"jsonrpc": "2.0", "id": ask["id"], "result": {"changed": p["ch
 	one(t, got, proto.Unknown, "", "")
 }
 
+// A module in shell can have parts, say what it is doing and give something back,
+// with nothing of Go: pkg/sdk is only one way of doing it.
+func TestPartsInShell(t *testing.T) {
+	const yaml = "check: true\nparts:\n  disk: {params: {size: {type: size}}, returns: {path: where it is}}\n  tape:\n"
+	const code = `#!/bin/sh
+echo '{"jsonrpc":"2.0","method":"progress","params":{"message":"copying"}}'
+changed=true; [ "$CAPIOPS_PART" = tape ] && changed=false
+echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":$changed,\"message\":\"$CAPIOPS_PART $size\",\"data\":{\"path\":\"/srv/$x\"}}}"
+`
+	step := "{module.m.disk: {size: 4GB, x: one}, save_as: d}\n  - run: echo ${{ saved.d.path }}"
+	_, got := program(t, t.Context(), yaml, code, step, false)
+	if len(got) != 2 || got[0].Status != proto.Changed || got[0].Detail != "disk 4GB, saved in d" || got[0].Module != "module.m.disk" || strings.TrimSpace(got[1].Output) != "/srv/one" {
+		t.Errorf("%+v", got)
+	}
+	_, got = program(t, t.Context(), yaml, code, step, true)
+	if len(got) != 2 || got[0].Status != proto.Changed || got[1].Status != proto.Unknown {
+		t.Errorf("%+v", got)
+	}
+	_, got = program(t, t.Context(), yaml, code, "module.m.tape:", false)
+	one(t, got, proto.OK, "tape", "")
+	for step, want := range map[string]string{
+		"module.m:":                               "write module.m.disk or module.m.tape",
+		"module.m.other:":                         `no part "other"`,
+		"module.m.disk: {size: 4}":                "a size with its unit",
+		"{module.m.tape: , save_as: v}":           "returns nothing",
+		"module.m.disk: {size: '${{ vault.s }}'}": "size has to be a size with its unit, like 512MB or 4GB",
+	} {
+		sum, _ := program(t, t.Context(), yaml, code, step, false)
+		if h := sum.Hosts[0]; !h.Failed || !strings.Contains(h.Error, want) || strings.Contains(h.Error, "s3nh4") {
+			t.Errorf("%s: %+v", step, h)
+		}
+	}
+}
+
 func TestProgramFails(t *testing.T) {
 	for code, want := range map[string]string{
 		"#!/bin/sh\nexit 0":                 "without an answer",

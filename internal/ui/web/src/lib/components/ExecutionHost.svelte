@@ -211,6 +211,9 @@
 					{#if !isCommand && at.name !== at.module}
 						<span class="ml-1 text-xs text-muted-foreground">{at.module}</span>
 					{/if}
+					{#if at.doing}
+						<span class="block text-xs text-muted-foreground">{at.doing}</span>
+					{/if}
 				</span>
 				<span class="shrink-0 text-[13px] tabular-nums">{counting(clock - at.at)}</span>
 			</li>

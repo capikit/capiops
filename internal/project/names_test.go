@@ -108,7 +108,7 @@ func TestCoreIsTheSame(t *testing.T) {
 	}
 	for _, x := range [][2]string{
 		{"module.run: {mine: a}\n    here: true", "here is only for"},
-		{"module.run: {mine: a}\n    save_as: v", "save_as is only for"},
+		{"module.run: {mine: a}\n    save_as: v", "module.run returns nothing"},
 		{"core.copy: {from: f, to: /x}\n    here: true", "here is only for"},
 		{"core.core.run: id", `unknown module "core.core.run"`},
 		{"core.module.kubernetes: {}", `unknown module "core.module.kubernetes"`},

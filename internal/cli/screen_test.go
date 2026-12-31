@@ -174,3 +174,16 @@ func TestTextForOtherPrograms(t *testing.T) {
 		}
 	}
 }
+
+// What comes after a module with a long name stays below it.
+func TestLongModuleNames(t *testing.T) {
+	s := &screen{fancy: true, module: 0}
+	at := func(module string) int {
+		line := ansi.Strip(s.row(app.Event{Event: core.Event{Host: "a", Result: &proto.Result{Name: "HERE", Module: module, Status: proto.OK}}}, false))
+		return strings.Index(line, "HERE")
+	}
+	short, long := at("run"), at("module.libs.volume")
+	if after := at("run"); long <= short || after != long {
+		t.Error(short, long, after)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,12 +16,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/capikit/capiops/internal/data"
 	"github.com/capikit/capiops/internal/proto"
 )
 
 // program runs a module that is a program. It reads one JSON-RPC request and
 // writes one answer; every other line that it writes is its output.
-func (s *session) program(e proto.Exec) (changed bool, detail, output string, err error) {
+func (s *session) program(st proto.Step) (changed bool, detail, output string, err error) {
+	e := *st.Exec
 	sum, ok := e.Programs[runtime.GOARCH]
 	if !ok {
 		var script bool
@@ -57,13 +60,18 @@ func (s *session) program(e proto.Exec) (changed bool, detail, output string, er
 
 	ask, err := json.Marshal(map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": proto.MethodRun,
-		"params": proto.ModuleRequest{Check: s.check, Params: e.Params},
+		"params": proto.ModuleRequest{Check: s.check, Part: e.Part, Params: e.Params},
 	})
 	if err != nil {
 		return false, "", "", err
 	}
 	out := &tail{}
-	said := &answer{rest: out}
+	said := &answer{rest: out, progress: s.progress(st)}
+	if e.Part != "" {
+		env := map[string]string{"CAPIOPS_PART": e.Part}
+		maps.Copy(env, e.Env)
+		e.Env = env
+	}
 	err = execute(s.ctx, e.Env, bytes.NewReader(append(ask, '\n')), said, out, path)
 	said.flush()
 	output = out.String()
@@ -77,7 +85,47 @@ func (s *session) program(e proto.Exec) (changed bool, detail, output string, er
 	case said.result == nil:
 		return false, "", output, errors.New("the module ended without an answer")
 	}
-	return said.result.Changed, said.result.Message, output, nil
+	got := said.result
+	detail = got.Message
+	if st.Save != "" {
+		// Before it is done, what the module knows is still what was there.
+		if delete(s.saved, st.Save); !s.check || !got.Changed {
+			if got.Data == nil {
+				got.Data = map[string]any{}
+			}
+			kept, err := s.keep(st, data.JSON(got.Data))
+			if err != nil {
+				return got.Changed, detail, output, err
+			}
+			detail = strings.TrimPrefix(detail+", "+kept, ", ")
+		}
+	}
+	return got.Changed, detail, output, nil
+}
+
+// often is how much time there is between two things that a module says that it
+// is doing: a person does not read more than that.
+const often = 250 * time.Millisecond
+
+// progress tells who is watching what the module does now.
+func (s *session) progress(st proto.Step) func(proto.ModuleProgress) {
+	var last time.Time
+	return func(p proto.ModuleProgress) {
+		if s.conn == nil || time.Since(last) < often {
+			return
+		}
+		last = time.Now()
+		text, _, _ := strings.Cut(strings.TrimSpace(p.Message), "\n")
+		if r := []rune(text); len(r) > 200 {
+			text = string(r[:200])
+		}
+		if p.Percent != nil {
+			text = strings.TrimSpace(fmt.Sprintf("%s %d%%", text, min(max(*p.Percent, 0), 100)))
+		}
+		if text != "" { // the step goes on even if nobody hears it
+			_ = s.conn.Notify(s.ctx, proto.MethodBegan, proto.Began{Name: st.Name, Module: st.Module, Doing: text})
+		}
+	}
 }
 
 // A compiled module has a few MB, so it stays next to the helper for the next
@@ -141,10 +189,11 @@ func firstLine(b []byte) string {
 
 // answer takes the JSON-RPC answer out of what a program writes.
 type answer struct {
-	rest   io.Writer
-	line   []byte
-	result *proto.ModuleResult
-	err    error
+	rest     io.Writer
+	progress func(proto.ModuleProgress)
+	line     []byte
+	result   *proto.ModuleResult
+	err      error
 }
 
 func (a *answer) Write(p []byte) (int, error) {
@@ -163,6 +212,8 @@ func (a *answer) flush() {
 	var m struct {
 		Version string              `json:"jsonrpc"`
 		ID      any                 `json:"id"`
+		Method  string              `json:"method"`
+		Params  json.RawMessage     `json:"params"`
 		Result  *proto.ModuleResult `json:"result"`
 		Error   *struct {
 			Message string `json:"message"`
@@ -172,12 +223,19 @@ func (a *answer) flush() {
 		_, _ = a.rest.Write(line)
 		return
 	}
-	err := json.Unmarshal(line, &m)
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.UseNumber() // as the module wrote it
+	err := dec.Decode(&m)
 	switch {
 	case m.Version != "2.0":
 		_, _ = a.rest.Write(line)
 	case err != nil:
 		a.err = fmt.Errorf("the module's answer is wrong: %w", err)
+	case m.Method == proto.MethodProgress:
+		var p proto.ModuleProgress
+		if json.Unmarshal(m.Params, &p) == nil && a.progress != nil {
+			a.progress(p)
+		}
 	case m.Error != nil:
 		a.err = errors.New(m.Error.Message)
 	case m.Result != nil:

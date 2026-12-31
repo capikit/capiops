@@ -77,6 +77,111 @@ Todo lo que no es la respuesta pasa a ser la salida del paso, así que usa `echo
 
 Sin `check: true` en `module.yaml`, el programa ni siquiera se ejecuta con `--check`. Escribe `check: true` solo si mira el `check` que recibe y, cuando es `true`, **no cambia nada**.
 
+### El tipo de cada opción
+
+En `params`, cada opción puede decir más, y capiops rechaza lo que está mal antes de ejecutar nada. El editor y la interfaz web también la ofrecen.
+
+| En la opción | Qué hace |
+|---|---|
+| `description` | Para qué sirve |
+| `required: true` | Quien usa el módulo tiene que darla |
+| `default` | El valor cuando no se da ninguno |
+| `type` | `text`, que es lo normal, `number`, `bool` (`true` o `false`), `size` (como `4GB`), `list` o `map` |
+| `values` | Los únicos que acepta, como `[present, absent]` |
+
+El programa sigue recibiendo texto: `4GB` llega como `4GB`.
+
+### Devolver algo
+
+Un módulo puede dar valores a los siguientes pasos, con [`save_as`](tasks.md#save_as). En `module.yaml`, `returns` tiene el nombre de cada uno y qué es. En la respuesta van en `data`:
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"changed":true,"message":"wrote index","data":{"path":"/srv/site/index.html"}}}
+```
+
+Con `save_as: page`, los siguientes pasos tienen `${{ saved.page.path }}`. Un valor también puede ser un número, una lista o un grupo. Con `--check`, lo que el módulo cambiaría todavía no se sabe, y los pasos que lo necesitan lo dicen.
+
+### Decir qué está haciendo
+
+Para algo que tarda, escribe una línea como esta antes de la respuesta, tantas veces como quieras. Quien está mirando la ve junto al paso, y no se guarda. `percent` es opcional:
+
+```json
+{"jsonrpc":"2.0","method":"progress","params":{"message":"downloading","percent":40}}
+```
+
+### Partes
+
+Un módulo puede cuidar de más de una cosa, con un solo programa. Cada cosa es una parte, en `parts`, y un paso la usa con `module.`, el módulo y la parte: `module.site.page:`. Los `params` de fuera de las partes son de todas. Este es para un sitio de archivos simples:
+
+```yaml
+# modules/site/module.yaml
+module: site
+description: Looks after a site of plain files
+params:
+  root: { default: /srv/site, description: Where the site is }
+parts:
+  folder:
+    description: The folder of the site
+    params:
+      state: { values: [present, absent], default: present }
+  page:
+    description: One page
+    params:
+      name: { required: true }
+      text: { required: true }
+    returns:
+      path: The file of the page
+run: site.sh
+check: true
+```
+
+```bash
+#!/bin/bash
+# modules/site/site.sh
+answer() { echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"changed\":$1,\"message\":\"$2\",\"data\":{\"path\":\"$3\"}}}"; }
+change() { [ -n "$check" ] || "$@"; }
+check=$(grep -o '"check":true')
+
+case "$CAPIOPS_PART" in
+folder)
+  now=absent; [ -d "$root" ] && now=present
+  [ "$now" = "$state" ] && { answer false "" "$root"; exit; }
+  if [ "$state" = present ]; then change mkdir -p "$root" || exit; else change rmdir "$root" || exit; fi
+  answer true "the folder is $state" "$root"
+  ;;
+page)
+  file="$root/$name.html"
+  [ "$(cat "$file" 2>/dev/null)" = "$text" ] && { answer false "" "$file"; exit; }
+  write() { echo "$text" > "$file"; }
+  change write || exit
+  answer true "wrote $name" "$file"
+  ;;
+esac
+```
+
+```yaml
+# tasks/example-site.yaml
+- name: example-site
+  hosts: web
+  sudo: true
+  steps:
+    - name: the folder
+      module.site.folder:
+        state: present
+    - name: first page
+      module.site.page:
+        name: index
+        text: Hello
+      save_as: page
+    - name: where it is
+      run: ls -l ${{ saved.page.path }}
+```
+
+- La parte llega en `$CAPIOPS_PART` y, en la petición, en `part`, junto a `check`.
+- Solo hay un nivel: `module.site.page:`, y nada después.
+- Se instalan, se actualizan y se desactivan juntas, porque son un solo módulo. `cops module show site` las lista, y `cops module show site.page` tiene las opciones de una.
+- La mayoría de los módulos no necesita partes. Sin `parts`, nada cambia.
+
 ### En Python
 
 ```python

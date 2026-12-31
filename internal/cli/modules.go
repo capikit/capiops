@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 
@@ -23,18 +24,22 @@ func moduleCmd(o *options) *cobra.Command {
 		moduleListCmd(o),
 		&cobra.Command{
 			Use: "show NAME", Short: "Show the options of a module", Args: takes("NAME"),
-			ValidArgsFunction: first(o.moduleNames(false, func(api.Module) bool { return true })),
+			ValidArgsFunction: first(o.withParts(o.moduleNames(false, func(api.Module) bool { return true }))),
 			RunE: o.perhaps(func(ctx context.Context, c *client, args []string) error {
 				all, _, err := c.near().Modules(ctx, false)
 				if err != nil {
 					return err
 				}
+				full := project.OwnPrefix + strings.TrimPrefix(args[0], project.OwnPrefix)
 				m, err := api.FindModule(all, args[0])
+				if own, found := api.FindModule(all, full); err != nil && found == nil {
+					m, err = own, nil
+				}
 				if err != nil {
 					// An official one that is not here is only in the list of GitHub.
 					more, _, _ := c.near().Modules(ctx, true)
 					var found error
-					if m, found = api.FindModule(more, project.OwnPrefix+strings.TrimPrefix(args[0], project.OwnPrefix)); found != nil || !m.Available {
+					if m, found = api.FindModule(more, full); found != nil || !m.Available {
 						return err
 					}
 				}
@@ -46,13 +51,28 @@ func moduleCmd(o *options) *cobra.Command {
 				if !m.BuiltIn {
 					s.text("%s: %s", strings.TrimSpace(m.Source+" "+m.Version), situation(m))
 				}
-				if len(m.Options) > 0 {
-					s.print("\n")
-					rows := [][]string{{"OPTION", "DESCRIPTION"}}
-					for _, x := range m.Options {
-						rows = append(rows, []string{x.Name, x.Help})
+				table := func(title string, rows [][]string) {
+					if len(rows) > 0 {
+						s.print("\n")
+						showTable(os.Stdout, o.pretty(), append([][]string{{title, "DESCRIPTION"}}, rows...))
 					}
-					showTable(os.Stdout, o.pretty(), rows)
+				}
+				var parts, options, returns [][]string
+				for _, x := range m.Parts {
+					parts = append(parts, []string{x.Name, x.Help})
+				}
+				for _, x := range m.Options {
+					options = append(options, []string{x.Name, x.Help})
+				}
+				for _, x := range m.Returns {
+					returns = append(returns, []string{x.Name, x.Help})
+				}
+				table("PART", parts)
+				table("OPTION", options)
+				table("RETURNS", returns)
+				if len(m.Parts) > 0 {
+					s.print("\n")
+					s.text("A step uses one of the parts. To see its options: `cops module show %s`", m.Parts[0].Name)
 				}
 				if m.Available {
 					s.print("\n")
@@ -336,6 +356,10 @@ func (c *client) ownModule(ctx context.Context, name string) (api.Module, error)
 	if err != nil {
 		m, err = api.FindModule(all, project.OwnPrefix+strings.TrimPrefix(name, project.OwnPrefix))
 	}
+	rest, _ := project.OwnModule(m.Name)
+	if whole, found := api.FindModule(all, project.OwnPrefix+strings.TrimSuffix(rest, path.Ext(rest))); err == nil && found == nil && len(whole.Parts) > 0 && whole.Name != m.Name {
+		err = fmt.Errorf("%s is a part of the module %s, and its parts are only disabled or deleted together: use %[2]s", rest, ownName(whole))
+	}
 	if err == nil && m.BuiltIn {
 		err = fmt.Errorf("%s is built in: only the modules of modules/ can be deleted", m.Name)
 	}
@@ -415,6 +439,24 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 	c.say().done("Installed "+in.Name, "")
 	c.say().text("A step uses it as %s%s", project.OwnPrefix, in.Name)
 	return c.o.result([]app.ModuleChange{{Name: in.Name, To: in.Version}})
+}
+
+// withParts offers the parts of the modules too.
+func (o *options) withParts(all complete) complete {
+	parts := o.offer(o.anywhere, func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
+		mods, _, _ := c.near().Modules(ctx, false)
+		for _, m := range mods {
+			for _, p := range m.Parts {
+				out = append(out, item(p.Name, p.Help))
+			}
+		}
+		return out
+	})
+	return func(cmd *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		one, _ := all(cmd, args, typed)
+		two, end := parts(cmd, args, typed)
+		return append(one, two...), end
+	}
 }
 
 // moduleNames offers the ones that make sense. The ones of the project go

@@ -44,7 +44,7 @@ func TestContractWithModules(t *testing.T) {
 	run := func(answer string) (bool, string, error) {
 		sum, _ := put(t, dir, "#!/bin/sh\ncat >"+asked+"\ncat <<'E'\nhello\n"+answer+"E\n")
 		s := &session{ctx: t.Context(), kept: dir, check: true}
-		changed, detail, output, err := s.program(proto.Exec{Programs: map[string]string{runtime.GOARCH: sum}, Params: map[string]string{"path": "/srv/x", "ports": `[80,"443"]`}})
+		changed, detail, output, err := s.program(proto.Step{Exec: &proto.Exec{Programs: map[string]string{runtime.GOARCH: sum}, Params: map[string]string{"path": "/srv/x", "ports": `[80,"443"]`}}})
 		if output != "hello" && output != "hello\n" {
 			t.Errorf("%q", output)
 		}
@@ -67,6 +67,41 @@ func TestContractWithModules(t *testing.T) {
 	newer := strings.Replace(contract(t, "answer.json"), `"changed"`, `"new":[1],"changed"`, 1)
 	if changed, _, err := run(newer); !changed || err != nil {
 		t.Error("a field that this capiops does not know:", err)
+	}
+}
+
+// What came later in the contract: a part, data for save_as and progress.
+func TestContractOfParts(t *testing.T) {
+	dir := t.TempDir()
+	asked := filepath.Join(dir, "asked")
+	sum, _ := put(t, dir, "#!/bin/sh\ncat >"+asked+"\ncat <<'E'\n"+contract(t, "progress.json")+"hello $CAPIOPS_PART\n"+contract(t, "data_answer.json")+"E\necho \"$CAPIOPS_PART\"\n")
+	st := proto.Step{Name: "x", Save: "d#1", SaveName: "d", Exec: &proto.Exec{Part: "disk", Programs: map[string]string{runtime.GOARCH: sum}, Params: map[string]string{"size": "4GB"}}}
+	s := &session{ctx: t.Context(), kept: dir, saved: map[string]string{"d#1": "old"}}
+	changed, detail, output, err := s.program(st)
+	if !changed || detail != "created the disk, saved in d" || output != "hello $CAPIOPS_PART\ndisk" && output != "hello $CAPIOPS_PART\ndisk\n" || err != nil {
+		t.Errorf("%v %q %q %v", changed, detail, output, err)
+	}
+	if got := s.saved["d#1"]; got != `{"path":"/srv/disk","size":4294967296,"used_by":["db"]}` {
+		t.Error(got)
+	}
+	var got, want any
+	b, err := os.ReadFile(asked)
+	if err != nil || json.Unmarshal(b, &got) != nil || json.Unmarshal([]byte(contract(t, "part_request.json")), &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%s %v", b, err)
+	}
+	// What --check would change is not known yet.
+	s.check = true
+	if _, _, _, err := s.program(st); err != nil {
+		t.Error(err)
+	}
+	if v, ok := s.saved["d#1"]; ok {
+		t.Error("it kept", v)
+	}
+
+	var heard []proto.ModuleProgress
+	a := &answer{rest: &tail{}, progress: func(p proto.ModuleProgress) { heard = append(heard, p) }}
+	if _, err := a.Write([]byte(contract(t, "progress.json"))); err != nil || len(heard) != 1 || heard[0].Message != "copying" || *heard[0].Percent != 40 {
+		t.Error(heard, err)
 	}
 }
 
