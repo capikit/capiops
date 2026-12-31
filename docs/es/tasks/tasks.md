@@ -625,6 +625,7 @@ El primero ejecuta la tarea otra vez solo en los servidores donde falló la últ
 - Si no falló en ninguno, no se ejecuta nada: lo dice, y no termina con error. Con `-o json`, la respuesta es `null`.
 - Si un servidor ya no está en `hosts.yaml`, o si la última ejecución se detuvo sin avisar, no se ejecuta nada y es un error. Di dónde con `--on`.
 - Las variables de esa vez no se repiten: dalas de nuevo con `--var`.
+- En la interfaz web, abre la ejecución y usa **Run again where it failed** (ejecutar otra vez donde falló). Vale para esa ejecución, aunque la tarea se haya ejecutado después: ves los servidores, y puedes cambiarlos, antes de que se ejecute nada.
 
 ### Ver más
 

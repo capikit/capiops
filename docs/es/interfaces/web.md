@@ -27,7 +27,7 @@ Con más de un [proyecto](../projects/projects.md), elígelo en la parte de arri
 | Pantalla | Para qué |
 |---|---|
 | Overview (resumen) | Cómo está cada servidor, qué falló, las últimas ejecuciones y las últimas tareas que ejecutaste |
-| Executions (ejecuciones) | Buscar lo que se ejecutó, ver solo lo que falló o cambió, seguirlo en vivo, pararlo, ejecutarlo otra vez |
+| Executions (ejecuciones) | Buscar lo que se ejecutó, ver solo una tarea o solo lo que falló o cambió, seguirlo en vivo, pararlo, ejecutarlo otra vez, en todos sus servidores o [solo donde falló](../tasks/tasks.md#solo-donde-falló) |
 | Tasks (tareas) | Crear, editar y ejecutar. Cada tarea tiene sus pasos, su YAML y su historial. Los errores de todo el proyecto aparecen arriba, como en `cops lint` |
 | Schedules (programación) | Solo en [un servidor](../server/server.md): qué [se ejecuta solo](../server/schedules.md), y cuándo |
 | Modules (módulos) | Qué hace cada módulo, con sus opciones |

@@ -41,7 +41,7 @@
 	<div class="flex-1 pb-6 md:col-span-2 md:row-start-2">{@render children()}</div>
 	{#if bar}
 		<div
-			class="sticky bottom-(--nav) z-10 -mx-4 flex gap-2 border-t bg-background p-3 *:flex-1 md:static md:col-start-2 md:row-start-1 md:mx-0 md:items-start md:border-0 md:p-0 md:*:flex-none"
+			class="sticky bottom-(--nav) z-10 -mx-4 flex flex-wrap gap-2 border-t bg-background p-3 *:min-w-fit *:flex-1 md:static md:col-start-2 md:row-start-1 md:mx-0 md:flex-nowrap md:items-start md:border-0 md:p-0 md:*:flex-none"
 		>
 			{@render bar()}
 		</div>

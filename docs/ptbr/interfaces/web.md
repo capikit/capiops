@@ -27,7 +27,7 @@ Com mais de um [projeto](../projects/projects.md), escolha no topo do menu, ou n
 | Tela | Para quê |
 |---|---|
 | Overview (visão geral) | Como está cada servidor, o que falhou, as últimas execuções e as tarefas que você rodou por último |
-| Executions (execuções) | Procurar o que rodou, ver só o que falhou ou mudou, acompanhar ao vivo, parar, rodar de novo |
+| Executions (execuções) | Procurar o que rodou, ver só uma tarefa ou só o que falhou ou mudou, acompanhar ao vivo, parar, rodar de novo, em todos os servidores dela ou [só onde falhou](../tasks/tasks.md#só-onde-falhou) |
 | Tasks (tarefas) | Criar, editar e rodar. Cada tarefa tem os passos, o YAML e o histórico dela. Os erros do projeto inteiro aparecem no topo, como no `cops lint` |
 | Schedules (agendamentos) | Só em [um servidor](../server/server.md): o que [roda sozinho](../server/schedules.md), e quando |
 | Modules (módulos) | O que cada módulo faz, com as opções dele |
