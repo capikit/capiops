@@ -16,6 +16,7 @@ import (
 //		CIDR string `sdk:"cidr,fixed"` // it cannot change while it exists
 //		Key  string `sdk:"key,secret"` // its value is never told
 //		DNS  string `sdk:"dns"`
+//		Disk Size   `sdk:"disk,grows"` // a number that can be more, and not less
 //	}
 //
 // Nothing is kept between two runs: what exists is found again each time.
@@ -83,7 +84,7 @@ func Keep[T any](r *Request, x Resource[T]) error {
 			text = want.name
 		}
 		names, said = append(names, want.name), append(said, text)
-		if want.fixed || x.Change == nil {
+		if want.fixed || x.Change == nil || want.grows && less(want.value, was[i].value) {
 			fixed = append(fixed, text)
 		}
 	}
@@ -101,6 +102,11 @@ func Keep[T any](r *Request, x Resource[T]) error {
 		}
 		return x.Create()
 	})
+}
+
+func less(a, b reflect.Value) bool {
+	a, b = plain(a), plain(b)
+	return a.IsValid() && b.IsValid() && a.CanInt() && a.Int() < b.Int()
 }
 
 func same(a, b reflect.Value) bool {

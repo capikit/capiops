@@ -150,6 +150,7 @@ func (r *Request) Options(into any) error {
 type field struct {
 	name          string
 	fixed, secret bool
+	grows         bool
 	value         reflect.Value
 }
 
@@ -163,6 +164,7 @@ func fields(v reflect.Value) (out []field) {
 		f := field{name: name, value: v.Field(i)}
 		for word := range strings.SplitSeq(more, ",") {
 			f.fixed = f.fixed || word == "fixed"
+			f.grows = f.grows || word == "grows"
 			f.secret = f.secret || word == "secret"
 		}
 		out = append(out, f)

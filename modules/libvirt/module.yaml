@@ -1,0 +1,82 @@
+module: libvirt
+version: 1.0.0
+needs: v0.1.5
+description: Creates, changes and deletes virtual machines and their networks, with libvirt
+params:
+  uri:
+    description: Which libvirt to use.
+    default: qemu:///system
+parts:
+  network:
+    description: A network for virtual machines, that goes to the internet through this computer
+    params:
+      name:
+        description: The name of the network.
+        required: true
+      cidr:
+        description: Its addresses, like 192.168.150.0/24. The first one is of this computer. Required to create it.
+        default: ""
+      mode:
+        description: With nat, the machines reach the internet. With isolated, only each other and this computer. Without it, a new one is nat.
+        values: [nat, isolated]
+        default: ""
+      state:
+        description: Whether it exists.
+        values: [present, absent]
+        default: present
+    returns:
+      name: The name of the network.
+      cidr: Its addresses.
+      gateway: The address of this computer in it.
+  vm:
+    description: A virtual machine from a cloud image, with its disk
+    params:
+      name:
+        description: The name of the machine, which is also its hostname.
+        required: true
+      image:
+        description: The cloud image, as the name of a volume of the pool or a path. It is only read. Required to create it.
+        default: ""
+      network:
+        description: The network where it is. Without it, a new one is in default.
+        default: ""
+      ip:
+        description: Its address, always the same. Without it, the network gives one, when it can.
+        default: ""
+      cpus:
+        description: How many processors. Without it, a new one has 2.
+        type: number
+        default: ""
+      memory:
+        description: How much memory, like 4GB. Without it, a new one has 2GB.
+        type: size
+        default: ""
+      disk:
+        description: The size of the disk, like 60GB. It can grow, and not shrink. Without it, a new one has 10GB.
+        type: size
+        default: ""
+      ssh_key:
+        description: The public key that gets in, as a file or as its text. It can be a list. Required to create it.
+        type: list
+        default: ""
+      pool:
+        description: The pool of libvirt where its disk is.
+        default: default
+      autostart:
+        description: Whether it starts with this computer. Without it, a new one does not.
+        type: bool
+        default: ""
+      state:
+        description: running, stopped, or absent, which deletes it with its disk.
+        values: [running, stopped, absent]
+        default: running
+      rebuild:
+        description: With true, a change that needs a new disk deletes the machine and creates it again. All that is in it is lost.
+        type: bool
+        default: "false"
+    returns:
+      name: The name of the machine.
+      ip: Its address. Empty when it is stopped and the network gives it.
+      id: The UUID of this machine. Another one with the same name has another.
+run: libvirt
+check: true
