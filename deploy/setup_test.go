@@ -85,7 +85,7 @@ func TestInstallerChecksWhoSigned(t *testing.T) {
 			defer srv.Close()
 			home := t.TempDir()
 			// From standard input, as "curl | sh" gives it.
-			script, err := os.Open("setup")
+			script, err := os.Open("setup.sh")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +114,7 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(path string, args ...string) (string, error) {
-		cmd := exec.Command("bash", append([]string{"setup"}, args...)...)
+		cmd := exec.Command("bash", append([]string{"setup.sh"}, args...)...)
 		cmd.Env = append(os.Environ(), "HOME="+home, "PATH="+path+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -143,7 +143,7 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 	if out, err := run("", "--binary", "/etc/hostname"); err == nil || !strings.Contains(out, "does not run") {
 		t.Errorf("%v\n%s", err, out)
 	}
-	if out, err := run("", "--uninstall"); err != nil || !strings.Contains(out, "capiops removed") {
+	if out, err := run("", "--uninstall"); err != nil || !strings.Contains(out, "Program removed") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if _, err := os.Lstat(bin); !os.IsNotExist(err) {
@@ -155,7 +155,7 @@ func TestInstallUpgradeUninstall(t *testing.T) {
 	if out, err := run("", "--clean"); err == nil || !strings.Contains(out, "there is no option --clean") {
 		t.Errorf("an option that does not exist: %v\n%s", err, out)
 	}
-	if out, err := exec.Command("sh", "setup", "--help").CombinedOutput(); err == nil && !strings.Contains(string(out), "--purge") || err != nil && !strings.Contains(string(out), "needs bash") {
+	if out, err := exec.Command("sh", "setup.sh", "--help").CombinedOutput(); err == nil && !strings.Contains(string(out), "--purge") || err != nil && !strings.Contains(string(out), "needs bash") {
 		t.Errorf("with another shell: %v\n%s", err, out)
 	}
 }
@@ -194,7 +194,7 @@ func TestPurge(t *testing.T) {
 			}
 		}
 		return home, func(env []string, args ...string) (string, error) {
-			cmd := exec.Command("bash", append([]string{"setup"}, args...)...)
+			cmd := exec.Command("bash", append([]string{"setup.sh"}, args...)...)
 			cmd.Env = append(append(os.Environ(), "HOME="+home, "XDG_DATA_HOME=", "XDG_CONFIG_HOME=", "XDG_RUNTIME_DIR="+home+"/run", "CAPIOPS_HOME="), env...)
 			// Without a terminal, so that nothing can be asked.
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -216,7 +216,7 @@ func TestPurge(t *testing.T) {
 	t.Run("without a question", func(t *testing.T) {
 		home, run := setup(t)
 		out, err := run(nil, "--purge", "--yes")
-		if err != nil || !strings.Contains(out, "the project inside, which is only there") || !strings.Contains(out, "Nothing of capiops is left") {
+		if err != nil || !strings.Contains(out, "All of the project inside") || !strings.Contains(out, "Nothing else of capiops") {
 			t.Errorf("%v\n%s", err, out)
 		}
 		look(t, home, false, its...)

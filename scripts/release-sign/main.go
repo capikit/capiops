@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	installer = "deploy/setup"
+	installer = "deploy/setup.sh"
 	program   = "internal/update/release.pub"
 	variable  = "CAPIKIT_RELEASE_PASSWORD"
 )

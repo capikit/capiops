@@ -43,7 +43,7 @@ var (
 	Download = "https://github.com"
 )
 
-// Key is the public one of who signs the releases, the same of deploy/setup.
+// Key is the public one of who signs the releases, the same of deploy/setup.sh.
 //
 //go:embed release.pub
 var Key string

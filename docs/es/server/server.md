@@ -92,7 +92,7 @@ En el propio servidor:
 | Volver a entrar, cuando se perdió el enlace | `sudo cops server link`. El anterior deja de funcionar |
 | Cambiar la dirección en la que está | `sudo cops server install --listen 192.0.2.10:7070` |
 | Quitarlo. Los datos se quedan | `sudo cops server uninstall` |
-| Quitarlo con todo, los datos también | La línea de arriba, y después `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup \| sudo bash -s -- --purge` |
+| Quitarlo con todo, los datos también | La línea de arriba, y después `curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.sh \| sudo bash -s -- --purge` |
 
 Haz una [copia de seguridad](../projects/backup.md) de vez en cuando, en otro ordenador. En un servidor nuevo, instálalo y restaura la copia: vuelve todo, también los usuarios. La clave SSH no va en la copia, así que el servidor nuevo muestra la suya.
 
