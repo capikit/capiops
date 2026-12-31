@@ -193,7 +193,7 @@ A release is a pull request that only changes the file `VERSION`, like `0.1.0`. 
 make sign-release VERSION=v0.1.0
 ```
 
-It asks for the password of the key, builds the same files, compares them with the published ones, signs their sums and marks the release as the latest. The key is one for the whole family: `~/.config/capikit/release.key`, or the file that `CAPIKIT_RELEASE_KEY` names.
+It asks for the password of the key, builds the same files, compares them with the published ones, signs their sums and marks the release as the latest. The key is one for the whole family: `~/.config/capikit/release.key`, or the file that `CAPIKIT_RELEASE_KEY` names. GitHub then publishes the [Docker image](interfaces/docker.md) with those same programs.
 
 `go run ./scripts/release-sign new` makes a key, and puts its public half in the installer and in the program: commit both. What was installed before trusts only the key that it knows, so after a change of key install it once more with the line of the README. To sign without typing, have the password in `CAPIKIT_RELEASE_PASSWORD`.
 

@@ -1,20 +1,14 @@
 # El servidor con Docker
 
-Usa esta página para tener capiops [en un servidor](server.md) dentro de un contenedor, si prefieres Docker o si la máquina no tiene systemd. En tu propio ordenador no lo necesitas, porque basta con [`cops ui`](../interfaces/web.md).
+Usa esta página para tener capiops [en un servidor](server.md) dentro de un contenedor, si prefieres Docker o si la máquina no tiene systemd. En tu propio ordenador no necesitas un servidor: usa [`cops ui`](../interfaces/web.md), o [el comando con Docker](../interfaces/docker.md) si no quieres instalar nada.
 
-Necesita Linux, en amd64. Docker en Mac y Windows no le da al contenedor la red del ordenador de la misma forma.
+Necesita Linux, en amd64 o arm64. Docker en Mac y Windows no le da al contenedor la red del ordenador de la misma forma.
 
 ## Inícialo
 
 **1.** Crea una carpeta nueva en el servidor y copia en ella [`compose.yaml`](../../../deploy/compose.yaml).
 
-**2.** Construye la imagen. Todavía no hay una lista para descargar, así que la primera vez tarda unos minutos:
-
-```bash
-docker build -t ghcr.io/capikit/capiops:latest --build-arg VERSION=v0.1.6 https://github.com/capikit/capiops.git#v0.1.6
-```
-
-**3.** Crea el archivo `.env` con la dirección que usan los demás ordenadores para llegar a este, e inícialo:
+**2.** Crea el archivo `.env` con la dirección que usan los demás ordenadores para llegar a este, e inícialo:
 
 ```bash
 echo "CAPIOPS_LISTEN=192.0.2.10:7070" > .env
@@ -23,7 +17,7 @@ docker compose up -d
 
 **Usa la dirección de una red privada o de una VPN, y nunca una que esté abierta a internet**, porque este servidor puede entrar en todos los demás.
 
-**4.** Pide lo que necesitas para entrar:
+**3.** Pide lo que necesitas para entrar:
 
 ```bash
 docker exec capiops cops server link
@@ -38,7 +32,7 @@ A partir de aquí, sigue [los mismos pasos que en cualquier servidor](server.md#
 | Quiero | Comando |
 |---|---|
 | Seguir el registro en vivo | `docker compose logs -f` |
-| Pasar a una versión nueva | Constrúyela otra vez con el número de la versión nueva, como en el paso 2, y después ejecuta `docker compose up -d` |
+| Pasar a una versión nueva | `docker compose pull`, y después `docker compose up -d` |
 | Pararlo. Los proyectos quedan como están | `docker compose down` |
 | Pedir un enlace nuevo de propietario, si se perdió el primero | `docker exec capiops cops server link` |
 | Elegir la zona horaria, la que usa la [programación](schedules.md) | `TZ=America/Sao_Paulo` en `.env` |

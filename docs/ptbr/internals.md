@@ -193,7 +193,7 @@ Uma versão é um pull request que muda só o arquivo `VERSION`, como `0.1.0`. D
 make sign-release VERSION=v0.1.0
 ```
 
-Ele pede a senha da chave, compila os mesmos arquivos, compara com os publicados, assina as somas deles e marca a versão como a mais recente. A chave é uma só para a família toda: `~/.config/capikit/release.key`, ou o arquivo indicado em `CAPIKIT_RELEASE_KEY`.
+Ele pede a senha da chave, compila os mesmos arquivos, compara com os publicados, assina as somas deles e marca a versão como a mais recente. A chave é uma só para a família toda: `~/.config/capikit/release.key`, ou o arquivo indicado em `CAPIKIT_RELEASE_KEY`. Em seguida, o GitHub publica a [imagem do Docker](interfaces/docker.md) com esses mesmos programas.
 
 `go run ./scripts/release-sign new` cria uma chave, e coloca a metade pública dela no instalador e no programa: faça o commit dos dois. O que foi instalado antes confia só na chave que conhece, então depois de trocar de chave instale mais uma vez com a linha do README. Para assinar sem digitar, deixe a senha em `CAPIKIT_RELEASE_PASSWORD`.
 
