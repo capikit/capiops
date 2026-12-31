@@ -136,6 +136,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/cli/{style,ask,live}.go` | The colours, the questions and the live view, with the libraries of [Charm](https://charm.land): Lip Gloss, Huh and Bubble Tea. Only for a person in front of a terminal |
 | `internal/ui` | The web interface in Svelte, embedded in the program. It only uses the API |
 | `internal/app` | The home with all projects, an open project and its executions |
+| `internal/app/schedules.go`, `internal/when` | What a server runs by itself, and the sentences that say the time. `internal/store/schedules.go` keeps them in the database of the project |
 | `internal/config` | `config.yaml` and who tells when it changes |
 | `internal/files` | The lock and the writing of files |
 | `internal/lan` | The port: HTTP for this computer, HTTPS for the network |

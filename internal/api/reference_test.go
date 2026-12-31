@@ -36,7 +36,7 @@ func TestListOfRoutes(t *testing.T) {
 		names := map[string]bool{}
 		for i := range body.NumField() {
 			name, _, _ := strings.Cut(body.Field(i).Tag.Get("json"), ",")
-			if name == "-" {
+			if name == "-" || !body.Field(i).IsExported() {
 				continue
 			}
 			if names[name] = true; r.Fields[name] == "" && name != "warning" {

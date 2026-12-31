@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Blocks from '@lucide/svelte/icons/blocks';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -64,6 +65,7 @@
 		[
 			{ href: '/hosts', label: 'Hosts', icon: Server, count: () => fleet.hosts?.length },
 			{ href: '/tasks', label: 'Tasks', icon: ListChecks, count: () => fleet.tasks?.length },
+			{ href: '/schedules', label: 'Schedules', icon: CalendarClock, wide: true, central: true },
 			{ href: '/modules', label: 'Modules', icon: Blocks, wide: true }
 		],
 		[

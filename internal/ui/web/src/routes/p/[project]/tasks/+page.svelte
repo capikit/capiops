@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Blocks from '@lucide/svelte/icons/blocks';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { many } from '#lib/format.js';
 	import { canRun, fleet, runsOfTask } from '#lib/fleet.svelte.js';
-	import { ask, isAdmin } from '#lib/session.svelte.js';
+	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import type { Template } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -60,6 +61,12 @@
 
 <Page title="Tasks">
 	{#snippet bar()}
+		{#if session.me?.central}
+			<!-- On a computer it is in the menu. -->
+			<Button variant="outline" class="md:hidden" href={link('/schedules')}>
+				<CalendarClock /> Schedules
+			</Button>
+		{/if}
 		<Button variant="outline" href={link('/modules')}><Blocks /> Modules</Button>
 		{#if isAdmin()}<Button onclick={start}><Plus /> New task</Button>{/if}
 	{/snippet}

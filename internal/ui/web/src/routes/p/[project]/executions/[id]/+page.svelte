@@ -214,7 +214,12 @@
 			{/if}
 		</div>
 	{/if}
-	<ul class="divide-y rounded-lg border bg-card">
+	{#if run?.state === 'missed'}
+		<p class="rounded-md border px-3 py-2 text-sm wrap-anywhere">
+			Nothing ran at {when(run.started)}: {run.note}
+		</p>
+	{/if}
+	<ul class="divide-y rounded-lg border bg-card {run?.state === 'missed' ? 'hidden' : ''}">
 		{#each shown as host (host)}
 			{const mine = $derived(events[host] ?? [])}
 			{const bad = $derived(failed(host))}
@@ -344,7 +349,9 @@
 				See the task
 			</Button>
 		{/if}
-		{#if canRepeat}<Button variant="outline" onclick={repeat}>Run again</Button>{/if}
+		{#if canRepeat}<Button variant="outline" onclick={repeat}>
+				{run.state === 'missed' ? 'Run now' : 'Run again'}
+			</Button>{/if}
 		{#if run.check && checks.has(id) && !nothing && !failures}
 			<Button onclick={apply} disabled={busy}>
 				Apply on {many(run.hosts.length, 'host')}

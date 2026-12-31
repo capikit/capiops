@@ -62,7 +62,7 @@
 	/** A change is a good end too. */
 	function ended(r: Run) {
 		const how = light(r);
-		return how === 'changed' ? 'ok' : how;
+		return how === 'changed' ? 'ok' : how === 'missed' ? 'unknown' : how;
 	}
 
 	const restored = () => (readProject(), load());

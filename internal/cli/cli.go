@@ -345,13 +345,9 @@ func runCmd(o *options) *cobra.Command {
 		Example: "  cops run nginx\n  cops run nginx --check\n  cops run nginx --on web1,web2 --var port=8080",
 		Args:    takes("TASK"),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-			vars := map[string]string{}
-			for _, kv := range o.vars {
-				k, v, ok := strings.Cut(kv, "=")
-				if !ok {
-					return fmt.Errorf("--var %q: write it as name=value", kv)
-				}
-				vars[k] = v
+			vars, err := varsOf(o.vars)
+			if err != nil {
+				return err
 			}
 			r := app.RunRequest{Task: args[0], Hosts: o.on, Vars: vars, Check: o.check}
 			if !o.asked || o.check {

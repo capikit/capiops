@@ -97,6 +97,10 @@ Make a [backup](backup.md) now and then, to another computer. On a new server, i
 
 To bring the projects that you have on your computer, make a backup of them here, and restore it there: `cops backup shop.age --context local` and `cops restore shop.age`.
 
+## Run tasks by itself
+
+It is always on, so it can run a task every night: [Schedules](schedules.md).
+
 ## The key of the terminal
 
 Each terminal gets a key of its own, which starts with `terminal_` in **Settings**. Delete it there to take the access back, for example of a laptop that was lost. `cops logout` only makes this computer forget it.

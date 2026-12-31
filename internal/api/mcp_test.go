@@ -181,7 +181,7 @@ func TestAgentReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	risky := []string{"change_setting", "delete_secret", "run_command", "run_task", "set_secret", "stop_execution", "trust_host"}
+	risky := []string{"change_setting", "delete_schedule", "delete_secret", "run_command", "run_task", "save_schedule", "set_secret", "stop_execution", "trust_host"}
 	for _, x := range all.Tools {
 		looks := x.Name == "guide" || strings.HasPrefix(x.Name, "get_") || strings.HasPrefix(x.Name, "list_") || strings.HasPrefix(x.Name, "lint_")
 		if a := x.Annotations; a.ReadOnlyHint != looks || *a.DestructiveHint != slices.Contains(risky, x.Name) {

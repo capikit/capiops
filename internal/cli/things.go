@@ -268,6 +268,10 @@ func executionCmd(o *options) *cobra.Command {
 				by = ", by " + by
 			}
 			fmt.Printf("Execution %d: %s, %s%s\n\n", run.ID, run.Task, run.Started.Local().Format("2006-01-02 15:04"), by)
+			if run.State == store.Missed {
+				fmt.Println("It did not run: " + run.Note)
+				return nil
+			}
 			_, err := follow(ctx, c, run.ID, false, newScreen(os.Stdout, o.verbose > 0 || run.Task == "exec", false, run.Check))
 			return err
 		}),
@@ -304,7 +308,7 @@ func listExecutions(ctx context.Context, c *client, _ []string) error {
 		rows[0] = append(rows[0], "BY")
 	}
 	for _, r := range runs {
-		name, result, took := r.Task, "running", ""
+		name, took := r.Task, ""
 		if r.Command != "" {
 			name = "exec: " + r.Command
 			if long := []rune(name); len(long) > 46 {
@@ -314,17 +318,9 @@ func listExecutions(ctx context.Context, c *client, _ []string) error {
 		if r.Check {
 			name += " (check)"
 		}
-		switch {
-		case r.State == store.Lost:
-			result = "stopped without notice"
-		case r.Summary != nil:
-			result, took = "ok", short(r.Summary.Took)
-			if n := r.Summary.Failed(); n > 0 {
-				result = fmt.Sprintf("%d failed", n)
-				if rest := r.Summary.NotRun(); rest > 0 {
-					result += fmt.Sprintf(", %d not run", rest)
-				}
-			}
+		result := result(r)
+		if r.Summary != nil {
+			took = short(r.Summary.Took)
 		}
 		row := []string{fmt.Sprint(r.ID), r.Started.Local().Format("2006-01-02 15:04"), name, fmt.Sprint(len(r.Hosts)), result, took}
 		if others {
@@ -334,4 +330,25 @@ func listExecutions(ctx context.Context, c *client, _ []string) error {
 	}
 	showTable(os.Stdout, rows)
 	return nil
+}
+
+// result is how a run ended, in a few words.
+func result(r store.Run) string {
+	switch {
+	case r.State == store.Missed:
+		return "did not run"
+	case r.State == store.Lost:
+		return "stopped without notice"
+	case r.Summary == nil:
+		return "running"
+	}
+	n := r.Summary.Failed()
+	if n == 0 {
+		return "ok"
+	}
+	out := fmt.Sprintf("%d failed", n)
+	if rest := r.Summary.NotRun(); rest > 0 {
+		out += fmt.Sprintf(", %d not run", rest)
+	}
+	return out
 }

@@ -25,7 +25,7 @@ From here on, all is as in [On a server](server.md#use-it-from-your-computer).
 | Go to a new version | `docker compose pull`, and then `docker compose up -d` |
 | Stop it | `docker compose down`. The projects stay as they are |
 | Come in again, when the link was lost | `docker exec capiops cops server link` |
-| Say the time zone of what it shows | `TZ=America/Sao_Paulo` in `.env` |
+| Say its time zone, that the [schedules](schedules.md) use | `TZ=America/Sao_Paulo` in `.env` |
 
 Updating, restarting or stopping interrupts what is running.
 

@@ -135,7 +135,7 @@ func Serve(h *app.Home, n Network) http.Handler {
 			cookie.Expires = until
 		}
 		http.SetCookie(w, cookie)
-		reply(w, http.StatusOK, Me{c, n.Central})
+		reply(w, http.StatusOK, me(c, n.Central))
 	})
 	r.Post(root+"/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		if !fromPage(r) {
@@ -202,7 +202,11 @@ func ofCentral(path string) bool {
 type Me struct {
 	app.Who
 	Central bool `json:"central"`
+	// Zone is the one of the clock of this capiops, like -03:00.
+	Zone string `json:"zone"`
 }
+
+func me(who app.Who, central bool) Me { return Me{who, central, time.Now().Format("-07:00")} }
 
 var (
 	errNotCentral = Error{Message: "this capiops is only of the person of this computer. Users and keys are in one that is installed on a server", Code: "not_central"}

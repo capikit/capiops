@@ -51,6 +51,7 @@ The project is capiops, and the command that you type is `cops`.
 - **Real shell when you need it:** a `run` step is a normal script, with conditions, loops and values passed from one step to the next. [Modules of your own](docs/modules.md) can be in any language.
 - **Passwords in a vault:** encrypted, and one master password opens the ones of [all your projects](docs/projects.md). A server [opens them by itself](docs/vault.md#on-a-server). The files have only their names, and the screen and the history show `***`.
 - **A web interface:** the same things on a computer or on a phone, live, with a history of who ran what. On a server, other people can have [a user and a role](docs/users.md).
+- **Schedules:** a server [runs a task by itself](docs/schedules.md), every night or whenever you say.
 - **Backup in one file:** all your projects, encrypted, and [one command to bring them back](docs/backup.md).
 - **An API:** everything above through REST, with keys for your programs.
 
@@ -234,7 +235,8 @@ Only for a server:
 
 1. [On a server](docs/server.md): install it, and use it from any terminal.
 2. [Users](docs/users.md): who else can come in, and what each one can do.
-3. [With Docker](docs/docker.md): the server in a container.
+3. [Schedules](docs/schedules.md): tasks that it runs by itself.
+4. [With Docker](docs/docker.md): the server in a container.
 
 ### License
 
@@ -276,6 +278,7 @@ O projeto é o capiops, e o comando que você digita é `cops`.
 - **Shell de verdade quando precisar:** um passo `run` é um script normal, com condições, repetições e valores que passam de um passo para outro. [Seus próprios módulos](docs/modules.md) podem ser em qualquer linguagem.
 - **Senhas em um cofre:** cifradas, e uma senha mestra só abre as de [todos os seus projetos](docs/projects.md). Um servidor [as abre sozinho](docs/vault.md#on-a-server). Os arquivos têm só os nomes delas, e a tela e o histórico mostram `***`.
 - **Um painel web:** as mesmas coisas no computador ou no celular, ao vivo, com o histórico de quem rodou o quê. Em um servidor, outras pessoas podem ter [um usuário e um papel](docs/users.md).
+- **Agendamentos:** um servidor [roda uma tarefa sozinho](docs/schedules.md), toda noite ou quando você disser.
 - **Backup em um arquivo:** todos os seus projetos, cifrados, e [um comando para trazer de volta](docs/backup.md).
 - **Uma API:** tudo isso por REST, com chaves para os seus programas.
 
@@ -461,7 +464,8 @@ Só para um servidor:
 
 1. [Em um servidor](docs/server.md): instalar, e usar de qualquer terminal.
 2. [Usuários](docs/users.md): quem mais pode entrar, e o que cada um pode fazer.
-3. [Com Docker](docs/docker.md): o servidor em um contêiner.
+3. [Agendamentos](docs/schedules.md): tarefas que ele roda sozinho.
+4. [Com Docker](docs/docker.md): o servidor em um contêiner.
 
 ### Licença
 
@@ -503,6 +507,7 @@ El proyecto es capiops, y el comando que escribes es `cops`.
 - **Shell de verdad cuando haga falta:** un paso `run` es un script normal, con condiciones, repeticiones y valores que pasan de un paso a otro. [Tus propios módulos](docs/modules.md) pueden estar en cualquier lenguaje.
 - **Contraseñas en una caja fuerte:** cifradas, y una sola contraseña maestra abre las de [todos tus proyectos](docs/projects.md). Un servidor [las abre solo](docs/vault.md#on-a-server). Los archivos solo tienen sus nombres, y la pantalla y el historial muestran `***`.
 - **Un panel web:** lo mismo en el ordenador o en el móvil, en vivo, con el historial de quién ejecutó qué. En un servidor, otras personas pueden tener [un usuario y un rol](docs/users.md).
+- **Programación:** un servidor [ejecuta una tarea solo](docs/schedules.md), cada noche o cuando digas.
 - **Copia de seguridad en un archivo:** todos tus proyectos, cifrados, y [un comando para recuperarlos](docs/backup.md).
 - **Una API:** todo lo anterior por REST, con claves para tus programas.
 
@@ -688,7 +693,8 @@ Solo para un servidor:
 
 1. [En un servidor](docs/server.md): instalarlo, y usarlo desde cualquier terminal.
 2. [Usuarios](docs/users.md): quién más puede entrar, y qué puede hacer cada uno.
-3. [Con Docker](docs/docker.md): el servidor en un contenedor.
+3. [Programación](docs/schedules.md): tareas que ejecuta solo.
+4. [Con Docker](docs/docker.md): el servidor en un contenedor.
 
 ### Licencia
 

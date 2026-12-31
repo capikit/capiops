@@ -94,12 +94,29 @@ export type Run = {
 	/** The user, or nobody when it was the owner. */
 	by?: string;
 	agent?: boolean;
+	/** The one that started it, or that should have. */
+	schedule?: string;
+	/** Of a time that was missed: why nothing ran. */
+	note?: string;
 	check: boolean;
-	state: 'running' | 'ended' | 'lost';
+	state: 'running' | 'ended' | 'lost' | 'missed';
 	started: string;
 	hosts: string[];
 	steps: number;
 	summary?: { took_ns: number; hosts: HostSummary[] };
+};
+/** What makes a task run by itself, in a server. */
+export type Schedule = {
+	name: string;
+	task: string;
+	hosts?: string[];
+	vars?: Record<string, string>;
+	/** In the clock of the server: every day at 03:00. */
+	when: string;
+	paused: boolean;
+	next?: string;
+	/** The last execution, or the time that was missed. */
+	last?: Run;
 };
 export type RunRequest = {
 	task?: string;
@@ -121,6 +138,8 @@ export type Me = {
 	access: Access[];
 	read_only: boolean;
 	central: boolean;
+	/** Of the clock of capiops, like -03:00. */
+	zone: string;
 };
 export type Project = {
 	name: string;
