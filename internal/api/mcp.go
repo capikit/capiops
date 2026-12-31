@@ -92,7 +92,7 @@ func (t tools) write() {
 			err := d.In.Do(ctx, http.MethodGet, "/hosts", nil, &all)
 			return map[string]any{"project": d.Project, "hosts": all}, err
 		})
-	tool(t, "list_tasks", "The tasks: name, file, where each one runs and the variables that it needs.", looks,
+	tool(t, "list_tasks", "The tasks: name, file, where each one runs and the variables that it needs. One with not_given cannot be run by the person that you work for: do not try, and tell them that an admin can give it.", looks,
 		func(ctx context.Context, d Desk, _ struct{}) (any, error) {
 			var all []Task
 			err := d.In.Do(ctx, http.MethodGet, "/tasks", nil, &all)

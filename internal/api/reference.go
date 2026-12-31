@@ -81,7 +81,7 @@ var (
 	}
 	userFields = map[string]string{
 		"name":   "Lowercase letters, numbers and _. It does not change.",
-		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; and on: where an operator can run, as hosts, groups or all.",
+		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; on: where an operator can run, as hosts, groups or all; and tasks: the ones that an operator can run, by their names, or all. Without tasks, an operator has all of them, or the ones that they already had.",
 	}
 	hostFields = map[string]string{
 		"name":          "How you call it: letters, numbers, - and _.",
@@ -141,7 +141,7 @@ var endpoints = []Endpoint{
 	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/identity", Summary: "Asks a host of hosts.yaml for its identity, and says whether it is known."},
 	{Group: "Project", Method: "PUT", Path: inProject + "/hosts/{host}/identity", Summary: "Trusts the identity of a host, after a person confirmed it. It is asked again, and has to be the same.",
 		Fields: map[string]string{"trust": hostFields["trust"]}, Body: Trust{Trust: "SHA256:..."}},
-	{Group: "Project", Method: "GET", Path: inProject + "/tasks", Access: app.Viewer, Summary: "The tasks, with their variables and steps."},
+	{Group: "Project", Method: "GET", Path: inProject + "/tasks", Access: app.Viewer, Summary: "The tasks, with their variables and steps. With not_given, you cannot run it: an admin gave you only others."},
 	{Group: "Project", Method: "GET", Path: inProject + "/modules", Access: app.Viewer, Summary: "What a step can do, with the options of each module."},
 	{Group: "Project", Method: "GET", Path: inProject + "/templates", Access: app.Viewer, Summary: "The starts for new tasks."},
 	{Group: "Project", Method: "GET", Path: inProject + "/templates/{name}", Access: app.Viewer, Summary: "The text of a new task that starts from a template.",
@@ -187,7 +187,7 @@ var endpoints = []Endpoint{
 	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Access: anyone, Summary: "Deletes a key of yours, which stops working at once, also in the browsers that came in with it."},
 	{Group: "Users", Method: "GET", Path: "/users", Summary: "Who can use this API, without the keys."},
 	{Group: "Users", Method: "POST", Path: "/users", Summary: "Creates a user, and answers with their key. It is never shown again.",
-		Fields: userFields, Body: User{Name: "maria", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}}}}},
+		Fields: userFields, Body: User{Name: "maria", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}, Tasks: []string{"restart-nginx", "check-disk"}}}}},
 	{Group: "Users", Method: "PUT", Path: "/users/{name}", Summary: "Changes what a user can do, all of it.", Fields: userFields, Body: User{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
 	{Group: "Users", Method: "POST", Path: "/users/{name}/token", Summary: "Gives a user another key. All of the ones before stop working."},
 	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},

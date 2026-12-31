@@ -361,6 +361,28 @@ func hostsIn(text string) ([]string, error) {
 	return on, nil
 }
 
+// taskList is the value of --tasks, with the same rule. A name of a task can have
+// spaces, so only commas and lines divide it.
+type taskList struct{ to *[]string }
+
+func (l taskList) String() string { return strings.Join(*l.to, ",") }
+
+func (l taskList) Type() string { return "stringSlice" }
+
+func (l taskList) Set(text string) error {
+	some := false
+	for name := range strings.FieldsFuncSeq(text, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
+		if name = strings.TrimSpace(name); name != "" {
+			some = true
+			*l.to = append(*l.to, name)
+		}
+	}
+	if !some {
+		return errors.New("no task was given: say names of tasks or all, as in restart-nginx,check-disk")
+	}
+	return nil
+}
+
 func (o *options) runFlags(c *cobra.Command) {
 	c.Flags().BoolVar(&o.sudo, "sudo", false, "run as root")
 	c.Flags().BoolVar(&o.askSudo, "ask-sudo", false, "ask for the sudo password (and run as root)")
@@ -409,7 +431,7 @@ func runCmd(o *options) *cobra.Command {
 			_, err = o.execute(ctx, c, r)
 			return err
 		})),
-		ValidArgsFunction: o.taskNames(),
+		ValidArgsFunction: o.taskNames(true),
 	}
 	c.Flags().Var(hostList{&o.on}, "on", "`hosts` or groups, instead of the task's own. web+production is who is in both")
 	c.Flags().BoolVar(&o.failed, "failed", false, "only on the hosts where it failed the last time")

@@ -57,7 +57,7 @@ func (w Who) In(project string) Caller {
 	for _, name := range []string{project, All} {
 		for _, a := range w.Access {
 			if a.Project == name && c.Role == "" {
-				c.Role, c.On = Role(a.Role), a.On
+				c.Role, c.On, c.Tasks = Role(a.Role), a.On, a.Tasks
 			}
 		}
 	}
@@ -69,8 +69,8 @@ func (c Caller) upTo(most Role) Caller {
 	if most == "" || most.Includes(c.Role) || c.Role == "" {
 		return c
 	}
-	if c.Role == Admin { // of whom nobody says where
-		c.On = []string{"all"}
+	if c.Role == Admin { // of whom nobody says where, or what
+		c.On, c.Tasks = []string{"all"}, []string{All}
 	}
 	c.Role = most
 	return c
@@ -84,8 +84,17 @@ type Caller struct {
 	Name     string
 	Role     Role // empty is no access
 	On       []string
+	Tasks    []string // of an operator. With none, they run none
 	ReadOnly bool
 }
+
+// Given says whether the caller was given a task, by its name as it is now.
+func (c Caller) Given(task string) bool {
+	return c.Role.Includes(Admin) || c.Role.Includes(Operator) && (allTasks(c.Tasks) || slices.Contains(c.Tasks, task))
+}
+
+// allTasks is only for the word alone: checkAccess refuses it among others.
+func allTasks(names []string) bool { return len(names) == 1 && names[0] == All }
 
 // ErrDenied is for what the role does not reach.
 var ErrDenied = errors.New("not allowed")
@@ -95,7 +104,8 @@ func denied(format string, args ...any) error {
 }
 
 // may says whether the caller can run this. An operator runs what an admin
-// wrote, as it was written, and only where it was allowed.
+// wrote, as it was written, and only what and where it was allowed. What another
+// task does as a step of this one is a part of it.
 func (c Caller) may(p *project.Project, t *project.Task, r RunRequest) error {
 	if c.Role.Includes(Admin) {
 		return nil
@@ -106,6 +116,10 @@ func (c Caller) may(p *project.Project, t *project.Task, r RunRequest) error {
 	switch {
 	case r.Command != "":
 		return denied("an operator runs only the tasks of the project")
+	case len(c.Tasks) == 0:
+		return denied("no task was given to %s", c.Name)
+	case !c.Given(t.Name):
+		return denied("%s cannot run the task %q, only: %s", c.Name, t.Name, strings.Join(c.Tasks, ", "))
 	case r.SSHConfig != "":
 		return denied("only an admin chooses the ssh_config")
 	case (r.Sudo || r.SudoPassword != "") && !t.Sudo:

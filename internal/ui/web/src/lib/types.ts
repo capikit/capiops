@@ -22,6 +22,8 @@ export type Task = {
 	needs?: string[];
 	steps?: Step[];
 	error?: string;
+	/** They were given only other tasks. */
+	not_given?: boolean;
 };
 export type Template = { name: string; description: string; mine: boolean; error?: string };
 export type Problem = {
@@ -141,7 +143,7 @@ export type RunRequest = {
 };
 export type Role = 'viewer' | 'operator' | 'admin';
 /** What somebody can do in a project, or in all of them. */
-export type Access = { project: string; role: Role; on?: string[] };
+export type Access = { project: string; role: Role; on?: string[]; tasks?: string[] };
 /** Who the token is. The owner has no name, and does everything. */
 export type Me = {
 	name: string;

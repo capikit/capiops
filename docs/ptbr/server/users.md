@@ -25,7 +25,7 @@ cops user edit maria --project clinic --no-access
 | | viewer | operator | admin |
 |---|---|---|---|
 | Ver servidores, tarefas, arquivos do projeto, execuções e as saídas delas | sim | sim | sim |
-| Rodar as tarefas que existem, nos servidores de `--on` | | sim | sim |
+| Rodar as tarefas que existem, nos servidores de `--on`: todas, ou [só algumas](#só-algumas-tarefas) | | sim | sim |
 | Parar uma execução | | só as próprias | sim |
 | Rodar comandos com `exec`, mudar arquivos e configurações | | | sim |
 | Guardar senhas no cofre, e adicionar servidores | | | sim |
@@ -41,9 +41,28 @@ Um operator roda uma tarefa como ela foi escrita:
 - Ele dá só as variáveis sem valor, e não as que já têm um.
 - Ele não pode pedir `sudo` em uma tarefa que não tem.
 - Ele não pode pegar um arquivo do servidor do capiops que está fora do projeto.
-- Um valor nunca vira um comando em `run` ou em `cron`. Mas é o operator que escolhe o valor, então pense no que a tarefa faz com uma variável sem valor: como um caminho, como o nome de um pacote, dentro de um arquivo que é um script, ou em um comando que outro shell lê, como `bash -c "..."` e `ssh host "..."`.
+- Um valor nunca vira um comando em `run` ou em `cron`. Mas é o operator que escolhe o valor, então pense no que a tarefa faz com uma variável sem valor: como um caminho, como o nome de um pacote, como o nome de outra tarefa, dentro de um arquivo que é um script, ou em um comando que outro shell lê, como `bash -c "..."` e `ssh host "..."`.
 
 Uma tarefa pode usar os segredos do cofre sem que o operator os veja, mas um admin de todos os projetos tem que abrir o cofre antes.
+
+## Só algumas tarefas
+
+Um operator roda todas as tarefas do projeto, também as criadas depois. Com `--tasks`, só as que você disser. Uma equipe de suporte, por exemplo, reinicia o site e olha o disco, mas não publica uma versão nova:
+
+```bash
+cops user create maria --project shop --role operator --on web --tasks restart-nginx,check-disk
+cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
+cops user edit maria --project shop --tasks all
+```
+
+Os nomes vão separados por vírgula, e o Tab os completa. No painel web, escolha em Users (usuários). Um nome que tem vírgula só pode ser escolhido lá.
+
+- Vale igual no terminal, no navegador, na API e para um agente de IA. As outras tarefas aparecem, mas não rodam.
+- `all` é toda tarefa. Se uma das suas se chama mesmo `all`, mude o nome dela antes de dar só essa.
+- Uma tarefa que roda outra, com [`task:`](../tasks/tasks.md), roda inteira, mesmo que a outra não esteja na lista: quem a escreveu decidiu isso.
+- O que conta é o nome. Se uma tarefa muda de nome ou é apagada, o nome fica na lista e não libera nada. **Se uma tarefa nova usar aquele nome, ela fica liberada.**
+- Um operator de todos os projetos roda todas as tarefas. Para escolher algumas, dê um projeto de cada vez.
+- Um [agendamento](schedules.md) é feito por um admin, então não olha a lista de ninguém.
 
 ## No dia a dia
 
@@ -51,6 +70,8 @@ Uma tarefa pode usar os segredos do cofre sem que o operator os veja, mas um adm
 |---|---|
 | Ver quem existe, e quando entrou pela última vez | `cops user list` |
 | Mudar onde alguém pode rodar | `cops user edit maria --project shop --on web,db` |
+| Mudar quais tarefas alguém roda | `cops user edit maria --project shop --tasks check-disk` |
+| Deixar rodar todas as tarefas de novo | `cops user edit maria --project shop --tasks all` |
 | Mudar o papel | `cops user edit maria --project shop --role viewer` |
 | Tirar um projeto de alguém | `cops user edit maria --project shop --no-access` |
 | Cancelar um token que vazou, com todas as chaves e navegadores abertos dessa pessoa | `cops user token maria` |

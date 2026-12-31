@@ -25,7 +25,7 @@ cops user edit maria --project clinic --no-access
 | | viewer | operator | admin |
 |---|---|---|---|
 | Ver servidores, tareas, archivos del proyecto, ejecuciones y sus salidas | sí | sí | sí |
-| Ejecutar las tareas que existen, en los servidores de `--on` | | sí | sí |
+| Ejecutar las tareas que existen, en los servidores de `--on`: todas, o [solo algunas](#solo-algunas-tareas) | | sí | sí |
 | Parar una ejecución | | solo las suyas | sí |
 | Ejecutar comandos con `exec`, cambiar archivos y ajustes | | | sí |
 | Guardar contraseñas en la caja fuerte, y añadir servidores | | | sí |
@@ -41,9 +41,28 @@ Un operator ejecuta una tarea tal como se escribió:
 - Da solo las variables que no tienen valor, y no las que ya tienen uno.
 - No puede pedir `sudo` en una tarea que no lo tiene.
 - No puede tomar un archivo del servidor central que esté fuera del proyecto.
-- Un valor nunca se convierte en un comando en `run` ni en `cron`. Pero lo elige el operator, así que piensa en qué hace la tarea con una variable sin valor: como ruta, como nombre de un paquete, dentro de un archivo que es un script, o en un comando que lee otro shell, como `bash -c "..."` y `ssh host "..."`.
+- Un valor nunca se convierte en un comando en `run` ni en `cron`. Pero lo elige el operator, así que piensa en qué hace la tarea con una variable sin valor: como ruta, como nombre de un paquete, como nombre de otra tarea, dentro de un archivo que es un script, o en un comando que lee otro shell, como `bash -c "..."` y `ssh host "..."`.
 
 Una tarea puede usar los secretos de la caja fuerte sin que el operator los vea, pero antes un admin de todos los proyectos tiene que abrir la caja fuerte.
+
+## Solo algunas tareas
+
+Un operator ejecuta todas las tareas del proyecto, también las que se crean después. Con `--tasks`, solo las que digas. Un equipo de soporte, por ejemplo, reinicia el sitio y mira el disco, pero no publica una versión nueva:
+
+```bash
+cops user create maria --project shop --role operator --on web --tasks restart-nginx,check-disk
+cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
+cops user edit maria --project shop --tasks all
+```
+
+Los nombres van separados por comas, y Tab los completa. En el panel web, elígelas en Users (usuarios). Un nombre que tiene una coma solo se puede elegir allí.
+
+- Vale igual en la terminal, en el navegador, en la API y para un agente de IA. Las demás tareas se ven, pero no se ejecutan.
+- `all` es cualquier tarea. Si una de las tuyas se llama de verdad `all`, cámbiale el nombre antes de dar solo esa.
+- Una tarea que ejecuta otra, con [`task:`](../tasks/tasks.md), se ejecuta entera, aunque la otra no esté en la lista: lo decidió quien la escribió.
+- Lo que cuenta es el nombre. Si una tarea cambia de nombre o se borra, el nombre se queda en la lista y no permite nada. **Si una tarea nueva toma ese nombre, queda permitida.**
+- Un operator de todos los proyectos ejecuta todas las tareas. Para elegir algunas, da un proyecto cada vez.
+- Una [programación](schedules.md) la hace un admin, así que no mira la lista de nadie.
 
 ## El día a día
 
@@ -51,6 +70,8 @@ Una tarea puede usar los secretos de la caja fuerte sin que el operator los vea,
 |---|---|
 | Ver quién hay, y cuándo entró por última vez | `cops user list` |
 | Cambiar dónde ejecuta alguien | `cops user edit maria --project shop --on web,db` |
+| Cambiar qué tareas ejecuta alguien | `cops user edit maria --project shop --tasks check-disk` |
+| Dejarle ejecutar todas las tareas otra vez | `cops user edit maria --project shop --tasks all` |
 | Cambiar el rol | `cops user edit maria --project shop --role viewer` |
 | Quitarle un proyecto | `cops user edit maria --project shop --no-access` |
 | Retirar un token que se filtró, con todas sus claves y navegadores abiertos | `cops user token maria` |

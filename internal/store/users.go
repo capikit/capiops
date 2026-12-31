@@ -21,6 +21,7 @@ type accessRow struct {
 	Project       string   `bun:",pk"`
 	Role          string   `bun:",notnull"`
 	Places        []string `bun:",notnull,type:text"`
+	Tasks         []string `bun:",notnull,type:text"`
 }
 
 // Access is what a user can do in a project.
@@ -28,6 +29,9 @@ type Access struct {
 	Project string   `json:"project"` // or all
 	Role    string   `json:"role"`
 	On      []string `json:"on,omitempty"` // where an operator can run
+	// Tasks are the ones that an operator can run, or all. In a request, nil is
+	// that nobody said it, and an empty list is a mistake: one is not the other.
+	Tasks []string `json:"tasks,omitzero"`
 }
 
 // User is somebody, or a device, that uses the capiops of a server.
@@ -59,7 +63,11 @@ func accessOf(all []accessRow, user string) []Access {
 	out := []Access{}
 	for _, a := range all {
 		if a.User == user {
-			out = append(out, Access{Project: a.Project, Role: a.Role, On: a.Places})
+			one := Access{Project: a.Project, Role: a.Role, On: a.Places}
+			if len(a.Tasks) > 0 {
+				one.Tasks = a.Tasks
+			}
+			out = append(out, one)
 		}
 	}
 	return out
@@ -77,7 +85,7 @@ func setAccess(ctx context.Context, tx bun.Tx, u User) error {
 		return err
 	}
 	for _, a := range u.Access {
-		if _, err := tx.NewInsert().Model(&accessRow{User: u.Name, Project: a.Project, Role: a.Role, Places: append([]string{}, a.On...)}).Exec(ctx); err != nil {
+		if _, err := tx.NewInsert().Model(&accessRow{User: u.Name, Project: a.Project, Role: a.Role, Places: append([]string{}, a.On...), Tasks: append([]string{}, a.Tasks...)}).Exec(ctx); err != nil {
 			return err
 		}
 	}

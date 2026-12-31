@@ -72,14 +72,17 @@ type Task struct {
 	Needs       []string          `json:"needs,omitempty"` // of vars, the ones that must be given
 	Steps       []project.Outline `json:"steps,omitempty"`
 	Error       string            `json:"error,omitempty"` // of a file that cannot be read
+	// NotGiven is for an operator that has only some tasks, and not this one.
+	NotGiven bool `json:"not_given,omitempty"`
 }
 
 // Project is one of the home: a directory with a hosts.yaml.
 type Project struct {
 	Name string `json:"name"`
-	// What the caller can do in it. The hosts are of an operator.
+	// What the caller can do in it. The hosts and the tasks are of an operator.
 	Role app.Role `json:"role,omitempty"`
 	On   []string `json:"on,omitempty"`
+	Runs []string `json:"runs,omitempty"`
 	// Hosts is how many there are, and Error is of files that cannot be read.
 	Hosts int    `json:"hosts"`
 	Tasks int    `json:"tasks"`
@@ -210,14 +213,16 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 		if err != nil {
 			return nil, app.Invalid(err)
 		}
+		by := caller(r).In(a.Name)
 		out := []Task{}
 		for _, f := range p.Tasks() {
+			not := by.Role == app.Operator && !by.Given(f.Name)
 			t, err := p.At(f)
 			if err != nil {
-				out = append(out, Task{Name: f.Name, File: f.File, Line: f.Line, Error: err.Error()})
+				out = append(out, Task{Name: f.Name, File: f.File, Line: f.Line, Error: err.Error(), NotGiven: not})
 				continue
 			}
-			out = append(out, Task{Name: f.Name, File: f.File, Line: f.Line, Description: t.Description, Hosts: t.Hosts, Sudo: t.Sudo, Vars: t.Vars, Needs: t.Needs(), Steps: t.Outline()})
+			out = append(out, Task{Name: f.Name, File: f.File, Line: f.Line, NotGiven: not, Description: t.Description, Hosts: t.Hosts, Sudo: t.Sudo, Vars: t.Vars, Needs: t.Needs(), Steps: t.Outline()})
 		}
 		return out, nil
 	})

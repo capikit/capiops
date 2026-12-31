@@ -41,7 +41,7 @@ The agent has to trust [the certificate that the server made](web.md). Save the 
 
 ### How much an agent can do there
 
-It never does more than the person who let it in, with their [role](../server/users.md). The admin can also set a limit for all the agents:
+It never does more than the person who let it in, with their [role](../server/users.md), hosts and tasks. The admin can also set a limit for all the agents:
 
 ```bash
 cops config edit agents operator

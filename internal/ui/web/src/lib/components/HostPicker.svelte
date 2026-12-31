@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Input } from '#lib/components/ui/input/index.js';
 	import type { Host } from '#lib/types.js';
+	import Chip from './Chip.svelte';
 
 	let {
 		hosts,
@@ -37,14 +38,7 @@
 </script>
 
 {#snippet chip(name: string, label: string)}
-	<button
-		type="button"
-		aria-pressed={value.includes(name)}
-		onclick={() => toggle(name)}
-		class="min-h-11 rounded-md border border-input px-3 text-sm transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:font-medium md:min-h-8"
-	>
-		{label}
-	</button>
+	<Chip {label} on={value.includes(name)} onclick={() => toggle(name)} />
 {/snippet}
 
 <div class="space-y-3">

@@ -124,7 +124,7 @@ export const reachable = (hosts = fleet.hosts ?? []) =>
 /** Whether they can run a task, or a command when there is none, at least in a part of the hosts. */
 export function canRun(task?: Task, on?: string[]) {
 	if (isAdmin()) return true;
-	if (!task || task.error) return false;
+	if (!task || task.error || task.not_given) return false;
 	const targets = on ?? task.hosts ?? [];
 	const mine = reachable();
 	return mine.length > 0 && (!targets.length || reach(mine, targets).length > 0);

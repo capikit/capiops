@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
@@ -18,7 +19,7 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err err
 	if err := project.CheckVar(u.Name); err != nil {
 		return "", Invalid(fmt.Errorf("the name of a user: %w", err))
 	}
-	if err := h.checkAccess(u.Access); err != nil {
+	if err := h.checkAccess(u.Access, nil); err != nil {
 		return "", err
 	}
 	token, k := newKey(u.Name, firstKey, false)
@@ -32,8 +33,13 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (token string, err err
 	return token, nil
 }
 
+// EditUser changes all of what a user can do.
 func (h *Home) EditUser(ctx context.Context, u store.User) error {
-	if err := h.checkAccess(u.Access); err != nil {
+	before, err := h.Store.Access(ctx, u.Name)
+	if err != nil {
+		return err
+	}
+	if err := h.checkAccess(u.Access, before); err != nil {
 		return err
 	}
 	return h.Store.EditUser(ctx, u)
@@ -48,12 +54,22 @@ func (h *Home) RenewToken(ctx context.Context, name string) (token string, err e
 	return token, nil
 }
 
-func (h *Home) checkAccess(all []store.Access) error {
+// checkAccess also writes which tasks an operator runs, when nobody said it: the
+// ones that they had before in the project, or all for who is new there. A
+// program that does not know about the tasks never gives more of them this way.
+func (h *Home) checkAccess(all, before []store.Access) error {
 	if len(all) == 0 {
 		return Invalid(errors.New("say in which project, and with which role"))
 	}
 	seen := map[string]bool{}
-	for _, a := range all {
+	for i := range all {
+		a := &all[i]
+		var had []string
+		for _, b := range before {
+			if b.Project == a.Project && Role(b.Role) == Operator {
+				had = b.Tasks
+			}
+		}
 		if seen[a.Project] {
 			return Invalid(fmt.Errorf("the project %q appears twice", a.Project))
 		}
@@ -64,12 +80,31 @@ func (h *Home) checkAccess(all []store.Access) error {
 		if Role(a.Role) != Operator && len(a.On) > 0 {
 			return Invalid(errors.New("only an operator has hosts of their own: a viewer runs nothing, and an admin runs everywhere"))
 		}
+		if Role(a.Role) != Operator && len(a.Tasks) > 0 {
+			return Invalid(errors.New("only an operator has tasks of their own: a viewer runs nothing, and an admin runs everything"))
+		}
 		if Role(a.Role) == Operator && len(a.On) == 0 {
 			return Invalid(errors.New("say where the operator can run: hosts, groups or all"))
+		}
+		if Role(a.Role) == Operator {
+			if a.Tasks == nil {
+				if a.Tasks = had; len(had) == 0 {
+					a.Tasks = []string{All}
+				}
+			}
+			if len(a.Tasks) == 0 {
+				return Invalid(errors.New("say which tasks the operator can run: their names, or all"))
+			}
+			if !allTasks(a.Tasks) && slices.Contains(a.Tasks, All) {
+				return Invalid(errors.New("all is every task, so it goes alone. To give only a task that has this name, change its name first"))
+			}
 		}
 		if a.Project == All {
 			if Role(a.Role) == Operator && !slices.Equal(a.On, []string{"all"}) {
 				return Invalid(errors.New("an operator of all projects runs on all hosts: to choose some, give one project at a time"))
+			}
+			if Role(a.Role) == Operator && !allTasks(a.Tasks) {
+				return Invalid(errors.New("an operator of all projects runs all the tasks: to choose some, give one project at a time"))
 			}
 			continue
 		}
@@ -90,6 +125,34 @@ func (h *Home) checkAccess(all []store.Access) error {
 		if _, err := files.Select(a.On); err != nil {
 			return Invalid(err)
 		}
+		if err := checkTasks(files, a.Tasks, had); err != nil {
+			return Invalid(err)
+		}
+	}
+	return nil
+}
+
+// checkTasks refuses a name that no task has, which would be a mistake. One that
+// they already had can be of a task that is not there anymore: it does not get
+// in the way of changing something else.
+func checkTasks(p *project.Project, names, had []string) error {
+	if allTasks(names) {
+		return nil
+	}
+	known := []string{}
+	for _, t := range p.Tasks() {
+		if t.Name != "" && !slices.Contains(known, t.Name) {
+			known = append(known, t.Name)
+		}
+	}
+	for _, name := range names {
+		if slices.Contains(known, name) || slices.Contains(had, name) {
+			continue
+		}
+		if len(known) == 0 {
+			return fmt.Errorf("there is no task %q: the project has none yet", name)
+		}
+		return fmt.Errorf("there is no task %q (known: %s)", name, strings.Join(known, ", "))
 	}
 	return nil
 }

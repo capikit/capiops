@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,7 +91,7 @@ func TestBackup(t *testing.T) {
 	do(http.MethodPost, "/vault", Password{Password: password})
 	do(http.MethodPut, "/projects/p/secrets/x", Value{Value: "the secret value"})
 	do(http.MethodPut, "/projects/second/secrets/y", Value{Value: "of the second"})
-	do(http.MethodPost, "/users", User{Name: "maria", Access: can(app.Viewer)})
+	do(http.MethodPost, "/users", User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento"}}}})
 	do(http.MethodPut, "/settings/log_level", Value{Value: "warn"})
 	if _, err := save("another password", ""); code(err) != CodePassword {
 		t.Errorf("the wrong password: %v", err)
@@ -161,7 +162,7 @@ func TestBackup(t *testing.T) {
 	}
 	secret(to, "p", "x", "the secret value")
 	secret(to, "second", "y", "of the second")
-	if u, err := to.Store.Users(ctx); err != nil || len(u) != 1 || u[0].Access[0].Project != "p" {
+	if u, err := to.Store.Users(ctx); err != nil || len(u) != 1 || u[0].Access[0].Project != "p" || !slices.Equal(u[0].Access[0].Tasks, []string{"lento"}) {
 		t.Errorf("the users: %+v %v", u, err)
 	}
 	if s, err := to.Settings(); err != nil || s[2].Value != "warn" {
