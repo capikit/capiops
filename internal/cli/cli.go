@@ -19,6 +19,7 @@ import (
 
 	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/official"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/remote"
 	"github.com/capikit/capiops/internal/store"
@@ -68,6 +69,15 @@ type options struct {
 
 func root() *cobra.Command {
 	o := &options{}
+	project.KnowOfficial(func(name string) bool {
+		dir, _, err := homeDirs()
+		if err != nil {
+			return false
+		}
+		l, _ := official.Kept(dir)
+		_, ok := l.Find(name)
+		return ok
+	})
 	c := tree(o)
 	c.PersistentFlags().StringVarP(&o.project, "project", "p", "", "the `name` of the project (default: the one of this directory)")
 	c.PersistentFlags().StringVar(&o.context, "context", "", "the `name` of a login, or local, only for this command (see cops use)")
@@ -138,7 +148,11 @@ func openHome(create bool) (*app.Home, error) {
 	if !create && !app.IsHome(dir) {
 		return nil, errNoHome
 	}
-	return app.OpenHome(dir, conf)
+	h, err := app.OpenHome(dir, conf)
+	if err == nil {
+		h.Version = version
+	}
+	return h, err
 }
 
 // choose says which project a command is about.

@@ -261,3 +261,38 @@ func FuzzPlaces(f *testing.F) {
 		}
 	})
 }
+
+// The editor says that a module is disabled, and what is wrong in modules.yaml.
+func TestDisabledModule(t *testing.T) {
+	dir := folder(t)
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, project.ModulesFile), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("modules:\n  site: {disabled: true}\n")
+	f, row, col := at(dir, "tasks/t.yaml", "steps:\n  - name: x\n    module.‸")
+	all := f.Complete(row, col)
+	if len(all) != 1 || all[0].Label != "module.site" || all[0].Source != "disabled" {
+		t.Errorf("%+v", all)
+	}
+	f, row, col = at(dir, "tasks/t.yaml", "steps:\n  - module.si‸te: {titulo: x}")
+	if got, _, _ := f.Hover(row, col); !strings.Contains(got, "cops module enable site") {
+		t.Error(got)
+	}
+	f, row, col = at(dir, project.ModulesFile, "modules:\n  site:\n    ‸")
+	if all := f.Complete(row, col); len(all) != 4 {
+		t.Errorf("%+v", all)
+	}
+	for text, want := range map[string]string{
+		"- name: t\n  hosts: all\n  steps:\n    - name: x\n      module.site: { titulo: x }\n": "is disabled in this project",
+	} {
+		if got := project.Problems(dir, "tasks/t.yaml", text, nil); len(got) == 0 || !strings.Contains(got[0].Message, want) || got[0].Line != 5 && got[0].Line != 4 {
+			t.Errorf("%+v", got)
+		}
+	}
+	if got := project.Problems(dir, project.ModulesFile, "modules:\n  site: { off: true }\n", nil); len(got) != 1 || got[0].Line != 2 {
+		t.Errorf("%+v", got)
+	}
+}

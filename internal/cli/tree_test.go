@@ -19,10 +19,11 @@ var alone = []string{"run", "exec", "ssh", "init", "status", "lint", "version", 
 
 var verbs = []string{"list", "show", "create", "edit", "delete",
 	"init", "set", "reset", "password", "open", "close", // the vault and the settings
-	"trust",                                                            // the identity of a host
-	"token",                                                            // of a user
-	"stop",                                                             // an execution
-	"install", "uninstall", "run", "link", "status", "logs", "restart"} // the server, as in capibox
+	"trust",             // the identity of a host
+	"token",             // of a user
+	"stop",              // an execution
+	"disable", "enable", // a module, that also has install and update
+	"install", "update", "uninstall", "run", "link", "status", "logs", "restart"} // the server, as in capibox
 
 func TestTree(t *testing.T) {
 	for _, c := range root().Commands() {

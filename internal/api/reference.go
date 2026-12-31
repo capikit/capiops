@@ -35,7 +35,7 @@ type Reference struct {
 
 var (
 	errReadOnly = errors.New("this key is read-only")
-	errNoFile   = errors.New("the file of the backup is missing: it is the last field of the form, called file")
+	errNoFile   = errors.New("the file is missing: it is the last field of the form, called file")
 )
 
 const (
@@ -142,7 +142,17 @@ var endpoints = []Endpoint{
 	{Group: "Project", Method: "PUT", Path: inProject + "/hosts/{host}/identity", Summary: "Trusts the identity of a host, after a person confirmed it. It is asked again, and has to be the same.",
 		Fields: map[string]string{"trust": hostFields["trust"]}, Body: Trust{Trust: "SHA256:..."}},
 	{Group: "Project", Method: "GET", Path: inProject + "/tasks", Access: app.Viewer, Summary: "The tasks, with their variables and steps. With not_given, you cannot run it: an admin gave you only others."},
-	{Group: "Project", Method: "GET", Path: inProject + "/modules", Access: app.Viewer, Summary: "What a step can do, with the options of each module."},
+	{Group: "Project", Method: "GET", Path: inProject + "/modules", Access: app.Viewer, Summary: "What a step can do: the modules, with their options and, for the ones of modules/, where they came from, the version, whether they are disabled, changed, missing or have a defect, and which tasks use them.",
+		Query: map[string]string{"available": "With true, also the official ones that can be installed, and the newer versions. Capiops asks GitHub, and without it the error is modules_offline."}},
+	{Group: "Project", Method: "POST", Path: inProject + "/modules", Summary: "Installs official modules, from GitHub. Only what is signed with the key of capiops.",
+		Fields: map[string]string{"names": "Like firewall or, for one version, firewall@1.0.0. Empty, exactly the ones of modules.yaml that are not here."}, Body: ModuleNames{Names: []string{"firewall"}}},
+	{Group: "Project", Method: "POST", Path: inProject + "/modules/update", Summary: "Updates official modules. One whose files were changed in the project is left as it is, and kept says why.",
+		Fields: map[string]string{"names": "Only these. Empty, all the ones that are installed."}, Body: ModuleNames{Names: []string{"firewall"}}},
+	{Group: "Project", Method: "POST", Path: inProject + "/modules/file", Summary: "Installs from a file, as a form (multipart/form-data) with the file at the end. Of capiops-modules.tar.gz, the official modules of names. Any other module (.tar.gz or .zip) is only shown, and is installed when trust has the sha256 of that answer: nobody signed it, and it runs on the hosts.",
+		Fields: map[string]string{"names": "Of the official ones, with commas.", "install": "With true and without names, the official ones of modules.yaml that are not here.", "update": "With true, updates the official ones: the ones of names or, without them, all that are installed.", "trust": "The sha256 that a person confirmed, after seeing what is inside.", "file": "The file."}},
+	{Group: "Project", Method: "PUT", Path: inProject + "/modules/{name}", Summary: "Disables a module of modules/ in this project, or enables it again. No task can use one that is disabled.",
+		Fields: map[string]string{"disabled": "Whether it is off."}, Body: ModuleUse{Disabled: true}},
+	{Group: "Project", Method: "DELETE", Path: inProject + "/modules/{name}", Summary: "Deletes a module of modules/, for good. The tasks that use it, in used_by of the list, stop working."},
 	{Group: "Project", Method: "GET", Path: inProject + "/templates", Access: app.Viewer, Summary: "The starts for new tasks."},
 	{Group: "Project", Method: "GET", Path: inProject + "/templates/{name}", Access: app.Viewer, Summary: "The text of a new task that starts from a template.",
 		Query: map[string]string{"as": "The name of the new task."}},

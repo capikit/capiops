@@ -1,0 +1,21 @@
+module: firewall
+version: 1.0.0
+description: Opens and closes ports, with ufw or firewalld, and never the one of SSH
+params:
+  port:
+    description: A port, a range like 8000-8010, or a list of them.
+    default: ""
+  state:
+    description: open or closed. Required with port.
+    default: ""
+  protocol:
+    description: tcp or udp.
+    default: tcp
+  from:
+    description: Only from this address, like 10.0.0.5, or network, like 10.0.0.0/8. Without it, from anywhere.
+    default: ""
+  enabled:
+    description: With true, turns the firewall on, now and when the host starts. The SSH port is opened first.
+    default: "false"
+run: firewall
+check: true

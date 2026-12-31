@@ -14,6 +14,7 @@ Para empezar, sigue [los primeros cinco minutos](../../README.md#los-primeros-ci
 
 - [Tareas](tasks/tasks.md): los pasos, las condiciones y cómo leer el resultado.
 - [Módulos incluidos](tasks/builtin.md): paquetes, servicios, archivos, usuarios y el resto.
+- [Módulos oficiales](tasks/official.md): el firewall y otros, que instalas solo cuando los necesitas.
 - [Tus propios módulos](tasks/modules.md): en cualquier lenguaje.
 - [Recetas](tasks/recipes.md): ejemplos listos para copiar.
 

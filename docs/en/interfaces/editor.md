@@ -19,7 +19,7 @@ cops lsp nvim > ~/.config/nvim/lua/plugins/capiops.lua
 | Know what an option, a variable or a host is | `K` with the cursor on it |
 | Go to the module, the file or the host | `gd` |
 
-Typing `core.` shows only the built-in modules, and `module.` only the ones of your project.
+Typing `core.` shows only the built-in modules, and `module.` only the ones of your project. One that is disabled, or an [official one](../tasks/official.md) that is not installed, is marked as a mistake, with the command that solves it. For that the editor uses the last list that `cops module` saw, and never the internet.
 
 It knows your project: hosts, groups, modules, files in `files/`, variables and the names of the secrets. The values in the vault are never shown.
 

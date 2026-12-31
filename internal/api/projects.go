@@ -164,23 +164,9 @@ func (s *server) backup(w http.ResponseWriter, r *http.Request) {
 // restore reads a form, because it brings a file: first the password and the
 // project, and the file at the end, which is read as it arrives.
 func (s *server) restore(r *http.Request) (any, error) {
-	form, err := r.MultipartReader()
+	said, file, err := form(r)
 	if err != nil {
-		return nil, app.Invalid(err)
+		return nil, err
 	}
-	said := map[string]string{}
-	for {
-		part, err := form.NextPart()
-		if err != nil {
-			return nil, app.Invalid(errNoFile)
-		}
-		if part.FormName() == "file" {
-			return s.home.Restore(r.Context(), part, said["password"], said["project"])
-		}
-		b, err := io.ReadAll(io.LimitReader(part, 4<<10))
-		if err != nil {
-			return nil, app.Invalid(err)
-		}
-		said[part.FormName()] = string(b)
-	}
+	return s.home.Restore(r.Context(), file, said["password"], said["project"])
 }

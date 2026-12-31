@@ -1,0 +1,51 @@
+# The official modules, that are in modules/ and are not inside of capiops. In a
+# pull request, each one that changed needs a new version, also when it was only
+# pkg/sdk or the version of Go. In main, the archives that are new go to GitHub.
+#
+# Nobody installs them yet: that is only after their owner has built the same
+# files and signed the list (make sign-modules). An archive is never replaced,
+# and no release made here is a version of capiops.
+name: Modules
+
+on:
+  push:
+    branches: [main]
+    paths: [modules/**, pkg/sdk/**, go.mod, scripts/modules/**, .github/workflows/modules.yml]
+  pull_request:
+    paths: [modules/**, pkg/sdk/**, go.mod, scripts/modules/**, .github/workflows/modules.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modules-${{ github.ref }}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make -s check-modules
+
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: make -s modules
+      - name: Send the archives that are new
+        run: scripts/publish-modules.sh

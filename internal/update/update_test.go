@@ -64,6 +64,8 @@ func TestReleases(t *testing.T) {
 		{"tag_name":"v1.11.0","assets":[{"name":"SHA256SUMS"}]},
 		{"tag_name":"v1.12.0","prerelease":true,` + signed + `},
 		{"tag_name":"v1.13.0","draft":true,` + signed + `},
+		{"tag_name":"modules","prerelease":true,"assets":[{"name":"modules.json"},{"name":"capiops-modules.tar.gz"}]},
+		{"tag_name":"modules-1",` + signed + `},
 		{"tag_name":"nightly",` + signed + `}]`})
 	all, err := Releases(t.Context())
 	if err != nil || len(all) != 2 || all[0].Version != "v1.10.0" || all[1].Version != "v1.2.0" {
@@ -91,6 +93,7 @@ func TestGet(t *testing.T) {
 		"not signed":        {program, sums, "", "not signed yet"},
 		"another key":       {program, sums, sign(stranger, sums, "capiops v1.2.3"), "not of the key"},
 		"another version":   {program, sums, sign(key, sums, "capiops v1.2.2"), "another release"},
+		"a list of modules": {program, sums, sign(key, sums, "capiops modules 2026-05-01T00:00:00Z"), "another release"},
 		"a sister":          {program, sums, sign(key, sums, "capibox v1.2.3"), "another release"},
 		"changed sums":      {program, sums + "\n", good, "not of the key"},
 		"changed program":   {program + "rm", sums, good, "SHA-256"},

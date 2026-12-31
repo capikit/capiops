@@ -23,6 +23,7 @@ type Field struct {
 	Name   string
 	Help   string
 	Module bool
+	Off    bool // a module that is disabled
 	Schema *Schema
 }
 
@@ -45,6 +46,8 @@ func SchemaOf(p *Project, name string) *Schema {
 	switch {
 	case name == HostsFile:
 		return p.schema(reflect.TypeFor[hostsDoc](), "")
+	case name == ModulesFile:
+		return p.schema(reflect.TypeFor[modulesDoc](), "")
 	case taskFile.MatchString(name) || templateFile.MatchString(name) || p != nil && IsTask(p.Dir, name):
 		return p.schema(reflect.TypeFor[[]Task](), "")
 	case IsModule(name):
@@ -129,11 +132,12 @@ func (p *Project) stepSchema() *Schema {
 		s.Fields = append(s.Fields, Field{Name: name, Help: m.help, Module: true, Schema: one})
 	}
 	if p != nil {
+		origins, _ := p.Installed()
 		for _, name := range p.Modules() {
-			f := Field{Name: OwnPrefix + name, Help: "A module of this project.", Module: true, Schema: &Schema{}}
-			if m, err := p.module(name); err == nil {
-				if m.Description != "" {
-					f.Help = m.Description
+			f := Field{Name: OwnPrefix + name, Help: "A module of this project.", Module: true, Off: origins[name].Disabled, Schema: &Schema{}}
+			if m, err := p.look(name); err == nil {
+				if about := Plain(m.Description); about != "" {
+					f.Help = about
 				}
 				for k, param := range m.Params {
 					f.Schema.Fields = append(f.Schema.Fields, Field{Name: k, Help: param.help(), Schema: &Schema{}})
@@ -150,10 +154,10 @@ func (p *Project) stepSchema() *Schema {
 func (p Param) help() string {
 	out := p.Description
 	switch {
-	case p.Default != nil:
+	case p.Default != nil && *p.Default != "":
 		out += fmt.Sprintf(" Default: %q.", *p.Default)
 	case p.Required:
 		out += " Required."
 	}
-	return strings.TrimSpace(out)
+	return Plain(out)
 }

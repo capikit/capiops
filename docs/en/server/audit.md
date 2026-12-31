@@ -23,6 +23,7 @@ In the browser, it is the page **Audit**. It also works on your own computer, wh
 - **Passwords:** the vault, the master password and the names of what is saved there. Never a value, a key or a token.
 - **Projects:** new ones, hosts and the identities that were trusted, schedules, and an execution that was stopped.
 - **Files:** the name, and the fingerprint of the version before and after. Not the text.
+- **Modules:** each one installed, updated, disabled, enabled or deleted, with its version.
 - **Settings:** the value before and after.
 - **Backups:** each one that was made or restored.
 

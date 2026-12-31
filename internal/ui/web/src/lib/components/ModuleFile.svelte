@@ -1,0 +1,129 @@
+<script lang="ts">
+	import { toast } from 'svelte-sonner';
+	import { api, message } from '#lib/api.js';
+	import { here } from '#lib/here.js';
+	import { size, told } from '#lib/modules.js';
+	import type { ModuleFile } from '#lib/types.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import Chip from './Chip.svelte';
+	import Panel from './Panel.svelte';
+	import Problem from './Problem.svelte';
+
+	// First it shows what is in the file. Only then somebody can install it.
+	let { open = $bindable(), done }: { open: boolean; done: () => unknown } = $props();
+
+	let files = $state<FileList>();
+	let inside = $state<ModuleFile>();
+	let chosen = $state<string[]>([]);
+	let error = $state('');
+	let busy = $state(false);
+
+	$effect(() => {
+		if (!open) return;
+		files = inside = undefined;
+		chosen = [];
+		error = '';
+	});
+
+	const useful = $derived(
+		(inside?.official ?? []).filter((m) => (m.available || m.newer || m.missing) && !m.problem)
+	);
+
+	async function send(fields: Record<string, string>) {
+		const form = new FormData();
+		for (const [name, value] of Object.entries(fields)) form.append(name, value);
+		form.append('file', files![0]); // the last one: the API reads it as it arrives
+		return api<ModuleFile>('POST', here('/modules/file'), form);
+	}
+
+	async function submit() {
+		error = '';
+		busy = true;
+		try {
+			if (!inside) {
+				inside = await send({});
+				return;
+			}
+			const changes = [];
+			if (inside.official) {
+				const of = (newer: boolean) =>
+					useful.filter((m) => chosen.includes(m.name) && !!m.newer === newer).map((m) => m.name);
+				if (of(false).length)
+					changes.push(...((await send({ names: of(false).join() })).changes ?? []));
+				if (of(true).length)
+					changes.push(...((await send({ names: of(true).join(), update: 'true' })).changes ?? []));
+			} else {
+				changes.push(...((await send({ trust: inside.sha256! })).changes ?? []));
+			}
+			open = false;
+			toast.success(`Installed ${told(changes).done}`);
+			done();
+		} catch (e) {
+			error = message(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	const toggle = (name: string) =>
+		(chosen = chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]);
+</script>
+
+<Panel
+	bind:open
+	{error}
+	title={inside?.name ? `Install ${inside.name}?` : 'Install from a file'}
+	about={inside?.name
+		? `${inside.version ?? 'No version'}. ${inside.description ?? ''}`
+		: 'Any module in a .tar.gz or .zip, or capiops-modules.tar.gz, that has the official ones for a place with no internet.'}
+	onsubmit={submit}
+>
+	{#if !inside}
+		<div class="space-y-2">
+			<Label for="module-file">The file</Label>
+			<Input id="module-file" type="file" bind:files accept=".gz,.tgz,.zip" required />
+			<p class="text-sm text-muted-foreground">
+				You see what is inside before anything is installed.
+			</p>
+		</div>
+	{:else if inside.official}
+		<p>The signature of capiops is right. Which ones do you want?</p>
+		<div class="flex flex-wrap gap-2" role="group" aria-label="Official modules">
+			{#each useful as m (m.name)}
+				<Chip
+					label="{m.name} {m.newer ?? m.version}"
+					on={chosen.includes(m.name)}
+					onclick={() => toggle(m.name)}
+				/>
+			{:else}
+				<p class="text-muted-foreground">This project already has all that is in it.</p>
+			{/each}
+		</div>
+	{:else}
+		<Problem
+			text="Nobody signed this module: it is not an official one of capiops. It runs on your hosts, and with sudo it can do anything there. Install it only if you know who made it."
+		/>
+		<ul class="divide-y rounded-md border text-sm">
+			{#each inside.files ?? [] as f (f.name)}
+				<li class="flex items-baseline gap-3 px-3 py-2">
+					<span class="min-w-0 flex-1 font-mono break-all">{f.name}</span>
+					{#if f.program}<span class="shrink-0 text-changed">runs on the hosts</span>{/if}
+					<span class="shrink-0 text-muted-foreground">{size(f.size)}</span>
+				</li>
+			{/each}
+		</ul>
+		<p class="text-sm text-muted-foreground">
+			SHA-256 <span class="font-mono break-all">{inside.sha256}</span>
+		</p>
+	{/if}
+	{#snippet footer()}
+		{#if inside}
+			<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		{/if}
+		<Button type="submit" disabled={busy || (!!inside?.official && !chosen.length)}>
+			{busy ? 'One moment' : inside ? 'Install' : 'See what is inside'}
+		</Button>
+	{/snippet}
+</Panel>

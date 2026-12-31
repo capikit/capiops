@@ -61,6 +61,7 @@ Vale na hora, também para os agentes que já entraram. O limite é de `/api/v1/
 | Ele pode | Com |
 |---|---|
 | Aprender a escrever uma tarefa | `guide`, `list_modules`, `get_module` |
+| Ver os [módulos oficiais](../tasks/official.md), instalar e atualizar | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
 | Ler e escrever os arquivos do projeto | `list_tasks`, `get_file`, `lint_file`, `save_file`, `lint_project` |
 | Começar de um modelo | `list_templates`, `get_template` |
 | Ver o que uma tarefa mudaria | `preview_task` |

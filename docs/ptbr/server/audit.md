@@ -23,6 +23,7 @@ No navegador, é a página **Audit** (auditoria). Ela também funciona no seu pr
 - **Senhas:** o cofre, a senha mestra e os nomes do que está guardado lá. Nunca um valor, uma chave ou um token.
 - **Projetos:** os novos, os servidores e as identidades em que se confiou, os agendamentos, e uma execução que foi parada.
 - **Arquivos:** o nome, e a impressão digital da versão de antes e da de depois. O texto, não.
+- **Módulos:** cada um instalado, atualizado, desativado, ativado ou apagado, com a versão.
 - **Configurações:** o valor de antes e o de depois.
 - **Backups:** cada um que foi feito ou restaurado.
 

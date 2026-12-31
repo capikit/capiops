@@ -198,55 +198,6 @@ func shown(name string) string {
 	return name
 }
 
-func moduleCmd(o *options) *cobra.Command {
-	return thing("module", "The modules that tasks use", nil,
-		&cobra.Command{
-			Use: "list", Aliases: []string{"ls"}, Short: "List the modules, built-in and your own", Args: takes(),
-			RunE: o.with(func(ctx context.Context, c *client, _ []string) error {
-				all, err := c.modules(ctx)
-				if err != nil {
-					return err
-				}
-				rows := [][]string{{"MODULE", "FROM", "DESCRIPTION"}}
-				for _, m := range all {
-					rows = append(rows, []string{m.Name, map[bool]string{true: "built in", false: "yours"}[m.BuiltIn], m.Help})
-				}
-				return o.list(all, rows, "")
-			}),
-		},
-		&cobra.Command{
-			Use: "show NAME", Short: "Show the options of a module", Args: takes("NAME"), ValidArgsFunction: o.moduleNames(),
-			RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-				all, err := c.modules(ctx)
-				if err != nil {
-					return err
-				}
-				m, err := api.FindModule(all, args[0])
-				if err != nil {
-					return err
-				}
-				if o.data() {
-					return o.write(m)
-				}
-				fmt.Printf("%s: %s\n", o.paint(title, m.Name), m.Help)
-				if len(m.Options) > 0 {
-					fmt.Println()
-					rows := [][]string{{"OPTION", "DESCRIPTION"}}
-					for _, x := range m.Options {
-						rows = append(rows, []string{x.Name, x.Help})
-					}
-					showTable(os.Stdout, o.pretty(), rows)
-				}
-				return nil
-			}),
-		},
-	)
-}
-
-func (c *client) modules(ctx context.Context) (all []api.Module, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/modules", nil, &all)
-}
-
 func executionCmd(o *options) *cobra.Command {
 	show := &cobra.Command{
 		Use: "show [NUMBER]", Short: "Show an execution, live while it runs (default: the last one)", Args: takes("[NUMBER]"),

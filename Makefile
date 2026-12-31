@@ -1,4 +1,4 @@
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/capikit/capiops/internal/cli.version=$(VERSION)
 GO := $(shell sed -n 's/^go //p' go.mod)
 BUNDLE := internal/bundle/bin
@@ -6,7 +6,7 @@ BUNDLE := internal/bundle/bin
 WEB := internal/ui/web
 UI := internal/ui/dist/app/index.html
 
-.PHONY: help build helpers ui image release sign-release test test-quick test-root check fmt
+.PHONY: help build helpers ui image release sign-release modules check-modules raise-modules try-modules sign-modules test test-quick test-root check fmt
 
 help: ## Show the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -40,6 +40,21 @@ release: helpers ui ## Build the files of a release, in dist/release
 sign-release: ## Sign a published release: make sign-release VERSION=v1.2.3 (only who has the key)
 	scripts/sign-release.sh $(VERSION)
 
+modules: ## Build the official modules, in dist/modules
+	GOTOOLCHAIN=go$(GO) go run ./scripts/modules build dist/modules
+
+check-modules: ## Check that each official module that changed since main has a new version
+	scripts/check-modules.sh check
+
+raise-modules: ## Give a new version to each official module that changed since main
+	scripts/check-modules.sh raise
+
+try-modules: ## Try the official modules of this source, before they are published
+	go run ./scripts/modules try
+
+sign-modules: ## Sign the list of the official modules and send it (only who has the key)
+	scripts/sign-modules.sh
+
 test: helpers ## Run the tests
 	go test -race $$(go list ./... | grep -v /release-sign)
 	go test ./scripts/release-sign # opening a key is slow on purpose, and with -race takes minutes
@@ -52,9 +67,9 @@ test-root: helpers ## Run the tests that need root, in a container
 
 check: test ## Tests, vet and formatting
 	go vet ./...
-	@test -z "$$(gofmt -l cmd internal templates scripts deploy)" || { gofmt -l cmd internal templates scripts deploy; exit 1; }
+	@test -z "$$(gofmt -l cmd internal pkg modules templates scripts deploy)" || { gofmt -l cmd internal pkg modules templates scripts deploy; exit 1; }
 	cd $(WEB) && bun install --frozen-lockfile && bun --bun run check && bun test
 
 fmt: ## Format the code
-	gofmt -w cmd internal templates scripts deploy
+	gofmt -w cmd internal pkg modules templates scripts deploy
 	cd $(WEB) && bun --bun run format

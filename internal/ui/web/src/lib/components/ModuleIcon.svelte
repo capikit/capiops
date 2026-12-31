@@ -2,6 +2,7 @@
 	import AlignLeft from '@lucide/svelte/icons/align-left';
 	import Archive from '@lucide/svelte/icons/archive';
 	import Blocks from '@lucide/svelte/icons/blocks';
+	import BrickWallShield from '@lucide/svelte/icons/brick-wall-shield';
 	import Clock from '@lucide/svelte/icons/clock';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Files from '@lucide/svelte/icons/files';
@@ -35,7 +36,8 @@
 		service: Power,
 		task: ListChecks,
 		user: User,
-		wait: Hourglass
+		wait: Hourglass,
+		'module.firewall': BrickWallShield
 	};
 </script>
 

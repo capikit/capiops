@@ -18,7 +18,7 @@ Funciona en sistemas Linux actuales, en amd64 y arm64.
 
 ## El ayudante que se queda
 
-Es un archivo, no un servicio: nada está en marcha cuando capiops no está haciendo algo. Se queda en `/tmp/.capiops-UID` (o en `/var/tmp`, o en la carpeta personal, cuando no se pueden ejecutar programas en `/tmp`), unos 8 MB por cada usuario que entra, hasta que el sistema limpia esa carpeta, cosa que muchos hacen al arrancar.
+Es un archivo, no un servicio: nada está en marcha cuando capiops no está haciendo algo. Se queda en `/tmp/.capiops-UID` (o en `/var/tmp`, o en la carpeta personal, cuando no se pueden ejecutar programas en `/tmp`), unos 8 MB por cada usuario que entra, y unos 3 MB por cada [módulo oficial](tasks/official.md) usado en los últimos 7 días, hasta que el sistema limpia esa carpeta, cosa que muchos hacen al arrancar.
 
 Antes de usarlo, el servidor calcula su SHA-256, y tiene que ser el que dice tu ordenador. La carpeta tiene que ser de quien lo ejecuta, estar cerrada para todos los demás y estar en un lugar donde nadie más pueda poner otra con el mismo nombre. Con `sudo`, root tiene el suyo, que el usuario no puede cambiar. Si algo de esto no está bien, el ayudante se envía otra vez, y cuando no hay un lugar seguro se usa una vez y se borra.
 
@@ -43,6 +43,7 @@ tasks/              the tasks, as many as you want in each file
 templates/          your own starts for new tasks
 files/              files that they send
 modules/            your own modules
+modules.yaml        the version of each installed module, and which are disabled
 .capiops/           the SQLite database (secrets and history), outside Git
 ```
 
@@ -108,6 +109,7 @@ Las de un proyecto, en `/api/v1/projects/{project}`:
 | Ruta | Qué hace |
 |---|---|
 | `GET /hosts`, `/tasks`, `/modules` | Lo que tiene el proyecto |
+| `POST /modules`, `/modules/update`, `/modules/file`, `PUT` y `DELETE /modules/{name}` | Instala, actualiza, desactiva y borra [módulos](tasks/official.md). `GET /modules?available=true` tiene también los oficiales que no están aquí |
 | `POST /hosts/identity`, `POST /hosts` | Quién es un servidor, y un servidor nuevo en `hosts.yaml` |
 | `GET` y `PUT /hosts/{host}/identity` | Quién es un servidor de `hosts.yaml`, y que una persona confía en él |
 | `GET /templates`, `/templates/{name}?as=NEW` | Las plantillas para tareas nuevas |
@@ -136,6 +138,9 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/steps` | Un trabajo que tarda un rato: qué hace ahora, una barra cuando se sabe el tamaño, y una línea con lo que terminó. Lo usan todos los comandos que hacen esperar a una persona, y en una tubería es texto simple |
 | `internal/cli/{style,ask,live}.go` | Los colores, las preguntas y la vista en vivo, con las bibliotecas de [Charm](https://charm.land): Lip Gloss, Huh y Bubble Tea. Solo para una persona delante de una terminal |
 | `internal/ui` | El panel web en Svelte, incluido dentro del programa. Solo usa la API |
+| `internal/official`, `internal/app/modules.go` | La lista firmada de los módulos oficiales y sus archivos: cómo se descargan, se comprueban y se abren. `internal/project/installed.go` se ocupa de `modules.yaml` |
+| `modules` | El código de los [módulos oficiales](tasks/official.md#hacer-un-módulo-oficial). No está en el programa |
+| `pkg/sdk` | Lo que importa un módulo en Go, también en otro repositorio. En `pkg` solo está lo que otros pueden importar |
 | `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
 | `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
 | `internal/app/audit.go` | La auditoría. Lo que cambia algo pasa por `changing` o `changed`, y una prueba recorre todas las rutas. `internal/store/audit.go` lo guarda en la base de datos de todos los proyectos |
@@ -171,3 +176,13 @@ make sign-release VERSION=v0.1.0
 Pide la contraseña de la clave, compila los mismos archivos, los compara con los publicados, firma sus sumas y marca la versión como la más reciente. La clave es una para toda la familia: `~/.config/capikit/release.key`, o el archivo que indica `CAPIKIT_RELEASE_KEY`.
 
 `go run ./scripts/release-sign new` crea una clave, y pone su mitad pública en el instalador y en el programa: guarda las dos cosas en un commit. Lo que se instaló antes solo confía en la clave que conoce, así que tras cambiar de clave hay que instalarlo una vez más con la línea del README. Para firmar sin teclear, ten la contraseña en `CAPIKIT_RELEASE_PASSWORD`.
+
+## Publicar los módulos
+
+No tienen nada que ver con la versión de capiops. Cuando un cambio en `modules/` llega a `main`, GitHub compila las versiones nuevas y pone sus archivos en una release llamada `modules-1`, `modules-2` y así, que nunca es la más reciente. Un archivo de allí nunca se reemplaza. Todavía no lo ve nadie: `cops` solo acepta lo que está en la lista firmada. Entonces, quien es responsable del proyecto ejecuta:
+
+```bash
+make sign-modules
+```
+
+Compila los mismos archivos, los compara, muestra qué cambia en la lista, pide la contraseña de la clave y publica la lista y `capiops-modules.tar.gz` en la release `modules`. La clave es la de las versiones, pero lo que se firma dice para qué sirve y cuándo se hizo: una lista nunca vale como versión, ni una lista antigua en el lugar de una nueva.

@@ -61,6 +61,7 @@ It counts at once, also for the agents that are already in. The limit is of `/ap
 | It can | With |
 |---|---|
 | Learn how to write a task | `guide`, `list_modules`, `get_module` |
+| See the [official modules](../tasks/official.md), install and update them | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
 | Read and write the files of the project | `list_tasks`, `get_file`, `lint_file`, `save_file`, `lint_project` |
 | Start from a template | `list_templates`, `get_template` |
 | See what a task would change | `preview_task` |

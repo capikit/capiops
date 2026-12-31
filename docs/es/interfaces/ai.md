@@ -61,6 +61,7 @@ Vale al momento, también para los agentes que ya están dentro. El límite es d
 | Puede | Con |
 |---|---|
 | Aprender a escribir una tarea | `guide`, `list_modules`, `get_module` |
+| Ver los [módulos oficiales](../tasks/official.md), instalarlos y actualizarlos | `list_modules`, `install_modules`, `update_modules`, `enable_module`, `delete_module` |
 | Leer y escribir los archivos del proyecto | `list_tasks`, `get_file`, `lint_file`, `save_file`, `lint_project` |
 | Empezar desde una plantilla | `list_templates`, `get_template` |
 | Ver qué cambiaría una tarea | `preview_task` |

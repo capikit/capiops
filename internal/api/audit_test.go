@@ -21,6 +21,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/files"
+	"github.com/capikit/capiops/internal/official/officialtest"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/go-chi/chi/v5"
@@ -252,6 +253,40 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(p, "POST "+inProject+"/runs/{id}/cancel", at+"/cancel", nil, nil) // it had ended
 
 	a.do(p, "DELETE "+inProject+"/secrets/{name}", "/secrets/x", nil, nil, "vault delete x")
+
+	g := officialtest.New(t)
+	g.Add("wall", "1.0.0", "", "one")
+	g.Publish(1)
+	got = a.do(p, "POST "+inProject+"/modules", "/modules", ModuleNames{[]string{"wall"}}, nil, "module install wall")
+	if c := got[0]; c.Project != "p" || c.After != "1.0.0" || !strings.HasPrefix(c.Detail, "official, sha256 ") {
+		t.Errorf("%+v", c)
+	}
+	a.do(p, "POST "+inProject+"/modules/update", "/modules/update", ModuleNames{}, nil) // the same
+	g.Add("wall", "1.1.0", "", "two")
+	g.Publish(2)
+	got = a.do(p, "POST "+inProject+"/modules/update", "/modules/update", ModuleNames{}, nil, "module update wall")
+	if c := got[0]; c.Before != "1.0.0" || c.After != "1.1.0" {
+		t.Errorf("%+v", c)
+	}
+	const byName = inProject + "/modules/{name}"
+	a.do(p, "PUT "+byName, "/modules/wall", ModuleUse{Disabled: true}, nil, "module disable wall")
+	a.do(p, "PUT "+byName, "/modules/module.wall", ModuleUse{}, nil, "module enable wall")
+	a.do(p, "DELETE "+byName, "/modules/wall", nil, nil, "module delete wall")
+	mine, shown := g.Module("mine", "0.1.0", "x"), app.ModuleFile{}
+	for _, trust := range []string{"", "yes"} { // to look, and then to install
+		if trust != "" {
+			trust = shown.SHA256
+		}
+		if err := p.Upload(ctx, "/modules/file", map[string]string{"trust": trust}, bytes.NewReader(mine), &shown); err != nil {
+			t.Fatal(err)
+		}
+		if trust == "" {
+			a.wrote("POST " + inProject + "/modules/file")
+		}
+	}
+	if c := a.wrote("POST "+inProject+"/modules/file", "module install mine")[0]; c.Detail != "not official, sha256 "+shown.SHA256 {
+		t.Errorf("%+v", c)
+	}
 
 	var saved bytes.Buffer
 	if err := a.owner.Save(ctx, "/backup", NewBackup{Password: second, Project: "other"}, &saved); err != nil {

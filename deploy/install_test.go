@@ -56,6 +56,8 @@ func TestInstallerChecksWhoSigned(t *testing.T) {
 		{"not signed, on request", nil, sums, []string{"--skip-signature"}, ""},
 		{"another key", sign(stranger, "capiops v1.2.3"), sums, nil, "not from capiops's key"},
 		{"another version", sign(priv, "capiops v1.2.2"), sums, []string{"--version", "v1.2.3"}, "another release"},
+		{"a list of modules", sign(priv, "capiops modules 2026-05-01T00:00:00Z"), sums, []string{"--version", "v1.2.3"}, "another release"},
+		{"a list of modules, as the latest", sign(priv, "capiops modules 2026-05-01T00:00:00Z"), sums, nil, "another release"},
 		{"a sister's release", sign(priv, "capibox v1.2.3"), sums, []string{"--version", "v1.2.3"}, "another release"},
 		{"a comment that was changed", []byte(strings.Replace(string(good), "v1.2.3", "v1.2.4", 1)), sums, nil, "not from capiops's key"},
 		{"other sums", good, append([]byte("\n"), sums...), nil, "not from capiops's key"},
