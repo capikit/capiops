@@ -624,6 +624,7 @@ O primeiro executa a tarefa de novo só nos servidores onde ela não chegou ao f
 - A última vez é a última execução que terminou, sem contar as de `--check`. Com `--failed --check` você vê antes o que mudaria neles.
 - Se ela chegou ao fim em todos, nada roda: ele diz isso, e não termina com erro. Com `-o json`, a resposta é `null`.
 - Se um servidor não está mais no `hosts.yaml`, ou se a última execução parou sem avisar, nada roda e é um erro. Diga onde com `--on`.
+- Uma execução que alguém parou não falhou. Uma que acabou porque o próprio capiops foi fechado, como quando o servidor dele reinicia, falhou.
 - As variáveis daquela vez não se repetem: passe de novo com `--var`.
 - Na interface web, abra a execução e use **Run again where it failed** (rodar de novo onde falhou), ou **where it stopped** (onde parou). Vale para aquela execução, mesmo que a tarefa tenha rodado depois dela: você vê os servidores, e pode mudá-los, antes de qualquer coisa rodar.
 

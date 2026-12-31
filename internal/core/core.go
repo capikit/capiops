@@ -52,6 +52,10 @@ type Event struct {
 // interrupted is what is told of a host that was stopped before the end.
 const interrupted = "interrupted"
 
+// ErrClosed is the cause of the end of a run that nobody asked to stop: capiops
+// itself was closed, as when its server starts again. There, it failed.
+var ErrClosed = errors.New("capiops was closed before the end")
+
 type HostSummary struct {
 	Host    string        `json:"host"`
 	OK      int           `json:"ok"`
@@ -288,12 +292,16 @@ func (j *Job) Run(ctx context.Context, on func(Event)) *Summary {
 			})
 			hs.Took = time.Since(start)
 			if ctx.Err() != nil && (err != nil || cut) {
+				asked, why := true, interrupted
+				if errors.Is(context.Cause(ctx), ErrClosed) {
+					asked, why = false, ErrClosed.Error()
+				}
 				if !hs.Failed { // before the order
-					hs.Stopped, hs.Error = true, interrupted
+					hs.Stopped, hs.Failed, hs.Error = asked, !asked, why
 				}
 				mu.Lock()
 				defer mu.Unlock()
-				on(Event{Host: h.Name, Error: interrupted, Stopped: true, Way: behind})
+				on(Event{Host: h.Name, Error: why, Stopped: asked, Way: behind})
 				return
 			}
 			if err != nil {
