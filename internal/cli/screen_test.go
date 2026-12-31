@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/core"
@@ -18,11 +19,12 @@ func TestAnswerOfACommand(t *testing.T) {
 		output      string
 		person, raw string
 	}{
-		{proto.Ran, "up 2 days", "web1           up 2 days\n", "web1           up 2 days\n"},
-		{proto.Ran, "", "web1           (no output)\n", ""},
-		{proto.Ran, "a\n  b\n", rule("── web1 ") + "a\n  b\n\n", "web1           a\nweb1             b\nweb1           \n"},
-		{proto.Failed, "not found", rule("── web1 ✗ exited with code 1 ") + "not found\n\n", "web1           ✗ failed  run       id (exited with code 1)\nweb1           not found\n"},
-		{proto.Failed, "", rule("── web1 ✗ exited with code 1 ") + "\n", "web1           ✗ failed  run       id (exited with code 1)\n"},
+		{proto.Ran, "up 2 days", rule("── web1 ") + "  up 2 days\n", "web1           up 2 days\n"},
+		{proto.Ran, " 10:00 up", rule("── web1 ") + "  10:00 up\n", "web1            10:00 up\n"},
+		{proto.Ran, "", rule("── web1 ") + "  (no output)\n", ""},
+		{proto.Ran, "a\n  b\n", rule("── web1 ") + "  a\n    b\n", "web1           a\nweb1             b\nweb1           \n"},
+		{proto.Failed, "not found", rule("── web1 ✗ exited with code 1 ") + "  not found\n", "web1           ✗ failed  run       id (exited with code 1)\nweb1           not found\n"},
+		{proto.Failed, "", rule("── web1 ✗ exited with code 1 "), "web1           ✗ failed  run       id (exited with code 1)\n"},
 	} {
 		r := &proto.Result{Name: "id", Module: "run", Status: x.status, Output: x.output}
 		if x.status == proto.Failed {
@@ -57,11 +59,11 @@ func TestWhatIsBehindACommand(t *testing.T) {
 	name, rest, _ := strings.Cut(ansi.Strip(s.lines(e)), "\n")
 	lines := strings.Split(rest, "\n")
 	if !strings.HasPrefix(name, "── web1 ──") || !strings.HasPrefix(lines[0], "  · $ ssh option") || !strings.HasPrefix(lines[1], "    option") ||
-		!strings.HasSuffix(rest, "\n  · $ id\n  · → ok\n\nroot\n\n") {
+		!strings.HasSuffix(rest, "\n  · $ id\n  · → ok\n\n  root\n") {
 		t.Errorf("%s\n%s", name, rest)
 	}
 	e.Result, e.Error, e.Trace = nil, "no answer", nil
-	if got := ansi.Strip(s.lines(e)); !strings.HasPrefix(got, "── web1 ✗ failed ──") || !strings.HasSuffix(got, "\n\nno answer\n\n") {
+	if got := ansi.Strip(s.lines(e)); !strings.HasPrefix(got, "── web1 ──") || !strings.HasSuffix(got, "\n\n  ✗ no answer\n") {
 		t.Errorf("%s", got)
 	}
 }
@@ -117,5 +119,31 @@ func TestResultsForAPerson(t *testing.T) {
 	}
 	if got := see(s, app.Event{Event: core.Event{Host: "long", Error: "no answer"}}); got != "long  ✗ no answer\n" {
 		t.Errorf("%q", got)
+	}
+}
+
+// With more than one host, the answers can be compared, and there is an ending.
+func TestACommandInManyHosts(t *testing.T) {
+	f, err := os.Create(t.TempDir() + "/out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &screen{file: f, out: f, verbose: true, command: true, fancy: true}
+	s.begin([]string{"db", "web1", "web2"}, 1)
+	ran := func(host, output string) app.Event {
+		return app.Event{Event: core.Event{Host: host, Result: &proto.Result{Name: "id", Module: "run", Status: proto.Ran, Output: output}}}
+	}
+	s.event(ran("db", "root"))
+	s.event(ran("web1", "a\nb"))
+	s.event(app.Event{Event: core.Event{Host: "web2", Error: "no answer"}})
+	s.summary(&core.Summary{Took: 2 * time.Second, Hosts: []core.HostSummary{{Host: "db", Ran: 1}, {Host: "web1", Ran: 1}, {Host: "web2", Failed: true, Error: "no answer"}}})
+	b, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "db    ✓ root\n\n── web1 " + strings.Repeat("─", 64) + "\n  a\n  b\n\nweb2  ✗ no answer\n\n✗ 1 of 3 hosts failed, in 2.0s\n  web2  no answer\n"
+	if got := ansi.Strip(string(b)); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
