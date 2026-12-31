@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/capikit/capiops/internal/proto"
 )
@@ -90,7 +91,7 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 		return command(all, env, c[0], append(c[1:len(c):len(c)], names...)...)
 	}
 	refresh := func() error {
-		out, err := run(m.refresh)
+		out, err := patient(s.ctx, time.Second, func() (string, error) { return run(m.refresh) })
 		if err != nil {
 			output = out
 			return fmt.Errorf("updating the package list: %w", err)
@@ -133,6 +134,22 @@ func (s *session) pkg(p proto.Package) (changed bool, detail, output string, err
 		detail = strings.TrimPrefix(detail+"; updated "+strings.Join(newer, ", "), "; ")
 	}
 	return detail != "", detail, output, nil
+}
+
+// patient tries again while another program updates the package list, as Ubuntu
+// does by itself after it starts: apt-get only waits by itself to install.
+func patient(ctx context.Context, pause time.Duration, update func() (string, error)) (string, error) {
+	for tries := 1; ; tries++ {
+		out, err := update()
+		if err == nil || tries > 120 || !strings.Contains(out, "Could not get lock /var/lib/apt/lists/") {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+			return out, ctx.Err()
+		case <-time.After(pause):
+		}
+	}
 }
 
 // real gives the names of the packages that are installed: with rpm, curl can
