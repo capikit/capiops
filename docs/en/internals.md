@@ -227,7 +227,7 @@ It asks for a new password, of at least 16 characters, and leaves two halves:
 
 Then keep a copy of the private file and its password outside of this computer, for example in a password manager. To sign on another computer, put the copy in the same place there.
 
-Without the file or without its password, nothing more can be signed, and nobody can get them back. What is installed goes on working, but only takes releases of the key that it knows. In that case, move the old file away, run `make new-key` again, publish a release and tell people to install capiops once more with the line of the README.
+Without the file or without its password, nothing more can be signed, and nobody can get them back. What is installed goes on working, but only takes releases of the key that it knows. In that case, move the old file away, run `make new-key` again, put the public half of the lost key in `former`, in `tools/modules/main.go`, publish a release and tell people to install capiops once more with the line of the README.
 
 ## Publishing the modules
 
