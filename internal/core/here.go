@@ -10,6 +10,9 @@ import (
 	"github.com/capikit/capiops/internal/proto"
 )
 
+// onceOnly is how a step says that it is done here for all the hosts.
+const onceOnly = "here, one time only"
+
 // here does a step on this computer when a host gets to it.
 func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto.HereRequest) (proto.Result, *string) {
 	stub := b.Stub(ask.ID)
@@ -27,7 +30,7 @@ func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto
 		j.once[key] = mine
 		j.mu.Unlock()
 		defer close(mine.done)
-		mine.res, mine.value = j.hereNow(ctx, b, ask, "here, one time only")
+		mine.res, mine.value = j.hereNow(ctx, b, ask, onceOnly)
 		return mine.res, mine.value
 	}
 	j.mu.Unlock()
@@ -47,7 +50,11 @@ func (j *Job) here(ctx context.Context, host string, b *project.Built, ask proto
 	res.ID, res.Took, res.Detail = ask.ID, 0, "here, already done with "+first.host
 	if res.Status != proto.Failed {
 		res.Output = ""
+		return res, first.value
 	}
+	// The reason goes with it: who looks at this host does not know of the other.
+	why := strings.TrimPrefix(strings.TrimPrefix(first.res.Detail, onceOnly), ", ")
+	res.Detail = strings.TrimSuffix("here, it failed with "+first.host+": "+why, ": ")
 	return res, first.value
 }
 

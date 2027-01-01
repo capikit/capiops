@@ -5,16 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"slices"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/mcp"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/steps"
 	"github.com/spf13/cobra"
@@ -25,22 +23,22 @@ func moduleCmd(o *options) *cobra.Command {
 		moduleListCmd(o),
 		&cobra.Command{
 			Use: "show NAME", Short: "Show the options of a module", Args: takes("NAME"),
-			ValidArgsFunction: first(o.withParts(o.moduleNames(false, func(api.Module) bool { return true }))),
+			ValidArgsFunction: first(o.withParts(o.moduleNames(false, func(app.Module) bool { return true }))),
 			RunE: o.perhaps(func(ctx context.Context, c *client, args []string) error {
-				all, _, err := c.near().Modules(ctx, false)
+				all, _, err := app.SeenModules(ctx, c.api, c.project, false)
 				if err != nil {
 					return err
 				}
 				full := project.OwnPrefix + strings.TrimPrefix(args[0], project.OwnPrefix)
-				m, err := api.FindModule(all, args[0])
-				if own, found := api.FindModule(all, full); err != nil && found == nil {
+				m, err := mcp.FindModule(all, args[0])
+				if own, found := mcp.FindModule(all, full); err != nil && found == nil {
 					m, err = own, nil
 				}
 				if err != nil {
 					// An official one that is not here is only in the list of GitHub.
-					more, _, _ := c.near().Modules(ctx, true)
+					more, _, _ := app.SeenModules(ctx, c.api, c.project, true)
 					var found error
-					if m, found = api.FindModule(more, full); found != nil || !m.Available {
+					if m, found = mcp.FindModule(more, full); found != nil || !m.Available {
 						return err
 					}
 				}
@@ -99,7 +97,7 @@ func moduleListCmd(o *options) *cobra.Command {
 		Use: "list", Aliases: []string{"ls"}, Short: "List the modules: built in, official and your own", Args: takes(),
 		Long: "List the modules: the ones that are built in, the ones of this project and the official ones\nthat you can install. To see the last ones it asks GitHub; without internet, it shows the others\nand says so.",
 		RunE: o.perhaps(func(ctx context.Context, c *client, _ []string) error {
-			all, unseen, err := c.near().Modules(ctx, !installed)
+			all, unseen, err := app.SeenModules(ctx, c.api, c.project, !installed)
 			if err != nil {
 				return err
 			}
@@ -107,7 +105,7 @@ func moduleListCmd(o *options) *cobra.Command {
 				return unseen
 			}
 			if available {
-				all = slices.DeleteFunc(all, func(m api.Module) bool { return !m.Available })
+				all = slices.DeleteFunc(all, func(m app.Module) bool { return !m.Available })
 			}
 			rows := [][]string{{"MODULE", "FROM", "VERSION", "SITUATION", "DESCRIPTION"}}
 			for _, m := range all {
@@ -122,7 +120,7 @@ func moduleListCmd(o *options) *cobra.Command {
 			if unseen != nil {
 				aside().warn("the official modules that you can install are not here: %v", unseen)
 			}
-			if c.Client == nil && o.pretty() && !available {
+			if c.project == "" && o.pretty() && !available {
 				o.say().text("This is not the directory of a project. In one, its own modules are here too.")
 			}
 			return err
@@ -134,7 +132,7 @@ func moduleListCmd(o *options) *cobra.Command {
 	return c
 }
 
-func afterDefect(m api.Module) string {
+func afterDefect(m app.Module) string {
 	if m.Newer != "" {
 		return "To correct it: `cops module update " + ownName(m) + "`"
 	}
@@ -142,7 +140,7 @@ func afterDefect(m api.Module) string {
 }
 
 // situation is a few words, for the list.
-func situation(m api.Module) string {
+func situation(m app.Module) string {
 	if m.Available {
 		if m.Problem != "" {
 			return "needs a newer capiops"
@@ -196,7 +194,7 @@ you see what is inside before it is installed.`,
 			if strings.ContainsAny(typed, "./~") {
 				return []string{"tar.gz", "tgz", "zip"}, cobra.ShellCompDirectiveFilterFileExt
 			}
-			return o.moduleNames(true, func(m api.Module) bool { return m.Available && m.Problem == "" })(cmd, args, typed)
+			return o.moduleNames(true, func(m app.Module) bool { return m.Available && m.Problem == "" })(cmd, args, typed)
 		},
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 			if slices.ContainsFunc(args, isArchive) {
@@ -247,7 +245,7 @@ func moduleUpdateCmd(o *options) *cobra.Command {
 whose files you changed is left as it is, so nothing of yours is lost.`,
 		Example:           "  cops module update\n  cops module update firewall\n  cops module update --from capiops-modules.tar.gz",
 		Args:              cobra.ArbitraryArgs,
-		ValidArgsFunction: o.moduleNames(false, func(m api.Module) bool { return m.Source == app.Official }),
+		ValidArgsFunction: o.moduleNames(false, func(m app.Module) bool { return m.Source == app.Official }),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 			out, err := c.official(ctx, "Looking for newer versions", args, from, true)
 			if err != nil {
@@ -286,9 +284,9 @@ func moduleUseCmd(o *options, disable bool) *cobra.Command {
 	}
 	return &cobra.Command{
 		Use: use, Short: short, Args: takes("NAME"),
-		ValidArgsFunction: first(o.moduleNames(false, func(m api.Module) bool { return !m.BuiltIn && m.Disabled != disable })),
+		ValidArgsFunction: first(o.moduleNames(false, func(m app.Module) bool { return !m.BuiltIn && m.Disabled != disable })),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-			if err := c.Do(ctx, http.MethodPut, "/modules/"+url.PathEscape(args[0]), api.ModuleUse{Disabled: disable}, nil); err != nil {
+			if err := c.api.DisableModule(ctx, c.project, args[0], disable); err != nil {
 				return err
 			}
 			name := strings.TrimPrefix(args[0], project.OwnPrefix)
@@ -313,7 +311,7 @@ func moduleDeleteCmd(o *options) *cobra.Command {
 	var yes bool
 	c := &cobra.Command{
 		Use: "delete NAME", Aliases: []string{"rm"}, Short: "Delete a module from this project, for good", Args: takes("NAME"),
-		ValidArgsFunction: first(o.moduleNames(false, func(m api.Module) bool { return !m.BuiltIn })),
+		ValidArgsFunction: first(o.moduleNames(false, func(m app.Module) bool { return !m.BuiltIn })),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
 			m, err := c.ownModule(ctx, args[0])
 			if err != nil {
@@ -334,7 +332,7 @@ func moduleDeleteCmd(o *options) *cobra.Command {
 					return cmp.Or(err, errUnchanged)
 				}
 			}
-			if err := c.Do(ctx, http.MethodDelete, "/modules/"+url.PathEscape(m.Name), nil, nil); err != nil {
+			if err := c.api.DeleteModule(ctx, c.project, m.Name); err != nil {
 				return err
 			}
 			o.say().done("Module "+name+" deleted", "")
@@ -348,20 +346,20 @@ func moduleDeleteCmd(o *options) *cobra.Command {
 	return c
 }
 
-func ownName(m api.Module) string { return strings.TrimPrefix(m.Name, project.OwnPrefix) }
+func ownName(m app.Module) string { return strings.TrimPrefix(m.Name, project.OwnPrefix) }
 
 // ownModule finds one of modules/, with module. before its name or without it.
-func (c *client) ownModule(ctx context.Context, name string) (api.Module, error) {
-	all, _, err := c.Modules(ctx, false)
+func (c *client) ownModule(ctx context.Context, name string) (app.Module, error) {
+	all, _, err := app.SeenModules(ctx, c.api, c.project, false)
 	if err != nil {
-		return api.Module{}, err
+		return app.Module{}, err
 	}
-	m, err := api.FindModule(all, name)
+	m, err := mcp.FindModule(all, name)
 	if err != nil {
-		m, err = api.FindModule(all, project.OwnPrefix+strings.TrimPrefix(name, project.OwnPrefix))
+		m, err = mcp.FindModule(all, project.OwnPrefix+strings.TrimPrefix(name, project.OwnPrefix))
 	}
 	rest, _ := project.OwnModule(m.Name)
-	if whole, found := api.FindModule(all, project.OwnPrefix+strings.TrimSuffix(rest, path.Ext(rest))); err == nil && found == nil && len(whole.Parts) > 0 && whole.Name != m.Name {
+	if whole, found := mcp.FindModule(all, project.OwnPrefix+strings.TrimSuffix(rest, path.Ext(rest))); err == nil && found == nil && len(whole.Parts) > 0 && whole.Name != m.Name {
 		err = fmt.Errorf("%s is a part of the module %s, and its parts are only disabled or deleted together: use %[2]s", rest, ownName(whole))
 	}
 	if err == nil && m.BuiltIn {
@@ -374,36 +372,30 @@ func (c *client) ownModule(ctx context.Context, name string) (api.Module, error)
 func (c *client) official(ctx context.Context, doing string, names []string, from string, update bool) (out []app.ModuleChange, err error) {
 	err = steps.Do(os.Stderr, doing, func(s *steps.Step) error {
 		s.Hide() // what was done comes next
+		ask := app.ModuleAsk{Names: names, Update: update}
 		if from == "" {
-			path := "/modules"
-			if update {
-				path += "/update"
-			}
-			return c.Do(ctx, http.MethodPost, path, api.ModuleNames{Names: names}, &out)
+			out, err = c.api.OfficialModules(ctx, c.project, ask)
+			return err
 		}
-		said := map[string]string{"names": strings.Join(names, ","), "install": "true"}
-		if update {
-			said["update"] = "true"
-		}
-		got, err := c.moduleFile(ctx, from, said)
+		got, err := c.moduleFile(ctx, from, ask, true, "")
 		out = got.Changes
 		return err
 	})
 	return out, err
 }
 
-func (c *client) moduleFile(ctx context.Context, path string, said map[string]string) (out app.ModuleFile, err error) {
+func (c *client) moduleFile(ctx context.Context, path string, ask app.ModuleAsk, act bool, trust string) (out app.ModuleFile, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return out, err
 	}
 	defer f.Close()
-	return out, c.Upload(ctx, "/modules/file", said, f, &out)
+	return c.api.ModuleFrom(ctx, c.project, f, ask, act, trust)
 }
 
 // installFile shows what is in a file before anything of it is installed.
 func (c *client) installFile(ctx context.Context, path string, yes bool) error {
-	in, err := c.moduleFile(ctx, path, nil)
+	in, err := c.moduleFile(ctx, path, app.ModuleAsk{}, false, "")
 	if err != nil {
 		return err
 	}
@@ -437,7 +429,7 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 			return cmp.Or(err, errUnchanged)
 		}
 	}
-	if _, err := c.moduleFile(ctx, path, map[string]string{"trust": in.SHA256}); err != nil {
+	if _, err := c.moduleFile(ctx, path, app.ModuleAsk{}, false, in.SHA256); err != nil {
 		return err
 	}
 	c.say().done("Installed "+in.Name, "")
@@ -448,7 +440,7 @@ func (c *client) installFile(ctx context.Context, path string, yes bool) error {
 // withParts offers the parts of the modules too.
 func (o *options) withParts(all complete) complete {
 	parts := o.offer(o.anywhere, func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-		mods, _, _ := c.near().Modules(ctx, false)
+		mods, _, _ := app.SeenModules(ctx, c.api, c.project, false)
 		for _, m := range mods {
 			for _, p := range m.Parts {
 				out = append(out, item(p.Name, p.Help))
@@ -465,10 +457,10 @@ func (o *options) withParts(all complete) complete {
 
 // moduleNames offers the ones that make sense. The ones of the project go
 // without module. where a built-in one could not be meant.
-func (o *options) moduleNames(available bool, which func(api.Module) bool) complete {
+func (o *options) moduleNames(available bool, which func(app.Module) bool) complete {
 	return o.offer(o.anywhere, func(ctx context.Context, c *client, args []string, _ string) (out []string) {
-		all, _, _ := c.near().Modules(ctx, available)
-		clear := !slices.ContainsFunc(all, func(m api.Module) bool { return m.BuiltIn && which(m) })
+		all, _, _ := app.SeenModules(ctx, c.api, c.project, available)
+		clear := !slices.ContainsFunc(all, func(m app.Module) bool { return m.BuiltIn && which(m) })
 		for _, m := range all {
 			name := m.Name
 			if short := ownName(m); clear && !slices.Contains(project.BuiltIn(), short) {

@@ -1,10 +1,7 @@
 package api
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
@@ -53,21 +50,15 @@ type NewPassword struct {
 	Password string `json:"password"`
 }
 
-// Code is what an admin gives to who was invited.
-type Code struct {
-	Code    string    `json:"code"`
-	Expires time.Time `json:"expires"`
-}
-
 // sessionKey is the hash of the session of a browser.
 type sessionKey struct{}
 
 var (
-	errPage     = Error{Message: "missing the X-Requested-With header", Code: "csrf", Status: http.StatusForbidden}
-	errSite     = Error{Message: "this did not come from a page of this capiops", Code: "csrf", Status: http.StatusForbidden}
-	errInsecure = Error{Message: "a password only goes through an encrypted connection: open this page with https://", Code: "insecure", Status: http.StatusForbidden}
-	errTooMany  = Error{Message: "too many tries: wait a minute before another one", Code: "rate_limited", Status: http.StatusTooManyRequests}
-	errBrowser  = Error{Message: "a password only changes in the web interface, by who is signed in there", Code: "forbidden", Status: http.StatusForbidden}
+	errPage     = app.Error{Message: "missing the X-Requested-With header", Code: "csrf"}
+	errSite     = app.Error{Message: "this did not come from a page of this capiops", Code: "csrf"}
+	errInsecure = app.Error{Message: "a password only goes through an encrypted connection: open this page with https://", Code: "insecure"}
+	errTooMany  = app.Error{Message: "too many tries: wait a minute before another one", Code: "rate_limited"}
+	errBrowser  = app.Error{Message: "a password only changes in the web interface, by who is signed in there", Code: "forbidden"}
 )
 
 // private says that what comes in this connection was not read on the way: it is
@@ -147,15 +138,7 @@ func knownCookie(r *http.Request) string {
 const knownTime = 365 * 24 * time.Hour
 
 func (s *server) knownValue(r *http.Request, name string) string {
-	_, hash, err := s.home.Store.UserPassword(r.Context(), name)
-	if err != nil || hash == "" {
-		return ""
-	}
-	// The hash has a random salt that nobody sees, so this says nothing about the
-	// password.
-	mac := hmac.New(sha256.New, []byte(hash))
-	mac.Write([]byte("known browser of " + name))
-	return hex.EncodeToString(mac.Sum(nil))
+	return s.home.KnownBrowser(r.Context(), name)
 }
 
 func (s *server) isKnown(r *http.Request, name string) bool {
@@ -181,14 +164,18 @@ func (s *server) enter(w http.ResponseWriter, r *http.Request, name, password st
 	known := cookieOf(r, s.knownValue(r, name))
 	known.Name, known.Path, known.Expires = knownCookie(r), root+"/auth", time.Now().Add(knownTime)
 	http.SetCookie(w, known)
-	reply(w, http.StatusOK, me(c))
+	mine, err := s.home.For(app.By{Who: c}).Me(r.Context())
+	if err != nil {
+		return err
+	}
+	reply(w, http.StatusOK, mine)
 	return nil
 }
 
 // leave ends the session that a browser has: it has only one here.
 func (s *server) leave(r *http.Request) {
 	if old, err := r.Cookie(cookieName(r)); err == nil {
-		_ = s.home.Store.DeleteSession(r.Context(), app.Hash(old.Value))
+		_ = s.home.EndSession(r.Context(), app.Hash(old.Value))
 	}
 }
 
@@ -213,16 +200,16 @@ func (s *server) open(do func(w http.ResponseWriter, r *http.Request) error) htt
 	return func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(app.Asking(r.Context(), app.Asker{Address: hostOf(r.RemoteAddr)}))
 		if err := do(w, r); err != nil {
-			e := errorOf(err)
-			if e.Status == http.StatusInternalServerError {
+			e := *app.ErrorOf(err)
+			if statusOf(e.Code) == http.StatusInternalServerError {
 				// Nobody came in, so the reason is only for the log.
 				s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 				e.Message = "something went wrong: who runs capiops can see what in its log"
 			}
-			if e.Status == http.StatusTooManyRequests {
+			if statusOf(e.Code) == http.StatusTooManyRequests {
 				w.Header().Set("Retry-After", "10")
 			}
-			reply(w, e.Status, e)
+			reply(w, statusOf(e.Code), e)
 		}
 	}
 }
@@ -308,7 +295,7 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) error {
 		return &errPage
 	}
 	if old, err := r.Cookie(cookieName(r)); err == nil {
-		if err := s.home.Store.DeleteSession(r.Context(), app.Hash(old.Value)); err != nil {
+		if err := s.home.EndSession(r.Context(), app.Hash(old.Value)); err != nil {
 			return err
 		}
 	}

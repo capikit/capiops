@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -17,7 +16,6 @@ import (
 	"syscall"
 	"unicode"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/official"
 	"github.com/capikit/capiops/internal/project"
@@ -348,15 +346,8 @@ func (o *options) perhaps(do action) func(*cobra.Command, []string) error {
 	return o.filled(do, func(do action) func(*cobra.Command, []string) error { return o.maybe(true, true, do) })
 }
 
-// near is the API of the project or, without one, the one of all of them.
-func (c *client) near() *api.Client {
-	if c.Client != nil {
-		return c.Client
-	}
-	return c.home
-}
-
-// outside gives the API of the home, inside this same program.
+// outside gives the API: the service in this same program or, with a server in
+// use, the client of it. Only this place knows which.
 func (o *options) outside(do action) func(*cobra.Command, []string) error {
 	return o.opening(false, do)
 }
@@ -368,15 +359,15 @@ func (o *options) opening(create bool, do action) func(*cobra.Command, []string)
 			return err
 		}
 		if at != nil {
-			c := &client{home: at.dial(), at: at, o: o}
-			c.home.Writing = func(project string) { o.announce(at, project) }
-			return at.explain(do(cmd.Context(), c, args))
+			there := at.dial()
+			there.Writing = func(project string) { o.announce(at, project) }
+			return at.explain(do(cmd.Context(), &client{api: there, at: at, o: o}, args))
 		}
 		h, err := openHome(create)
 		if err != nil {
 			return err
 		}
-		return errors.Join(do(cmd.Context(), &client{home: api.Local(api.New(h)), h: h, o: o}, args), h.Close())
+		return errors.Join(do(cmd.Context(), &client{api: h.For(app.By{Who: app.Owner}), h: h, o: o}, args), h.Close())
 	}
 }
 
@@ -385,7 +376,7 @@ func (o *options) inside(do action) func(*cobra.Command, []string) error {
 	return o.maybe(false, false, do)
 }
 
-// anywhere also works without a project: then the client has only the home.
+// anywhere also works without a project: then there is no c.project.
 func (o *options) anywhere(do action) func(*cobra.Command, []string) error {
 	return o.maybe(true, false, do)
 }
@@ -400,13 +391,13 @@ func (o *options) maybe(without, create bool, do action) func(*cobra.Command, []
 			return err
 		}
 		if c.at != nil {
-			c.Client = c.home.In(name)
+			c.project = name
 			return do(ctx, c, args)
 		}
 		if c.app, err = c.h.Project(name); err != nil {
 			return err
 		}
-		c.Client, c.dir = c.home.In(name), c.app.Dir
+		c.project, c.dir = name, c.app.Dir
 		return do(ctx, c, args)
 	})
 }
@@ -528,7 +519,7 @@ func runCmd(o *options) *cobra.Command {
 func (o *options) orNothing(do action) action {
 	return func(ctx context.Context, c *client, args []string) error {
 		err := do(ctx, c, args)
-		if !isCode(err, api.CodeNothing) {
+		if !isCode(err, app.CodeNothing) {
 			return err
 		}
 		said := strings.ToUpper(err.Error()[:1]) + err.Error()[1:]
@@ -583,19 +574,28 @@ func (o *options) execute(ctx context.Context, c *client, r app.RunRequest) (*st
 		}
 	}
 	r.SudoPassword, r.Trace, r.Reason = o.sudoPassword, o.verbose > 1, o.reason
-	var started api.Started
-	if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/runs", r, &started) }); err != nil {
-		if started.ID, err = o.waits(ctx, c, err); err != nil {
+	id, err := c.start(ctx, r)
+	if err != nil {
+		if id, err = o.waits(ctx, c, err); err != nil {
 			return nil, err
 		}
 	}
-	run, err := follow(ctx, c, started.ID, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
+	run, err := follow(ctx, c, id, true, o.screen(o.verbose > 0 || r.Command != "", r.Command != "", r.Check))
 	if run != nil && r.Command == "" && o.pretty() && fancy(os.Stdout) {
 		if again := o.again(run); again != "" {
 			o.say().text("%s", again)
 		}
 	}
 	return run, err
+}
+
+// start runs something, and asks for the master password when that needs it.
+func (c *client) start(ctx context.Context, r app.RunRequest) (id int64, err error) {
+	err = c.unlocked(ctx, func() (err error) {
+		id, err = c.api.Start(ctx, c.project, r)
+		return err
+	})
+	return id, err
 }
 
 // again is the command that repeats a run only where it did not get to the end,
@@ -627,21 +627,23 @@ func follow(ctx context.Context, c *client, id int64, mine bool, s *screen) (*st
 	defer leave()
 	stop := leave
 	if mine {
-		stop = func() { _ = c.Do(watch, http.MethodPost, fmt.Sprintf("/runs/%d/cancel", id), nil, nil) }
+		stop = func() { _ = c.api.Cancel(watch, c.project, id) }
 	}
 	defer context.AfterFunc(ctx, stop)()
 	on, began, end := s.event, func(app.Began) {}, func() {}
 	if s.fancy {
-		var run store.Run
-		if err := c.Do(ctx, http.MethodGet, fmt.Sprintf("/runs/%d", id), nil, &run); err != nil {
+		run, err := c.api.Run(ctx, c.project, id)
+		if err != nil {
 			return nil, err
 		}
 		s.begin(run.Hosts, run.Steps)
 		if run.State == store.Running && fancy(os.Stdin) {
-			on, began, end = s.startLive(newLive(run, mine, stop))
+			on, began, end = s.startLive(newLive(*run, mine, stop))
 		}
 	}
-	run, err := c.Watch(watch, fmt.Sprintf("/runs/%d/events", id), on, began)
+	run, err := c.api.Follow(watch, c.project, id, 0,
+		func(e app.Event) error { on(e); return nil },
+		func(b app.Began) error { began(b); return nil })
 	end()
 	switch {
 	case watch.Err() != nil && !mine:

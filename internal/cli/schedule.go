@@ -5,13 +5,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
 	"charm.land/huh/v2"
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/capikit/capiops/internal/when"
 	"github.com/spf13/cobra"
@@ -55,7 +52,7 @@ func scheduleCmd(o *options) *cobra.Command {
 			if task == "" && at == "" && len(on)+len(vars) == 0 && !always && !pause && !back {
 				return fmt.Errorf("say what changes: --when, --task, --on, --var, --pause or --resume")
 			}
-			in := api.Schedule{Task: x.Task, When: x.When, Hosts: x.Hosts, Vars: x.Vars, Paused: (x.Paused || pause) && !back, Reason: reason}
+			in := store.Schedule{Name: x.Name, Task: x.Task, When: x.When, Hosts: x.Hosts, Vars: x.Vars, Paused: (x.Paused || pause) && !back}
 			if task != "" {
 				in.Task = task
 			}
@@ -80,7 +77,7 @@ func scheduleCmd(o *options) *cobra.Command {
 					delete(in.Vars, k)
 				}
 			}
-			if err := c.Do(ctx, http.MethodPut, "/schedules/"+url.PathEscape(x.Name), in, nil); err != nil {
+			if _, err := c.api.SaveSchedule(ctx, c.project, in, reason, false); err != nil {
 				return err
 			}
 			return c.sayNext(ctx, x.Name, "changed")
@@ -155,7 +152,7 @@ func scheduleCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := c.Do(ctx, http.MethodPost, "/schedules", api.Schedule{Name: args[0], Task: task, When: at, Hosts: on, Vars: some, Reason: reason}, nil); err != nil {
+				if _, err := c.api.SaveSchedule(ctx, c.project, store.Schedule{Name: args[0], Task: task, When: at, Hosts: on, Vars: some}, reason, true); err != nil {
 					return err
 				}
 				return c.sayNext(ctx, args[0], "created")
@@ -172,7 +169,7 @@ func scheduleCmd(o *options) *cobra.Command {
 						return cmp.Or(err, errUnchanged)
 					}
 				}
-				if err := c.Do(ctx, http.MethodDelete, "/schedules/"+url.PathEscape(args[0]), nil, nil); err != nil {
+				if err := c.api.DeleteSchedule(ctx, c.project, args[0]); err != nil {
 					return err
 				}
 				o.say().done("Schedule "+args[0]+" deleted", "")
@@ -216,8 +213,8 @@ func (c *client) askSchedule(ctx context.Context, task, at *string) error {
 	return nil
 }
 
-func (c *client) schedules(ctx context.Context) (all []store.Schedule, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/schedules", nil, &all)
+func (c *client) schedules(ctx context.Context) ([]store.Schedule, error) {
+	return c.api.Schedules(ctx, c.project)
 }
 
 func (c *client) schedule(ctx context.Context, name string) (store.Schedule, error) {

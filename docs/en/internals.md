@@ -84,7 +84,7 @@ A password goes in the same way: `ssh` asks for it by a socket like this one. No
 
 ## The API
 
-Every interface goes through the same routes. The terminal calls them inside the program, without opening a port. From outside, it is the one of [a server](server/server.md), and always asks for a [key](server/users.md#keys-for-programs). The address is the [setting](projects/settings.md) `listen`.
+The terminal, the REST API and the AI agents all ask for things through one interface, `app.API`, and who answers is the service behind it: it looks at the role, applies the rules and only then goes to the database. On your computer the terminal talks to the service directly, without opening a port. With a server it uses the same interface over the network, by the REST API. From outside, that API is the one of [a server](server/server.md), and always asks for a [key](server/users.md#keys-for-programs). The address is the [setting](projects/settings.md) `listen`.
 
 On the same port, this computer can use HTTP. Whoever comes from outside is only served over HTTPS.
 
@@ -158,8 +158,9 @@ Since everything is read from the same database, an execution shows up live ever
 | Directory | Role |
 |---|---|
 | `cmd` | The start of each program, and nothing more: `cmd/cops`, and `cmd/helper`, that capiops sends to the hosts |
-| `internal/api` | The meeting point: the routes, their list in `reference.go`, and the client that calls them with or without a network |
-| `internal/cli` | The terminal: reads options, calls the API and shows the answer. Every new command goes inside one of the parts in `tree.go` |
+| `internal/app/{api,rules,service}.go` | The meeting point: the interface `API`, who can use each method of it, and the service that answers |
+| `internal/api` | The REST API: the routes, their list in `reference.go`, and `remote.go`, the same interface for a server on the network |
+| `internal/cli` | The terminal: reads options, calls `app.API` and shows the answer. Every new command goes inside one of the parts in `tree.go` |
 | `internal/cli/server.go`, `internal/service` | The [server](server/server.md): how it is installed, and the service of systemd |
 | `internal/cli/{contexts,dial,login}.go` | A server, used from another computer: the saved logins, the certificate that a person confirmed, and the sign-in by the browser (`internal/api/terminal.go`) |
 | `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | How people come in to a server: the code of the administrator, the invitations, the passwords, the limits for who tries many, and in which connections a password is taken. `internal/store/{codes,sessions}.go` keeps only hashes. A session is of a user, and not of a password, so there can be other ways to sign in |
@@ -185,7 +186,7 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/project/problems.go`, `quality.go` | The mistakes in a file, for `lint`, the editors, the web interface and the agents. The rules with a name are in `quality.go` |
 | `internal/lang`, `internal/lsp` | The help for editors. The options come from the same types that read the files |
 | `internal/api/agents.go`, `internal/app/agents.go` | How an agent comes in to a server through the browser (OAuth 2.1 with PKCE), its keys, and `/api/v1/mcp` |
-| `internal/api/mcp.go`, `internal/cli/mcp.go` | The tools for an [AI agent](interfaces/ai.md), made of requests to the API, and the command that it starts. One home stays open between the calls, so that what runs goes on |
+| `internal/mcp`, `internal/cli/mcp.go` | The tools for an [AI agent](interfaces/ai.md), made of calls to `app.API`, and the command that it starts. One home stays open between the calls, so that what runs goes on |
 | `internal/core` | The only place that runs things on the hosts |
 | `internal/remote` | The SSH connection and the sending of the helper. `keeper.go` gives a credential to `ssh` without the disk |
 | `internal/helper`, `cmd/helper` | What runs on the host |

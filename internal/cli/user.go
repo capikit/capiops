@@ -4,15 +4,12 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"charm.land/huh/v2"
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
@@ -59,7 +56,7 @@ func userCmd(o *options) *cobra.Command {
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List the users", Args: takes(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, _ []string) error {
-				users, err := c.users(ctx)
+				users, err := c.api.Users(ctx)
 				if err != nil {
 					return err
 				}
@@ -95,8 +92,8 @@ func userCmd(o *options) *cobra.Command {
 						return err
 					}
 				}
-				var out api.Code
-				if err := c.home.Do(ctx, http.MethodPost, "/users", api.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks, Vault: vault}}}, &out); err != nil {
+				out, err := c.api.AddUser(ctx, store.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks, Vault: vault}}})
+				if err != nil {
 					return err
 				}
 				return c.showCode("User "+args[0]+" created", args[0], out)
@@ -114,7 +111,7 @@ func userCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				users, err := c.users(ctx)
+				users, err := c.api.Users(ctx)
 				if err != nil {
 					return err
 				}
@@ -154,7 +151,7 @@ func userCmd(o *options) *cobra.Command {
 					}
 					access = append(access, now)
 				}
-				if err := c.home.Do(ctx, http.MethodPut, "/users/"+url.PathEscape(args[0]), api.User{Access: access}, nil); err != nil {
+				if err := c.api.EditUser(ctx, store.User{Name: args[0], Access: access}); err != nil {
 					return err
 				}
 				o.say().done("User "+args[0]+" changed", "in "+in)
@@ -166,8 +163,8 @@ func userCmd(o *options) *cobra.Command {
 			Long:              "Show another invitation for a user who lost the password, or the code of the first one. If they\nhad a password, it stops working now, with all of their keys and browsers.\n\nThe owner of the server gets a code only there: `sudo cops server setup`",
 			ValidArgsFunction: o.userNames(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				var out api.Code
-				if err := c.home.Do(ctx, http.MethodPost, "/users/"+url.PathEscape(args[0])+"/invitation", nil, &out); err != nil {
+				out, err := c.api.Invite(ctx, args[0])
+				if err != nil {
 					return err
 				}
 				return c.showCode("User "+args[0]+" has another invitation", args[0], out)
@@ -183,7 +180,7 @@ func userCmd(o *options) *cobra.Command {
 						return cmp.Or(err, errUnchanged)
 					}
 				}
-				if err := c.home.Do(ctx, http.MethodDelete, "/users/"+url.PathEscape(args[0]), nil, nil); err != nil {
+				if err := c.api.DeleteUser(ctx, args[0]); err != nil {
 					return err
 				}
 				o.say().done("User "+args[0]+" deleted", "their password and their keys do not work anymore")
@@ -253,12 +250,8 @@ func (p perhaps) Set(s string) error {
 	return err
 }
 
-func (c *client) users(ctx context.Context) (out []store.User, err error) {
-	return out, c.home.Do(ctx, http.MethodGet, "/users", nil, &out)
-}
-
 // showCode is what to send to the person. It is never in the data of -o.
-func (c *client) showCode(result, name string, x api.Code) error {
+func (c *client) showCode(result, name string, x app.Invitation) error {
 	s := c.say()
 	s.done(result, "")
 	s.text("\nSend this to %s, in a private way. They open the address, choose \"I have a code\", and choose a\npassword that only they know.\n", name)
@@ -281,7 +274,7 @@ func hasPassword(u store.User) string {
 
 func (o *options) userNames() complete {
 	return first(o.common(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-		users, _ := c.users(ctx)
+		users, _ := c.api.Users(ctx)
 		for _, u := range users {
 			if u.Owner { // none of these commands is for them
 				continue

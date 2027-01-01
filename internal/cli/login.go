@@ -88,8 +88,8 @@ func loginCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var me app.Who
-			if err := x.dial().Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil {
+			me, err := x.dial().Me(ctx)
+			if err != nil {
 				return err
 			}
 			err = changeLogins(func(l *logins) error {
@@ -105,7 +105,7 @@ func loginCmd(o *options) *cobra.Command {
 				return err
 			}
 			s := o.say()
-			s.done("Signed in to "+x.Name+" as "+whoIs(me), "the commands are now about it")
+			s.done("Signed in to "+x.Name+" as "+whoIs(me.Who), "the commands are now about it")
 			s.next([2]string{"cops init NAME", "make a project there"}, [2]string{"cops use NAME", "choose one of there"})
 			s.print("\n")
 			s.text("In the directory of a project of this computer, the commands are about that project.")
@@ -281,11 +281,11 @@ func useCmd(o *options) *cobra.Command {
 				in = server
 			}
 			if in != "" {
-				all, err := (&client{home: x.dial(), at: x}).projects(cmd.Context())
+				all, err := x.dial().Projects(cmd.Context())
 				if err != nil {
 					return x.explain(err)
 				}
-				if !slices.ContainsFunc(all, func(p api.Project) bool { return p.Name == in }) {
+				if !slices.ContainsFunc(all, func(p app.Project) bool { return p.Name == in }) {
 					return fmt.Errorf("there is no project %q in %s. There is: %s", in, x.Name, projectList(all))
 				}
 			}
@@ -339,7 +339,7 @@ func (o *options) toUse() complete {
 	}
 }
 
-func projectList(all []api.Project) string {
+func projectList(all []app.Project) string {
 	var names []string
 	for _, p := range all {
 		names = append(names, p.Name)
@@ -378,12 +378,10 @@ func (o *options) showLogins(ctx context.Context) error {
 		wg.Go(func() {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
-			var (
-				me app.Who
-				h  api.Health
-			)
+			var h api.Health
 			c, who, ok := x.dial(), "", false
-			switch err := errors.Join(c.Do(ctx, http.MethodGet, "/auth/me", nil, &me), c.Do(ctx, http.MethodGet, "/health", nil, &h)); {
+			me, err := c.Me(ctx)
+			switch err = errors.Join(err, c.Do(ctx, http.MethodGet, "/health", nil, &h)); {
 			case isCode(err, "unauthorized"):
 				who = "the key is not good anymore"
 			case errors.Is(err, errCertificate):
@@ -391,11 +389,11 @@ func (o *options) showLogins(ctx context.Context) error {
 			case err != nil:
 				who = "no answer"
 			default:
-				who, ok = whoIs(me), true
+				who, ok = whoIs(me.Who), true
 			}
 			data[i] = server{Name: x.Name, Server: x.Server, Project: x.Project, Version: h.Version}
 			if ok {
-				data[i].You = &me
+				data[i].You = &me.Who
 			} else {
 				data[i].Error = who
 			}

@@ -12,9 +12,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 
 	"aead.dev/minisign"
 	"github.com/capikit/capiops/internal/official"
@@ -23,7 +28,72 @@ import (
 	"github.com/capikit/release/signing"
 )
 
-func main() { tool().Main() }
+func main() {
+	if len(os.Args) == 3 && os.Args[1] == "sign" {
+		if err := ready(context.Background(), os.Args[2], github); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	tool().Main()
+}
+
+// ready looks at the version before the password is asked for: GitHub has it, and
+// nothing that checked its commit failed or is still at work.
+func ready(ctx context.Context, version string, ask func(ctx context.Context, path string) ([]byte, error)) error {
+	program := tool().Program
+	if !regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`).MatchString(version) {
+		return nil // the tool says what a version is
+	}
+	if _, err := ask(ctx, "repos/"+program.Repository+"/releases/tags/"+version); err != nil {
+		return fmt.Errorf("could not find the release %s. See if the workflow that publishes it has ended: https://github.com/%s/actions (%w)", version, program.Repository, err)
+	}
+	text, err := ask(ctx, "repos/"+program.Repository+"/commits/"+version+"/check-runs?per_page=100")
+	if err != nil {
+		return fmt.Errorf("could not see the checks of %s, so it was not signed: %w", version, err)
+	}
+	var said struct {
+		Total int `json:"total_count"`
+		Runs  []struct {
+			Name, Status, Conclusion string
+		} `json:"check_runs"`
+	}
+	if err := json.Unmarshal(text, &said); err != nil {
+		return fmt.Errorf("could not read the checks of %s, so it was not signed: %w", version, err)
+	}
+	var bad, going []string
+	for _, r := range said.Runs {
+		switch {
+		case r.Status != "completed":
+			going = append(going, r.Name)
+		case r.Conclusion != "success" && r.Conclusion != "neutral" && r.Conclusion != "skipped":
+			bad = append(bad, r.Name)
+		}
+	}
+	at := fmt.Sprintf("https://github.com/%s/commit/%s/checks", program.Repository, version)
+	switch {
+	case len(bad) > 0:
+		return fmt.Errorf("%s was not signed: these checks of its commit did not end well: %s. See why in %s. If it was only the network, run them again there", version, strings.Join(bad, ", "), at)
+	case len(going) > 0:
+		return fmt.Errorf("%s was not signed yet: these checks of its commit are still at work: %s. Wait for them and run this again: %s", version, strings.Join(going, ", "), at)
+	case len(said.Runs) == 0 || len(said.Runs) < said.Total:
+		return fmt.Errorf("%s was not signed: GitHub did not show all the checks of its commit. See %s", version, at)
+	}
+	return nil
+}
+
+// github asks with the program gh, that has the login of the person. It does not
+// get the password of the key.
+func github(ctx context.Context, path string) ([]byte, error) {
+	c := exec.CommandContext(ctx, "gh", "api", path)
+	c.Env = slices.DeleteFunc(os.Environ(), func(x string) bool { return strings.HasPrefix(x, tool().Password+"=") })
+	out, err := c.Output()
+	var failed *exec.ExitError
+	if errors.As(err, &failed) {
+		return nil, errors.New(strings.TrimSpace(string(failed.Stderr)))
+	}
+	return out, err
+}
 
 func tool() signing.Tool {
 	return signing.Tool{

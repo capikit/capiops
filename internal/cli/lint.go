@@ -2,13 +2,10 @@ package cli
 
 import (
 	"context"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/capikit/capiops/internal/project"
 	"github.com/spf13/cobra"
 )
 
@@ -21,12 +18,12 @@ func lintCmd(o *options) *cobra.Command {
 			return []string{"yaml"}, cobra.ShellCompDirectiveFilterFileExt
 		},
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-			q := url.Values{}
+			var files []string
 			for _, f := range args {
-				q.Add("file", c.inProject(f))
+				files = append(files, c.inProject(f))
 			}
-			var all []project.Problem
-			if err := c.Do(ctx, http.MethodGet, "/lint?"+q.Encode(), nil, &all); err != nil {
+			all, err := c.api.Lint(ctx, c.project, files)
+			if err != nil {
 				return err
 			}
 			wrong := 0

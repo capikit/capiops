@@ -3,7 +3,10 @@ package app
 import (
 	"cmp"
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -246,4 +249,24 @@ func (h *Home) Refused(ctx context.Context, action, name string) error {
 		return err
 	}
 	return h.changed(as(ctx, name), store.Change{Action: action})
+}
+
+// EndSession is for the hash of one.
+func (h *Home) EndSession(ctx context.Context, session []byte) error {
+	return h.Store.DeleteSession(ctx, session)
+}
+
+// KnownBrowser is what a browser where somebody signed in can show later. It opens
+// nothing, and is not good anymore after a change of password. Empty is for who
+// has none.
+func (h *Home) KnownBrowser(ctx context.Context, name string) string {
+	_, hash, err := h.Store.UserPassword(ctx, name)
+	if err != nil || hash == "" {
+		return ""
+	}
+	// The hash has a random salt that nobody sees, so this says nothing about the
+	// password.
+	mac := hmac.New(sha256.New, []byte(hash))
+	mac.Write([]byte("known browser of " + name))
+	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -23,13 +23,18 @@ import (
 
 // Backup is a file with all projects, or with one. Close deletes it.
 type Backup struct {
-	*os.File
+	io.ReadCloser
 	Name string // the one to save it with
 	Size int64
-	dir  string
 }
 
-func (b *Backup) Close() error { return errors.Join(b.File.Close(), os.RemoveAll(b.dir)) }
+// temporary is a file in a directory that goes away with it.
+type temporary struct {
+	*os.File
+	dir string
+}
+
+func (t temporary) Close() error { return errors.Join(t.File.Close(), os.RemoveAll(t.dir)) }
 
 // turn waits until no other backup is made or restored here. To make a password
 // hard to guess, opening a file takes 256 MB of memory on purpose: many at once
@@ -77,11 +82,12 @@ func (h *Home) Backup(ctx context.Context, password, only string) (b *Backup, er
 	if err != nil {
 		return nil, err
 	}
-	b = &Backup{Name: BackupName(only), dir: dir}
-	if b.File, err = os.OpenFile(filepath.Join(dir, "file"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600); err != nil {
+	f, err := os.OpenFile(filepath.Join(dir, "file"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err != nil {
 		return nil, errors.Join(err, os.RemoveAll(dir))
 	}
-	if err := h.fill(ctx, b, password, only, names); err != nil {
+	b = &Backup{ReadCloser: temporary{f, dir}, Name: BackupName(only)}
+	if b.Size, err = h.fill(ctx, temporary{f, dir}, password, only, names); err != nil {
 		return nil, errors.Join(err, b.Close())
 	}
 	if err := h.changed(ctx, store.Change{Project: only, Action: "backup", Target: cmp.Or(only, "all projects")}); err != nil {
@@ -91,20 +97,20 @@ func (h *Home) Backup(ctx context.Context, password, only string) (b *Backup, er
 	return b, nil
 }
 
-func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names []string) error {
+func (h *Home) fill(ctx context.Context, b temporary, password, only string, names []string) (size int64, err error) {
 	in := backup.Content{Trees: map[string]string{}, Databases: map[string]string{}}
 	if only == "" {
 		// Any of the two can be a link, and what it leads to is what goes.
 		dir, err := filepath.EvalSymlinks(h.Dir)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		in.Trees[""] = dir
 		conf, err := filepath.EvalSymlinks(filepath.Join(h.Conf, config.File))
 		if err == nil {
 			in.Trees[config.File] = conf
 		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
+			return 0, err
 		}
 	}
 	home := filepath.Join(b.dir, files.HomeDatabase)
@@ -112,29 +118,29 @@ func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names
 	for i, name := range names {
 		a, err := h.Project(name)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		to := filepath.Join(b.dir, fmt.Sprintf("%d.db", i))
 		if err := a.Store.Copy(ctx, to); err != nil {
-			return err
+			return 0, err
 		}
 		in.Trees[path.Join(projects, name)] = a.Dir
 		in.Databases[path.Join(projects, name, files.Private, files.Database)] = to
 	}
 	if only == "" {
 		if err := h.Store.Copy(ctx, home); err != nil {
-			return err
+			return 0, err
 		}
 		if err := h.closed(ctx, home, password); err != nil {
-			return err
+			return 0, err
 		}
 	} else if err := h.alone(ctx, home, in.Databases[path.Join(projects, only, files.Private, files.Database)], password); err != nil {
-		return err
+		return 0, err
 	}
-	err := backup.Write(ctx, b, in, password)
+	err = backup.Write(ctx, b, in, password)
 	debug.FreeOSMemory() // before reading it, which takes as much again
 	if err == nil {
-		b.Size, err = b.Seek(0, io.SeekCurrent)
+		size, err = b.Seek(0, io.SeekCurrent)
 	}
 	if err == nil {
 		_, err = b.Seek(0, io.SeekStart)
@@ -145,7 +151,7 @@ func (h *Home) fill(ctx context.Context, b *Backup, password, only string, names
 	if err == nil {
 		_, err = b.Seek(0, io.SeekStart)
 	}
-	return err
+	return size, err
 }
 
 // closed makes the password of the backup open the vault in it. The key of a

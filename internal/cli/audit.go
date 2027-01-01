@@ -3,14 +3,13 @@ package cli
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -28,19 +27,18 @@ settings, schedules. What ran on the hosts is in ` + "`cops execution list`" + `
 It shows all the projects that you are an admin of. With --project, only one.`,
 		Example: "  cops audit list --since 7d\n  cops audit list --project shop --user maria",
 		RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
-			query, empty := url.Values{}, "No changes"
+			ask, empty := app.AuditAsk{Project: o.project, User: user, Limit: limit}, "No changes"
 			if o.project != "" {
-				query.Set("project", o.project)
 				empty += " in " + o.project
 			}
 			if user != "" {
-				query.Set("user", user)
 				empty += " by " + user
 			}
 			for _, x := range []struct {
 				name, said string
 				day        int
-			}{{"since", since, 0}, {"until", until, 1}} {
+				to         *string
+			}{{"since", since, 0, &ask.Since}, {"until", until, 1, &ask.Until}} {
 				if x.said == "" {
 					continue
 				}
@@ -48,15 +46,14 @@ It shows all the projects that you are an admin of. With --project, only one.`,
 				if err != nil {
 					return err
 				}
-				query.Set(x.name, at.Format(time.RFC3339))
+				*x.to = at.Format(time.RFC3339)
 				empty += " " + x.name + " " + x.said
 			}
 			if limit < 1 || limit > 500 {
 				return errors.New("--limit goes from 1 to 500")
 			}
-			query.Set("limit", strconv.Itoa(limit))
-			var all []store.Change
-			if err := c.home.Do(ctx, http.MethodGet, "/audit?"+query.Encode(), nil, &all); err != nil {
+			all, err := c.api.Changes(ctx, ask)
+			if err != nil {
 				return err
 			}
 			return o.list(all, auditRows(all), empty)

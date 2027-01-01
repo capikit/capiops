@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/spf13/cobra"
 )
@@ -50,7 +48,7 @@ func initCmd(o *options) *cobra.Command {
 			here := *o
 			here.context = thisComputer
 			return here.opening(true, func(ctx context.Context, c *client, _ []string) error {
-				if err := c.home.Do(ctx, http.MethodPost, "/projects", api.NewProject{Name: name, Dir: dir}, nil); err != nil {
+				if err := c.api.CreateProject(ctx, name, dir); err != nil {
 					if isCode(err, "exists") {
 						return fmt.Errorf("%w. Give this one another name, as in: `cops init %s --name %s-2`", err, at, name)
 					}
@@ -85,7 +83,7 @@ func initCmd(o *options) *cobra.Command {
 					next = append(next, [2]string{"cd " + tilde(made), "go into it"})
 				}
 				s.next(append(next, [2]string{"cops host create NAME ADDRESS", "add a host"})...)
-				return o.result(outcome{Kind: "project", Name: name, Result: result, Detail: api.OldProject{Dir: made}})
+				return o.result(outcome{Kind: "project", Name: name, Result: result, Detail: where{made}})
 			})(cmd, args)
 		},
 	}
@@ -114,7 +112,7 @@ func (o *options) initThere(cmd *cobra.Command, args []string, name string) erro
 		name = args[0]
 	}
 	return o.outside(func(ctx context.Context, c *client, _ []string) error {
-		if err := c.home.Do(ctx, http.MethodPost, "/projects", api.NewProject{Name: name}, nil); err != nil {
+		if err := c.api.CreateProject(ctx, name, ""); err != nil {
 			return err
 		}
 		o.say().done("Project "+name+" ready", "in "+c.at.Name)

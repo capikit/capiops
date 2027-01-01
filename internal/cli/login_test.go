@@ -269,7 +269,7 @@ func TestBackupFar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(x.dial().Save(t.Context(), "/backup", api.NewBackup{Password: master}, f), f.Close()); err != nil {
+	if err := errors.Join((&client{api: x.dial()}).save(t.Context(), master, "", f), f.Close()); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(h.Dir, "projects", "shop")); err != nil {

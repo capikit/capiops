@@ -194,8 +194,9 @@ func TestBackupOfServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bring := func(to *Home, b io.ReadSeeker, whole bool) {
+	bring := func(to *Home, from *Backup, whole bool) {
 		t.Helper()
+		b := from.ReadCloser.(io.ReadSeeker)
 		if _, err := b.Seek(0, io.SeekStart); err != nil {
 			t.Fatal(err)
 		}

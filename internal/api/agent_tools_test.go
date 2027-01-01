@@ -12,26 +12,26 @@ import (
 	"testing"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/mcp"
 	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // agent is one that is connected to a project.
-func agent(t *testing.T, dir string) (ask func(tool string, in map[string]any) (string, bool), c *Client, s *mcp.ClientSession) {
+func agent(t *testing.T, dir string) (ask func(tool string, in map[string]any) (string, bool), c *Client, s *sdk.ClientSession) {
 	t.Helper()
 	h := openHome(t, dir, "")
 	all := Local(New(h))
 	c = all.In("p")
-	server := MCP("v0", func(ctx context.Context, project string, _ Need, do func(context.Context, Desk) error) error {
-		project = cmp.Or(project, "p")
-		return do(ctx, Desk{Project: project, Home: all, In: all.In(project)})
+	server := mcp.New("v0", func(ctx context.Context, project string, _ mcp.Need, do func(context.Context, mcp.Desk) error) error {
+		return do(ctx, mcp.Desk{Project: cmp.Or(project, "p"), API: all})
 	}, false)
-	near, far := mcp.NewInMemoryTransports()
+	near, far := sdk.NewInMemoryTransports()
 	if _, err := server.Connect(t.Context(), far, nil); err != nil {
 		t.Fatal(err)
 	}
-	s, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), near, nil)
+	s, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(t.Context(), near, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,11 +41,11 @@ func agent(t *testing.T, dir string) (ask func(tool string, in map[string]any) (
 		if in == nil {
 			in = map[string]any{}
 		}
-		res, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: in})
+		res, err := s.CallTool(t.Context(), &sdk.CallToolParams{Name: tool, Arguments: in})
 		if err != nil {
 			t.Fatalf("%s: %v", tool, err)
 		}
-		return res.Content[0].(*mcp.TextContent).Text, !res.IsError
+		return res.Content[0].(*sdk.TextContent).Text, !res.IsError
 	}, c, s
 }
 
@@ -69,7 +69,7 @@ func TestAgentWritesTask(t *testing.T) {
 		t.Errorf("it replaced a file that it did not read: %s", out)
 	}
 	out, _ = ask("get_file", map[string]any{"file": file})
-	var f File
+	var f app.File
 	if err := json.Unmarshal([]byte(out), &f); err != nil || f.Text != good {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -251,7 +251,7 @@ func TestAgentReads(t *testing.T) {
 	if err := c.Do(t.Context(), http.MethodPost, "/runs", app.RunRequest{Command: "echo hello; exit 3", Hosts: []string{"a"}}, &started); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Follow(t.Context(), "/runs/1/events", func(app.Event) {}); err != nil {
+	if _, err := c.see(t.Context(), "p", "1", func(app.Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	for _, x := range []struct {

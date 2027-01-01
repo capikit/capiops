@@ -141,8 +141,8 @@ func TestShellIsRefused(t *testing.T) {
 	}
 
 	// Who loses the access, while it is open, leaves.
-	defer func(d time.Duration) { recheck = d }(recheck)
-	recheck = 50 * time.Millisecond
+	defer func(d time.Duration) { app.Recheck = d }(app.Recheck)
+	app.Recheck = 50 * time.Millisecond
 	conn, _ := c.open("a", c.user(User{Name: "ana", Access: in(app.Admin)}), "")
 	if _, data, err := conn.Read(t.Context()); err != nil || !strings.Contains(string(data), "in") {
 		t.Fatal(string(data), err)

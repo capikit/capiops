@@ -84,7 +84,7 @@ Uma senha segue o mesmo caminho: o `ssh` pede a senha por um socket como esse. N
 
 ## A API
 
-Todas as interfaces passam pelas mesmas rotas. O terminal chama as rotas dentro do próprio programa, sem abrir uma porta. De fora, ela é a de [um servidor](server/server.md), e sempre pede uma [chave](server/users.md#chaves-para-programas). O endereço é a [configuração](projects/settings.md) `listen`.
+O terminal, a API REST e os agentes de IA pedem tudo por uma só interface, `app.API`, e quem responde é o service que fica atrás dela: ele confere o papel, aplica as regras e só então vai ao banco de dados. No seu computador, o terminal fala direto com o service, sem abrir uma porta. Com um servidor, ele usa a mesma interface pela rede, pela API REST. De fora, essa API é a de [um servidor](server/server.md), e sempre pede uma [chave](server/users.md#chaves-para-programas). O endereço é a [configuração](projects/settings.md) `listen`.
 
 Na mesma porta, este computador pode usar HTTP. Quem vem de fora só é atendido por HTTPS.
 
@@ -158,8 +158,9 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | Pasta | Papel |
 |---|---|
 | `cmd` | O início de cada programa, e nada mais: `cmd/cops`, e `cmd/helper`, que o capiops envia aos servidores |
-| `internal/api` | O ponto de encontro: as rotas, a lista delas em `reference.go`, e o cliente que as chama com ou sem rede |
-| `internal/cli` | O terminal: lê as opções, chama a API e mostra a resposta. Todo comando novo entra em uma das partes de `tree.go` |
+| `internal/app/{api,rules,service}.go` | O ponto de encontro: a interface `API`, quem pode usar cada método dela, e o service que responde |
+| `internal/api` | A API REST: as rotas, a lista delas em `reference.go`, e o `remote.go`, a mesma interface para um servidor na rede |
+| `internal/cli` | O terminal: lê as opções, chama a `app.API` e mostra a resposta. Todo comando novo entra em uma das partes de `tree.go` |
 | `internal/cli/server.go`, `internal/service` | O [servidor do capiops](server/server.md): como ele é instalado, e o serviço do systemd |
 | `internal/cli/{contexts,dial,login}.go` | Um servidor do capiops, usado de outro computador: os logins salvos, o certificado que uma pessoa confirmou, e a entrada pelo navegador (`internal/api/terminal.go`) |
 | `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Como as pessoas entram em um servidor: o código do administrador, os convites, as senhas, os limites para quem tenta muitas vezes, e em que conexões uma senha é aceita. `internal/store/{codes,sessions}.go` guarda só hashes. Uma sessão é de um usuário, e não de uma senha, então pode haver outras formas de entrar |
@@ -185,7 +186,7 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/project/problems.go`, `quality.go` | Os erros em um arquivo, para o `lint`, os editores, o painel web e os agentes. As regras com nome ficam em `quality.go` |
 | `internal/lang`, `internal/lsp` | A ajuda para os editores. As opções vêm dos mesmos tipos que leem os arquivos |
 | `internal/api/agents.go`, `internal/app/agents.go` | Como um agente entra em um servidor do capiops pelo navegador (OAuth 2.1 com PKCE), as chaves dele, e `/api/v1/mcp` |
-| `internal/api/mcp.go`, `internal/cli/mcp.go` | As ferramentas para um [agente de IA](interfaces/ai.md), feitas de pedidos à API, e o comando que ele inicia. Tudo fica aberto entre as chamadas, para o que está rodando continuar |
+| `internal/mcp`, `internal/cli/mcp.go` | As ferramentas para um [agente de IA](interfaces/ai.md), feitas de chamadas à `app.API`, e o comando que ele inicia. Tudo fica aberto entre as chamadas, para o que está rodando continuar |
 | `internal/core` | O único lugar que executa coisas nos servidores |
 | `internal/remote` | A conexão SSH e o envio do helper. O `keeper.go` entrega uma credencial ao `ssh` sem passar pelo disco |
 | `internal/helper`, `cmd/helper` | O que roda no servidor |

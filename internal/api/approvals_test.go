@@ -102,8 +102,8 @@ func (g *guarded) times(name string) int {
 func (g *guarded) ask(who *Client, r app.RunRequest) int64 {
 	g.t.Helper()
 	err := g.do(who, http.MethodPost, "/runs", r, nil)
-	var e *Error
-	if !errors.As(err, &e) || e.Code != CodeWaits || e.Status != http.StatusConflict || e.Approval == 0 {
+	var e *app.Error
+	if !errors.As(err, &e) || e.Code != app.CodeWaits || statusOf(e.Code) != http.StatusConflict || e.Approval == 0 {
 		g.t.Fatalf("it did not wait: %v", err)
 	}
 	return e.Approval
@@ -166,7 +166,7 @@ func TestApproval(t *testing.T) {
 	if other := g.ask(g.maria, app.RunRequest{Task: "site"}); other == id {
 		t.Error("two people with one request")
 	}
-	var all []Project
+	var all []app.Project
 	if err := g.vera.Do(t.Context(), http.MethodGet, "/projects", nil, &all); err != nil || all[0].Waiting != 2 {
 		t.Errorf("%+v %v", all, err)
 	}
@@ -282,7 +282,7 @@ func TestApprovalEveryWay(t *testing.T) {
 	// The same machine with another name.
 	g.write("hosts.yaml", guardedHosts+"  alias: {address: 192.0.2.1, port: 22}\n")
 	g.ask(g.maria, app.RunRequest{Command: "id", Hosts: []string{"alias"}})
-	var hosts []Host
+	var hosts []app.Host
 	if err := g.do(g.vera, http.MethodGet, "/hosts", nil, &hosts); err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +577,7 @@ func TestAgentNeverApproves(t *testing.T) {
 		"config.yaml": config,
 		"hosts.yaml":  strings.Replace(guardedHosts, "{address: 192.0.2.2, groups: [production]}", "{address: 192.0.2.2}", 1),
 	} {
-		var f File
+		var f app.File
 		if err := g.do(g.joao, http.MethodGet, "/files/"+name, nil, &f); err != nil {
 			t.Fatal(err)
 		}
@@ -645,7 +645,7 @@ func TestAuditOfApproval(t *testing.T) {
 		}
 	}
 	has("approval hosts |  | web1, web2")
-	var f File
+	var f app.File
 	if err := g.do(g.joao, http.MethodGet, "/files/hosts.yaml", nil, &f); err != nil {
 		t.Fatal(err)
 	}
@@ -711,7 +711,7 @@ func TestApprovalInBackup(t *testing.T) {
 	}
 	g.end(run)
 	var b bytes.Buffer
-	if err := g.owner.Save(t.Context(), "/backup", NewBackup{Password: password}, &b); err != nil {
+	if err := g.owner.save(t.Context(), NewBackup{Password: password}, &b); err != nil {
 		t.Fatal(err)
 	}
 	h, err := app.OpenHome(t.TempDir(), "")

@@ -176,6 +176,10 @@ steps:
 
 	// One failure is of everybody.
 	got, _ = many(t, false, "hosts: {a: , b: }", map[string]string{"tasks/t.yaml": "hosts: all\nsteps:\n  - {name: x, here: once, run: exit 3}\n  - run: id"})
-	same(t, got["a"], "failed x (here, ")
-	same(t, got["b"], "failed x (here, ")
+	first, other := "a", "b"
+	if strings.Contains(got["a"][0].Detail, "failed with") {
+		first, other = "b", "a"
+	}
+	same(t, got[first], "failed x (here, one time only, exited with code 3)")
+	same(t, got[other], "failed x (here, it failed with "+first+": exited with code 3)")
 }

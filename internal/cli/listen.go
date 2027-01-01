@@ -148,10 +148,25 @@ const noOwner = "This server has no administrator yet. For the code that registe
 // show says how to get in.
 func (s *server) show(at *net.TCPAddr) error {
 	tell := out()
+	needs, err := s.home.NeedsOwner(context.Background())
+	needs = needs && err == nil
+	// The code is only for a person who is there, and never for a log.
+	if needs && interactive() {
+		where, print, err := whereItIs(s.home.Dir, s.conf)
+		if err != nil {
+			return err
+		}
+		_, code, err := s.home.OwnerCode(context.Background())
+		if err != nil {
+			return err
+		}
+		firstEntry(tell, "", code, where, print)
+		return nil
+	}
 	if err := s.links(tell, at); err != nil {
 		return err
 	}
-	if needs, err := s.home.NeedsOwner(context.Background()); err == nil && needs {
+	if needs {
 		tell.text("%s", noOwner)
 	}
 	return nil

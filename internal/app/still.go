@@ -1,37 +1,36 @@
-package api
+package app
 
 import (
+	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"time"
 
-	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 )
 
-// againKey is of a function that says again who asks, as the door did.
-type againKey struct{}
+// Recheck is how often the ones with a long answer are looked at again.
+var Recheck = 2 * time.Second
 
-// recheck is how often the ones with a long answer are looked at again.
-var recheck = 2 * time.Second
+// ErrLeft is of somebody that had the beginning of a long answer, and cannot have
+// the rest. Why is in it too.
+var ErrLeft = errors.New("who asked cannot have the rest")
 
 // still says, while an answer goes on, whether who asked can have the rest: their
 // key or session is good, they have at least this role, and the project is the
 // same one. It can be called all the time, because it only looks now and then.
 // Without a project, the role is the one in all of them.
-func (s *server) still(r *http.Request, least app.Role, a *app.App) func() error {
-	again, _ := r.Context().Value(againKey{}).(func() (app.Who, error))
+func (s *Service) still(least Role, a *App) func() error {
 	last := time.Now()
-	return func() error {
-		if time.Since(last) < recheck {
+	look := func() error {
+		if time.Since(last) < Recheck {
 			return nil
 		}
 		last = time.Now()
-		who := caller(r)
-		if again != nil {
+		who := s.by.Who
+		if s.by.Again != nil {
 			var err error
-			if who, err = again(); err != nil {
+			if who, err = s.by.Again(); err != nil {
 				return err
 			}
 		}
@@ -47,7 +46,13 @@ func (s *server) still(r *http.Request, least app.Role, a *app.App) func() error
 			c = who.In(a.Name)
 		}
 		if !c.Role.Includes(least) {
-			return fmt.Errorf("%w: this needs the role %s", app.ErrDenied, least)
+			return denied("this needs the role %s", least)
+		}
+		return nil
+	}
+	return func() error {
+		if err := look(); err != nil {
+			return errors.Join(err, ErrLeft)
 		}
 		return nil
 	}

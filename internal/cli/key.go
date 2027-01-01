@@ -4,11 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net/http"
-	"strconv"
 
-	"github.com/capikit/capiops/internal/api"
-	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -18,12 +14,12 @@ func keyCmd(o *options) *cobra.Command {
 		Use: "create NAME", Short: "Create a key of yours, for a program, and show it", Args: takes("NAME"),
 		Example: "  cops key create backup_script\n  cops key create capiflow --read-only",
 		RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-			var out api.Token
-			if err := c.home.Do(ctx, http.MethodPost, "/api-keys", api.NewKey{Name: args[0], ReadOnly: readOnly}, &out); err != nil {
+			token, err := c.api.AddKey(ctx, args[0], readOnly)
+			if err != nil {
 				return err
 			}
 			o.say().done("Key "+args[0]+" created", "")
-			o.say().value("It is not shown again:", out.Token)
+			o.say().value("It is not shown again:", token)
 			if readOnly {
 				o.say().text("It sees everything that you see, and changes nothing.")
 			} else {
@@ -37,7 +33,7 @@ func keyCmd(o *options) *cobra.Command {
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List your keys", Args: takes(),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, _ []string) error {
-				keys, err := c.keys(ctx)
+				keys, err := c.api.Keys(ctx)
 				if err != nil {
 					return err
 				}
@@ -56,14 +52,14 @@ func keyCmd(o *options) *cobra.Command {
 		&cobra.Command{
 			Use: "delete NAME", Aliases: []string{"rm"}, Short: "Delete a key, which stops working at once", Args: takes("NAME"),
 			ValidArgsFunction: first(o.common(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-				keys, _ := c.keys(ctx)
+				keys, _ := c.api.Keys(ctx)
 				for _, k := range keys {
 					out = append(out, item(k.Name, k.Prefix))
 				}
 				return out
 			})),
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				keys, err := c.keys(ctx)
+				keys, err := c.api.Keys(ctx)
 				if err != nil {
 					return err
 				}
@@ -77,7 +73,7 @@ func keyCmd(o *options) *cobra.Command {
 							return cmp.Or(err, errUnchanged)
 						}
 					}
-					if err := c.home.Do(ctx, http.MethodDelete, "/api-keys/"+strconv.FormatInt(k.ID, 10), nil, nil); err != nil {
+					if err := c.api.DeleteKey(ctx, k.ID); err != nil {
 						return err
 					}
 					o.say().done("Key "+k.Name+" deleted", "it does not work anymore")
@@ -87,8 +83,4 @@ func keyCmd(o *options) *cobra.Command {
 			}),
 		},
 	)
-}
-
-func (c *client) keys(ctx context.Context) (out []store.Key, err error) {
-	return out, c.home.Do(ctx, http.MethodGet, "/api-keys", nil, &out)
 }

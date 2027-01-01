@@ -10,6 +10,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/theory/jsonpath"
 	"go.yaml.in/yaml/v3"
 )
@@ -98,6 +99,24 @@ func (o *options) formats(root *cobra.Command) {
 		_ = c.RegisterFlagCompletionFunc("output", cobra.FixedCompletions(formats, cobra.ShellCompDirectiveNoFileComp|cobra.ShellCompDirectiveNoSpace))
 	}
 	all(root, "")
+}
+
+// noFormat says why a command does not take -o, when that is what err is about.
+func noFormat(c *cobra.Command, err error) string {
+	var unknown *pflag.NotExistError
+	if !errors.As(err, &unknown) || unknown.GetSpecifiedName() != "o" && unknown.GetSpecifiedName() != "output" {
+		return ""
+	}
+	if c.HasSubCommands() {
+		return fmt.Sprintf("-o goes in one of the commands of `%s`: see them with `%[1]s --help`", c.CommandPath())
+	}
+	_, path, _ := strings.Cut(c.CommandPath(), " ")
+	for ; path != ""; path = path[:max(strings.LastIndex(path, " "), 0)] {
+		if why := noFormats[path]; why != "" {
+			return fmt.Sprintf("`%s` does not take -o: %s", c.CommandPath(), why)
+		}
+	}
+	return ""
 }
 
 // data says whether another program asked for the data, and not for a text.

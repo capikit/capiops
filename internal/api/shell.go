@@ -43,34 +43,31 @@ type ShellEnd struct {
 	Message string `json:"message,omitempty"`
 }
 
-func (s *server) shell() {
-	s.handle("GET "+inProject+"/hosts/{host}/terminal", func(w http.ResponseWriter, r *http.Request) {
-		a := at(r)
-		// It is a GET, and even so it is not reading.
-		if caller(r).In(a.Name).ReadOnly {
-			s.fail(w, r, errReadOnly)
-			return
-		}
-		// Accept refuses the page of another site: the browser sends the cookie with
-		// any WebSocket, and only the Origin says who opened it.
-		conn, err := websocket.Accept(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer conn.CloseNow()
-		end := s.join(r, conn, a, param(r, "host"))
-		text, _ := json.Marshal(end)
-		ctx, done := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
-		defer done()
-		_ = conn.Write(ctx, websocket.MessageText, text)
-		_ = conn.Close(websocket.StatusNormalClosure, "")
-	})
+func (s *server) shell(w http.ResponseWriter, r *http.Request) {
+	door, err := s.home.For(by(r)).Shell(r.Context(), in(r))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// Accept refuses the page of another site: the browser sends the cookie with
+	// any WebSocket, and only the Origin says who opened it.
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	end := join(r, conn, door, param(r, "host"))
+	text, _ := json.Marshal(end)
+	ctx, done := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+	defer done()
+	_ = conn.Write(ctx, websocket.MessageText, text)
+	_ = conn.Close(websocket.StatusNormalClosure, "")
 }
 
 // join puts a host and a WebSocket together until one of them ends.
-func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host string) ShellEnd {
+func join(r *http.Request, conn *websocket.Conn, door *app.Door, host string) ShellEnd {
 	failed := func(err error) ShellEnd {
-		e := errorOf(err)
+		e := app.ErrorOf(err)
 		return ShellEnd{Type: "error", Code: e.Code, Message: e.Message}
 	}
 	ctx, stop := context.WithCancelCause(r.Context())
@@ -82,7 +79,7 @@ func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host st
 	if err != nil || kind != websocket.MessageText || json.Unmarshal(text, &size) != nil {
 		return failed(app.Invalid(errors.New("the first message is the size of the terminal")))
 	}
-	cmd, way, err := a.Shell(ctx, host)
+	cmd, way, err := door.Open(ctx, host)
 	if err != nil {
 		return failed(err)
 	}
@@ -125,8 +122,8 @@ func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host st
 	defer looking.Wait()
 	defer stop(nil)
 	looking.Go(func() { // whether they still can
-		still := s.still(r, app.Admin, a)
-		look, ping := time.NewTicker(recheck), time.NewTicker(pingEvery)
+		still := door.Still(ctx, host)
+		look, ping := time.NewTicker(app.Recheck), time.NewTicker(pingEvery)
 		defer look.Stop()
 		defer ping.Stop()
 		for {
@@ -134,11 +131,7 @@ func (s *server) join(r *http.Request, conn *websocket.Conn, a *app.App, host st
 			case <-ctx.Done():
 				return
 			case <-look.C:
-				err := still()
-				if err == nil {
-					_, err = a.MayOpen(ctx, host)
-				}
-				if err != nil {
+				if err := still(); err != nil {
 					stop(err)
 					return
 				}

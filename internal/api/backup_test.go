@@ -50,7 +50,7 @@ func bring(t *testing.T, h *app.Home, b []byte, password, only string) (out app.
 	}
 	defer res.Body.Close()
 	if res.StatusCode >= 300 {
-		e := &Error{}
+		e := &app.Error{}
 		_ = json.NewDecoder(res.Body).Decode(e)
 		return out, e
 	}
@@ -67,7 +67,7 @@ func TestBackup(t *testing.T) {
 	c := Local(New(h))
 	save := func(password, only string) ([]byte, error) {
 		var b bytes.Buffer
-		err := c.Save(ctx, "/backup", NewBackup{Password: password, Project: only}, &b)
+		err := c.save(ctx, NewBackup{Password: password, Project: only}, &b)
 		return b.Bytes(), err
 	}
 	do := func(method, path string, in any) {
@@ -76,7 +76,7 @@ func TestBackup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := save("", ""); code(err) != CodeLocked {
+	if _, err := save("", ""); code(err) != app.CodeLocked {
 		t.Errorf("no password: %v", err)
 	}
 	if _, err := save("short", ""); err == nil {
@@ -95,7 +95,7 @@ func TestBackup(t *testing.T) {
 	do(http.MethodPut, "/projects/second/secrets/y", Value{Value: "of the second"})
 	do(http.MethodPost, "/users", User{Name: "maria", Access: []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento"}, Vault: new(true)}}})
 	do(http.MethodPut, "/settings/log_level", Value{Value: "warn"})
-	if _, err := save("another password", ""); code(err) != CodePassword {
+	if _, err := save("another password", ""); code(err) != app.CodePassword {
 		t.Errorf("the wrong password: %v", err)
 	}
 
@@ -281,7 +281,7 @@ func TestRestoreOnNewServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	if err := Local(New(old)).Save(ctx, "/backup", NewBackup{Password: password}, &b); err != nil {
+	if err := Local(New(old)).save(ctx, NewBackup{Password: password}, &b); err != nil {
 		t.Fatal(err)
 	}
 	h, err := app.OpenHome(t.TempDir(), "")

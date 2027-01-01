@@ -146,7 +146,7 @@ func TestOperatorTasks(t *testing.T) {
 
 	// The list says which ones, only to an operator.
 	for c, want := range map[*Client][]string{maria: {"all", "deploy"}, joao: {"all", "both", "deploy"}, owner: nil} {
-		var all []Task
+		var all []app.Task
 		if err := c.Do(ctx, http.MethodGet, "/projects/p/tasks", nil, &all); err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestOperatorTasks(t *testing.T) {
 			t.Errorf("not given: %v, not %v", got, want)
 		}
 	}
-	var seen []Project
+	var seen []app.Project
 	if err := maria.Do(ctx, http.MethodGet, "/projects", nil, &seen); err != nil || len(seen) != 2 || !slices.Equal(seen[1].Runs, []string{"check disk", "both"}) {
 		t.Errorf("%+v %v", seen, err)
 	}

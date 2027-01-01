@@ -9,7 +9,7 @@
 ## Security
 
 - [ ] No secret, personal data or detail of a real server in the change, commit messages, docs or test data
-- [ ] A new route has its entry in `reference.go` with the right role, and a read-only key cannot write through it
+- [ ] A new method of `app.API` has the right role in `rules.go`, its route is in `reference.go`, and a read-only key cannot write through it
 - [ ] What comes in is checked and has a limit, stays inside the project, and never reaches a shell unquoted
 - [ ] A new dependency has a permissive licence and a fixed version
 

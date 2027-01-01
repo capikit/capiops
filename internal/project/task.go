@@ -316,6 +316,9 @@ func (m *Module) valid(name string) error {
 	if m.Name != name {
 		return fmt.Errorf("%s/module.yaml says `module: %s`; the two names must be the same", at, Plain(m.Name))
 	}
+	if !hostName.MatchString(m.Name) || len(m.Name) > 64 {
+		return fmt.Errorf("%s/module.yaml: `module: %s` is not a good name: use letters, numbers, -, _ and ., with a letter or a number first, and up to 64", at, Plain(m.Name))
+	}
 	if m.Run == "" {
 		return fmt.Errorf("%s/module.yaml needs `run`, with the program. To reuse steps, use another task: `task: NAME`", at)
 	}

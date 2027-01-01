@@ -3,11 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 
-	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
 	"github.com/spf13/cobra"
 )
 
@@ -47,23 +45,26 @@ func projectCmd(o *options) *cobra.Command {
 			Long:              "Take a project out of the list, also when its directory is not there anymore. No file is deleted:\nto bring it back, run `cops init` in its directory. One that capiops keeps itself, as all in a\nserver, does not have another directory, and stays.",
 			ValidArgsFunction: first(o.projectNames()),
 			RunE: o.above(func(ctx context.Context, c *client, args []string) error {
-				var old api.OldProject
-				if err := c.home.Do(ctx, http.MethodDelete, "/projects/"+url.PathEscape(args[0]), nil, &old); err != nil {
+				dir, err := c.api.DeleteProject(ctx, args[0])
+				if err != nil {
 					return err
 				}
 				o.say().done("Project "+args[0]+" is not in the list anymore", "")
-				if old.Dir != "" {
-					o.say().text("Its files were not changed, in %s. To bring it back, run `cops init --name %s` there.", tilde(old.Dir), args[0])
+				if dir != "" {
+					o.say().text("Its files were not changed, in %s. To bring it back, run `cops init --name %s` there.", tilde(dir), args[0])
 				}
-				return o.result(outcome{Kind: "project", Name: args[0], Result: "deleted", Detail: old})
+				return o.result(outcome{Kind: "project", Name: args[0], Result: "deleted", Detail: where{dir}})
 			}),
 		},
 	)
 }
 
-func (c *client) projects(ctx context.Context) (all []api.Project, err error) {
-	return all, c.home.Do(ctx, http.MethodGet, "/projects", nil, &all)
+// where is the directory of a project, in the data of -o.
+type where struct {
+	Dir string `json:"dir,omitempty"`
 }
+
+func (c *client) projects(ctx context.Context) ([]app.Project, error) { return c.api.Projects(ctx) }
 
 func (o *options) projectNames() complete {
 	return o.common(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {

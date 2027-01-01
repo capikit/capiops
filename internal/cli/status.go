@@ -74,7 +74,7 @@ func statusCmd(o *options) *cobra.Command {
 				return err
 			}
 			if o.data() {
-				return o.write(state{Version: version, Status: st, Projects: []api.Project{}})
+				return o.write(state{Version: version, Status: st, Projects: []app.Project{}})
 			}
 			s := o.say()
 			s.fields(placesOf(st, "nothing there yet"))
@@ -95,19 +95,21 @@ type state struct {
 	Vault     vault.Status  `json:"vault"`
 	Interface string        `json:"interface,omitempty"` // where it is open
 	Project   string        `json:"project,omitempty"`   // the one that the commands are about
-	Projects  []api.Project `json:"projects"`
+	Projects  []app.Project `json:"projects"`
 }
 
 func (c *client) status(ctx context.Context, o *options) error {
-	var (
-		st  app.Status
-		v   vault.Status
-		all []api.Project
-	)
-	for path, to := range map[string]any{"/status": &st, "/vault": &v, "/projects": &all} {
-		if err := c.home.Do(ctx, http.MethodGet, path, nil, to); err != nil {
-			return err
-		}
+	st, err := c.api.Status(ctx)
+	if err != nil {
+		return err
+	}
+	v, err := c.api.VaultStatus(ctx)
+	if err != nil {
+		return err
+	}
+	all, err := c.projects(ctx)
+	if err != nil {
+		return err
 	}
 	conf, err := config.Load(config.Home, c.h.Conf)
 	if err != nil {
@@ -150,7 +152,7 @@ func (c *client) status(ctx context.Context, o *options) error {
 	return c.showProjects(o, all, now, "* is the one where you are. For another one, go into its directory or use --project NAME.")
 }
 
-func (c *client) showProjects(o *options, all []api.Project, now, note string) error {
+func (c *client) showProjects(o *options, all []app.Project, now, note string) error {
 	var broken []string
 	marked := false
 	rows := [][]string{{"PROJECT", "HOSTS", "TASKS", "DIRECTORY"}}
@@ -184,28 +186,29 @@ func (c *client) showProjects(o *options, all []api.Project, now, note string) e
 
 // statusThere has only what this person can see there.
 func (c *client) statusThere(ctx context.Context, o *options) error {
-	var (
-		h  api.Health
-		me app.Who
-		v  vault.Status
-	)
-	for path, to := range map[string]any{"/health": &h, "/auth/me": &me, "/vault": &v} {
-		if err := c.home.Do(ctx, http.MethodGet, path, nil, to); err != nil {
-			return err
-		}
+	var h api.Health
+	if err := c.at.dial().Do(ctx, http.MethodGet, "/health", nil, &h); err != nil {
+		return err
+	}
+	me, err := c.api.Me(ctx)
+	if err != nil {
+		return err
+	}
+	v, err := c.api.VaultStatus(ctx)
+	if err != nil {
+		return err
 	}
 	all, err := c.projects(ctx)
 	if err != nil {
 		return err
 	}
-	var st app.Status
-	mine := c.home.Do(ctx, http.MethodGet, "/status", nil, &st) == nil // only of an admin
+	st, no := c.api.Status(ctx) // only of an admin
 	now := cmp.Or(o.project, c.at.Project)
 	if o.data() {
-		return o.write(state{Version: h.Version, Status: st, Server: c.at.Server, You: &me, Vault: v, Project: now, Projects: all})
+		return o.write(state{Version: h.Version, Status: st, Server: c.at.Server, You: &me.Who, Vault: v, Project: now, Projects: all})
 	}
-	rows := [][]string{{"Server", c.at.Name, c.at.Server}, {"Version", h.Version, "here, " + version}, {"You are", whoIs(me)}, {"Vault", vaultState(v)}}
-	if mine && st.SSHKey != "" {
+	rows := [][]string{{"Server", c.at.Name, c.at.Server}, {"Version", h.Version, "here, " + version}, {"You are", whoIs(me.Who)}, {"Vault", vaultState(v)}}
+	if no == nil && st.SSHKey != "" {
 		rows = append(rows, []string{"SSH key", st.SSHKey})
 	}
 	o.say().fields(rows)

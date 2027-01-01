@@ -23,17 +23,17 @@ func TestAddHost(t *testing.T) {
 	}
 	text := func() string {
 		t.Helper()
-		var f File
+		var f app.File
 		if err := c.Do(ctx, http.MethodGet, "/files/hosts.yaml", nil, &f); err != nil {
 			t.Fatal(err)
 		}
 		return f.Text
 	}
-	if err := c.Do(ctx, http.MethodPut, "/files/hosts.yaml", File{Text: "hosts:\n  a: # mine\n", Mark: mark(t, c)}, nil); err != nil {
+	if err := c.Do(ctx, http.MethodPut, "/files/hosts.yaml", app.File{Text: "hosts:\n  a: # mine\n", Mark: mark(t, c)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	web := app.NewHost{Name: "Web-1", Address: "192.0.2.10", User: "deploy", Password: "the ssh one", SudoPassword: "the sudo one"}
-	if got := add(web); got != CodeNoVault {
+	if got := add(web); got != app.CodeNoVault {
 		t.Errorf("a password, without a vault: %s", got)
 	}
 	if err := home(c).Do(ctx, http.MethodPost, "/vault", Password{"a long password"}, nil); err != nil {
@@ -73,7 +73,7 @@ func TestAddHost(t *testing.T) {
 
 func mark(t *testing.T, c *Client) string {
 	t.Helper()
-	var f File
+	var f app.File
 	if err := c.Do(t.Context(), http.MethodGet, "/files/hosts.yaml", nil, &f); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestTrustHost(t *testing.T) {
 	ctx, c := t.Context(), client(t, newProject(t), "")
 	port, fingerprint := sshServer(t)
 	text := fmt.Sprintf("hosts:\n  web:\n    address: 127.0.0.1\n    port: %d\n", port)
-	if err := c.Do(ctx, http.MethodPut, "/files/hosts.yaml", File{Text: text, Mark: mark(t, c)}, nil); err != nil {
+	if err := c.Do(ctx, http.MethodPut, "/files/hosts.yaml", app.File{Text: text, Mark: mark(t, c)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	const path = "/hosts/web/identity"

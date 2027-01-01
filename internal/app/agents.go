@@ -103,3 +103,16 @@ func (h *Home) EndAgent(ctx context.Context, grant string) error {
 	}
 	return h.Store.EndGrant(ctx, *g)
 }
+
+// The agents that asked to come in, before anybody let them.
+
+func (h *Home) NewAgent(ctx context.Context, a store.Agent) error { return h.Store.AddAgent(ctx, a) }
+
+func (h *Home) CountAgents(ctx context.Context) (int64, error) { return h.Store.Agents(ctx) }
+
+func (h *Home) Agent(ctx context.Context, id string) (*store.Agent, error) {
+	return h.Store.Agent(ctx, id)
+}
+
+// ForgetAgents takes out what nobody uses anymore.
+func (h *Home) ForgetAgents(ctx context.Context) error { return h.Store.ForgetAgents(ctx) }

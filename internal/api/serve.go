@@ -20,24 +20,21 @@ const VersionHeader = "X-Capiops-Version"
 
 type (
 	callerKey struct{}
-	// addressKey is where a request came from, when it goes on inside of this
-	// program.
-	addressKey struct{}
+	// againKey is of a function that says again who asks, as the door did.
+	againKey struct{}
 )
 
 // AgentHeader is what the MCP says of itself, for the audit. A program can lie
 // here, but only about that: the key still says who it works for.
 const AgentHeader = "X-Capiops-Agent"
 
-// asker is who the audit says that did it. The address is the one of the
-// connection: what a proxy says about others, anybody can say too.
-func asker(r *http.Request) app.Asker {
-	who := caller(r)
-	address, inside := r.Context().Value(addressKey{}).(string)
-	if !inside {
-		address = hostOf(r.RemoteAddr)
-	}
-	return app.Asker{Name: who.Name, Agent: who.Agent || r.Header.Get(AgentHeader) != "", Address: address}
+// as is the API for who asked. The address is the one of the connection: what a
+// proxy says about others, anybody can say too.
+func (s *server) as(r *http.Request) app.API { return s.home.For(by(r)) }
+
+func by(r *http.Request) app.By {
+	again, _ := r.Context().Value(againKey{}).(func() (app.Who, error))
+	return app.By{Who: caller(r), Agent: r.Header.Get(AgentHeader) != "", Address: hostOf(r.RemoteAddr), Again: again}
 }
 
 // caller is who asked. Without a Guard before it, this is the program of the
@@ -65,7 +62,6 @@ type way struct {
 // they are.
 func Serve(h *app.Home, n Network) http.Handler {
 	s := newServer(h, n.Log)
-	s.central = true
 	h.Log, h.Central = n.Log, true
 	// The key of an agent opens only the MCP, so that all it does is marked and
 	// stays under the limit of the admin.
@@ -128,7 +124,7 @@ func Serve(h *app.Home, n Network) http.Handler {
 		}
 		if err != nil {
 			n.Log.Error("could not read who is asking", "error", err)
-			reply(w, http.StatusInternalServerError, Error{Message: "something went wrong", Code: "internal"})
+			reply(w, http.StatusInternalServerError, app.Error{Message: "something went wrong", Code: "internal"})
 			return
 		}
 		if by.browser && !reads(r) && !fromPage(r) {
@@ -152,18 +148,9 @@ func Serve(h *app.Home, n Network) http.Handler {
 	return r
 }
 
-// Me is who asks.
-type Me struct {
-	app.Who
-	// Zone is the one of the clock of this capiops, like -03:00.
-	Zone string `json:"zone"`
-}
-
-func me(who app.Who) Me { return Me{who, time.Now().Format("-07:00")} }
-
 var (
-	errNotCentral = Error{Message: "this is only in a server: `cops server --help`", Code: "not_central", Status: http.StatusConflict}
-	errToken      = Error{Message: "invalid token", Code: "unauthorized"}
+	errNotCentral = app.Error{Message: "this is only in a server: `cops server --help`", Code: "not_central"}
+	errToken      = app.Error{Message: "invalid token", Code: "unauthorized"}
 )
 
 func reads(r *http.Request) bool { return r.Method == http.MethodGet || r.Method == http.MethodHead }
