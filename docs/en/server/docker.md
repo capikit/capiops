@@ -23,7 +23,7 @@ docker compose up -d
 docker exec capiops cops server setup
 ```
 
-It shows the address and a code, that is good for one hour and only once. Open the address in the browser, type the code, and choose a name and a password. It also shows the command for your terminal and the SSH key to put in the hosts.
+It shows the address and a code, that is good for one hour and only once. Open the address in the browser, type the code, and choose a name and a password.
 
 From here on, follow [the same steps as on any server](server.md#use-it-from-your-computer).
 

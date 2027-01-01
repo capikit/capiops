@@ -23,7 +23,7 @@ docker compose up -d
 docker exec capiops cops server setup
 ```
 
-Ele mostra o endereço e um código, que vale por uma hora e uma vez só. Abra o endereço no navegador, digite o código e escolha um nome e uma senha. Ele também mostra o comando para o seu terminal e a chave SSH para colocar nos servidores de que o capiops vai cuidar.
+Ele mostra o endereço e um código, que vale por uma hora e uma vez só. Abra o endereço no navegador, digite o código e escolha um nome e uma senha.
 
 Daqui em diante, siga [os mesmos passos de qualquer servidor](server.md#usar-do-seu-computador).
 

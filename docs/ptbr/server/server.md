@@ -20,44 +20,26 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 sudo ~/.local/bin/cops server install
 ```
 
-Se a máquina estiver em mais de uma rede, ele pergunta por qual delas você vai acessar. Escolha a rede privada ou a VPN. No fim, aparece o que você vai usar nos próximos passos:
+Se a máquina estiver em mais de uma rede, ele pergunta por qual delas você vai acessar. Escolha a rede privada ou a VPN. No fim, aparecem as duas coisas de que você precisa agora:
 
 ```
 ✓ The server is open, and comes back with this computer
 
-Register the administrator of this server: open the address in your browser, and type the code
-there. You choose the name and the password.
-
-On the network, encrypted:
+1. Open this address in your browser:
 
   https://192.0.2.10:7070/
 
-The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
-
-  9f2c...
-
-The code, good for one hour and only once:
+2. Type this code there, and choose your name and your password:
 
   ABCD-EFGH-JKMN-PQRS
 
-Then, to use it from the terminal of your computer:
-
-  cops login 192.0.2.10:7070
-
-To get in the hosts, make a key in the vault of the project. One is enough for all of them:
-
-  cops vault set production --kind ssh_key --user root --generate
-
-A host without `access` is entered with the key of this server itself. Only for those:
-
-Open a terminal on each one as the user that gets in, the way you always do. Paste this there, and press Enter:
-
-  k='ssh-ed25519 AAAA... capiops@office'; mkdir -p ~/.ssh && ...
+The code is good for one hour, and only once. The browser warns that it does not know the
+certificate: that is expected, because this server made it. To check it: `sudo cops server status`
 ```
 
 **3. Cadastre o administrador.** Abra o endereço no navegador do seu computador, digite o código e escolha um nome e uma senha. Daí em diante, é com eles que você entra. Você é o dono deste servidor, que pode fazer tudo. Enquanto ninguém se cadastra, quem abrir a página não consegue fazer nada sem o código.
 
-O navegador avisa que não conhece o certificado, porque foi o próprio servidor que o criou. Confira se a impressão digital (*fingerprint*) é a que a instalação mostrou e continue. Para não ver mais o aviso, [instale o certificado](../interfaces/web.md#o-aviso-da-primeira-vez).
+O navegador avisa que não conhece o certificado, porque foi o próprio servidor que o criou. Confira se a impressão digital SHA-256 (*fingerprint*) é a que o `sudo cops server status` mostra no servidor e continue. Para não ver mais o aviso, [instale o certificado](../interfaces/web.md#o-aviso-da-primeira-vez).
 
 Se o código não funcionar mais, peça outro com `sudo cops server setup`.
 
@@ -71,7 +53,7 @@ O servidor está pronto. Você já pode fazer tudo pelo navegador, ou conectar t
 cops login 192.0.2.10:7070 --name office
 ```
 
-Ele mostra a impressão digital do certificado. Compare com a da instalação e confirme. Essa pergunta aparece uma vez só: dali em diante, o capiops recusa um servidor que mostre outra.
+Ele mostra a impressão digital do certificado. Compare com a que o `sudo cops server status` mostra no servidor e confirme. Essa pergunta aparece uma vez só: dali em diante, o capiops recusa um servidor que mostre outra.
 
 Depois, o navegador abre. Entre com o seu nome e a sua senha, se ainda não entrou, confira se o código é o mesmo do terminal e clique em **Allow** (permitir).
 
@@ -99,7 +81,7 @@ cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
 
-A instalação também mostrou a chave do próprio servidor do capiops. Uma máquina sem `access` usa essa chave, que é a mesma para todos os projetos e não vai no backup. Se você usa o cofre, pode ignorar.
+O servidor do capiops também tem uma chave própria, que o `cops status` mostra. Uma máquina sem `access` usa essa chave, que é a mesma para todos os projetos e não vai no backup. Se você usa o cofre, pode ignorar.
 
 Daqui em diante, você trabalha como se não houvesse um servidor no meio. Os projetos ficam lá, e nenhuma pasta é criada no seu computador. Antes de mudar alguma coisa, cada comando diz onde vai mexer:
 
@@ -147,7 +129,7 @@ Rode estes comandos no próprio servidor do capiops:
 | Eu quero | Comando |
 |---|---|
 | Atualizar | `sudo cops update` |
-| Ver se está no ar | `cops server status` |
+| Ver se está no ar, o endereço e o certificado | `sudo cops server status` |
 | Acompanhar o log ao vivo | `sudo cops server logs -f` |
 | Reiniciar | `sudo cops server restart` |
 | Pedir um código para o dono, que [perdeu a senha](#se-o-dono-perder-a-senha) | `sudo cops server setup` |

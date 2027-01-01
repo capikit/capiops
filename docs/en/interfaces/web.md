@@ -111,7 +111,7 @@ The phone has to reach the server: be on the same network, or on the same VPN. O
 
 On the network, everything is encrypted with HTTPS. The certificate, which proves to the browser which server it is talking to, was made by capiops itself. The browser does not know it, and warns you.
 
-First, check that you are talking to your own server, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one that the installation showed. To see it again, run `sudo cops server setup` in the server. This matters most on a network that is not yours. If they are the same, choose one of these:
+First, check that you are talking to your own server, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one that `sudo cops server status` shows on the server. This matters most on a network that is not yours. If they are the same, choose one of these:
 
 - **Only go on.** It is quick, but the browser may ask again now and then.
 - **Install the certificate on the phone**, and the warning does not come back. Download it from `https://IP:7070/ca.crt`, and then:

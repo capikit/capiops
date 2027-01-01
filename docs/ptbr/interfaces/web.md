@@ -111,7 +111,7 @@ O celular precisa alcançar o servidor: estar na mesma rede, ou na mesma VPN. Ab
 
 Na rede, tudo passa com criptografia, por HTTPS. O certificado, que prova ao navegador com qual servidor ele está falando, foi criado pelo próprio capiops. O navegador não conhece esse certificado, e por isso avisa.
 
-Primeiro, confira se você está falando com o seu servidor, e não com alguém no meio do caminho. No aviso, abra os detalhes do certificado e compare o SHA-256 com o que a instalação mostrou. Para ver de novo, rode `sudo cops server setup` no servidor. Isso é ainda mais importante em uma rede que não é sua. Se forem iguais, escolha um destes caminhos:
+Primeiro, confira se você está falando com o seu servidor, e não com alguém no meio do caminho. No aviso, abra os detalhes do certificado e compare o SHA-256 com o que o `sudo cops server status` mostra no servidor. Isso é ainda mais importante em uma rede que não é sua. Se forem iguais, escolha um destes caminhos:
 
 - **Só continuar.** É rápido, mas o navegador pode perguntar de novo de vez em quando.
 - **Instalar o certificado no celular**, e o aviso não volta. Baixe de `https://IP:7070/ca.crt` e depois:

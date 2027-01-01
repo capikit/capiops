@@ -49,18 +49,20 @@ func TestServerSetup(t *testing.T) {
 		t.Helper()
 		out, err := typed(t, "", "server", "setup")
 		found := code.FindStringSubmatch(out)
-		if err != nil || found == nil || !strings.Contains(out, want) || !strings.Contains(out, "http://127.0.0.1:7070/\n") || strings.Contains(out, "#") {
+		if err != nil || found == nil || !strings.Contains(out, want) || strings.Count(out, "://") != 1 || !strings.Contains(out, ":7070/\n") || strings.Contains(out, "ssh-ed25519") {
 			t.Fatal(out, err)
 		}
 		return found[1]
 	}
-	give("cops vault set production --kind ssh_key --user root --generate")
-	const password = "a good password"
-	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || !strings.Contains(out, "no administrator yet") || code.MatchString(out) {
+	if out, err := typed(t, "", "server", "status"); err != nil || !strings.Contains(out, ":7070/\n") || code.MatchString(out) {
 		t.Error(out, err)
 	}
-	one := give("Register the administrator")
-	two := give("Register the administrator")
+	const password = "a good password"
+	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || !code.MatchString(out) {
+		t.Error(out, err)
+	}
+	one := give("choose your name and your password")
+	two := give("choose your name and your password")
 	if err := h.Register(t.Context(), "ana", one, password); !errors.Is(err, app.ErrCode) {
 		t.Error("the one before has to stop:", err)
 	}
