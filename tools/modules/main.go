@@ -343,8 +343,32 @@ func next(last official.List, now []built, defects map[string]map[string]string,
 	return out, news, nil
 }
 
+// former are the public halves of the keys that signed lists before the one of
+// now. They are only for reading the last list, so that the next one goes on from
+// it. Only a key that was lost goes here: one that was stolen could have signed
+// anything.
+var former = []string{
+	"RWQX4dS0hN1LnnBen2VJ0lLEZoCegZ63vuY0mEg6mIIQLVbHqrQr0wN8", // lost in December 2026
+}
+
+// readLast opens the last list. again says that it is of a key of before, and has
+// to be signed once more even if nothing changed in it.
+func readLast(s official.Signed, former []string) (last official.List, again bool, err error) {
+	last, err = s.Read()
+	if !errors.Is(err, official.ErrUntrusted) {
+		return last, false, err
+	}
+	for _, key := range former {
+		if last, old := s.ReadBy(key); old == nil {
+			return last, true, nil
+		}
+	}
+	return last, false, err
+}
+
 func list(ctx context.Context, gh runner, folder string) error {
 	var last official.List
+	var again bool
 	signed, err := official.Fetch(ctx)
 	switch {
 	case errors.Is(err, update.ErrMissing):
@@ -352,7 +376,7 @@ func list(ctx context.Context, gh runner, folder string) error {
 	case err != nil:
 		return err
 	default:
-		if last, err = signed.Read(); err != nil {
+		if last, again, err = readLast(signed, former); err != nil {
 			return err
 		}
 	}
@@ -382,6 +406,9 @@ func list(ctx context.Context, gh runner, folder string) error {
 	}, time.Now().UTC().Truncate(time.Second))
 	if err != nil {
 		return err
+	}
+	if again {
+		news = append(news, "the versions of before, now signed with the new key")
 	}
 	if len(news) == 0 {
 		fmt.Printf("Nothing changed since the list of %s\n", last.Made.Local().Format("2006-01-02 15:04"))

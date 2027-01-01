@@ -118,9 +118,11 @@ var (
 func Newer(a, b string) bool { return update.Newer("v"+a, "v"+b) }
 
 // Read checks the signature of a list, and only then opens it.
-func Read(text, signature []byte) (out List, err error) {
+func Read(text, signature []byte) (List, error) { return read(update.Key, text, signature) }
+
+func read(public string, text, signature []byte) (out List, err error) {
 	var key minisign.PublicKey
-	if err := key.UnmarshalText([]byte(update.Key)); err != nil {
+	if err := key.UnmarshalText([]byte(public)); err != nil {
 		return out, err
 	}
 	var s minisign.Signature
@@ -221,6 +223,12 @@ type Signed struct {
 }
 
 func (s Signed) Read() (List, error) { return Read([]byte(s.Text), []byte(s.Signature)) }
+
+// ReadBy is for who makes the next list, when the last one is of a key of before.
+// The program itself takes only its own key, with Read.
+func (s Signed) ReadBy(key string) (List, error) {
+	return read(key, []byte(s.Text), []byte(s.Signature))
+}
 
 // Fetch downloads the list.
 func Fetch(ctx context.Context) (Signed, error) {

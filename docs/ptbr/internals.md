@@ -227,7 +227,7 @@ Ele pede uma senha nova, de pelo menos 16 caracteres, e deixa duas metades:
 
 Depois, guarde uma cópia do arquivo privado e da senha fora deste computador, por exemplo em um gerenciador de senhas. Para assinar em outro computador, coloque a cópia no mesmo lugar nele.
 
-Sem o arquivo ou sem a senha, não dá para assinar mais nada, e ninguém consegue recuperá-los. O que está instalado continua funcionando, mas só aceita versões da chave que conhece. Nesse caso, tire o arquivo antigo do lugar, rode `make new-key` de novo, publique uma versão e avise as pessoas para instalar o capiops mais uma vez com a linha do README.
+Sem o arquivo ou sem a senha, não dá para assinar mais nada, e ninguém consegue recuperá-los. O que está instalado continua funcionando, mas só aceita versões da chave que conhece. Nesse caso, tire o arquivo antigo do lugar, rode `make new-key` de novo, coloque a metade pública da chave perdida em `former`, no `tools/modules/main.go`, publique uma versão e avise as pessoas para instalar o capiops mais uma vez com a linha do README.
 
 ## Publicar os módulos
 

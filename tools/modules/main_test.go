@@ -215,3 +215,26 @@ func TestReleasesAreNotATry(t *testing.T) {
 		}
 	}
 }
+
+// The list goes on from the last one even when the key that signed it was lost.
+func TestListOfAKeyOfBefore(t *testing.T) {
+	signed := func(k minisign.PrivateKey) official.Signed {
+		text := []byte(`{"made":"2026-12-01T10:00:00Z","modules":[]}`)
+		return official.Signed{Text: string(text), Signature: string(minisign.SignWithComments(k, text, "capiops modules 2026-12-01T10:00:00Z", ""))}
+	}
+	now, lost, stranger := key(t), key(t), key(t)
+	public := func(k minisign.PrivateKey) string { return k.Public().(minisign.PublicKey).String() }
+	update.Key = public(now)
+	for name, c := range map[string]struct {
+		by        minisign.PrivateKey
+		again, ok bool
+	}{"the key of now": {now, false, true}, "the lost one": {lost, true, true}, "of somebody else": {stranger, false, false}} {
+		last, again, err := readLast(signed(c.by), []string{public(lost)})
+		if (err == nil) != c.ok || again != c.again || c.ok == last.Made.IsZero() {
+			t.Errorf("%s: %v %v %v", name, last, again, err)
+		}
+	}
+	if _, err := signed(lost).Read(); err == nil {
+		t.Error("the program itself took a list of the lost key")
+	}
+}

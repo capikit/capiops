@@ -227,7 +227,7 @@ Pide una contraseña nueva, de al menos 16 caracteres, y deja dos mitades:
 
 Después, guarda una copia del archivo privado y de su contraseña fuera de este ordenador, por ejemplo en un gestor de contraseñas. Para firmar en otro ordenador, pon la copia en el mismo lugar.
 
-Sin el archivo o sin su contraseña ya no se puede firmar nada, y nadie puede recuperarlos. Lo que está instalado sigue funcionando, pero solo acepta versiones de la clave que conoce. En ese caso, aparta el archivo antiguo, ejecuta `make new-key` otra vez, publica una versión y avisa a la gente de que instale capiops una vez más con la línea del README.
+Sin el archivo o sin su contraseña ya no se puede firmar nada, y nadie puede recuperarlos. Lo que está instalado sigue funcionando, pero solo acepta versiones de la clave que conoce. En ese caso, aparta el archivo antiguo, ejecuta `make new-key` otra vez, pon la mitad pública de la clave perdida en `former`, en `tools/modules/main.go`, publica una versión y avisa a la gente de que instale capiops una vez más con la línea del README.
 
 ## Publicar los módulos
 
