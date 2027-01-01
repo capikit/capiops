@@ -28,7 +28,7 @@ shopt -s inherit_errexit
 # take the place of the official ones.
 readonly REPO="${CAPIOPS_REPO:-capikit/capiops}"
 readonly DOWNLOAD_URL="${CAPIOPS_DOWNLOAD_URL:-https://github.com}"
-readonly PUBLIC_KEY="${CAPIOPS_PUBLIC_KEY:-RWTq4pouwluAr/XxGD9aylFuX3JR556oisB32km/Cxax5eQhDFwOqbat}"
+readonly PUBLIC_KEY="${CAPIOPS_PUBLIC_KEY:-RWSqhnXVCCX1cn5zI4q7JIpBiAPRKqddVICsxmlEqbfqEPQMwi1Ehhx+}"
 
 readonly SERVER_UNIT=/etc/systemd/system/capiops.service
 readonly SERVER_DATA=/var/lib/capiops
