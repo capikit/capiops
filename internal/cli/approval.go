@@ -5,13 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +35,7 @@ func approvalCmd(o *options) *cobra.Command {
 			}
 			rows := [][]string{{"NUMBER", "ASKED", "WHAT", "HOSTS", "STATE", "BY"}}
 			for _, x := range all {
-				rows = append(rows, []string{fmt.Sprint(x.ID), x.Asked.Local().Format("2006-01-02 15:04"), shorter(whatOf(x)), fmt.Sprint(len(x.Hosts)), string(x.State), x.Who()})
+				rows = append(rows, []string{fmt.Sprint(x.ID), x.Asked.Local().Format("2006-01-02 15:04"), shorter(whatOf(&x)), fmt.Sprint(len(x.Hosts)), string(x.State), x.Who()})
 			}
 			return o.list(all, rows, "Nothing here. What waits is only for the hosts of the setting approval: `cops config edit approval production`")
 		}),
@@ -60,11 +58,11 @@ func approvalCmd(o *options) *cobra.Command {
 				o.say().fields(approvalRows(x))
 				return nil
 			}
-			var started api.Started
-			if err := c.Do(ctx, http.MethodPost, fmt.Sprintf("/approvals/%d/check", x.ID), nil, &started); err != nil {
+			run, err := c.api.CheckApproval(ctx, c.project, x.ID)
+			if err != nil {
 				return err
 			}
-			_, err = follow(ctx, c, started.ID, true, o.screen(false, false, true))
+			_, err = follow(ctx, c, run, true, o.screen(false, false, true))
 			return err
 		}),
 	}
@@ -78,7 +76,7 @@ func approvalCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := c.Do(ctx, http.MethodPost, fmt.Sprintf("/approvals/%d/refuse", x.ID), api.Reason{Reason: reason}, nil); err != nil {
+			if err := c.api.Refuse(ctx, c.project, x.ID, reason); err != nil {
 				return err
 			}
 			if x, err = c.approval(ctx, args[0]); err != nil {
@@ -118,20 +116,21 @@ func approvalCmd(o *options) *cobra.Command {
 				if err != nil || !ok {
 					return cmp.Or(err, errUnchanged)
 				}
-				var started api.Started
-				if err := c.unlocked(ctx, func() error {
-					return c.Do(ctx, http.MethodPost, fmt.Sprintf("/approvals/%d/approve", x.ID), nil, &started)
+				var run int64
+				if err := c.unlocked(ctx, func() (err error) {
+					run, err = c.api.Approve(ctx, c.project, x.ID)
+					return err
 				}); err != nil {
 					return err
 				}
-				if started.ID == 0 {
+				if run == 0 {
 					s.done("Approved", "")
 					s.text("The schedule %s runs at its times.", x.Schedule)
 					return nil
 				}
 				s.done("Approved", "")
-				s.text("It is the execution %d. Ctrl+C only stops watching it.", started.ID)
-				_, err = follow(ctx, c, started.ID, false, o.screen(x.Command != "", false, false))
+				s.text("It is the execution %d. Ctrl+C only stops watching it.", run)
+				_, err = follow(ctx, c, run, false, o.screen(x.Command != "", false, false))
 				return err
 			}),
 		},
@@ -139,19 +138,19 @@ func approvalCmd(o *options) *cobra.Command {
 	)
 }
 
-func (c *client) approvals(ctx context.Context, state string) (all []store.Approval, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/approvals?state="+url.QueryEscape(state), nil, &all)
+func (c *client) approvals(ctx context.Context, state string) ([]store.Approval, error) {
+	return c.api.Approvals(ctx, c.project, store.Decision(state), 0)
 }
 
-func (c *client) approval(ctx context.Context, number string) (x store.Approval, err error) {
+func (c *client) approval(ctx context.Context, number string) (*store.Approval, error) {
 	id, err := strconv.ParseInt(number, 10, 64)
 	if err != nil {
-		return x, fmt.Errorf("%q is not the number of a request. See them with `cops approval list`", number)
+		return nil, fmt.Errorf("%q is not the number of a request. See them with `cops approval list`", number)
 	}
-	return x, c.Do(ctx, http.MethodGet, fmt.Sprintf("/approvals/%d", id), nil, &x)
+	return c.api.Approval(ctx, c.project, id)
 }
 
-func whatOf(x store.Approval) string {
+func whatOf(x *store.Approval) string {
 	switch {
 	case x.Schedule != "":
 		return "schedule " + x.Schedule + ": " + x.Task
@@ -161,7 +160,7 @@ func whatOf(x store.Approval) string {
 	return x.Task
 }
 
-func approvalRows(x store.Approval) [][]string {
+func approvalRows(x *store.Approval) [][]string {
 	rows := [][]string{{"request", fmt.Sprint(x.ID)}, {"state", string(x.State)}, {"asked by", x.Who()}, {"asked", x.Asked.Local().Format("2006-01-02 15:04")}}
 	add := func(name, value string) {
 		if value != "" {
@@ -202,7 +201,7 @@ func (o *options) approvalNumbers(waiting bool) complete {
 		}
 		all, _ := c.approvals(ctx, state)
 		for _, x := range all {
-			out = append(out, item(fmt.Sprint(x.ID), whatOf(x)+", by "+x.Who()))
+			out = append(out, item(fmt.Sprint(x.ID), whatOf(&x)+", by "+x.Who()))
 		}
 		return out
 	}))
@@ -211,8 +210,8 @@ func (o *options) approvalNumbers(waiting bool) complete {
 // waits tells what to do with a request that was just made, and with --wait
 // stays until somebody answers it. Then it is the number of its execution.
 func (o *options) waits(ctx context.Context, c *client, err error) (int64, error) {
-	var said *api.Error
-	if !errors.As(err, &said) || said.Code != api.CodeWaits {
+	var said *app.Error
+	if !errors.As(err, &said) || said.Code != app.CodeWaits {
 		return 0, err
 	}
 	number := fmt.Sprint(said.Approval)

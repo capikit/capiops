@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,18 +19,10 @@ import (
 // raw is a request whose answer is read as it came.
 func raw(t *testing.T, c *Client, method, path string, in any) (int, string) {
 	t.Helper()
-	var body io.Reader
-	if in != nil {
-		b, err := json.Marshal(in)
-		if err != nil {
-			t.Fatal(err)
-		}
-		body = strings.NewReader(string(b))
-	}
-	res, err := c.send(t.Context(), method, path, body)
-	var refused *Error
+	res, err := c.send(t.Context(), method, path, in)
+	var refused *app.Error
 	if errors.As(err, &refused) {
-		return refused.Status, fmt.Sprintf("%s: %s", refused.Code, refused.Message)
+		return statusOf(refused.Code), fmt.Sprintf("%s: %s", refused.Code, refused.Message)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +105,7 @@ func TestWhoLooksAfterTheVault(t *testing.T) {
 		// server of theirs would give them its password.
 		for route, in := range map[string]any{
 			"POST /hosts/try": app.Try{Address: "192.0.2.1", Access: "site"}, "POST /hosts": app.NewHost{Name: "b", Address: "192.0.2.1", Access: "site"},
-			"PUT /files/hosts.yaml": File{Text: "hosts: {b: {access: site}}"}, "PUT /settings/forks": Value{"3"},
+			"PUT /files/hosts.yaml": app.File{Text: "hosts: {b: {access: site}}"}, "PUT /settings/forks": Value{"3"},
 			"POST /runs": app.RunRequest{Command: "echo ${{ vault.x }}", Hosts: []string{"a"}},
 		} {
 			method, path, _ := strings.Cut(route, " ")
@@ -134,7 +125,7 @@ func TestWhoLooksAfterTheVault(t *testing.T) {
 
 	// The projects say who looks after it, and an old program that knows nothing of
 	// it does not take it away.
-	var projects []Project
+	var projects []app.Project
 	if err := home(keepers["rita"]).Do(ctx, http.MethodGet, "/projects", nil, &projects); err != nil {
 		t.Log(err)
 	}
@@ -281,12 +272,12 @@ func TestSecretsByKind(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "hosts.yaml"), []byte("defaults:\n  access: key\nhosts:\n  a:\n  b: {access: site}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var gone *Error
-	if err := c.Do(ctx, http.MethodDelete, "/secrets/key", nil, nil); !errors.As(err, &gone) || gone.Code != CodeUsed || len(gone.Uses) != 1 || gone.Uses[0].Kind != "defaults" || gone.Uses[0].Line != 2 {
+	var gone *app.Error
+	if err := c.Do(ctx, http.MethodDelete, "/secrets/key", nil, nil); !errors.As(err, &gone) || gone.Code != app.CodeUsed || len(gone.Uses) != 1 || gone.Uses[0].Kind != "defaults" || gone.Uses[0].Line != 2 {
 		t.Errorf("%+v", err)
 	}
 	send(200, "GET", "/secrets/key", nil)
-	if err := c.Do(ctx, http.MethodPut, "/secrets/key", app.SecretEdit{Generate: true}, nil); !errors.As(err, &gone) || gone.Status != http.StatusConflict || gone.Code != CodeUsed || len(gone.Uses) != 1 || gone.Uses[0].As != "access" {
+	if err := c.Do(ctx, http.MethodPut, "/secrets/key", app.SecretEdit{Generate: true}, nil); !errors.As(err, &gone) || statusOf(gone.Code) != http.StatusConflict || gone.Code != app.CodeUsed || len(gone.Uses) != 1 || gone.Uses[0].As != "access" {
 		t.Errorf("%+v", err)
 	}
 	send(200, "PUT", "/secrets/key", app.SecretEdit{Generate: true, Force: true})

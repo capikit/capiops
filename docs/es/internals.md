@@ -84,7 +84,7 @@ Una contraseña sigue el mismo camino: `ssh` la pide por un socket como ese. Nin
 
 ## La API
 
-Todas las interfaces pasan por las mismas rutas. La terminal las llama dentro del programa, sin abrir un puerto. Desde fuera, es la de [un servidor](server/server.md), y siempre pide una [clave](server/users.md#claves-para-programas). La dirección es el [ajuste](projects/settings.md) `listen`.
+La terminal, la API REST y los agentes de IA lo piden todo por una sola interfaz, `app.API`, y quien responde es el service que está detrás: comprueba el rol, aplica las reglas y solo entonces va a la base de datos. En tu ordenador, la terminal habla directamente con el service, sin abrir un puerto. Con un servidor usa la misma interfaz por la red, con la API REST. Desde fuera, esa API es la de [un servidor](server/server.md), y siempre pide una [clave](server/users.md#claves-para-programas). La dirección es el [ajuste](projects/settings.md) `listen`.
 
 En el mismo puerto, este ordenador puede usar HTTP. A quien viene de fuera solo se le atiende por HTTPS.
 
@@ -158,8 +158,9 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | Carpeta | Papel |
 |---|---|
 | `cmd` | El inicio de cada programa, y nada más: `cmd/cops`, y `cmd/helper`, que capiops envía a los servidores |
-| `internal/api` | El punto de encuentro: las rutas, su lista en `reference.go`, y el cliente que las llama con red o sin ella |
-| `internal/cli` | La terminal: lee las opciones, llama a la API y muestra la respuesta. Todo comando nuevo va dentro de una de las partes de `tree.go` |
+| `internal/app/{api,rules,service}.go` | El punto de encuentro: la interfaz `API`, quién puede usar cada uno de sus métodos, y el service que responde |
+| `internal/api` | La API REST: las rutas, su lista en `reference.go`, y `remote.go`, la misma interfaz para un servidor en la red |
+| `internal/cli` | La terminal: lee las opciones, llama a `app.API` y muestra la respuesta. Todo comando nuevo va dentro de una de las partes de `tree.go` |
 | `internal/cli/server.go`, `internal/service` | El [servidor de capiops](server/server.md): cómo se instala, y el servicio de systemd |
 | `internal/cli/{contexts,dial,login}.go` | Un servidor de capiops, usado desde otro ordenador: los accesos guardados, el certificado que confirmó una persona, y la entrada por el navegador (`internal/api/terminal.go`) |
 | `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Cómo entran las personas en un servidor: el código del administrador, las invitaciones, las contraseñas, los límites para quien lo intenta muchas veces, y en qué conexiones se acepta una contraseña. `internal/store/{codes,sessions}.go` guarda solo hashes. Una sesión es de un usuario, y no de una contraseña, así que puede haber otras formas de entrar |
@@ -185,7 +186,7 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/project/problems.go`, `quality.go` | Los errores de un archivo, para `lint`, los editores, el panel web y los agentes. Las reglas con nombre están en `quality.go` |
 | `internal/lang`, `internal/lsp` | La ayuda para los editores. Las opciones salen de los mismos tipos que leen los archivos |
 | `internal/api/agents.go`, `internal/app/agents.go` | Cómo entra un agente en un servidor por el navegador (OAuth 2.1 con PKCE), sus claves, y `/api/v1/mcp` |
-| `internal/api/mcp.go`, `internal/cli/mcp.go` | Las herramientas para un [agente de IA](interfaces/ai.md), hechas de peticiones a la API, y el comando que inicia. Los proyectos quedan abiertos entre una llamada y otra, para que siga lo que se está ejecutando |
+| `internal/mcp`, `internal/cli/mcp.go` | Las herramientas para un [agente de IA](interfaces/ai.md), hechas de llamadas a `app.API`, y el comando que inicia. Los proyectos quedan abiertos entre una llamada y otra, para que siga lo que se está ejecutando |
 | `internal/core` | El único lugar que ejecuta cosas en los servidores |
 | `internal/remote` | La conexión SSH y el envío del ayudante. `keeper.go` entrega una credencial a `ssh` sin pasar por el disco |
 | `internal/helper`, `cmd/helper` | Lo que se ejecuta en el servidor |

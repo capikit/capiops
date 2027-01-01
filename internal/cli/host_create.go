@@ -5,12 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/remote"
 	"github.com/capikit/capiops/internal/secret"
@@ -56,7 +53,7 @@ func hostCreateCmd(o *options) *cobra.Command {
 					return err
 				}
 			}
-			if err := c.unlocked(ctx, func() error { return c.Do(ctx, http.MethodPost, "/hosts", in, nil) }); err != nil {
+			if err := c.unlocked(ctx, func() error { return c.api.AddHost(ctx, c.project, in) }); err != nil {
 				return err
 			}
 			s, added := o.say(), outcome{Kind: "host", Name: in.Name, Result: "created"}
@@ -103,11 +100,11 @@ func hostCreateCmd(o *options) *cobra.Command {
 // already is never made again: the other hosts would not know it.
 func (c *client) howToLetIn(ctx context.Context, in app.NewHost, failed error) error {
 	s := c.say()
-	var all []api.Host
-	if err := c.Do(ctx, http.MethodGet, "/hosts", nil, &all); err != nil {
+	all, err := c.hosts(ctx)
+	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(all, func(h api.Host) bool { return h.Name == in.Name })
+	i := slices.IndexFunc(all, func(h app.Host) bool { return h.Name == in.Name })
 	if i < 0 {
 		return nil
 	}
@@ -127,8 +124,7 @@ func (c *client) howToLetIn(ctx context.Context, in app.NewHost, failed error) e
 	if h.Access.Password != "" {
 		return nil
 	}
-	var st app.Status
-	err := c.home.Do(ctx, http.MethodGet, "/status", nil, &st)
+	st, err := c.api.Status(ctx)
 	switch {
 	case err == nil && st.SSHKey != "":
 		who := "This server"
@@ -182,9 +178,8 @@ func hostTrustCmd(o *options) *cobra.Command {
 		Long:              "See the identity of a host, and trust it. It is only asked for a host that was not added with\n`cops host create`, which already does this.",
 		ValidArgsFunction: o.hostNames(),
 		RunE: o.with(func(ctx context.Context, c *client, args []string) error {
-			path := "/hosts/" + url.PathEscape(args[0]) + "/identity"
-			var id remote.Identity
-			if err := c.Do(ctx, http.MethodGet, path, nil, &id); err != nil {
+			id, err := c.api.HostIdentity(ctx, c.project, args[0])
+			if err != nil {
 				return err
 			}
 			if id.Known {
@@ -195,7 +190,7 @@ func hostTrustCmd(o *options) *cobra.Command {
 			if err := c.believe(id, &fingerprint, args[0], yes); err != nil {
 				return err
 			}
-			if err := c.Do(ctx, http.MethodPut, path, api.Trust{Trust: fingerprint}, nil); err != nil {
+			if err := c.api.TrustHost(ctx, c.project, args[0], fingerprint); err != nil {
 				return err
 			}
 			o.say().done(args[0]+" is trusted now", "")
@@ -211,27 +206,25 @@ func hostTrustCmd(o *options) *cobra.Command {
 
 // waitsOn says whether what runs on a host has to be approved.
 func (c *client) waitsOn(ctx context.Context, name string) bool {
-	var plan api.Planned
-	err := c.Do(ctx, http.MethodPost, "/plan", app.RunRequest{Command: "true", Hosts: []string{name}}, &plan)
+	plan, err := c.api.Plan(ctx, c.project, app.RunRequest{Command: "true", Hosts: []string{name}})
 	return err == nil && len(plan.Waits) > 0
 }
 
 // try connects to a host, and with sudo when it has a password for that. It
 // leaves the helper there, which makes the next command fast.
 func (c *client) try(ctx context.Context, name string, sudo bool) error {
-	var started api.Started
-	if err := c.unlocked(ctx, func() error {
-		return c.Do(ctx, http.MethodPost, "/runs", app.RunRequest{Command: "true", Hosts: []string{name}, Sudo: sudo}, &started)
-	}); err != nil {
+	id, err := c.start(ctx, app.RunRequest{Command: "true", Hosts: []string{name}, Sudo: sudo})
+	if err != nil {
 		return err
 	}
 	said := ""
 	return during("Connecting to "+name, "Connected to "+name, func() error {
-		run, err := c.Follow(ctx, fmt.Sprintf("/runs/%d/events", started.ID), func(e app.Event) {
+		run, err := c.api.Follow(ctx, c.project, id, 0, func(e app.Event) error {
 			if e.Error != "" {
 				said = e.Error
 			}
-		})
+			return nil
+		}, func(app.Began) error { return nil })
 		if err != nil {
 			return err
 		}
@@ -245,8 +238,9 @@ func (c *client) try(ctx context.Context, name string, sudo bool) error {
 // meet shows who the server is, for a person to say that it is theirs.
 func (c *client) meet(ctx context.Context, in *app.NewHost, yes bool) error {
 	var id remote.Identity
-	if err := during("Looking for "+in.Address, "Found "+in.Address, func() error {
-		return c.Do(ctx, http.MethodPost, "/hosts/identity", api.Server{Address: in.Address, Port: in.Port}, &id)
+	if err := during("Looking for "+in.Address, "Found "+in.Address, func() (err error) {
+		id, err = c.api.Identity(ctx, c.project, in.Address, in.Port)
+		return err
 	}); err != nil {
 		return fmt.Errorf("%w. To add it anyway, use --no-check", err)
 	}

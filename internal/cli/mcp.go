@@ -7,8 +7,9 @@ import (
 	"os"
 	"sync"
 
-	"github.com/capikit/capiops/internal/api"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/mcp"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -29,7 +30,7 @@ In Claude Code, run this once:
 				return errors.New("an AI agent starts this command, not you. To add it to Claude Code: `claude mcp add --scope user capiops -- cops mcp`")
 			}
 			home := &agentHome{o: o}
-			err := api.MCP(version, home.open, false).Run(cmd.Context(), &mcp.StdioTransport{})
+			err := mcp.New(version, home.open, false).Run(cmd.Context(), &sdk.StdioTransport{})
 			return errors.Join(err, home.close())
 		},
 	}
@@ -43,19 +44,15 @@ type agentHome struct {
 	here *client // of this computer
 }
 
-func (a *agentHome) open(ctx context.Context, name string, need api.Need, do func(context.Context, api.Desk) error) error {
+func (a *agentHome) open(ctx context.Context, name string, need mcp.Need, do func(context.Context, mcp.Desk) error) error {
 	c, name, err := a.find(ctx, name, need)
 	if err != nil {
 		return err
 	}
-	d := api.Desk{Project: name, Home: c.home}
-	if name != "" {
-		d.In = c.home.In(name)
-	}
-	return c.explain(do(ctx, d))
+	return c.explain(do(ctx, mcp.Desk{Project: name, API: c.api}))
 }
 
-func (a *agentHome) find(ctx context.Context, name string, need api.Need) (*client, string, error) {
+func (a *agentHome) find(ctx context.Context, name string, need mcp.Need) (*client, string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	o := *a.o
@@ -67,21 +64,21 @@ func (a *agentHome) find(ctx context.Context, name string, need api.Need) (*clie
 	}
 	c := &client{at: at}
 	if at != nil {
-		c.home = at.dial()
+		c.api = at.dial()
 	} else {
 		if a.here == nil {
-			h, err := openHome(need == api.NeedNothing)
+			h, err := openHome(need == mcp.NeedNothing)
 			if err != nil {
 				return nil, "", err
 			}
-			a.here = &client{home: api.Local(api.New(h)), h: h}
+			a.here = &client{api: h.For(app.By{Who: app.Owner}), h: h}
 		}
 		c = a.here
 		if !c.h.Busy() { // a run can need the vault until it ends
 			c.recall(ctx)
 		}
 	}
-	if need != api.NeedProject {
+	if need != mcp.NeedProject {
 		return c, "", nil
 	}
 	name, err = o.pick(ctx, c)

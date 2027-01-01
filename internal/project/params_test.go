@@ -122,7 +122,7 @@ func TestParamTypes(t *testing.T) {
 		{Param{Type: "bool"}, []string{"true", "false"}, []string{"yes", "True"}},
 		{Param{Type: "list"}, []string{"80", "a, b", "[80,443]"}, []string{`{"a":1}`}},
 		{Param{Type: "list", Values: []string{"a", "1"}}, []string{`["a",1]`, "a"}, []string{`["a","c"]`}},
-		{Param{Type: "map"}, []string{`{"a":1}`}, []string{"a", "[1]"}},
+		{Param{Type: "map"}, []string{`{"a":1}`}, []string{"a", "[1]", `{"a":1} x`, `{"a":1`}},
 	} {
 		for _, v := range x.good {
 			if err := x.param.fits("x", v, false); err != nil {

@@ -74,7 +74,7 @@ test-quick: helpers ## Run the tests without looking for races, which is much fa
 	go test ./...
 
 test-root: helpers ## Run the tests that need root, in a container
-	docker run --rm -v "$(CURDIR)":/src:ro -w /src golang:$(GO)-alpine sh -c 'apk add -q --no-cache git bash && go test ./internal/helper ./internal/core ./internal/remote -run "Root|Resolve|Place|Git"'
+	docker run --rm -v "$(CURDIR)":/src:ro -w /src golang:$(GO)-alpine sh -c 'apk add -q --no-cache git bash && go test ./internal/helper ./internal/core ./internal/remote ./internal/service -run "Root|Resolve|Place|Git"'
 
 conformance: ## Try an SDK of any language: make conformance PROGRAM='python3 my_example.py'
 	@go run ./tools/conformance $(PROGRAM)

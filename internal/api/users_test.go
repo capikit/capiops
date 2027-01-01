@@ -94,7 +94,7 @@ func TestRoles(t *testing.T) {
 
 	// Where things are in this computer is only told to who looks after all of it.
 	for c, told := range map[*Client]bool{owner: true, phone: true, maria: false, joao: false} {
-		var all []Project
+		var all []app.Project
 		if err := c.Do(ctx, http.MethodGet, "/projects", nil, &all); err != nil || (all[len(all)-1].Dir != "") != told {
 			t.Errorf("%+v %v", all, err)
 		}
@@ -103,7 +103,7 @@ func TestRoles(t *testing.T) {
 	if err := errors.Join(os.Rename(h.Dir+"/projects/other", h.Dir+"/away"), os.Symlink("/nowhere/x", h.Dir+"/projects/other")); err != nil {
 		t.Fatal(err)
 	}
-	var gone []Project
+	var gone []app.Project
 	if err := ana.Do(ctx, http.MethodGet, "/projects", nil, &gone); err != nil || len(gone) != 1 || gone[0].Error == "" || strings.Contains(gone[0].Error, "nowhere") {
 		t.Errorf("%+v %v", gone, err)
 	}
@@ -116,12 +116,9 @@ func TestRoles(t *testing.T) {
 
 	// Every route, with each role: the list is what is applied.
 	for _, r := range endpoints {
-		if r.Access == public || r.Access == anyone {
+		least := r.access()
+		if least == public || least == anyone {
 			continue // TestServe has it
-		}
-		least := r.Access
-		if least == "" {
-			least = app.Admin
 		}
 		path := strings.NewReplacer("{project}", "p", "{id}", "999", "{name}", "none", "*", "none").Replace(r.Path)
 		for _, who := range []struct {
@@ -148,7 +145,7 @@ func TestRoles(t *testing.T) {
 
 	// Each one sees their projects, and no more than that.
 	for c, want := range map[*Client]string{maria: "p operator", joao: "p viewer", phone: "other admin, p admin", owner: "other admin, p admin"} {
-		var all []Project
+		var all []app.Project
 		if err := c.Do(ctx, http.MethodGet, "/projects", nil, &all); err != nil {
 			t.Fatal(err)
 		}
@@ -242,7 +239,7 @@ func TestRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for c, want := range map[*Client]string{maria: "forbidden", joao: "forbidden", phone: ""} {
-		var out Planned
+		var out app.Reach
 		if err := c.Do(ctx, http.MethodPost, "/projects/p/plan", app.RunRequest{Task: "everywhere", Failed: true}, &out); code(err) != want || want == "" && !slices.Equal(out.Hosts, []string{"db"}) {
 			t.Errorf("%v %v", out, err)
 		}
@@ -280,7 +277,7 @@ func TestRoles(t *testing.T) {
 	if err := maria.Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || me.Name != "maria" || me.In("p").On[0] != "db" || me.In("other").Role != "" {
 		t.Errorf("%+v %v", me, err)
 	}
-	var again Code
+	var again app.Invitation
 	if err := owner.Do(ctx, http.MethodPost, "/users/maria/invitation", nil, &again); err != nil {
 		t.Fatal(err)
 	}

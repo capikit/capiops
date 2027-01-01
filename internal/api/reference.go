@@ -3,11 +3,9 @@ package api
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/capikit/capiops/internal/app"
@@ -17,14 +15,20 @@ import (
 
 // Endpoint documents one route. Paths are relative to /api/v1.
 type Endpoint struct {
-	Group   string            `json:"group"`
-	Method  string            `json:"method"`
-	Path    string            `json:"path"`
-	Access  app.Role          `json:"access"` // public, anyone with a key, or the least role that is needed: in the project of the path or, without one, in all. Admin, if the list does not say. vault is an admin, or who looks after the secrets
+	Group  string `json:"group"`
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	// Access is public, anyone with a key, or the least role that is needed: in the
+	// project of the path or, without one, in all. vault is an admin, or who looks
+	// after the secrets.
+	Access  app.Role          `json:"access"`
 	Summary string            `json:"summary"`
 	Query   map[string]string `json:"query,omitempty"`
 	Fields  map[string]string `json:"fields,omitempty"` // of the body
 	Body    any               `json:"body,omitempty"`   // an example of it
+	// Does is the method of app.API behind it, that says its access. Without one, it
+	// is about how to come in, and the access is written here.
+	Does string `json:"-"`
 }
 
 // Reference is for who only has the address and the token.
@@ -34,16 +38,9 @@ type Reference struct {
 	Endpoints []Endpoint `json:"endpoints"`
 }
 
-var (
-	errReadOnly = errors.New("this key is read-only")
-	errNoFile   = errors.New("the file is missing: it is the last field of the form, called file")
-)
-
 const (
 	public app.Role = "public"
-	// anyone is for who has a key, whatever they can do. The answer has only what
-	// is theirs.
-	anyone app.Role = "anyone"
+	anyone          = app.Anyone
 )
 
 // What the routes with a password have in common.
@@ -119,7 +116,7 @@ var (
 		"address": hostFields["address"], "port": hostFields["port"], "user": "Instead of the one of the credential.",
 		"access": "The name of the credential.", "trust": "The fingerprint, of /hosts/identity, that a person confirmed, if the server is not known. It is not kept.",
 	}
-	anOpen     = Open{File: "tasks/site.yaml", Text: "- name: site\n  steps:\n    - ", Line: 3, Column: 6}
+	anOpen     = app.Open{File: "tasks/site.yaml", Text: "- name: site\n  steps:\n    - ", Line: 3, Column: 6}
 	aPassword  = Password{Password: "MASTER PASSWORD"}
 	passFields = map[string]string{"password": "The master password."}
 )
@@ -131,101 +128,101 @@ var endpoints = []Endpoint{
 	{Group: "System", Method: "GET", Path: "/reference", Access: anyone, Summary: "This list.",
 		Query: map[string]string{"q": "Only the ones with this text.", "format": "markdown, to read."}},
 	{Group: "System", Method: "GET", Path: "/health", Access: public, Summary: "Whether capiops is up. With a token, also its version."},
-	{Group: "System", Method: "GET", Path: "/status", Summary: "Where things are in the computer of capiops: the program, the data and the settings. In a server, also the public SSH key that it gets in the hosts with."},
+	{Group: "System", Method: "GET", Path: "/status", Does: "Status", Summary: "Where things are in the computer of capiops: the program, the data and the settings. In a server, also the public SSH key that it gets in the hosts with."},
 
-	{Group: "Projects", Method: "GET", Path: "/projects", Access: anyone, Summary: "The projects that you can see, with what you can do in each one."},
-	{Group: "Projects", Method: "POST", Path: "/projects", Summary: "Creates a project, empty.",
+	{Group: "Projects", Method: "GET", Path: "/projects", Does: "Projects", Summary: "The projects that you can see, with what you can do in each one."},
+	{Group: "Projects", Method: "POST", Path: "/projects", Does: "CreateProject", Summary: "Creates a project, empty.",
 		Fields: map[string]string{"name": "Lowercase letters, numbers, - and _.", "dir": "Another directory for it, with the whole path. If there is a project there, it comes in as it is. Without this, it stays with the others."}, Body: NewProject{Name: "web-shop"}},
-	{Group: "Projects", Method: "DELETE", Path: inProject, Summary: "Takes a project out of the list. Its directory stays as it is, and dir says where, if it is still there. One without a directory of its own, as all in a server, is refused: its files are only here."},
-	{Group: "Projects", Method: "POST", Path: "/backup", Summary: "All the projects in one encrypted file: files, history, users and vault.",
+	{Group: "Projects", Method: "DELETE", Path: inProject, Does: "DeleteProject", Summary: "Takes a project out of the list. Its directory stays as it is, and dir says where, if it is still there. One without a directory of its own, as all in a server, is refused: its files are only here."},
+	{Group: "Projects", Method: "POST", Path: "/backup", Does: "Backup", Summary: "All the projects in one encrypted file: files, history, users and vault.",
 		Fields: map[string]string{"password": "The master password. In a server, or without a vault, any with at least 10 characters. It is the one that opens the file.", "project": "Only this one, without the users."}, Body: NewBackup{Password: "MASTER PASSWORD"}},
-	{Group: "Projects", Method: "POST", Path: "/restore", Summary: "Brings the projects of a backup, as a form (multipart/form-data) with the file at the end. It never replaces a project that exists. In a capiops that nobody used yet, the users and the master password come too.",
+	{Group: "Projects", Method: "POST", Path: "/restore", Does: "Restore", Summary: "Brings the projects of a backup, as a form (multipart/form-data) with the file at the end. It never replaces a project that exists. In a capiops that nobody used yet, the users and the master password come too.",
 		Fields: map[string]string{"password": "The one that opens the file.", "project": "Only this one.", "file": "The backup."}},
 
-	{Group: "Executions", Method: "POST", Path: inProject + "/runs", Access: app.Operator, Summary: "Runs a task or a command, and answers with the id of the execution at once. When it reaches protected hosts, nothing runs: the error is waits_for_approval, with the number of the request in approval.",
+	{Group: "Executions", Method: "POST", Path: inProject + "/runs", Does: "Start", Summary: "Runs a task or a command, and answers with the id of the execution at once. When it reaches protected hosts, nothing runs: the error is waits_for_approval, with the number of the request in approval.",
 		Fields: runFields, Body: app.RunRequest{Command: "uptime", Hosts: []string{"all"}}},
-	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}/events", Access: app.Viewer, Summary: "Follows an execution (server-sent events): began when a host starts a step, step for each result, and end with the summary.",
+	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}/events", Does: "Follow", Summary: "Follows an execution (server-sent events): began when a host starts a step, step for each result, and end with the summary.",
 		Query: map[string]string{"after": "Only the events after this id."}},
-	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}", Access: app.Viewer, Summary: "An execution, with its summary when it has ended."},
-	{Group: "Executions", Method: "GET", Path: inProject + "/runs", Access: app.Viewer, Summary: "The last executions, the newest first.",
+	{Group: "Executions", Method: "GET", Path: inProject + "/runs/{id}", Does: "Run", Summary: "An execution, with its summary when it has ended."},
+	{Group: "Executions", Method: "GET", Path: inProject + "/runs", Does: "Runs", Summary: "The last executions, the newest first.",
 		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "task": "Only of this task, or exec for the commands.", "failed": "With true, only the ones that failed on some host, or stopped without notice. One that somebody stopped did not fail."}},
-	{Group: "Executions", Method: "POST", Path: inProject + "/runs/{id}/cancel", Access: app.Operator, Summary: "Stops an execution. An operator stops only their own."},
-	{Group: "Executions", Method: "POST", Path: inProject + "/plan", Access: app.Operator, Summary: "Checks a request to run and says which hosts it would reach, without connecting to them. In waits, the protected ones, that make it wait for approval.",
+	{Group: "Executions", Method: "POST", Path: inProject + "/runs/{id}/cancel", Does: "Cancel", Summary: "Stops an execution. An operator stops only their own."},
+	{Group: "Executions", Method: "POST", Path: inProject + "/plan", Does: "Plan", Summary: "Checks a request to run and says which hosts it would reach, without connecting to them. In waits, the protected ones, that make it wait for approval.",
 		Fields: runFields, Body: app.RunRequest{Task: "site", Hosts: []string{"web1"}}},
 
-	{Group: "Schedules", Method: "GET", Path: inProject + "/schedules", Access: app.Viewer, Summary: "The schedules, with the next time and the last execution of each one. Only in a server, as the other routes of this group."},
-	{Group: "Schedules", Method: "POST", Path: inProject + "/schedules", Summary: "Makes a schedule, that runs a task by itself. On protected hosts it answers with approval, the number of the request, and does not run before somebody approves it. The same when it changes.",
+	{Group: "Schedules", Method: "GET", Path: inProject + "/schedules", Does: "Schedules", Summary: "The schedules, with the next time and the last execution of each one. Only in a server, as the other routes of this group."},
+	{Group: "Schedules", Method: "POST", Path: inProject + "/schedules", Does: "SaveSchedule", Summary: "Makes a schedule, that runs a task by itself. On protected hosts it answers with approval, the number of the request, and does not run before somebody approves it. The same when it changes.",
 		Fields: scheduleFields, Body: Schedule{Name: "nightly-backup", Task: "backup", When: "every day at 03:00"}},
-	{Group: "Schedules", Method: "PUT", Path: inProject + "/schedules/{name}", Summary: "Changes a schedule. What is not said is taken out.",
+	{Group: "Schedules", Method: "PUT", Path: inProject + "/schedules/{name}", Does: "SaveSchedule", Summary: "Changes a schedule. What is not said is taken out.",
 		Fields: scheduleFields, Body: Schedule{Task: "backup", When: "every day at 03:00", Paused: true}},
-	{Group: "Schedules", Method: "DELETE", Path: inProject + "/schedules/{name}", Summary: "Deletes a schedule. What it ran stays in the history."},
+	{Group: "Schedules", Method: "DELETE", Path: inProject + "/schedules/{name}", Does: "DeleteSchedule", Summary: "Deletes a schedule. What it ran stays in the history."},
 
-	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals", Access: app.Viewer, Summary: "What was asked to run on protected hosts, the newest first. Only in a server, as the other routes of this group.",
+	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals", Does: "Approvals", Summary: "What was asked to run on protected hosts, the newest first. Only in a server, as the other routes of this group.",
 		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "state": "Only waiting, approved, refused, withdrawn, expired or outdated."}},
-	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals/{id}", Access: app.Viewer, Summary: "A request: who asked, what, where, and its answer. Of the variables, only the names."},
-	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/check", Summary: "Looks at what a request would change, with the id of an execution that changes nothing."},
-	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/approve", Summary: "Approves a request, which runs now, once, and answers with the id of the execution. Who asked cannot, and an AI agent never can. If something changed after it was asked, nothing runs and the error is outdated."},
-	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/refuse", Access: app.Operator, Summary: "Refuses a request, or takes back your own.",
+	{Group: "Approvals", Method: "GET", Path: inProject + "/approvals/{id}", Does: "Approval", Summary: "A request: who asked, what, where, and its answer. Of the variables, only the names."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/check", Does: "CheckApproval", Summary: "Looks at what a request would change, with the id of an execution that changes nothing."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/approve", Does: "Approve", Summary: "Approves a request, which runs now, once, and answers with the id of the execution. Who asked cannot, and an AI agent never can. If something changed after it was asked, nothing runs and the error is outdated."},
+	{Group: "Approvals", Method: "POST", Path: inProject + "/approvals/{id}/refuse", Does: "Refuse", Summary: "Refuses a request, or takes back your own.",
 		Fields: map[string]string{"reason": "Why, for who asked."}, Body: Reason{Reason: "Not on a Friday."}},
 
-	{Group: "Project", Method: "GET", Path: inProject + "/hosts", Access: app.Viewer, Summary: "The hosts, with what the last execution read from each one."},
-	{Group: "Project", Method: "POST", Path: inProject + "/hosts", Summary: "Adds a host to hosts.yaml. Its passwords go to the vault.",
+	{Group: "Project", Method: "GET", Path: inProject + "/hosts", Does: "Hosts", Summary: "The hosts, with what the last execution read from each one."},
+	{Group: "Project", Method: "POST", Path: inProject + "/hosts", Does: "AddHost", Summary: "Adds a host to hosts.yaml. Its passwords go to the vault.",
 		Fields: hostFields, Body: app.NewHost{Name: "web1", Address: "192.0.2.10", User: "root"}},
-	{Group: "Project", Method: "POST", Path: inProject + "/hosts/identity", Summary: "Asks a server for its identity, for a person to confirm before the first connection.",
+	{Group: "Project", Method: "POST", Path: inProject + "/hosts/identity", Does: "Identity", Summary: "Asks a server for its identity, for a person to confirm before the first connection.",
 		Fields: map[string]string{"address": hostFields["address"], "port": hostFields["port"]}, Body: Server{Address: "192.0.2.10"}},
-	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/identity", Summary: "Asks a host of the project for its identity, and says whether it is known."},
-	{Group: "Project", Method: "PUT", Path: inProject + "/hosts/{host}/identity", Summary: "Trusts the identity of a host, after a person confirmed it. It is asked again, and has to be the same.",
+	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/identity", Does: "HostIdentity", Summary: "Asks a host of the project for its identity, and says whether it is known."},
+	{Group: "Project", Method: "PUT", Path: inProject + "/hosts/{host}/identity", Does: "TrustHost", Summary: "Trusts the identity of a host, after a person confirmed it. It is asked again, and has to be the same.",
 		Fields: map[string]string{"trust": hostFields["trust"]}, Body: Trust{Trust: "SHA256:..."}},
-	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/terminal", Summary: "Opens a host in a terminal, by WebSocket, and writes it in the audit. Not in a protected host, nor with a key that is read-only. The first message is the size, as {\"rows\": 24, \"cols\": 80}, and another one like it follows the window. What is typed goes in binary messages, and what the host writes comes in them. It ends with {\"type\": \"exit\", \"code\": 0} or {\"type\": \"error\", \"code\", \"message\"}."},
-	{Group: "Project", Method: "GET", Path: inProject + "/tasks", Access: app.Viewer, Summary: "The tasks, with their variables and steps. With not_given, you cannot run it: an admin gave you only others."},
-	{Group: "Project", Method: "GET", Path: inProject + "/modules", Access: app.Viewer, Summary: "What a step can do: the modules, with their options and, for the ones of modules/, where they came from, the version, whether they are disabled, changed, missing or have a defect, and which tasks use them.",
+	{Group: "Project", Method: "GET", Path: inProject + "/hosts/{host}/terminal", Does: "Shell", Summary: "Opens a host in a terminal, by WebSocket, and writes it in the audit. Not in a protected host, nor with a key that is read-only. The first message is the size, as {\"rows\": 24, \"cols\": 80}, and another one like it follows the window. What is typed goes in binary messages, and what the host writes comes in them. It ends with {\"type\": \"exit\", \"code\": 0} or {\"type\": \"error\", \"code\", \"message\"}."},
+	{Group: "Project", Method: "GET", Path: inProject + "/tasks", Does: "Tasks", Summary: "The tasks, with their variables and steps. With not_given, you cannot run it: an admin gave you only others."},
+	{Group: "Project", Method: "GET", Path: inProject + "/modules", Does: "Modules", Summary: "What a step can do: the modules, with their options and, for the ones of modules/, where they came from, the version, whether they are disabled, changed, missing or have a defect, and which tasks use them.",
 		Query: map[string]string{"available": "With true, also the official ones that can be installed, and the newer versions. Capiops asks GitHub, and without it the error is modules_offline."}},
-	{Group: "Project", Method: "POST", Path: inProject + "/modules", Summary: "Installs official modules, from GitHub. Only what is signed with the key of capiops.",
+	{Group: "Project", Method: "POST", Path: inProject + "/modules", Does: "OfficialModules", Summary: "Installs official modules, from GitHub. Only what is signed with the key of capiops.",
 		Fields: map[string]string{"names": "Like firewall or, for one version, firewall@1.0.0. Empty, exactly the ones of modules.yaml that are not here."}, Body: ModuleNames{Names: []string{"firewall"}}},
-	{Group: "Project", Method: "POST", Path: inProject + "/modules/update", Summary: "Updates official modules. One whose files were changed in the project is left as it is, and kept says why.",
+	{Group: "Project", Method: "POST", Path: inProject + "/modules/update", Does: "OfficialModules", Summary: "Updates official modules. One whose files were changed in the project is left as it is, and kept says why.",
 		Fields: map[string]string{"names": "Only these. Empty, all the ones that are installed."}, Body: ModuleNames{Names: []string{"firewall"}}},
-	{Group: "Project", Method: "POST", Path: inProject + "/modules/file", Summary: "Installs from a file, as a form (multipart/form-data) with the file at the end. Of capiops-modules.tar.gz, the official modules of names. Any other module (.tar.gz or .zip) is only shown, and is installed when trust has the sha256 of that answer: nobody signed it, and it runs on the hosts.",
+	{Group: "Project", Method: "POST", Path: inProject + "/modules/file", Does: "ModuleFrom", Summary: "Installs from a file, as a form (multipart/form-data) with the file at the end. Of capiops-modules.tar.gz, the official modules of names. Any other module (.tar.gz or .zip) is only shown, and is installed when trust has the sha256 of that answer: nobody signed it, and it runs on the hosts.",
 		Fields: map[string]string{"names": "Of the official ones, with commas.", "install": "With true and without names, the official ones of modules.yaml that are not here.", "update": "With true, updates the official ones: the ones of names or, without them, all that are installed.", "trust": "The sha256 that a person confirmed, after seeing what is inside.", "file": "The file."}},
-	{Group: "Project", Method: "PUT", Path: inProject + "/modules/{name}", Summary: "Disables a module of modules/ in this project, or enables it again. No task can use one that is disabled.",
+	{Group: "Project", Method: "PUT", Path: inProject + "/modules/{name}", Does: "DisableModule", Summary: "Disables a module of modules/ in this project, or enables it again. No task can use one that is disabled.",
 		Fields: map[string]string{"disabled": "Whether it is off."}, Body: ModuleUse{Disabled: true}},
-	{Group: "Project", Method: "DELETE", Path: inProject + "/modules/{name}", Summary: "Deletes a module of modules/, for good. The tasks that use it, in used_by of the list, stop working."},
-	{Group: "Project", Method: "GET", Path: inProject + "/templates", Access: app.Viewer, Summary: "The starts for new tasks."},
-	{Group: "Project", Method: "GET", Path: inProject + "/templates/{name}", Access: app.Viewer, Summary: "The text of a new task that starts from a template.",
+	{Group: "Project", Method: "DELETE", Path: inProject + "/modules/{name}", Does: "DeleteModule", Summary: "Deletes a module of modules/, for good. The tasks that use it, in used_by of the list, stop working."},
+	{Group: "Project", Method: "GET", Path: inProject + "/templates", Does: "Templates", Summary: "The starts for new tasks."},
+	{Group: "Project", Method: "GET", Path: inProject + "/templates/{name}", Does: "Template", Summary: "The text of a new task that starts from a template.",
 		Query: map[string]string{"as": "The name of the new task."}},
-	{Group: "Project", Method: "GET", Path: inProject + "/lint", Access: app.Viewer, Summary: "The mistakes in the files of the project.",
+	{Group: "Project", Method: "GET", Path: inProject + "/lint", Does: "Lint", Summary: "The mistakes in the files of the project.",
 		Query: map[string]string{"file": "Only this one, like tasks/site.yaml. It can be repeated."}},
 
-	{Group: "Project", Method: "GET", Path: inProject + "/files/*", Access: app.Viewer, Summary: "Reads hosts.yaml, config.yaml or a file of tasks, like /files/tasks/site.yaml."},
-	{Group: "Project", Method: "PUT", Path: inProject + "/files/*", Summary: "Writes one of them.",
+	{Group: "Project", Method: "GET", Path: inProject + "/files/*", Does: "File", Summary: "Reads hosts.yaml, config.yaml or a file of tasks, like /files/tasks/site.yaml."},
+	{Group: "Project", Method: "PUT", Path: inProject + "/files/*", Does: "SaveFile", Summary: "Writes one of them.",
 		Fields: map[string]string{"text": "The whole text.", "mark": "The one that came when you read it, so that nobody's change is lost. Empty for a new file."},
-		Body:   File{Text: "- name: site\n  steps:\n    - name: how long it is on\n      run: uptime\n"}},
-	{Group: "Editor", Method: "POST", Path: inProject + "/editor/problems", Summary: "The mistakes of a text that was not saved yet.", Fields: openFields, Body: Open{File: anOpen.File, Text: anOpen.Text}},
-	{Group: "Editor", Method: "POST", Path: inProject + "/editor/complete", Summary: "Suggestions for where the cursor is.", Fields: openFields, Body: anOpen},
-	{Group: "Editor", Method: "POST", Path: inProject + "/editor/help", Summary: "What is under the cursor.", Fields: openFields, Body: Open{File: anOpen.File, Text: anOpen.Text, Line: 1, Column: 3}},
+		Body:   app.File{Text: "- name: site\n  steps:\n    - name: how long it is on\n      run: uptime\n"}},
+	{Group: "Editor", Method: "POST", Path: inProject + "/editor/problems", Does: "Problems", Summary: "The mistakes of a text that was not saved yet.", Fields: openFields, Body: app.Open{File: anOpen.File, Text: anOpen.Text}},
+	{Group: "Editor", Method: "POST", Path: inProject + "/editor/complete", Does: "Complete", Summary: "Suggestions for where the cursor is.", Fields: openFields, Body: anOpen},
+	{Group: "Editor", Method: "POST", Path: inProject + "/editor/help", Does: "Help", Summary: "What is under the cursor.", Fields: openFields, Body: app.Open{File: anOpen.File, Text: anOpen.Text, Line: 1, Column: 3}},
 
-	{Group: "System", Method: "GET", Path: "/modules", Access: anyone, Summary: "The modules that are the same in every project: the built-in ones, with their options.",
+	{Group: "System", Method: "GET", Path: "/modules", Does: "CommonModules", Summary: "The modules that are the same in every project: the built-in ones, with their options.",
 		Query: map[string]string{"available": "With true, also the official ones that can be installed in a project. Capiops asks GitHub, and without it the error is modules_offline."}},
-	{Group: "System", Method: "GET", Path: "/templates", Access: anyone, Summary: "The starts for new tasks that come with capiops."},
-	{Group: "System", Method: "GET", Path: "/templates/{name}", Access: anyone, Summary: "The text of one of them."},
-	{Group: "Vault", Method: "GET", Path: "/vault", Access: anyone, Summary: "Whether the vault exists and is open, and whether it opens alone, as in a server. There is one, for all projects."},
-	{Group: "Vault", Method: "GET", Path: "/vault/suggestion", Summary: "A good master password, that is not kept anywhere: six words."},
-	{Group: "Vault", Method: "POST", Path: "/vault", Summary: "Creates the vault.", Fields: passFields, Body: aPassword},
-	{Group: "Vault", Method: "POST", Path: "/vault/open", Summary: "Opens the vault, until capiops closes, or for the time in the settings.", Fields: passFields, Body: aPassword},
-	{Group: "Vault", Method: "POST", Path: "/vault/close", Summary: "Closes the vault now, here and for the terminals of this computer, until somebody gives the master password again. The one of a server is always open."},
-	{Group: "Vault", Method: "PUT", Path: "/vault/password", Summary: "Changes the master password of the open vault. A server has none.", Fields: map[string]string{"password": "The new one."}, Body: aPassword},
+	{Group: "System", Method: "GET", Path: "/templates", Does: "CommonTemplates", Summary: "The starts for new tasks that come with capiops."},
+	{Group: "System", Method: "GET", Path: "/templates/{name}", Does: "CommonTemplates", Summary: "The text of one of them."},
+	{Group: "Vault", Method: "GET", Path: "/vault", Does: "VaultStatus", Summary: "Whether the vault exists and is open, and whether it opens alone, as in a server. There is one, for all projects."},
+	{Group: "Vault", Method: "GET", Path: "/vault/suggestion", Does: "SuggestPassword", Summary: "A good master password, that is not kept anywhere: six words."},
+	{Group: "Vault", Method: "POST", Path: "/vault", Does: "CreateVault", Summary: "Creates the vault.", Fields: passFields, Body: aPassword},
+	{Group: "Vault", Method: "POST", Path: "/vault/open", Does: "OpenVault", Summary: "Opens the vault, until capiops closes, or for the time in the settings.", Fields: passFields, Body: aPassword},
+	{Group: "Vault", Method: "POST", Path: "/vault/close", Does: "CloseVault", Summary: "Closes the vault now, here and for the terminals of this computer, until somebody gives the master password again. The one of a server is always open."},
+	{Group: "Vault", Method: "PUT", Path: "/vault/password", Does: "ChangePassword", Summary: "Changes the master password of the open vault. A server has none.", Fields: map[string]string{"password": "The new one."}, Body: aPassword},
 	{Group: "Vault", Method: "GET", Path: "/vault/kinds", Access: anyone, Summary: "The kinds of secrets, with the fields of each one: which are secret, required, or made by capiops."},
-	{Group: "Vault", Method: "GET", Path: inProject + "/secrets", Access: app.Keeper, Summary: "The secrets, with all that is not secret: kind, fields, who changed them and when, when they expire and what uses them. hidden has the names of the secret fields. No route gives one of these back, to anybody."},
-	{Group: "Vault", Method: "GET", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "One of them. In uses, each place that needs it: hosts, groups, defaults, tasks, schedules."},
-	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "Saves a secret, or changes one, and answers with what can be seen of it.", Fields: secretFields, Body: app.SecretEdit{Kind: secret.SSHKey, Generate: true, Fields: map[string]string{"user": "deploy"}}},
-	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Access: app.Keeper, Summary: "Deletes a secret, for good. When something uses it, it stays, and the error is used, with the places in uses.",
+	{Group: "Vault", Method: "GET", Path: inProject + "/secrets", Does: "Secrets", Summary: "The secrets, with all that is not secret: kind, fields, who changed them and when, when they expire and what uses them. hidden has the names of the secret fields. No route gives one of these back, to anybody."},
+	{Group: "Vault", Method: "GET", Path: inProject + "/secrets/{name}", Does: "Secret", Summary: "One of them. In uses, each place that needs it: hosts, groups, defaults, tasks, schedules."},
+	{Group: "Vault", Method: "PUT", Path: inProject + "/secrets/{name}", Does: "SaveSecret", Summary: "Saves a secret, or changes one, and answers with what can be seen of it.", Fields: secretFields, Body: app.SecretEdit{Kind: secret.SSHKey, Generate: true, Fields: map[string]string{"user": "deploy"}}},
+	{Group: "Vault", Method: "DELETE", Path: inProject + "/secrets/{name}", Does: "DeleteSecret", Summary: "Deletes a secret, for good. When something uses it, it stays, and the error is used, with the places in uses.",
 		Query: map[string]string{"force": "With true, deletes it even so."}},
-	{Group: "Vault", Method: "POST", Path: inProject + "/hosts/try", Summary: "Tries a credential in an address, that does not have to be of a host yet: gets in and out. The identity of the server comes first, as in /hosts/identity. With ok false, message says why.",
+	{Group: "Vault", Method: "POST", Path: inProject + "/hosts/try", Does: "TryAccess", Summary: "Tries a credential in an address, that does not have to be of a host yet: gets in and out. The identity of the server comes first, as in /hosts/identity. With ok false, message says why.",
 		Fields: tryFields, Body: app.Try{Address: "192.0.2.10", Access: "production", Trust: "SHA256:..."}},
 
 	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether the server still has no administrator (needed), and whether a password can come in this connection (secure)."},
 	{Group: "Access", Method: "POST", Path: "/setup", Access: public, Summary: "Registers the administrator of a new server, only once, and signs them in. The code is the one of cops server setup, in the terminal of the server. " + onlyPage,
 		Fields: map[string]string{"code": "Good for one hour, and only once.", "name": aName, "password": aNewOne}, Body: Setup{Code: "ABCD-EFGH-JKMN-PQRS", Name: "ana", Password: "A LONG PASSWORD"}},
-	{Group: "Access", Method: "GET", Path: "/auth/me", Access: anyone, Summary: "Who you are, what you can do, and the time zone of the clock of capiops."},
+	{Group: "Access", Method: "GET", Path: "/auth/me", Does: "Me", Summary: "Who you are, what you can do, and the time zone of the clock of capiops."},
 	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Signs in, and answers with the cookie of a browser. " + onlyPage + " Programs use a key.",
 		Fields: map[string]string{"name": "The one that you chose, or that the admin gave you.", "password": "Yours."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
 	{Group: "Access", Method: "POST", Path: "/auth/invitation", Access: public, Summary: "Chooses the password of who has a code: an invitation or, for the owner, the one of cops server setup. Signs them in. " + onlyPage,
@@ -243,74 +240,35 @@ var endpoints = []Endpoint{
 	{Group: "Access", Method: "GET", Path: "/oauth/requests/{id}", Access: anyone, Summary: "An AI agent that waits for an answer: the name that it says, and where the answer goes."},
 	{Group: "Access", Method: "POST", Path: "/oauth/requests/{id}", Access: anyone, Summary: "Answers it, and says where the browser goes next. If you approve, the agent gets a key of yours, that opens only /api/v1/mcp and goes no further than the setting agents.",
 		Fields: map[string]string{"approve": "Whether it can come in.", "read_only": "It sees what you see, and changes nothing."}, Body: AgentAnswer{Approve: true, ReadOnly: true}},
-	{Group: "Access", Method: "GET", Path: "/api-keys", Access: anyone, Summary: "Your keys, without what opens the door."},
-	{Group: "Access", Method: "POST", Path: "/api-keys", Access: anyone, Summary: "Creates one more key of yours, for a program or another device, and answers with it. It is never shown again.",
+	{Group: "Access", Method: "GET", Path: "/api-keys", Does: "Keys", Summary: "Your keys, without what opens the door."},
+	{Group: "Access", Method: "POST", Path: "/api-keys", Does: "AddKey", Summary: "Creates one more key of yours, for a program or another device, and answers with it. It is never shown again.",
 		Fields: map[string]string{"name": "Lowercase letters, numbers and _.", "read_only": "It sees what you see, and changes nothing."}, Body: NewKey{Name: "capiflow", ReadOnly: true}},
-	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Access: anyone, Summary: "Deletes a key of yours, which stops working at once."},
-	{Group: "Users", Method: "GET", Path: "/users", Summary: "Who can come in: what they can do, when they last did, and whether they already chose a password."},
-	{Group: "Users", Method: "POST", Path: "/users", Summary: "Creates a user, and answers with the code of their invitation, good once and for 3 days. It is never shown again. They choose their password in the web interface, with their name and this code.",
+	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Does: "DeleteKey", Summary: "Deletes a key of yours, which stops working at once."},
+	{Group: "Users", Method: "GET", Path: "/users", Does: "Users", Summary: "Who can come in: what they can do, when they last did, and whether they already chose a password."},
+	{Group: "Users", Method: "POST", Path: "/users", Does: "AddUser", Summary: "Creates a user, and answers with the code of their invitation, good once and for 3 days. It is never shown again. They choose their password in the web interface, with their name and this code.",
 		Fields: userFields, Body: User{Name: "maria", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}, Tasks: []string{"restart-nginx", "check-disk"}}}}},
-	{Group: "Users", Method: "PUT", Path: "/users/{name}", Summary: "Changes what a user can do, all of it.", Fields: userFields, Body: User{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
-	{Group: "Users", Method: "POST", Path: "/users/{name}/invitation", Summary: "Another invitation, for who lost their password or the code. If they had a password, it stops working now, with their browsers and keys. Not for yourself or the owner."},
-	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},
+	{Group: "Users", Method: "PUT", Path: "/users/{name}", Does: "EditUser", Summary: "Changes what a user can do, all of it.", Fields: userFields, Body: User{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
+	{Group: "Users", Method: "POST", Path: "/users/{name}/invitation", Does: "Invite", Summary: "Another invitation, for who lost their password or the code. If they had a password, it stops working now, with their browsers and keys. Not for yourself or the owner."},
+	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Does: "DeleteUser", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},
 
-	{Group: "Audit", Method: "GET", Path: "/audit", Access: anyone, Summary: "Who changed what, when and from where, the newest first. By who has the role admin in all projects, everything. By an admin of some, only what is of them. Nobody else sees it, and no route changes it.",
+	{Group: "Audit", Method: "GET", Path: "/audit", Does: "Changes", Summary: "Who changed what, when and from where, the newest first. By who has the role admin in all projects, everything. By an admin of some, only what is of them. Nobody else sees it, and no route changes it.",
 		Query: map[string]string{"limit": "How many, up to 500. 20 if not said.", "project": "Only of this one.", "user": "Only by this one. owner is the owner, also in the terminal of the server.", "since": "Only from this day on, like 2026-12-01, or from a time, like 2026-12-01T14:00:00Z.", "until": "Only until the end of this day, or before a time, written in the same way."}},
 
-	{Group: "Project", Method: "GET", Path: inProject + "/settings", Access: app.Viewer, Summary: "The settings of the project, with what each one is for."},
-	{Group: "Project", Method: "PUT", Path: inProject + "/settings/{name}", Summary: "Changes a setting of the project.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "50"}},
-	{Group: "System", Method: "GET", Path: "/settings", Summary: "The settings that are for all projects."},
-	{Group: "System", Method: "PUT", Path: "/settings/{name}", Summary: "Changes one of them.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "info"}},
+	{Group: "Project", Method: "GET", Path: inProject + "/settings", Does: "Settings", Summary: "The settings of the project, with what each one is for."},
+	{Group: "Project", Method: "PUT", Path: inProject + "/settings/{name}", Does: "SetSetting", Summary: "Changes a setting of the project.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "50"}},
+	{Group: "System", Method: "GET", Path: "/settings", Does: "HomeSettings", Summary: "The settings that are for all projects."},
+	{Group: "System", Method: "PUT", Path: "/settings/{name}", Does: "SetHomeSetting", Summary: "Changes one of them.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "info"}},
 }
 
 // route is how it is registered.
 func (e Endpoint) route() string { return e.Method + " " + e.Path }
 
-// only lets the ones with the role in. A route that the list does not have stops
-// the program: nobody would find it, or know who can use it.
-func (s *server) only(route string) func(http.Handler) http.Handler {
-	i := slices.IndexFunc(endpoints, func(e Endpoint) bool { return e.route() == route })
-	if i < 0 {
-		panic("api: " + route + " is not in reference.go")
+// access is what the list says of it, from the rule of what it does.
+func (e Endpoint) access() app.Role {
+	if e.Does != "" {
+		return app.RuleOf(e.Does).Least
 	}
-	least := cmp.Or(endpoints[i].Access, app.Admin)
-	one := strings.HasPrefix(endpoints[i].Path, inProject)
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			c := caller(r).Everywhere()
-			if one {
-				name := param(r, "project")
-				// Who has nothing to do there is not told that it exists.
-				if c = caller(r).In(name); c.Role == "" {
-					s.fail(w, r, fmt.Errorf("the project %q: %w", name, store.ErrNotFound))
-					return
-				}
-				a, err := s.home.Project(name)
-				if err != nil && route != "DELETE "+inProject { // one that is gone can leave the list
-					s.fail(w, r, err)
-					return
-				}
-				r = with(r, a)
-			}
-			if least != anyone && !c.Can(least) {
-				yours := "you have none here"
-				if c.Role != "" {
-					yours = "yours is " + string(c.Role)
-				}
-				needs := "the role " + string(least)
-				if least == app.Keeper {
-					needs = "the role admin, or to look after the vault"
-				}
-				s.fail(w, r, fmt.Errorf("%w: this needs %s, and %s", app.ErrDenied, needs, yours))
-				return
-			}
-			if c.ReadOnly && !reads(r) {
-				s.fail(w, r, errReadOnly)
-				return
-			}
-			next.ServeHTTP(w, r.WithContext(app.Asking(r.Context(), asker(r))))
-		})
-	}
+	return e.Access
 }
 
 // reference is the list, in JSON or with ?format=markdown. ?q= filters it.
@@ -321,7 +279,7 @@ func (s *server) reference(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(strings.ToLower(e.Group+" "+e.Method+" "+e.Path+" "+e.Summary), q) {
 			continue
 		}
-		e.Access = cmp.Or(e.Access, app.Admin)
+		e.Access = e.access()
 		e.Path = strings.Replace(e.Path, "*", "{name}", 1)
 		out.Endpoints = append(out.Endpoints, e)
 	}

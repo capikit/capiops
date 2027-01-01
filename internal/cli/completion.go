@@ -4,12 +4,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/secret"
@@ -115,8 +113,7 @@ func item(name, about string) string {
 // taskNames can leave out the ones that an operator was not given.
 func (o *options) taskNames(toRun bool) complete {
 	return first(o.names(func(ctx context.Context, c *client, _ []string, _ string) (out []string) {
-		var tasks []api.Task
-		_ = c.Do(ctx, http.MethodGet, "/tasks", nil, &tasks)
+		tasks, _ := c.tasks(ctx)
 		for _, t := range tasks {
 			if t.Name == "" || toRun && t.NotGiven {
 				continue
@@ -127,7 +124,7 @@ func (o *options) taskNames(toRun bool) complete {
 	}))
 }
 
-func aboutTask(t api.Task) string { return cmp.Or(t.Description, strings.Join(t.Hosts, ", ")) }
+func aboutTask(t app.Task) string { return cmp.Or(t.Description, strings.Join(t.Hosts, ", ")) }
 
 // taskLists completes a list with commas, as targets does.
 func (o *options) taskLists() complete {
@@ -154,8 +151,7 @@ func (o *options) taskLists() complete {
 // targets completes a list with commas: "web1,we" offers "web1,web2".
 func (o *options) targets() complete {
 	list := o.names(func(ctx context.Context, c *client, _ []string, typed string) (out []string) {
-		var hosts []project.Host
-		_ = c.Do(ctx, http.MethodGet, "/hosts", nil, &hosts)
+		hosts, _ := c.hosts(ctx)
 		before := typed[:strings.LastIndexAny(typed, ",+")+1]
 		used := strings.Split(before, ",")
 		if strings.HasSuffix(before, "+") { // what counts is this combination
@@ -176,7 +172,7 @@ func (o *options) targets() complete {
 			}
 		}
 		if _, group := groups[project.Here]; c.at == nil && !strings.HasSuffix(before, "+") && !group &&
-			!slices.ContainsFunc(hosts, func(h project.Host) bool { return h.Name == project.Here }) {
+			!slices.ContainsFunc(hosts, func(h app.Host) bool { return h.Name == project.Here }) {
 			add(project.Here, "this computer, without SSH")
 		}
 		for g, n := range groups {
@@ -196,8 +192,7 @@ func (o *options) targets() complete {
 // taskVars offers the variables of the task that was already typed.
 func (o *options) taskVars() complete {
 	list := o.names(func(ctx context.Context, c *client, args []string, _ string) (out []string) {
-		var tasks []api.Task
-		_ = c.Do(ctx, http.MethodGet, "/tasks", nil, &tasks)
+		tasks, _ := c.tasks(ctx)
 		for _, t := range tasks {
 			if len(args) > 0 && t.Name == args[0] {
 				for name, value := range t.Vars {
@@ -246,7 +241,7 @@ func (o *options) runNumbers(running bool) complete {
 		if running {
 			runs, _ = c.running(ctx)
 		} else {
-			_ = c.Do(ctx, http.MethodGet, "/runs", nil, &runs)
+			runs, _ = c.api.Runs(ctx, c.project, store.Which{}, 0)
 		}
 		for _, r := range runs {
 			out = append(out, item(fmt.Sprint(r.ID), r.Task+", "+r.Started.Local().Format("2006-01-02 15:04")))

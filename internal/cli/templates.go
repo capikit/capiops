@@ -3,12 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/url"
 	"path"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/spf13/cobra"
 )
@@ -92,14 +89,12 @@ directory is not part of the name.`,
 	return c
 }
 
-func (c *client) templates(ctx context.Context) (all []project.Template, err error) {
-	return all, c.near().Do(ctx, http.MethodGet, "/templates", nil, &all)
+func (c *client) templates(ctx context.Context) ([]project.Template, error) {
+	return c.api.Templates(ctx, c.project)
 }
 
 func (c *client) template(ctx context.Context, name, as string) (string, error) {
-	var f api.File
-	err := c.near().Do(ctx, http.MethodGet, "/templates/"+url.PathEscape(name)+"?as="+url.QueryEscape(as), nil, &f)
-	return f.Text, err
+	return c.api.Template(ctx, c.project, name, as)
 }
 
 func (o *options) templateNames() complete {

@@ -75,7 +75,7 @@ func (c *signCase) in(name, password string) *Client {
 	return p
 }
 
-func (c *signCase) me(p *Client) (out Me, err error) {
+func (c *signCase) me(p *Client) (out app.Me, err error) {
 	return out, p.Do(c.t.Context(), http.MethodGet, "/auth/me", nil, &out)
 }
 
@@ -109,7 +109,7 @@ func TestRegister(t *testing.T) {
 	c.is(try(before), "wrong_code")
 	// A mistake in the form is not a wrong code, and says where it is.
 	for field, x := range map[string]Setup{"name": {code, "Not a name", goodPassword}, "password": {code, "ana", "short"}} {
-		var e *Error
+		var e *app.Error
 		if err := c.post(c.page(), "/setup", x); !errors.As(err, &e) || e.Code != "invalid" || e.Field != field {
 			t.Errorf("%s: %+v", field, err)
 		}
@@ -212,7 +212,7 @@ func TestWhereAPasswordComesFrom(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
-			var e Error
+			var e app.Error
 			if w.Code != http.StatusOK {
 				if err := json.Unmarshal(w.Body.Bytes(), &e); err != nil {
 					t.Fatal(err)
@@ -267,7 +267,7 @@ func TestInvitation(t *testing.T) {
 	c, ctx := newSignCase(t), t.Context()
 	registered(t, c.h)
 	ana := c.in("ana", goodPassword)
-	var first, second Code
+	var first, second app.Invitation
 	if err := ana.Do(ctx, http.MethodPost, "/users", User{Name: "maria", Access: can(app.Admin)}, &first); err != nil || time.Until(first.Expires) < 71*time.Hour {
 		t.Fatal(first, err)
 	}
@@ -354,7 +354,7 @@ func TestChangePassword(t *testing.T) {
 	registered(t, c.h)
 	here, there := c.in("ana", goodPassword), c.in("ana", goodPassword)
 	const another = "another password"
-	var e *Error
+	var e *app.Error
 	if err := here.Do(ctx, http.MethodPut, "/auth/password", NewPassword{Current: "wrong", Password: another}, nil); !errors.As(err, &e) || e.Field != "current" {
 		t.Error(err)
 	}

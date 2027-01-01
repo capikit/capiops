@@ -122,3 +122,23 @@ func TestSignModules(t *testing.T) {
 		}
 	}
 }
+
+// A version is only signed when all that checked its commit ended well.
+func TestReady(t *testing.T) {
+	for want, runs := range map[string]string{
+		"":               `{"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"slow","status":"completed","conclusion":"skipped"}]}`,
+		"well: slow":     `{"total_count":3,"check_runs":[{"name":"test","status":"in_progress"},{"name":"slow","status":"completed","conclusion":"failure"},{"name":"web","status":"completed","conclusion":"success"}]}`,
+		"at work: test":  `{"total_count":1,"check_runs":[{"name":"test","status":"in_progress"}]}`,
+		"did not show":   `{"total_count":0,"check_runs":[]}`,
+		"could not read": `no`,
+	} {
+		err := ready(t.Context(), "v9.9.9", func(_ context.Context, path string) ([]byte, error) { return []byte(runs), nil })
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", want, err)
+		}
+	}
+	err := ready(t.Context(), "v9.9.9", func(context.Context, string) ([]byte, error) { return nil, errors.New("Not Found") })
+	if err == nil || !strings.Contains(err.Error(), "could not find the release v9.9.9") {
+		t.Error(err)
+	}
+}

@@ -5,14 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 
-	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/files"
 	"github.com/spf13/cobra"
@@ -39,15 +37,17 @@ func configCmd(o *options) *cobra.Command {
 		}),
 	}
 	set := func(ctx context.Context, c *client, name, value string) error {
-		to := c.Client
+		var err error
 		if config.ScopeOf(name) == config.Home {
-			to = c.home
+			err = c.api.SetHomeSetting(ctx, name, value)
+		} else {
+			err = c.api.SetSetting(ctx, c.project, name, value)
 		}
-		if err := to.Do(ctx, http.MethodPut, "/settings/"+url.PathEscape(name), api.Value{Value: value}, nil); err != nil {
+		if err != nil {
 			return err
 		}
-		var all []config.Setting
-		if err := to.Do(ctx, http.MethodGet, "/settings", nil, &all); err != nil {
+		all, err := c.settings(ctx)
+		if err != nil {
 			return err
 		}
 		i := slices.IndexFunc(all, func(s config.Setting) bool { return s.Name == name })
@@ -100,25 +100,16 @@ func configCmd(o *options) *cobra.Command {
 	)
 }
 
-func (c *client) settings(ctx context.Context) (all []config.Setting, err error) {
-	var common []config.Setting
-	if err := c.home.Do(ctx, http.MethodGet, "/settings", nil, &common); err != nil {
-		return nil, err
+func (c *client) settings(ctx context.Context) ([]config.Setting, error) {
+	common, err := c.api.HomeSettings(ctx)
+	if err != nil || c.project == "" {
+		return common, err
 	}
-	if c.Client == nil { // not in a project
-		return common, nil
-	}
-	err = c.Do(ctx, http.MethodGet, "/settings", nil, &all)
+	all, err := c.api.Settings(ctx, c.project)
 	return append(common, all...), err
 }
 
-func isCode(err error, code string) bool {
-	var e *api.Error
-	return errors.As(err, &e) && e.Code == code
-}
-
-// filePath keeps the slashes of the name out of the ones of the address.
-func filePath(name string) string { return "/files/" + url.PathEscape(name) }
+func isCode(err error, code string) bool { return app.CodeOf(err) == code }
 
 // edit opens a copy of a file in the editor. The real one changes only when the
 // text is valid and nobody else changed it meanwhile. The copy is inside the
@@ -128,8 +119,11 @@ func (c *client) edit(ctx context.Context, name, template string, ready bool) er
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("the editor needs a terminal")
 	}
-	f := api.File{Text: template}
-	if err := c.Do(ctx, http.MethodGet, filePath(name), nil, &f); err != nil && (template == "" || !isCode(err, "not_found")) {
+	f, err := c.api.File(ctx, c.project, name)
+	if isCode(err, app.CodeMissing) && template != "" {
+		f, err = app.File{Text: template}, nil
+	}
+	if err != nil {
 		return err
 	}
 	place := ""
@@ -164,8 +158,7 @@ func (c *client) edit(ctx context.Context, name, template string, ready bool) er
 			}
 			return c.o.result(outcome{Kind: "file", Name: name, Result: "unchanged"})
 		}
-		var saved api.File
-		err = c.Do(ctx, http.MethodPut, filePath(name), api.File{Text: string(text), Mark: f.Mark}, &saved)
+		saved, err := c.api.SaveFile(ctx, c.project, name, app.File{Text: string(text), Mark: f.Mark})
 		if err == nil {
 			c.say().done(name+" saved", "")
 			if saved.Warning != "" {

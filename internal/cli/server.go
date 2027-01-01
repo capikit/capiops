@@ -232,7 +232,7 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 		}
 		tell.print("\n")
 	}
-	where, _, err := whereItIs(h.Dir, h.Conf)
+	where, print, err := whereItIs(h.Dir, h.Conf)
 	if err != nil {
 		return err
 	}
@@ -240,6 +240,13 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 	if err != nil {
 		return err
 	}
+	firstEntry(tell, owner, code, where, print)
+	return nil
+}
+
+// firstEntry says how the administrator gets in with a code: who is there already
+// has a name.
+func firstEntry(tell *say, owner, code, where, print string) {
 	second := "2. Type this code there, and choose your name and your password:"
 	if owner != "" {
 		tell.text("The administrator here is %s. To choose another password:\n", owner)
@@ -247,8 +254,10 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 	}
 	tell.value("1. Open this address in your browser:", where)
 	tell.value(second, code)
-	tell.text("The code is good for one hour, and only once. The browser warns that it does not know the\ncertificate: that is expected, because this server made it. To check it: `%s`", statusCommand())
-	return nil
+	tell.text("The code is good for one hour, and only once.")
+	if print != "" {
+		tell.text("The browser warns that it does not know the certificate: that is expected, because this server\nmade it. To check it: `%s`", statusCommand())
+	}
 }
 
 // statusCommand is the one that shows the address and the certificate. The

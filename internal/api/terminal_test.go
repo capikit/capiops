@@ -26,7 +26,7 @@ func TestTerminal(t *testing.T) {
 	looks := as(srv.URL, out.Token)
 	is := func(err error, code string) {
 		t.Helper()
-		var e *Error
+		var e *app.Error
 		if !errors.As(err, &e) || e.Code != code {
 			t.Errorf("not %s: %v", code, err)
 		}
@@ -119,7 +119,7 @@ func TestFollowAgain(t *testing.T) {
 	}))
 	defer srv.Close()
 	var seen []int64
-	run, err := (&Client{Base: srv.URL, HTTP: http.DefaultClient, Token: "x"}).Follow(t.Context(), "/runs/3/events", func(e app.Event) { seen = append(seen, e.ID) })
+	run, err := (&Client{Base: srv.URL, HTTP: http.DefaultClient, Token: "x"}).see(t.Context(), "p", "3", func(e app.Event) { seen = append(seen, e.ID) })
 	if err != nil || run.ID != 3 || len(seen) != 2 || strings.Join(asked, " ") != "after=0 after=7" {
 		t.Error(run, err, seen, asked)
 	}

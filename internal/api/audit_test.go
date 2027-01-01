@@ -135,7 +135,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(a.owner, "POST /projects", "/projects", NewProject{Name: "away", Dir: filepath.Join(t.TempDir(), "away")}, nil, "project create away")
 	a.do(a.owner, "DELETE "+inProject, "/projects/away", nil, nil, "project delete away")
 
-	var token Code
+	var token app.Invitation
 	got := a.do(a.owner, "POST /users", "/users", User{Name: "ana", Access: can(app.Operator, "a")}, &token, "user create ana")
 	// The request did not say the tasks, and what was kept is what is written.
 	if c := got[0]; c.By != "" || c.Agent || c.Address != "127.0.0.1" || c.After != "p: operator on a, tasks: all" || c.Project != "" || time.Since(c.At) > time.Minute {
@@ -234,7 +234,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(p, "PUT "+inProject+"/settings/{name}", "/settings/forks", Value{"7"}, nil) // the same
 
 	a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/x", Value{value}, nil, "vault set x")
-	a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", File{Text: "hosts:\n  a:\n", Mark: mark(t, p)}, nil, "file edit hosts.yaml")
+	a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", app.File{Text: "hosts:\n  a:\n", Mark: mark(t, p)}, nil, "file edit hosts.yaml")
 	port, fingerprint := sshServer(t)
 	a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/key", app.SecretEdit{Kind: "ssh_key", Generate: true}, nil, "vault set key")
 	got = a.do(p, "PUT "+inProject+"/secrets/{name}", "/secrets/key", app.SecretEdit{Tasks: new(true), Fields: map[string]string{"user": "deploy"}}, nil, "vault set key", "vault allow key")
@@ -258,14 +258,14 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	if len(got) != 4 || got[0].Action != "host create" || got[1].Action != "host trust" || got[1].After != fingerprint || got[2].Target != "ssh_web" || got[3].Target != "sudo_web" {
 		t.Errorf("%+v", got)
 	}
-	var f File
+	var f app.File
 	hosts := fmt.Sprintf("# %s\nhosts:\n  a:\n  web: {address: 127.0.0.1, port: %d}\n", text, port)
 	now := mark(t, p)
-	got = a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", File{Text: hosts, Mark: now}, &f, "file edit hosts.yaml")
+	got = a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", app.File{Text: hosts, Mark: now}, &f, "file edit hosts.yaml")
 	if c := got[0]; c.Before != now || c.After != f.Mark {
 		t.Errorf("%+v", c)
 	}
-	a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", File{Text: hosts, Mark: f.Mark}, &f) // the same
+	a.do(p, "PUT "+inProject+"/files/*", "/files/hosts.yaml", app.File{Text: hosts, Mark: f.Mark}, &f) // the same
 	// It is known already, so nothing changes. Then as if it was not.
 	const identity = "/hosts/web/identity"
 	a.do(p, "PUT "+inProject+"/hosts/{host}/identity", identity, Trust{fingerprint}, nil)
@@ -294,7 +294,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	if c := got[0]; c.By != "ana" || c.Project != "p" || c.Detail != "lento" {
 		t.Errorf("%+v", c)
 	}
-	if _, err := p.Follow(ctx, at+"/events", func(app.Event) {}); err != nil {
+	if _, err := p.see(ctx, "p", fmt.Sprint(run.ID), func(app.Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	a.do(p, "POST "+inProject+"/runs/{id}/cancel", at+"/cancel", nil, nil) // it had ended
@@ -302,7 +302,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	a.do(p, "PUT "+inProject+"/settings/{name}", "/settings/approval", Value{"a"}, nil, "config edit approval", "approval hosts")
 	for i, what := range []string{"approve", "refuse", "withdraw"} {
 		err := p.Do(ctx, http.MethodPost, "/runs", app.RunRequest{Command: "echo " + inCommand, Hosts: []string{"a"}, Reason: "because"}, nil)
-		if code(err) != CodeWaits {
+		if code(err) != app.CodeWaits {
 			t.Fatal(err)
 		}
 		number := fmt.Sprint(i + 1)
@@ -353,7 +353,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 		if trust != "" {
 			trust = shown.SHA256
 		}
-		if err := p.Upload(ctx, "/modules/file", map[string]string{"trust": trust}, bytes.NewReader(mine), &shown); err != nil {
+		if err := p.upload(ctx, "/modules/file", map[string]string{"trust": trust}, bytes.NewReader(mine), &shown); err != nil {
 			t.Fatal(err)
 		}
 		if trust == "" {
@@ -365,7 +365,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	}
 
 	var saved bytes.Buffer
-	if err := a.owner.Save(ctx, "/backup", NewBackup{Password: second, Project: "other"}, &saved); err != nil {
+	if err := a.owner.save(ctx, NewBackup{Password: second, Project: "other"}, &saved); err != nil {
 		t.Fatal(err)
 	}
 	if c := a.wrote("POST /backup", "backup other")[0]; c.Project != "other" {
@@ -374,7 +374,7 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	if err := os.Rename(filepath.Join(a.h.Dir, "projects", "other"), filepath.Join(t.TempDir(), "x")); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.owner.Upload(ctx, "/restore", map[string]string{"password": second}, &saved, new(app.Restored)); err != nil {
+	if err := a.owner.upload(ctx, "/restore", map[string]string{"password": second}, &saved, new(app.Restored)); err != nil {
 		t.Fatal(err)
 	}
 	a.wrote("POST /restore", "restore other")
@@ -621,13 +621,13 @@ func TestAuditThatFails(t *testing.T) {
 		t.Errorf("%+v %v", k, err)
 	}
 	err = maria.In("p").Do(ctx, http.MethodPut, "/settings/forks", Value{"3"}, nil)
-	if code(err) != CodeUnrecorded || !strings.Contains(err.Error(), "the change was made") {
+	if code(err) != app.CodeUnrecorded || !strings.Contains(err.Error(), "the change was made") {
 		t.Error(err)
 	}
 	if !strings.Contains(a.log.String(), `msg="a change is not in the audit" by=maria action="config edit" project=p target=forks`) {
 		t.Error(a.log.String())
 	}
-	if err := a.owner.Save(ctx, "/backup", NewBackup{Password: "a long password"}, io.Discard); err == nil {
+	if err := a.owner.save(ctx, NewBackup{Password: "a long password"}, io.Discard); err == nil {
 		t.Error("a backup without its line was given")
 	}
 	_, _, out := a.v.send(http.MethodPost, "/oauth/register", "application/json", `{"client_name":"Robot","redirect_uris":["http://127.0.0.1/callback"]}`)
@@ -658,8 +658,8 @@ func TestVersionOfARun(t *testing.T) {
 		run, _ := watch(t, c, fmt.Sprint(s.ID))
 		return run
 	}
-	var f File
-	if err := c.Do(t.Context(), http.MethodPut, "/files/tasks/one.yaml", File{Text: "- name: one\n  hosts: a\n  steps:\n    - run: echo oi\n"}, &f); err != nil {
+	var f app.File
+	if err := c.Do(t.Context(), http.MethodPut, "/files/tasks/one.yaml", app.File{Text: "- name: one\n  hosts: a\n  steps:\n    - run: echo oi\n"}, &f); err != nil {
 		t.Fatal(err)
 	}
 	if run := ran(app.RunRequest{Task: "one"}); !slices.Equal(run.Files, []project.Used{{File: "tasks/one.yaml", Mark: f.Mark}}) {

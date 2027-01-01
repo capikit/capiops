@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -55,7 +56,7 @@ func TestSchedules(t *testing.T) {
 	if err := c.Do(ctx, http.MethodPut, path+"/nightly", Schedule{Task: "lento", When: night, Paused: true}, nil); err != nil {
 		t.Error(err)
 	}
-	var me Me
+	var me app.Me
 	if err := c.Do(ctx, http.MethodGet, "/auth/me", nil, &me); err != nil || len(me.Zone) != 6 {
 		t.Errorf("%+v %v", me, err)
 	}

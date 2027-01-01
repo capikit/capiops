@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -191,6 +192,9 @@ func texts(c *cobra.Command) {
 	c.SetUsageTemplate(usage)
 	c.PersistentFlags().BoolP("help", "h", false, "show this help")
 	c.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
+		if why := noFormat(c, err); why != "" {
+			return errors.New(why)
+		}
 		return fmt.Errorf("%w. See `%s --help`", err, c.CommandPath())
 	})
 	var all func(*cobra.Command)

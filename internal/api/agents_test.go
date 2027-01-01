@@ -17,9 +17,8 @@ import (
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/store"
-	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/auth"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 )
 
@@ -118,9 +117,9 @@ func (c carries) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func (v visitor) use(key string) (*mcp.ClientSession, error) {
-	return mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(v.t.Context(),
-		&mcp.StreamableClientTransport{Endpoint: v.base + mcpPath, HTTPClient: &http.Client{Transport: carries{key}}, DisableStandaloneSSE: true}, nil)
+func (v visitor) use(key string) (*sdk.ClientSession, error) {
+	return sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(v.t.Context(),
+		&sdk.StreamableClientTransport{Endpoint: v.base + mcpPath, HTTPClient: &http.Client{Transport: carries{key}}, DisableStandaloneSSE: true}, nil)
 }
 
 func agentServer(t *testing.T) (h *app.Home, owner *Client, v visitor) {
@@ -144,16 +143,16 @@ func person(t *testing.T, owner *Client, name string, role app.Role) *Client {
 	return as(owner.Base, newUser(t, owner, User{Name: name, Access: can(role)}))
 }
 
-func call(t *testing.T, s *mcp.ClientSession, tool string, in map[string]any) (string, bool) {
+func call(t *testing.T, s *sdk.ClientSession, tool string, in map[string]any) (string, bool) {
 	t.Helper()
-	res, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: in})
+	res, err := s.CallTool(t.Context(), &sdk.CallToolParams{Name: tool, Arguments: in})
 	if err != nil {
 		t.Fatalf("%s: %v", tool, err)
 	}
-	return res.Content[0].(*mcp.TextContent).Text, !res.IsError
+	return res.Content[0].(*sdk.TextContent).Text, !res.IsError
 }
 
-func names(t *testing.T, s *mcp.ClientSession) (out []string) {
+func names(t *testing.T, s *sdk.ClientSession) (out []string) {
 	t.Helper()
 	all, err := s.ListTools(t.Context(), nil)
 	if err != nil {
@@ -212,20 +211,13 @@ func TestAgentOfficialClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: v.base + mcpPath, OAuthHandler: way}, nil)
+	s, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(t.Context(), &sdk.StreamableClientTransport{Endpoint: v.base + mcpPath, OAuthHandler: way}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
 	if out, ok := call(t, s, "list_projects", nil); !ok || !strings.Contains(out, `"p"`) {
 		t.Error(out)
-	}
-}
-
-func TestAgentToolBreaks(t *testing.T) {
-	broken := tools{need: NeedNothing, open: func(context.Context, string, Need, func(context.Context, Desk) error) error { panic("a password") }}
-	if out, err := answer(t.Context(), broken, nil, &jsonschema.Schema{}, func(context.Context, Desk, struct{}) (any, error) { return nil, nil }); err == nil || out != "" || strings.Contains(err.Error(), "password") {
-		t.Errorf("%q %v", out, err)
 	}
 }
 
@@ -374,7 +366,7 @@ func TestAgentGoesNoFurther(t *testing.T) {
 	h, owner, v := agentServer(t)
 	write := map[string]any{"file": "tasks/x.yaml", "text": "- name: x\n  hosts: a\n  steps:\n    - name: say\n      run: echo hi\n"}
 	run := map[string]any{"command": "id", "hosts": []string{"a"}}
-	denied := func(who string, s *mcp.ClientSession) {
+	denied := func(who string, s *sdk.ClientSession) {
 		t.Helper()
 		for tool, in := range map[string]map[string]any{"save_file": write, "run_command": run, "list_secrets": nil, "change_setting": {"name": "agents", "value": "admin"}} {
 			if out, ok := call(t, s, tool, in); ok || !strings.Contains(out, "not allowed") {

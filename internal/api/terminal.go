@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/store"
 )
 
@@ -71,7 +72,7 @@ type TerminalAnswer struct {
 
 var (
 	errNoRequest = store.ErrNotFound
-	errManyAsk   = Error{Message: "too many terminals are waiting for an answer: try again in some minutes", Code: "rate_limited"}
+	errManyAsk   = app.Error{Message: "too many terminals are waiting for an answer: try again in some minutes", Code: "rate_limited"}
 )
 
 type terminal struct {
@@ -170,7 +171,7 @@ func (s *server) terminalsOpen() (ask, poll http.HandlerFunc) {
 			s.fail(w, r, err)
 			return
 		}
-		if !s.central {
+		if !s.home.Central {
 			reply(w, http.StatusConflict, errNotCentral)
 			return
 		}

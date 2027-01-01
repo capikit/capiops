@@ -33,12 +33,12 @@ type stillCase struct {
 func newStillCase(t *testing.T) stillCase {
 	t.Helper()
 	fakeSSH(t)
-	before, wait := recheck, retry
-	recheck, retry = 50*time.Millisecond, 0
+	before, wait := app.Recheck, retry
+	app.Recheck, retry = 50*time.Millisecond, 0
 	dir := newProject(t)
 	h := openHome(t, dir, "")
 	srv := httptest.NewServer(Serve(withOwner(t, h), Network{Log: slog.New(slog.DiscardHandler)}))
-	t.Cleanup(func() { srv.Close(); recheck, retry = before, wait })
+	t.Cleanup(func() { srv.Close(); app.Recheck, retry = before, wait })
 	return stillCase{h, dir, srv.URL, as(srv.URL, "the-owner")}
 }
 
@@ -91,7 +91,7 @@ func TestFollowChecksAgain(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			var once bool
-			_, err := maria.Follow(ctx, "/runs/"+id+"/events", func(app.Event) {
+			_, err := maria.see(ctx, "p", id, func(app.Event) {
 				if !once {
 					once = true
 					if err := x.change(c); err != nil {
@@ -167,7 +167,7 @@ func (w *onFirst) Write(b []byte) (int, error) {
 
 func TestBackupChecksAgain(t *testing.T) {
 	c := newStillCase(t)
-	recheck = 0
+	app.Recheck = 0
 	random := make([]byte, 300<<10)
 	for i := range random {
 		random[i] = byte(rand.Uint32())
@@ -194,7 +194,7 @@ func TestBackupChecksAgain(t *testing.T) {
 	}
 
 	var saved bytes.Buffer
-	if err := c.owner.Save(t.Context(), "/backup", NewBackup{Password: "a long password"}, &saved); err != nil {
+	if err := c.owner.save(t.Context(), NewBackup{Password: "a long password"}, &saved); err != nil {
 		t.Fatal(err)
 	}
 	ana := as(c.url, c.user(t, "ana", everywhere))
@@ -208,7 +208,7 @@ func TestBackupChecksAgain(t *testing.T) {
 		_, _ = pw.Write(saved.Bytes()[half:])
 		_ = pw.Close()
 	}()
-	if err := ana.Upload(t.Context(), "/restore", map[string]string{"password": "a long password"}, pr, new(app.Restored)); err == nil {
+	if err := ana.upload(t.Context(), "/restore", map[string]string{"password": "a long password"}, pr, new(app.Restored)); err == nil {
 		t.Error("the rest of the file was taken")
 	}
 }
@@ -273,7 +273,7 @@ func TestStopWithFullDisk(t *testing.T) {
 	free()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	run, err := c.owner.In("p").Follow(ctx, "/runs/"+id+"/events", func(app.Event) {})
+	run, err := c.owner.see(ctx, "p", id, func(app.Event) {})
 	if err != nil || run.State == store.Running {
 		t.Errorf("%+v %v", run, err)
 	}
@@ -310,7 +310,7 @@ func TestTakeBackWithFullDisk(t *testing.T) {
 		"a password": func() error { return c.owner.Do(ctx, http.MethodPost, "/users/ana/invitation", nil, nil) },
 	}
 	for name, do := range take {
-		if err := do(); code(err) != CodeUnsaved || !strings.Contains(err.Error(), "after a restart") {
+		if err := do(); code(err) != app.CodeUnsaved || !strings.Contains(err.Error(), "after a restart") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -345,7 +345,7 @@ func TestApprovalAfterTakeBack(t *testing.T) {
 	id := g.ask(g.joao, app.RunRequest{Task: "site"})
 	free := full(t, filepath.Join(g.h.Dir, files.Private, files.HomeDatabase), "INSERT ON audit")
 	take := func() error { return g.owner.Do(ctx, http.MethodDelete, "/users/joao", nil, nil) }
-	if err := take(); code(err) != CodeUnsaved {
+	if err := take(); code(err) != app.CodeUnsaved {
 		t.Fatal(err)
 	}
 	if _, err := g.approve(g.maria, id); code(err) != "forbidden" || !strings.Contains(err.Error(), "taken back") {

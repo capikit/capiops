@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/steps"
 	"github.com/capikit/capiops/internal/vault"
@@ -59,17 +57,16 @@ func (c *client) saveBackup(ctx context.Context, f *os.File, only string) error 
 		}
 	}
 	err := saving(func(to io.Writer) error {
-		return c.home.Save(ctx, "/backup", api.NewBackup{Password: password, Project: only}, to)
+		return c.save(ctx, password, only, to)
 	}, f)
-	var e *api.Error
-	if !errors.As(err, &e) || e.Code != api.CodeLocked {
+	if !isCode(err, app.CodeLocked) {
 		return err
 	}
 	if !interactive() {
 		return fmt.Errorf("the password of the backup is missing: set %s", vault.EnvPassword)
 	}
-	var st vault.Status
-	if err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st); err != nil {
+	st, err := c.api.VaultStatus(ctx)
+	if err != nil {
 		return err
 	}
 	if st.Exists && !st.Alone {
@@ -81,7 +78,7 @@ func (c *client) saveBackup(ctx context.Context, f *os.File, only string) error 
 		return err
 	}
 	return saving(func(to io.Writer) error {
-		return c.home.Save(ctx, "/backup", api.NewBackup{Password: password, Project: only}, to)
+		return c.save(ctx, password, only, to)
 	}, f)
 }
 
@@ -120,7 +117,7 @@ func restoreCmd(o *options) *cobra.Command {
 					err := c.unlocked(ctx, func() (err error) {
 						return during("Bringing the projects back", "Opened the backup", func() error {
 							if _, err = f.Seek(0, io.SeekStart); err == nil {
-								out, err = c.restore(ctx, f, password, o.project)
+								out, err = c.api.Restore(ctx, f, password, o.project)
 							}
 							return err
 						})
@@ -128,7 +125,7 @@ func restoreCmd(o *options) *cobra.Command {
 					return err
 				}
 				err := bring()
-				if errors.Is(err, vault.ErrNoVault) || isCode(err, api.CodeNoVault) {
+				if errors.Is(err, vault.ErrNoVault) || isCode(err, app.CodeNoVault) {
 					if err = c.create(ctx); err == nil {
 						err = bring()
 					}
@@ -154,12 +151,12 @@ func restoreCmd(o *options) *cobra.Command {
 	}
 }
 
-// restore of this computer reads the file as it is, without a copy.
-func (c *client) restore(ctx context.Context, f *os.File, password, only string) (out app.Restored, err error) {
-	if c.at == nil {
-		return c.h.Restore(ctx, f, password, only)
+func (c *client) save(ctx context.Context, password, only string, to io.Writer) error {
+	b, err := c.api.Backup(ctx, password, only)
+	if err != nil {
+		return err
 	}
-	return out, c.home.Upload(ctx, "/restore", map[string]string{"password": password, "project": only}, f, &out)
+	return b.SaveTo(to)
 }
 
 // saving shows how much of a backup has come. Nobody knows how much is left.

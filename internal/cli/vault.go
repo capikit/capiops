@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"strings"
 
 	"charm.land/huh/v2"
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/secret"
@@ -20,9 +18,9 @@ import (
 )
 
 type client struct {
-	*api.Client             // of the project
-	home        *api.Client // of what is of all projects
-	dir         string      // of the project
+	api     app.API // the service of this computer, or the client of a server
+	project string  // the one that the command is about, if it is about one
+	dir     string  // of the project, in this computer
 	// For what the API cannot give, like a password.
 	app *app.App
 	h   *app.Home
@@ -41,8 +39,7 @@ func (c *client) recall(ctx context.Context) {
 // password and does it again.
 func (c *client) unlocked(ctx context.Context, do func() error) error {
 	err := do()
-	var e *api.Error
-	if !errors.Is(err, vault.ErrLocked) && (!errors.As(err, &e) || e.Code != api.CodeLocked) {
+	if !errors.Is(err, vault.ErrLocked) && !isCode(err, app.CodeLocked) {
 		return err
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
@@ -59,7 +56,7 @@ func (c *client) unlocked(ctx context.Context, do func() error) error {
 	if err != nil {
 		return err
 	}
-	if err := c.home.Do(ctx, http.MethodPost, "/vault/open", api.Password{Password: password}, nil); err != nil {
+	if err := c.api.OpenVault(ctx, password); err != nil {
 		return err
 	}
 	if c.at == nil {
@@ -79,14 +76,13 @@ func (c *client) minutes() int {
 
 // create makes the vault with the password of the environment, or asks for one.
 func (c *client) create(ctx context.Context) error {
-	err := c.home.Do(ctx, http.MethodPost, "/vault", api.Password{}, nil)
-	var e *api.Error
-	if errors.As(err, &e) && e.Code == api.CodeLocked {
+	err := c.api.CreateVault(ctx, "")
+	if isCode(err, app.CodeLocked) {
 		var password string
 		if password, err = masterPassword(); err != nil {
 			return err
 		}
-		err = c.home.Do(ctx, http.MethodPost, "/vault", api.Password{Password: password}, nil)
+		err = c.api.CreateVault(ctx, password)
 	}
 	if err == nil {
 		s := aside()
@@ -144,15 +140,14 @@ func vaultCmd(o *options) *cobra.Command {
 			Use: "open", Short: "Open the vault for a while, for the next commands and for an AI agent", Args: takes(),
 			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
 				return c.unlocked(ctx, func() error {
-					var st vault.Status
-					err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st)
+					st, err := c.api.VaultStatus(ctx)
 					switch {
 					case err != nil:
 						return err
 					case !st.Exists:
 						return vault.ErrNoVault
 					case !st.Open:
-						return &api.Error{Message: vault.ErrLocked.Error(), Code: api.CodeLocked}
+						return vault.ErrLocked
 					}
 					switch {
 					case st.Alone:
@@ -181,8 +176,7 @@ func vaultCmd(o *options) *cobra.Command {
 			RunE: o.above(func(ctx context.Context, c *client, _ []string) error {
 				var password string
 				if err := c.unlocked(ctx, func() error {
-					var st vault.Status
-					err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st)
+					st, err := c.api.VaultStatus(ctx)
 					switch {
 					case err != nil:
 						return err
@@ -191,12 +185,12 @@ func vaultCmd(o *options) *cobra.Command {
 					case st.Alone:
 						return vault.ErrAlone
 					case !st.Open:
-						return &api.Error{Message: vault.ErrLocked.Error(), Code: api.CodeLocked}
+						return vault.ErrLocked
 					}
 					if password, err = newPassword("New master password"); err != nil {
 						return err
 					}
-					return c.home.Do(ctx, http.MethodPut, "/vault/password", api.Password{Password: password}, nil)
+					return c.api.ChangePassword(ctx, password)
 				}); err != nil {
 					return err
 				}

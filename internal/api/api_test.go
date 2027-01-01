@@ -13,6 +13,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/config"
+	"github.com/capikit/capiops/internal/mcp"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/project/tasktest"
 	"github.com/capikit/capiops/internal/store"
@@ -91,7 +92,7 @@ func client(t *testing.T, dir, password string) *Client {
 func home(c *Client) *Client { return &Client{Base: c.Base, HTTP: c.HTTP} }
 
 func code(err error) string {
-	var e *Error
+	var e *app.Error
 	if errors.As(err, &e) {
 		return e.Code
 	}
@@ -103,7 +104,7 @@ func watch(t *testing.T, c *Client, id string) (*store.Run, []app.Event) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	var events []app.Event
-	run, err := c.Follow(ctx, "/runs/"+id+"/events", func(e app.Event) { events = append(events, e) })
+	run, err := c.see(ctx, c.project, id, func(e app.Event) { events = append(events, e) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestVaultAndRuns(t *testing.T) {
 		t.Errorf("%+v", e)
 	}
 
-	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"v4lor-secreto"}, nil); code(err) != CodeNoVault {
+	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"v4lor-secreto"}, nil); code(err) != app.CodeNoVault {
 		t.Errorf("no vault: %v", err)
 	}
 	if err := home(c).Do(ctx, http.MethodPost, "/vault", Password{"senha mestra boa"}, nil); err != nil {
@@ -137,10 +138,10 @@ func TestVaultAndRuns(t *testing.T) {
 	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"v4lor-secreto"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := start(client(t, dir, ""), app.RunRequest{Task: "senha"}); code(err) != CodeLocked {
+	if err := start(client(t, dir, ""), app.RunRequest{Task: "senha"}); code(err) != app.CodeLocked {
 		t.Errorf("locked: %v", err)
 	}
-	if err := start(client(t, dir, "outra senha mestra"), app.RunRequest{Task: "senha"}); code(err) != CodePassword {
+	if err := start(client(t, dir, "outra senha mestra"), app.RunRequest{Task: "senha"}); code(err) != app.CodePassword {
 		t.Errorf("wrong password: %v", err)
 	}
 
@@ -253,12 +254,12 @@ func TestRefusals(t *testing.T) {
 func TestFiles(t *testing.T) {
 	ctx, dir := t.Context(), newProject(t)
 	c := client(t, dir, "")
-	put := func(name, text, mark string) (File, error) {
-		var out File
-		err := c.Do(ctx, http.MethodPut, "/files/"+name, File{Text: text, Mark: mark}, &out)
+	put := func(name, text, mark string) (app.File, error) {
+		var out app.File
+		err := c.Do(ctx, http.MethodPut, "/files/"+name, app.File{Text: text, Mark: mark}, &out)
 		return out, err
 	}
-	var f File
+	var f app.File
 	if err := c.Do(ctx, http.MethodGet, "/files/hosts.yaml", nil, &f); err != nil || f.Text != "hosts: {a: }" {
 		t.Fatalf("%+v, %v", f, err)
 	}
@@ -308,12 +309,12 @@ func TestFiles(t *testing.T) {
 func TestEditor(t *testing.T) {
 	ctx, c := t.Context(), client(t, newProject(t), "")
 	text := "- name: olá\n  hosts: a\n  steps:\n    - fil"
-	in := Open{File: "tasks/novo.yaml", Text: text, Line: 4, Column: 9}
-	var found []Suggestion
+	in := app.Open{File: "tasks/novo.yaml", Text: text, Line: 4, Column: 9}
+	var found []app.Suggestion
 	if err := c.Do(ctx, http.MethodPost, "/editor/complete", in, &found); err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(found, func(s Suggestion) bool { return s.Label == "file" })
+	i := slices.IndexFunc(found, func(s app.Suggestion) bool { return s.Label == "file" })
 	if i < 0 || found[i].From != 6 || found[i].To != 9 || found[i].Kind != "module" || found[i].Source != "built in" || found[i].Detail == "" {
 		t.Errorf("%+v", found)
 	}
@@ -323,7 +324,7 @@ func TestEditor(t *testing.T) {
 		t.Errorf("%+v, %v", wrong, err)
 	}
 	in.Text = strings.Replace(text, "fil", "file: {path: /x}", 1)
-	var help Help
+	var help app.Help
 	if err := c.Do(ctx, http.MethodPost, "/editor/help", in, &help); err != nil || help.Text == "" || help.From != 6 || help.To != 10 {
 		t.Errorf("%+v, %v", help, err)
 	}
@@ -333,7 +334,7 @@ func TestEditor(t *testing.T) {
 	}
 	for _, name := range []string{"../x.yaml", "/etc/passwd", "tasks/../../x.yaml", ".capiops/state.db"} {
 		for _, what := range []string{"problems", "complete", "help"} {
-			if err := c.Do(ctx, http.MethodPost, "/editor/"+what, Open{File: name, Line: 1}, nil); code(err) != "invalid" {
+			if err := c.Do(ctx, http.MethodPost, "/editor/"+what, app.Open{File: name, Line: 1}, nil); code(err) != "invalid" {
 				t.Errorf("%s of %s: %v", what, name, err)
 			}
 		}
@@ -351,18 +352,18 @@ func TestModules(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var all []Module
+	var all []app.Module
 	if err := client(t, dir, "").Do(t.Context(), http.MethodGet, "/modules", nil, &all); err != nil {
 		t.Fatal(err)
 	}
 	for asked, want := range map[string]string{"file": "file", "core.file": "file", "module.file": "module.file"} {
-		m, err := FindModule(all, asked)
+		m, err := mcp.FindModule(all, asked)
 		if err != nil || m.Name != want || m.BuiltIn == strings.HasPrefix(want, "module.") || (m.Help == "Mine") == m.BuiltIn {
 			t.Errorf("%s: %+v %v", asked, m, err)
 		}
 	}
 	for asked, want := range map[string]string{"core.nope": "is not one of capiops", "module.copy": "The one of capiops is written copy"} {
-		if _, err := FindModule(all, asked); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := mcp.FindModule(all, asked); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", asked, err)
 		}
 	}
@@ -379,19 +380,19 @@ func TestModuleParts(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(at, "module.yaml"), []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var all []Module
+	var all []app.Module
 	if err := client(t, dir, "").Do(t.Context(), http.MethodGet, "/modules", nil, &all); err != nil {
 		t.Fatal(err)
 	}
-	m, err := FindModule(all, "module.lib")
+	m, err := mcp.FindModule(all, "module.lib")
 	if err != nil || m.Help != "Two things" || m.Source != "yours" || len(m.Options) != 0 || len(m.Parts) != 2 || m.Parts[0].Name != "module.lib.disk" {
 		t.Errorf("%+v %v", m, err)
 	}
-	m, err = FindModule(all, "module.lib.disk")
+	m, err = mcp.FindModule(all, "module.lib.disk")
 	if err != nil || m.Name != "module.lib.disk" || m.Help != "A disk" || m.Source != "yours" || len(m.Parts) != 0 || len(m.Options) != 1 || !m.Options[0].Required || len(m.Returns) != 1 {
 		t.Errorf("%+v %v", m, err)
 	}
-	if _, err := FindModule(all, "module.lib.other"); err == nil {
+	if _, err := mcp.FindModule(all, "module.lib.other"); err == nil {
 		t.Error("there is no such part")
 	}
 	// The parts are of one module, so nobody disables only one.
@@ -459,7 +460,7 @@ func TestCloseVault(t *testing.T) {
 	fakeSSH(t)
 	ctx, c := t.Context(), client(t, newProject(t), "")
 	closeIt := func() error { return home(c).Do(ctx, http.MethodPost, "/vault/close", nil, nil) }
-	if err := closeIt(); code(err) != CodeNoVault {
+	if err := closeIt(); code(err) != app.CodeNoVault {
 		t.Errorf("no vault: %v", err)
 	}
 	pass := Password{"a good master password"}
@@ -472,7 +473,7 @@ func TestCloseVault(t *testing.T) {
 	if err := closeIt(); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"2"}, nil); code(err) != CodeLocked {
+	if err := c.Do(ctx, http.MethodPut, "/secrets/x", Value{"2"}, nil); code(err) != app.CodeLocked {
 		t.Errorf("closed: %v", err)
 	}
 	if err := home(c).Do(ctx, http.MethodPost, "/vault/open", pass, nil); err != nil {

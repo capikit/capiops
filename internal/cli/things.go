@@ -6,14 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
-	"net/url"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/core"
 	"github.com/capikit/capiops/internal/project"
@@ -45,7 +42,7 @@ func hostCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				i := slices.IndexFunc(hosts, func(h api.Host) bool { return h.Name == args[0] })
+				i := slices.IndexFunc(hosts, func(h app.Host) bool { return h.Name == args[0] })
 				if i < 0 {
 					return fmt.Errorf("unknown host %q", args[0])
 				}
@@ -99,7 +96,7 @@ func hostCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				i := slices.IndexFunc(hosts, func(h api.Host) bool { return h.Name == args[0] })
+				i := slices.IndexFunc(hosts, func(h app.Host) bool { return h.Name == args[0] })
 				if i < 0 {
 					return fmt.Errorf("unknown host %q", args[0])
 				}
@@ -109,11 +106,11 @@ func hostCmd(o *options) *cobra.Command {
 	)
 }
 
-func (c *client) hosts(ctx context.Context) (all []api.Host, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/hosts", nil, &all)
+func (c *client) hosts(ctx context.Context) ([]app.Host, error) {
+	return c.api.Hosts(ctx, c.project)
 }
 
-func address(h api.Host) string {
+func address(h app.Host) string {
 	addr := h.Address
 	if h.User != "" {
 		addr = h.User + "@" + addr
@@ -154,8 +151,7 @@ func taskCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				var f api.File
-				err = c.Do(ctx, http.MethodGet, filePath(t.File), nil, &f)
+				f, err := c.api.File(ctx, c.project, t.File)
 				if err != nil {
 					return err
 				}
@@ -202,22 +198,22 @@ func only(text string, line int) string {
 	return strings.Join(lines[from:to], "")
 }
 
-func (c *client) tasks(ctx context.Context) (all []api.Task, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/tasks", nil, &all)
+func (c *client) tasks(ctx context.Context) ([]app.Task, error) {
+	return c.api.Tasks(ctx, c.project)
 }
 
 // task finds one by its name. By its file too, when that one has no name yet.
-func (c *client) task(ctx context.Context, name string) (api.Task, error) {
+func (c *client) task(ctx context.Context, name string) (app.Task, error) {
 	tasks, err := c.tasks(ctx)
 	if err != nil {
-		return api.Task{}, err
+		return app.Task{}, err
 	}
 	for _, t := range tasks {
 		if t.Name == name || t.Name == "" && strings.TrimSuffix(path.Base(t.File), ".yaml") == name {
 			return t, nil
 		}
 	}
-	return api.Task{}, fmt.Errorf("there is no task %q: to start one, use `cops task create %s`", name, shown(name))
+	return app.Task{}, fmt.Errorf("there is no task %q: to start one, use `cops task create %s`", name, shown(name))
 }
 
 // shown is a name as it is typed in the shell.
@@ -240,8 +236,8 @@ func executionCmd(o *options) *cobra.Command {
 					return err
 				}
 			} else {
-				var last []store.Run
-				if err := c.Do(ctx, http.MethodGet, "/runs?limit=1", nil, &last); err != nil {
+				last, err := c.api.Runs(ctx, c.project, store.Which{}, 1)
+				if err != nil {
 					return err
 				}
 				if len(last) == 0 {
@@ -308,7 +304,7 @@ func executionCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := c.Do(ctx, http.MethodPost, fmt.Sprintf("/runs/%d/cancel", run.ID), nil, nil); err != nil {
+				if err := c.api.Cancel(ctx, c.project, run.ID); err != nil {
 					return err
 				}
 				if run.State != store.Running {
@@ -344,8 +340,7 @@ func (o *options) whileRunning(do action) func(*cobra.Command, []string) error {
 }
 
 func (c *client) running(ctx context.Context) ([]store.Run, error) {
-	var runs []store.Run
-	err := c.Do(ctx, http.MethodGet, "/runs?limit=500", nil, &runs)
+	runs, err := c.api.Runs(ctx, c.project, store.Which{}, 500)
 	return slices.DeleteFunc(runs, func(r store.Run) bool { return r.State != store.Running }), err
 }
 
@@ -355,11 +350,14 @@ func (c *client) execution(ctx context.Context, number string) (run store.Run, e
 	if err != nil {
 		return run, fmt.Errorf("%q is not the number of an execution. See them with `cops execution list`", number)
 	}
-	err = c.Do(ctx, http.MethodGet, fmt.Sprintf("/runs/%d", id), nil, &run)
-	if isCode(err, "not_found") {
+	one, err := c.api.Run(ctx, c.project, id)
+	if isCode(err, app.CodeMissing) {
 		err = fmt.Errorf("%w. See them with `cops execution list`", err)
 	}
-	return run, err
+	if err != nil {
+		return run, err
+	}
+	return *one, nil
 }
 
 // shorter is a name that fits in a table.
@@ -371,20 +369,19 @@ func shorter(name string) string {
 }
 
 func (o *options) listExecutions(ctx context.Context, c *client, args []string) error {
-	query, empty := url.Values{}, "No executions"
+	which, empty := store.Which{Failed: o.failed}, "No executions"
 	if len(args) == 1 {
-		query.Set("task", args[0])
+		which.Task = args[0]
 		empty += " of " + args[0]
 	}
 	if o.failed {
-		query.Set("failed", "true")
 		empty += " that failed"
 	}
-	if len(query) == 0 {
+	if which == (store.Which{}) {
 		empty += " yet. Run something with `cops exec all -- uptime`"
 	}
-	var runs []store.Run
-	if err := c.Do(ctx, http.MethodGet, "/runs?"+query.Encode(), nil, &runs); err != nil {
+	runs, err := c.api.Runs(ctx, c.project, which, 0)
+	if err != nil {
 		return err
 	}
 	rows := [][]string{{"NUMBER", "STARTED", "TASK", "HOSTS", "RESULT", "TIME"}}

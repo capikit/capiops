@@ -11,7 +11,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
-	"github.com/capikit/capiops/internal/api"
+	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/steps"
 	"github.com/capikit/capiops/internal/vault"
 	"github.com/charmbracelet/colorprofile"
@@ -52,7 +52,7 @@ func during(doing, done string, work func() error) error {
 
 // later shows nothing of a work that only waits for a password.
 func later(s *steps.Step, err error) error {
-	if errors.Is(err, vault.ErrLocked) || errors.Is(err, vault.ErrNoVault) || isCode(err, api.CodeLocked) || isCode(err, api.CodeNoVault) {
+	if errors.Is(err, vault.ErrLocked) || errors.Is(err, vault.ErrNoVault) || isCode(err, app.CodeLocked) || isCode(err, app.CodeNoVault) {
 		s.Hide()
 	}
 	return err

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/capikit/capiops/internal/app"
 	"golang.org/x/time/rate"
 )
 
@@ -69,7 +70,7 @@ func fromOf(r *http.Request) string {
 // a lot, because behind a proxy everybody has the same one.
 var mostWrong = 60
 
-var errManyWrong = Error{Message: "this key is not good, and too many like that came from this address: wait a little before another one", Code: "rate_limited"}
+var errManyWrong = app.Error{Message: "this key is not good, and too many like that came from this address: wait a little before another one", Code: "rate_limited"}
 
 // given says whether a request came with a key, and not with a session or nothing.
 func given(r *http.Request) bool {

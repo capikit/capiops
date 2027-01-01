@@ -134,7 +134,10 @@ func (p Param) fits(name, text string, quiet bool) error {
 			return bad("a size with its unit, like 512MB or 4GB")
 		}
 	case "list", "map":
-		v, _ := data.Parse(text)
+		v, ok := data.Parse(text)
+		if !ok {
+			v = nil // only the start of it is good
+		}
 		_, group := v.(map[string]any)
 		if p.Type == "map" && !group {
 			return bad("a group of names and values")

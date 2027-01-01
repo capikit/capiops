@@ -65,6 +65,22 @@ func TestEveryCommandHasFormats(t *testing.T) {
 	}
 }
 
+// Who asks for -o where there is none hears why, and not only that it is unknown.
+func TestWithoutFormats(t *testing.T) {
+	onlyHome(t)
+	for cmd, want := range map[string]string{
+		"key create x -o json":  "`cops key create` does not take -o: it shows a key",
+		"server status -o json": "`cops server status` does not take -o: it is for who is in that computer",
+		"completion --output=a": "`cops completion` does not take -o: it writes a file",
+		"vault -o json":         "-o goes in one of the commands of `cops vault`",
+		"vault list --nada":     "unknown flag: --nada",
+	} {
+		if _, err := typed(t, "", strings.Fields(cmd)...); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", cmd, err)
+		}
+	}
+}
+
 // What changes something says it in words, and with -o only in data.
 func TestActionsHaveData(t *testing.T) {
 	user := onlyHome(t)

@@ -6,19 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"charm.land/huh/v2"
-	"github.com/capikit/capiops/internal/api"
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/secret"
-	"github.com/capikit/capiops/internal/vault"
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/term"
@@ -91,7 +87,7 @@ func vaultSetCmd(o *options) *cobra.Command {
 			switch was, err := cl.secret(ctx, name); {
 			case err == nil:
 				e.Kind = was.Kind
-			case !isNotFound(err):
+			case !isCode(err, app.CodeMissing):
 				return err
 			default:
 				e.Kind = secret.Text
@@ -105,13 +101,9 @@ func vaultSetCmd(o *options) *cobra.Command {
 		if err := x.read(ctx, cl, name, info, &e); err != nil {
 			return err
 		}
-		var one app.SecretView
-		save := func() error {
-			return cl.unlocked(ctx, func() error { return cl.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(name), e, &one) })
-		}
-		err := save()
-		var used *api.Error
-		if errors.As(err, &used) && used.Code == api.CodeUsed {
+		one, err := cl.saveSecret(ctx, name, e)
+		var used *app.Error
+		if errors.As(err, &used) && used.Code == app.CodeUsed {
 			if !interactive() {
 				return fmt.Errorf("%w. To do it even so: the same command with --force", err)
 			}
@@ -120,13 +112,13 @@ func vaultSetCmd(o *options) *cobra.Command {
 				return cmp.Or(no, errUnchanged)
 			}
 			e.Force = true
-			err = save()
+			one, err = cl.saveSecret(ctx, name, e)
 		}
 		if err != nil {
 			return err
 		}
 		o.say().done("Secret "+name+" saved", string(one.Kind))
-		sayUse(o.say(), &one)
+		sayUse(o.say(), one)
 		return o.result(outcome{Kind: "secret", Name: name, Result: "saved", Detail: one})
 	})
 	f := c.Flags()
@@ -162,10 +154,8 @@ func vaultEditCmd(o *options) *cobra.Command {
 		if _, err := cl.secret(ctx, args[0]); err != nil {
 			return err
 		}
-		var one app.SecretView
-		if err := cl.unlocked(ctx, func() error {
-			return cl.Do(ctx, http.MethodPut, "/secrets/"+url.PathEscape(args[0]), e, &one)
-		}); err != nil {
+		one, err := cl.saveSecret(ctx, args[0], e)
+		if err != nil {
 			return err
 		}
 		o.say().done("Secret "+args[0]+" changed", "its value is the same")
@@ -175,23 +165,26 @@ func vaultEditCmd(o *options) *cobra.Command {
 	return c
 }
 
-func isNotFound(err error) bool {
-	var e *api.Error
-	return errors.As(err, &e) && e.Code == "not_found"
+func (c *client) secret(ctx context.Context, name string) (*app.SecretView, error) {
+	return c.api.Secret(ctx, c.project, name)
 }
 
-func (c *client) secret(ctx context.Context, name string) (one app.SecretView, err error) {
-	return one, c.Do(ctx, http.MethodGet, "/secrets/"+url.PathEscape(name), nil, &one)
+func (c *client) saveSecret(ctx context.Context, name string, e app.SecretEdit) (one *app.SecretView, err error) {
+	err = c.unlocked(ctx, func() (err error) {
+		one, err = c.api.SaveSecret(ctx, c.project, name, e)
+		return err
+	})
+	return one, err
 }
 
-func (c *client) allSecrets(ctx context.Context) (all []app.SecretView, err error) {
-	return all, c.Do(ctx, http.MethodGet, "/secrets", nil, &all)
+func (c *client) allSecrets(ctx context.Context) ([]app.SecretView, error) {
+	return c.api.Secrets(ctx, c.project)
 }
 
 // ready makes the vault, when there is none yet.
 func (c *client) ready(ctx context.Context) error {
-	var st vault.Status
-	if err := c.home.Do(ctx, http.MethodGet, "/vault", nil, &st); err != nil {
+	st, err := c.api.VaultStatus(ctx)
+	if err != nil {
 		return err
 	}
 	if !st.Exists {
@@ -515,9 +508,8 @@ func vaultDeleteCmd(o *options) *cobra.Command {
 					return cmp.Or(err, errUnchanged)
 				}
 			}
-			err := c.Do(ctx, http.MethodDelete, fmt.Sprintf("/secrets/%s?force=%t", url.PathEscape(args[0]), sure), nil, nil)
-			var e *api.Error
-			if errors.As(err, &e) && e.Code == api.CodeUsed {
+			err := c.api.DeleteSecret(ctx, c.project, args[0], sure)
+			if isCode(err, app.CodeUsed) {
 				return fmt.Errorf("%w. To delete it even so: `cops vault delete %s --force`", err, args[0])
 			}
 			if err != nil {

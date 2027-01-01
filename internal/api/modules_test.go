@@ -15,7 +15,7 @@ import (
 	"github.com/capikit/capiops/internal/store"
 )
 
-func find(t *testing.T, all []Module, name string) Module {
+func find(t *testing.T, all []app.Module, name string) app.Module {
 	t.Helper()
 	for _, m := range all {
 		if m.Name == name {
@@ -23,7 +23,7 @@ func find(t *testing.T, all []Module, name string) Module {
 		}
 	}
 	t.Errorf("there is no %s", name)
-	return Module{}
+	return app.Module{}
 }
 
 func TestOfficialModules(t *testing.T) {
@@ -33,7 +33,7 @@ func TestOfficialModules(t *testing.T) {
 	dir := newProject(t)
 	c, ctx := client(t, dir, ""), t.Context()
 
-	all, unseen, err := c.Modules(ctx, true)
+	all, unseen, err := c.seen(ctx, true)
 	if err != nil || unseen != nil {
 		t.Fatal(unseen, err)
 	}
@@ -49,14 +49,14 @@ func TestOfficialModules(t *testing.T) {
 
 	// Without internet, all the rest is there.
 	g.Off = true
-	all, unseen, err = c.Modules(ctx, true)
-	if code(unseen) != CodeOffline || err != nil {
+	all, unseen, err = c.seen(ctx, true)
+	if code(unseen) != app.CodeOffline || err != nil {
 		t.Error(unseen, err)
 	}
 	if m := find(t, all, "module.wall"); m.Available || m.Version != "1.0.0" || len(m.Options) != 1 {
 		t.Errorf("%+v", m)
 	}
-	if err := c.Do(ctx, http.MethodPost, "/modules/update", ModuleNames{}, nil); code(err) != CodeOffline {
+	if err := c.Do(ctx, http.MethodPost, "/modules/update", ModuleNames{}, nil); code(err) != app.CodeOffline {
 		t.Error(err)
 	}
 	g.Off = false
@@ -70,7 +70,7 @@ func TestOfficialModules(t *testing.T) {
 	if err := c.Do(ctx, http.MethodPost, "/modules/file", nil, nil); code(err) != "invalid" {
 		t.Error(err)
 	}
-	if err := c.Upload(ctx, "/modules/file", nil, strings.NewReader("hello"), new(app.ModuleFile)); code(err) != "invalid" {
+	if err := c.upload(ctx, "/modules/file", nil, strings.NewReader("hello"), new(app.ModuleFile)); code(err) != "invalid" {
 		t.Error(err)
 	}
 }
@@ -87,13 +87,13 @@ func TestWhoChangesModules(t *testing.T) {
 	ctx := t.Context()
 	for name, access := range map[string][]store.Access{"looks": can(app.Viewer), "runs": can(app.Operator, "a")} {
 		who := as(srv.URL, newUser(t, owner, User{Name: name, Access: access})).In("p")
-		if _, unseen, err := who.Modules(ctx, true); err != nil || unseen != nil {
+		if _, unseen, err := who.seen(ctx, true); err != nil || unseen != nil {
 			t.Error(name, "sees them:", unseen, err)
 		}
 		for what, err := range map[string]error{
 			"install": who.Do(ctx, http.MethodPost, "/modules", ModuleNames{[]string{"wall"}}, nil),
 			"update":  who.Do(ctx, http.MethodPost, "/modules/update", ModuleNames{}, nil),
-			"file":    who.Upload(ctx, "/modules/file", nil, bytes.NewReader(g.Module("x", "1.0.0", "x")), nil),
+			"file":    who.upload(ctx, "/modules/file", nil, bytes.NewReader(g.Module("x", "1.0.0", "x")), nil),
 			"disable": who.Do(ctx, http.MethodPut, "/modules/wall", ModuleUse{true}, nil),
 			"delete":  who.Do(ctx, http.MethodDelete, "/modules/wall", nil, nil),
 		} {

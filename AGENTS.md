@@ -18,12 +18,18 @@ The one inside never knows about the one outside. They talk only through their A
 
 `cobra` for the commands, `viper` for the settings, `chi` for the routes, `bun` with SQLite for the database, `log/slog` for the log, and SvelteKit with shadcn-svelte for the web interface. Do not take another one for the same job, and do not leave one out because the project is small.
 
-The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/main.go`, which only calls `internal`: the commands of `cobra` are in `internal/cli`, where no other project can import them. Only what other people may import goes in `pkg`, as `pkg/sdk`; everything else stays in `internal`. A request goes through three:
+The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/main.go`, which only calls `internal`: the commands of `cobra` are in `internal/cli`, where no other project can import them. Only what other people may import goes in `pkg`, as `pkg/sdk`; everything else stays in `internal`. Three doors ask, one interface is between them, and one service answers:
+
+```
+terminal (internal/cli) ──┐
+REST     (internal/api) ──┼── app.API ── service ── internal/store
+AI agent (internal/mcp) ──┘
+```
 
 | Layer | Does | Does not |
 |---|---|---|
-| `internal/api` | Reads the request, asks for the role, answers | Decide anything |
-| `internal/app` | The rules: who can run what, and the executions | Know about HTTP or SQL |
+| `internal/cli`, `internal/api`, `internal/mcp` | Read what was asked, call `app.API`, answer | Decide anything, or open the database |
+| `internal/app` | `api.go` is the interface, `rules.go` says who can use each method, and the service has the rules and the executions | Know about HTTP, or about who is at the door |
 | `internal/store` | Reads and writes the database, one file for each table | Have rules |
 
 ## Rules
@@ -31,14 +37,14 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **Plain, short English** in code, comments, messages, docs and commits. Talk to the person you work with in their own language.
 - **Everything goes to the terminal, the YAML and the web interface together.** One of them is never behind. The web interface is only of a server.
 - **Everything of a person is in the usual places of Linux**: `~/.local/share/capiops` for the data and `~/.config/capiops` for the settings (`internal/app/home.go`), never loose in the home folder. A project is a directory where a person wants, and the commands are about the one where they are: never guess another. One master password opens all; on a server there is none, and the vault opens by itself with a key of that computer, that never leaves it. A user sees only the projects that they were given, and another one answers as if it did not exist.
-- **One way in: the REST API.** The terminal and the web interface use its routes. Each one has its entry in `internal/api/reference.go`, with the role that it needs, or the program does not start.
+- **One way in: `app.API`.** The terminal, the REST API and the AI agents only use this interface, so that one of them can change without the others. `app.Service` is the one of this computer, and `api.Client` the same one for a server on the network: the terminal does not know which it has. A new thing is a method of the interface, with its role in `internal/app/rules.go`. The service looks at the role, never the door. A route has its entry in `internal/api/reference.go` and says in `Does` which method it calls, or the program does not start. The web interface uses the routes.
 - **Two ways of use, that never mix.** On the computer of a person there are only the commands: no login, no users, no service and no web interface. On a server (`cops server install`) there are, and everything stays there. The commands are the same, and the docs of the first never ask for the second.
 - **The directory decides**: in the one of a project, the commands are about it. Outside, they are about the server where the person signed in. `--context` (a server, or `local`) and `--project` say it for one command, and `use` chooses the project of the server, as in capibox and capiflow. A command that works here works there too, or says why not (`o.here`, `o.there`), and no key or password of the server comes to this computer.
 - **An API like the others of the family**: `/api/v1`, with what is of a project in `/api/v1/projects/{project}`, `Authorization: Bearer`, lists as plain arrays, `/reference`, `/health`, and errors as `{"error": {"code", "message"}}`.
 - **Keys start with `cops_`**, are kept only as a hash and are shown once. A browser has a cookie that scripts cannot read.
-- **An AI agent can do what a person can.** The tools of `internal/api/mcp.go` go through the same API, and a new feature gets its tool too. On the computer of a person the agent has all the power of that person; on a server, the one of the role that the admin gave. What it runs is marked in the history. No tool gives the value of a secret or takes the master password. The same tools serve stdin (`cops mcp`) and a server.
+- **An AI agent can do what a person can.** The tools of `internal/mcp` go through the same `app.API`, and a new feature gets its tool too. On the computer of a person the agent has all the power of that person; on a server, the one of the role that the admin gave. What it runs is marked in the history. No tool gives the value of a secret or takes the master password. The same tools serve stdin (`cops mcp`) and a server.
 - **What changes something is in the audit** (`internal/app/audit.go`): who, when and from where, with the name of a secret and never its value. A test calls every route that changes something: a new one is recorded, or is in its list of exceptions with the reason.
-- **A change in the database is a new file** in `internal/store/migrations`, that keeps the data. Until the first release the old data does not need to be kept: change the schema from zero, with a new name for the file.
+- **A change in the database is a new file** in `internal/store/migrations`, that keeps the data of who already uses capiops. A file that was released never changes.
 - **A task never edits a file of the project that a person wrote.** The host that a task creates is a file of its own in `hosts/`, by the step `host`, that changes and deletes only what it made. The step knows nothing about what created the machine.
 - **The places of a project are always the same**, and the settings `task_dirs`, `host_dirs` and `module_dirs` only add others. The same name in two places is an error, and never one that wins.
 - **Passwords never go in YAML**, in a log or in an answer. No route, command or tool gives the value of a secret back, to anybody: it is only used, replaced or deleted. No option of a command takes one, because it would stay in the history of the shell.

@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/mcp"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // An AI agent comes in to a server as the authorization of the Model Context
@@ -101,7 +101,7 @@ func (s *server) forget(ctx context.Context) error {
 	if !due {
 		return nil
 	}
-	return s.home.Store.ForgetAgents(ctx)
+	return s.home.ForgetAgents(ctx)
 }
 
 // origin is how this server is called from there. It goes only in the answer to
@@ -201,7 +201,7 @@ func (s *server) agentsOpen(r chi.Router, version string, of func(context.Contex
 		return func(w http.ResponseWriter, r *http.Request) {
 			most, err := s.home.MostOfAgents()
 			switch {
-			case !s.central:
+			case !s.home.Central:
 				reply(w, http.StatusConflict, errNotCentral)
 			case err != nil:
 				s.fail(w, r, err)
@@ -247,7 +247,7 @@ func (s *server) agentsOpen(r chi.Router, version string, of func(context.Contex
 	r.HandleFunc(mcpPath, open(func(w http.ResponseWriter, r *http.Request, most app.Role) { s.agent(w, r, version, most, of) }))
 }
 
-var errNoAgents = Error{Message: "this server takes no AI agent: its admin can change that in the setting agents", Code: "no_agents"}
+var errNoAgents = app.Error{Message: "this server takes no AI agent: its admin can change that in the setting agents", Code: "no_agents"}
 
 // register keeps the name of an agent and where it takes its answers.
 func (s *server) register(w http.ResponseWriter, r *http.Request) {
@@ -280,7 +280,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if n, err := s.home.Store.Agents(ctx); err != nil || n >= mostKept {
+	if n, err := s.home.CountAgents(ctx); err != nil || n >= mostKept {
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -292,7 +292,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(in.Name) != "" {
 		a.Name = printable(in.Name)
 	}
-	if err := s.home.Store.AddAgent(ctx, a); err != nil {
+	if err := s.home.NewAgent(ctx, a); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -308,7 +308,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 func (s *server) authorize(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	q := r.URL.Query()
-	a, err := s.home.Store.Agent(r.Context(), q.Get("client_id"))
+	a, err := s.home.Agent(r.Context(), q.Get("client_id"))
 	if errors.Is(err, store.ErrNotFound) {
 		http.Redirect(w, r, "/oauth-consent?error=agent", http.StatusFound)
 		return
@@ -487,7 +487,7 @@ func (s *server) takeCode(ctx context.Context, f url.Values) (app.AgentKeys, err
 // enough, so no page can use it.
 func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, most app.Role, of func(context.Context, []byte) (app.Who, error)) {
 	if from := r.Header.Get("Origin"); from != "" && from != origin(r) {
-		reply(w, http.StatusForbidden, Error{Message: "a page of another site cannot use the MCP", Code: "origin"})
+		reply(w, http.StatusForbidden, app.Error{Message: "a page of another site cannot use the MCP", Code: "origin"})
 		return
 	}
 	ask := `Bearer resource_metadata="` + origin(r) + resourceAt + mcpPath + `", scope="mcp"`
@@ -509,7 +509,7 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 	}
 	if r.Method != http.MethodPost { // there is no session to follow or to end
 		w.Header().Set("Allow", http.MethodPost)
-		reply(w, http.StatusMethodNotAllowed, Error{Message: "send the messages of the MCP with POST", Code: "method"})
+		reply(w, http.StatusMethodNotAllowed, app.Error{Message: "send the messages of the MCP with POST", Code: "method"})
 		return
 	}
 	who.Most = most
@@ -520,8 +520,8 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 		who.Most = most
 		return who, err
 	}
-	tools := MCP(version, s.desk(who, hostOf(r.RemoteAddr), again), who.ReadOnly || most == app.Viewer)
-	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return tools }, &mcp.StreamableHTTPOptions{
+	tools := mcp.New(version, s.desk(app.By{Who: who, Agent: true, Address: hostOf(r.RemoteAddr), Again: again}), who.ReadOnly || most == app.Viewer)
+	sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return tools }, &sdk.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true,
 		// It refuses a server behind a proxy of the same computer. The key and
 		// the origin do that work.
@@ -529,34 +529,30 @@ func (s *server) agent(w http.ResponseWriter, r *http.Request, version string, m
 	}).ServeHTTP(w, r)
 }
 
-// desk opens a project for one call. The routes are the same of everybody, with
-// the role of who asks.
-func (s *server) desk(who app.Who, address string, again func() (app.Who, error)) Opener {
-	home := Local(middleware.Recoverer(s.router)) // it answers outside of the one of the network
-	return func(ctx context.Context, name string, need Need, do func(context.Context, Desk) error) error {
-		ctx = context.WithValue(context.WithValue(ctx, chi.RouteCtxKey, nil), callerKey{}, who)
-		ctx = context.WithValue(context.WithValue(ctx, addressKey{}, address), againKey{}, again)
-		d := Desk{Home: home}
-		if need == NeedProject {
-			if name == "" {
-				var all []Project
-				if err := home.Do(ctx, http.MethodGet, "/projects", nil, &all); err != nil {
-					return err
-				}
-				if len(all) == 0 {
-					return errors.New("there is no project for you here yet. An admin makes one with create_project")
-				}
-				if len(all) != 1 {
-					names := make([]string, len(all))
-					for i, p := range all {
-						names[i] = p.Name
-					}
-					return fmt.Errorf("say which project, in the argument project. There is: %s", strings.Join(names, ", "))
-				}
-				name = all[0].Name
-			}
-			d.Project, d.In = name, home.In(name)
+// desk opens a project for one call, with what the person of the agent can do.
+func (s *server) desk(by app.By) mcp.Opener {
+	api := s.home.For(by)
+	return func(ctx context.Context, name string, need mcp.Need, do func(context.Context, mcp.Desk) error) error {
+		if need != mcp.NeedProject {
+			return do(ctx, mcp.Desk{API: api})
 		}
-		return do(ctx, d)
+		if name == "" {
+			all, err := api.Projects(ctx)
+			if err != nil {
+				return err
+			}
+			if len(all) == 0 {
+				return errors.New("there is no project for you here yet. An admin makes one with create_project")
+			}
+			if len(all) != 1 {
+				names := make([]string, len(all))
+				for i, p := range all {
+					names[i] = p.Name
+				}
+				return fmt.Errorf("say which project, in the argument project. There is: %s", strings.Join(names, ", "))
+			}
+			name = all[0].Name
+		}
+		return do(ctx, mcp.Desk{Project: name, API: api})
 	}
 }
