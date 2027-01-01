@@ -20,44 +20,26 @@ curl -fsSL https://raw.githubusercontent.com/capikit/capiops/main/deploy/setup.s
 sudo ~/.local/bin/cops server install
 ```
 
-If the server is on more than one network, it asks from which one you reach it. Choose the private one or the VPN. At the end, it shows what you need for the next steps:
+If the server is on more than one network, it asks from which one you reach it. Choose the private one or the VPN. At the end, it shows the two things that you need now:
 
 ```
 ✓ The server is open, and comes back with this computer
 
-Register the administrator of this server: open the address in your browser, and type the code
-there. You choose the name and the password.
-
-On the network, encrypted:
+1. Open this address in your browser:
 
   https://192.0.2.10:7070/
 
-The first time, the browser and the terminal warn that they do not know this certificate. Its fingerprint (SHA-256) is:
-
-  9f2c...
-
-The code, good for one hour and only once:
+2. Type this code there, and choose your name and your password:
 
   ABCD-EFGH-JKMN-PQRS
 
-Then, to use it from the terminal of your computer:
-
-  cops login 192.0.2.10:7070
-
-To get in the hosts, make a key in the vault of the project. One is enough for all of them:
-
-  cops vault set production --kind ssh_key --user root --generate
-
-A host without `access` is entered with the key of this server itself. Only for those:
-
-Open a terminal on each one as the user that gets in, the way you always do. Paste this there, and press Enter:
-
-  k='ssh-ed25519 AAAA... capiops@office'; mkdir -p ~/.ssh && ...
+The code is good for one hour, and only once. The browser warns that it does not know the
+certificate: that is expected, because this server made it. To check it: `sudo cops server status`
 ```
 
 **3. Register the administrator.** Open the address in the browser of your computer, type the code, and choose a name and a password. From then on, you sign in with them. You are the owner of this server, who can do everything. While nobody registered, whoever opens the page can do nothing without the code.
 
-The browser warns that it does not know the certificate, because the server made it by itself. Check that the fingerprint is the one that the installation showed, and go on. To not see the warning again, [install the certificate](../interfaces/web.md#the-warning-the-first-time).
+The browser warns that it does not know the certificate, because the server made it by itself. Check that its SHA-256 fingerprint is the one that `sudo cops server status` shows on the server, and go on. To not see the warning again, [install the certificate](../interfaces/web.md#the-warning-the-first-time).
 
 If the code does not work anymore, ask for another one with `sudo cops server setup`.
 
@@ -71,7 +53,7 @@ The server is ready. You can do everything from the browser, or connect your ter
 cops login 192.0.2.10:7070 --name office
 ```
 
-It shows the fingerprint of the certificate. Compare it with the one of the installation and confirm. It asks only once, and from then on refuses a server that shows another one.
+It shows the fingerprint of the certificate. Compare it with the one that `sudo cops server status` shows on the server, and confirm. It asks only once, and from then on refuses a server that shows another one.
 
 Then the browser opens. Sign in, if you did not yet, check that the code is the same as in the terminal, and press **Allow**.
 
@@ -99,7 +81,7 @@ cops host create web1 192.0.2.20 --access production
 cops exec all -- uptime
 ```
 
-The installation also showed the key of the server itself. A host without `access` uses that one, which is the same for all the projects and does not go in the backup. You can ignore it if you use the vault.
+The server also has a key of its own, that `cops status` shows. A host without `access` uses that one, which is the same for all the projects and does not go in the backup. You can ignore it if you use the vault.
 
 From here on, you work as you would without a server. The projects stay there and no directory is made in your computer. Before a command changes something, it says where:
 
@@ -147,7 +129,7 @@ Run these in the server itself:
 | I want to | Command |
 |---|---|
 | Update it | `sudo cops update` |
-| See whether it is open | `cops server status` |
+| See whether it is open, its address and its certificate | `sudo cops server status` |
 | Read its log, live | `sudo cops server logs -f` |
 | Restart it | `sudo cops server restart` |
 | Get a code for the owner, who [lost the password](#if-the-owner-loses-the-password) | `sudo cops server setup` |

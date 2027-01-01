@@ -76,7 +76,7 @@ Em um servidor, o que o agente roda continua mesmo que você feche o agente.
 
 O servidor do capiops cria o próprio [certificado](web.md#o-aviso-da-primeira-vez), e você precisa dizer ao agente para confiar nele:
 
-1. Abra o endereço do servidor no navegador. Nos detalhes do certificado, confira se o SHA-256 é o que a instalação mostrou. Se você não guardou, `sudo cops server setup` no servidor mostra de novo. Ele também mostra um código, de que você não precisa: se ninguém usar, nada muda.
+1. Abra o endereço do servidor no navegador. Nos detalhes do certificado, confira se o SHA-256 é o que o `sudo cops server status` mostra no servidor.
 2. Baixe `https://ADDRESS/ca.crt` desse mesmo endereço. O arquivo é salvo como `capiops.crt`.
 3. Inicie o agente com esse arquivo:
 

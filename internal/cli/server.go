@@ -81,14 +81,30 @@ func serverCmd() *cobra.Command {
 			})(cmd, nil)
 		},
 	}
-	setup.Flags().BoolVar(&missing, "missing", false, "only say whether there is no administrator")
+	setup.Flags().BoolVar(&missing, "missing", false, "only when there is no administrator")
 	_ = setup.Flags().MarkHidden("missing") // of the installation
 	return thing("server", "The server itself, in the computer where it is", nil,
 		install,
 		setup,
-		&cobra.Command{Use: "status", Short: "Show whether the server is open", Args: takes(), RunE: installed(func(ctx context.Context) error {
-			return service.Show(ctx, "systemctl", "status", "--no-pager", "--lines=5", service.Name)
-		})},
+		&cobra.Command{
+			Use: "status", Short: "Show whether the server is open, its address and its certificate", Args: takes(),
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				if os.Getenv(envHome) != "" {
+					return tellWhere()
+				}
+				return installed(func(ctx context.Context) error {
+					if err := service.Show(ctx, "systemctl", "status", "--no-pager", "--lines=5", service.Name); err != nil {
+						return err
+					}
+					out().print("\n")
+					if os.Geteuid() != 0 {
+						out().text("To see also its address and its certificate: `sudo cops server status`")
+						return nil
+					}
+					return service.Do(ctx, os.Stdout, "server", "status")
+				})(cmd, nil)
+			},
+		},
 		logs,
 		&cobra.Command{Use: "restart", Short: "Close the server and open it again. What is running there stops", Args: takes(), RunE: installed(func(ctx context.Context) error {
 			return service.Show(ctx, "systemctl", "restart", service.Name)
@@ -164,7 +180,6 @@ func installServer(ctx context.Context, listen string) error {
 	}
 	if !first {
 		out().done("The server is updated and open", "")
-		out().text("See it with `cops server status`.")
 		return service.Do(ctx, os.Stdout, "server", "setup", "--missing")
 	}
 	out().done("The server is open, and comes back with this computer", "")
@@ -202,8 +217,7 @@ func whereToListen(all []lan.Place) (string, error) {
 }
 
 // setupServer is for who has the directory of the server, that has the keys of
-// everything already. With missing, it only says what to do when nobody
-// registered, and never a code.
+// everything already. With missing, it says something only when nobody registered.
 func setupServer(ctx context.Context, missing bool) (err error) {
 	h, err := openHome(true)
 	if err != nil {
@@ -213,54 +227,79 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 	tell := out()
 	if missing {
 		needs, err := h.NeedsOwner(ctx)
-		if err == nil && needs {
-			tell.print("\n")
-			tell.text("%s", noOwner)
+		if err != nil || !needs {
+			return err
 		}
-		return err
+		tell.print("\n")
 	}
-	s := &server{conf: h.Conf}
-	if s.ca, err = lan.OpenCA(h.Dir); err != nil {
-		return err
-	}
-	addr, err := s.address()
+	where, _, err := whereItIs(h.Dir, h.Conf)
 	if err != nil {
 		return err
-	}
-	at, err := net.ResolveTCPAddr("tcp", addr)
-	if err != nil {
-		return err
-	}
-	if at.IP == nil {
-		at.IP = net.IPv4zero
 	}
 	owner, code, err := h.OwnerCode(ctx)
 	if err != nil {
 		return err
 	}
-	if owner == "" {
-		tell.text("Register the administrator of this server: open the address in your browser, and type the code\nthere. You choose the name and the password.\n")
-	} else {
-		tell.text("The administrator here is %s. If you lost the password, open the address in your browser, choose\n\"I have a code\", and type the name and the code there. The current password works until then.\n", owner)
+	second := "2. Type this code there, and choose your name and your password:"
+	if owner != "" {
+		tell.text("The administrator here is %s. To choose another password:\n", owner)
+		second = "2. Choose \"I have a code\", and type your name and this code:"
 	}
-	if err := s.links(tell, at); err != nil {
+	tell.value("1. Open this address in your browser:", where)
+	tell.value(second, code)
+	tell.text("The code is good for one hour, and only once. The browser warns that it does not know the\ncertificate: that is expected, because this server made it. To check it: `%s`", statusCommand())
+	return nil
+}
+
+// statusCommand is the one that shows the address and the certificate. The
+// service has a directory of its own, and a container has no service.
+func statusCommand() string {
+	if service.Installed() {
+		return "sudo cops server status"
+	}
+	return "docker exec capiops cops server status"
+}
+
+// whereItIs gives the address to open, and the fingerprint of its certificate
+// when there is one.
+func whereItIs(dir, conf string) (where, print string, err error) {
+	s := &server{conf: conf}
+	if s.ca, err = lan.OpenCA(dir); err != nil {
+		return "", "", err
+	}
+	addr, err := s.address()
+	if err != nil {
+		return "", "", err
+	}
+	at, err := net.ResolveTCPAddr("tcp", addr)
+	if err != nil {
+		return "", "", err
+	}
+	ip := at.IP
+	if ip == nil || ip.IsUnspecified() {
+		ip = lan.Address()
+	}
+	if ip == nil || ip.IsLoopback() {
+		return "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(at.Port)) + "/", "", nil
+	}
+	print, err = s.ca.Fingerprint(ip)
+	return "https://" + net.JoinHostPort(ip.String(), strconv.Itoa(at.Port)) + "/", print, err
+}
+
+// tellWhere is for who has the directory of the server.
+func tellWhere() (err error) {
+	h, err := openHome(true)
+	if err != nil {
 		return err
 	}
-	tell.value("The code, good for one hour and only once:", code)
-	if owner != "" {
-		return nil
+	defer func() { err = errors.Join(err, h.Close()) }()
+	where, print, err := whereItIs(h.Dir, h.Conf)
+	if err != nil {
+		return err
 	}
-	where := at.IP
-	if where.IsUnspecified() {
-		where = lan.Address()
-	}
-	if where != nil {
-		tell.value("Then, to use it from the terminal of your computer:", "cops login "+net.JoinHostPort(where.String(), strconv.Itoa(at.Port)))
-	}
-	tell.value("To get in the hosts, make a key in the vault of the project. One is enough for all of them:", "cops vault set production --kind ssh_key --user root --generate")
-	if key := remote.PublicKey(); key != "" {
-		tell.text("A host without `access` is entered with the key of this server itself. Only for those:\n")
-		tell.letIn("each one", "", key)
+	out().value("The address:", where)
+	if print != "" {
+		out().value("The fingerprint (SHA-256) of its certificate:", print)
 	}
 	return nil
 }

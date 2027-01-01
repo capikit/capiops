@@ -135,7 +135,7 @@ func trust(ctx context.Context, server, expected string) (string, error) {
 	if !interactive() {
 		return "", fmt.Errorf("this computer does not know the certificate of %s. If it is this one, use --trust with it:\n%s", server, print)
 	}
-	ok, err := confirm("Is this your server?", "This computer does not know its certificate. Its fingerprint (SHA-256), which\n`sudo cops server setup` shows there, is:\n\n"+print, "Yes, it is mine")
+	ok, err := confirm("Is this your server?", "This computer does not know its certificate. Its fingerprint (SHA-256), which\n`sudo cops server status` shows there, is:\n\n"+print, "Yes, it is mine")
 	if err != nil {
 		return "", err
 	}
