@@ -2,8 +2,8 @@
 // the cases of cases.json. docs/en/tasks/module-spec.md says what the example
 // does and what the cases have.
 //
-//	go run ./scripts/conformance ./my-example
-//	go run ./scripts/conformance python3 my_example.py
+//	go run ./tools/conformance ./my-example
+//	go run ./tools/conformance python3 my_example.py
 //
 // It ends with 0 only when all of them are right.
 package main

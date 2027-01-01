@@ -169,7 +169,10 @@ Como todo se lee de la misma base de datos, una ejecución aparece en vivo en to
 | `internal/official`, `internal/app/modules.go` | La lista firmada de los módulos oficiales y sus archivos: cómo se descargan, se comprueban y se abren. `internal/project/installed.go` se ocupa de `modules.yaml` |
 | `modules` | El código de los [módulos oficiales](tasks/official.md#hacer-un-módulo-oficial). No está en el programa |
 | `pkg/sdk` | Lo que importa un módulo en Go, también en otro repositorio. En `pkg` solo está lo que otros pueden importar |
-| `scripts/conformance` | Los casos que muestran que un SDK, en cualquier lenguaje, sigue [el protocolo de los módulos](tasks/module-spec.md) |
+| `tools/conformance` | Los casos que muestran que un SDK, en cualquier lenguaje, sigue [el protocolo de los módulos](tasks/module-spec.md) |
+| `tools/release` | Crea la clave, firma lo que se publica y trae los archivos firmados para la imagen. La mayor parte está en [capikit/release](https://github.com/capikit/release) |
+| `tools/modules` | Compila, compara y publica los módulos oficiales |
+| `tools/private` | Busca datos privados en lo que añade un cambio |
 | `internal/app` | El lugar con todos los proyectos, un proyecto abierto y sus ejecuciones |
 | `internal/app/schedules.go`, `internal/when` | Lo que un servidor ejecuta solo, y las frases que dicen la hora. `internal/store/schedules.go` lo guarda en la base de datos del proyecto |
 | `internal/app/approvals.go` | Lo que espera a otra persona. Todo lo que se ejecuta pasa por `begin` en `runs.go`, que mira ahí. `internal/store/approvals.go` guarda las peticiones en la base de datos del proyecto |
@@ -205,9 +208,26 @@ Una versión es un pull request que solo cambia el archivo `VERSION`, por ejempl
 make sign-release VERSION=v0.1.0
 ```
 
-Pide la contraseña de la clave, compila los mismos archivos, los compara con los publicados, firma sus sumas y marca la versión como la más reciente. La clave es una para toda la familia: `~/.config/capikit/release.key`, o el archivo que indica `CAPIKIT_RELEASE_KEY`. Después, GitHub publica la [imagen de Docker](interfaces/docker.md) con esos mismos programas.
+Pide la contraseña de la clave y hace el resto solo. Compila los mismos archivos, los compara con los publicados, firma sus sumas y marca la versión como la más reciente. Si un archivo es diferente, no se firma nada. Después, GitHub publica la [imagen de Docker](interfaces/docker.md) con esos mismos programas.
 
-`go run ./scripts/release-sign new` crea una clave, y pone su mitad pública en el instalador y en el programa: guarda las dos cosas en un commit. Lo que se instaló antes solo confía en la clave que conoce, así que tras cambiar de clave hay que instalarlo una vez más con la línea del README. Para firmar sin teclear, ten la contraseña en `CAPIKIT_RELEASE_PASSWORD`.
+Hacen falta `git` y `gh`, ya con tu cuenta de GitHub. Para firmar sin teclear, ten la contraseña en `CAPIKIT_RELEASE_PASSWORD`.
+
+### La clave
+
+La clave es un archivo que demuestra quién hizo una versión. Se crea una sola vez, y es la misma para toda la familia:
+
+```bash
+make new-key
+```
+
+Pide una contraseña nueva, de al menos 16 caracteres, y deja dos mitades:
+
+- **La privada** es el archivo `~/.config/capikit/release.key`, cerrado con esa contraseña. Nunca va a GitHub. `CAPIKIT_RELEASE_KEY` puede indicar otro archivo.
+- **La pública** va en el instalador y en el programa, que comprueban las versiones con ella. No es un secreto: guarda los dos archivos en un commit.
+
+Después, guarda una copia del archivo privado y de su contraseña fuera de este ordenador, por ejemplo en un gestor de contraseñas. Para firmar en otro ordenador, pon la copia en el mismo lugar.
+
+Sin el archivo o sin su contraseña ya no se puede firmar nada, y nadie puede recuperarlos. Lo que está instalado sigue funcionando, pero solo acepta versiones de la clave que conoce. En ese caso, aparta el archivo antiguo, ejecuta `make new-key` otra vez, publica una versión y avisa a la gente de que instale capiops una vez más con la línea del README.
 
 ## Publicar los módulos
 

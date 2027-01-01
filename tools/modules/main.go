@@ -1,15 +1,16 @@
 // Command modules builds the official modules, that are in modules/, and the
 // signed list that says which ones there are.
 //
-//	go run ./scripts/modules build FOLDER         # an archive for each one
-//	go run ./scripts/modules check BASE           # what changed since BASE (a copy of the repository) has a new version
-//	go run ./scripts/modules raise BASE           # gives a new version to what changed since BASE
-//	go run ./scripts/modules list FOLDER PLACES   # the next list, still to be signed, in FOLDER/modules.txt
-//	go run ./scripts/modules pack FOLDER          # after the signature: modules.json and capiops-modules.tar.gz
-//	go run ./scripts/modules try                  # serves them only here, with a key and a cops made just for that
+//	go run ./tools/modules build FOLDER     # an archive for each one
+//	go run ./tools/modules check [COMMIT]   # what changed since it left COMMIT (origin/main) has a new version
+//	go run ./tools/modules raise [COMMIT]   # gives a new version to what changed
+//	go run ./tools/modules publish FOLDER   # sends to GitHub the archives that are not there yet
+//	go run ./tools/modules list FOLDER      # the next list, still to be signed, in FOLDER/modules.txt
+//	go run ./tools/modules pack FOLDER      # after the signature: modules.json and capiops-modules.tar.gz
+//	go run ./tools/modules try              # serves them only here, with a key and a cops made just for that
 //
-// PLACES has a line for each archive that GitHub has: the release and the file.
-// The same source gives the same archives anywhere.
+// People call it by the Makefile, the workflow Modules, or make sign-modules. The
+// same source gives the same archives anywhere.
 package main
 
 import (
@@ -25,11 +26,13 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/capikit/capiops/internal/official"
@@ -46,7 +49,11 @@ const (
 )
 
 func main() {
-	if err := run(context.Background(), os.Args[1:]); err != nil {
+	// Ctrl+C ends the work, and what is temporary is taken away.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:])
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "modules:", err)
 		os.Exit(1)
 	}
@@ -55,21 +62,23 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 2 && args[0] == "build":
-		all, err := build(".")
+		all, err := build(ctx, ".")
 		if err != nil {
 			return err
 		}
 		return write(args[1], all)
-	case len(args) == 2 && (args[0] == "check" || args[0] == "raise"):
-		return compare(args[1], ".", args[0] == "raise")
-	case len(args) == 3 && args[0] == "list":
-		return list(ctx, args[1], args[2])
+	case (len(args) == 1 || len(args) == 2) && (args[0] == "check" || args[0] == "raise"):
+		return since(ctx, append(args, "origin/main")[1], args[0] == "raise")
+	case len(args) == 2 && args[0] == "publish":
+		return publish(ctx, command, args[1])
+	case len(args) == 2 && args[0] == "list":
+		return list(ctx, command, args[1])
 	case len(args) == 2 && args[0] == "pack":
 		return pack(ctx, args[1])
 	case len(args) == 1 && args[0] == "try":
 		return try(ctx)
 	}
-	return errors.New("use: modules build FOLDER, check BASE, raise BASE, list FOLDER PLACES, pack FOLDER, or try")
+	return errors.New("use: modules build FOLDER, check [COMMIT], raise [COMMIT], publish FOLDER, list FOLDER, pack FOLDER, or try")
 }
 
 // built is a module ready to be sent.
@@ -83,7 +92,7 @@ func (b built) file() string { return b.Name + "-" + b.Version + ".tar.gz" }
 
 // build makes all the ones of a copy of the repository, with the Go that it asks
 // for.
-func build(root string) (all []built, err error) {
+func build(ctx context.Context, root string) (all []built, err error) {
 	gomod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
 		return nil, err
@@ -113,7 +122,7 @@ func build(root string) (all []built, err error) {
 		files := []official.File{{Name: "module.yaml", Content: text}}
 		for _, arch := range []string{"amd64", "arm64"} {
 			out := filepath.Join(work, name+"-"+arch)
-			c := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w -buildid=", "-o", out, "./modules/"+name)
+			c := exec.CommandContext(ctx, "go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w -buildid=", "-o", out, "./modules/"+name)
 			c.Dir = root
 			c.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch, "GOAMD64=v1", "GOARM64=v8.0", "GOEXPERIMENT=", "GOTOOLCHAIN=go"+string(version[1]))
 			if said, err := c.CombinedOutput(); err != nil {
@@ -165,15 +174,45 @@ func write(folder string, all []built) error {
 	return nil
 }
 
+// since compares with the commit where this work left another one, in a copy of it
+// that is taken away at the end.
+func since(ctx context.Context, other string, raise bool) (err error) {
+	root, err := command(ctx, "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return err
+	}
+	base, err := command(ctx, "git", "merge-base", other, "HEAD")
+	if err != nil {
+		return fmt.Errorf("could not find where this work left %s: %w", other, err)
+	}
+	work, err := os.MkdirTemp("", "modules")
+	if err != nil {
+		return err
+	}
+	before := filepath.Join(work, "base")
+	defer func() {
+		// Also after Ctrl+C, when ctx is over and the copy may be only half made.
+		_, gone := command(context.WithoutCancel(ctx), "git", "-C", root, "worktree", "remove", "--force", "--force", before)
+		if err == nil {
+			err = gone
+		}
+		err = errors.Join(err, os.RemoveAll(work))
+	}()
+	if _, err := command(ctx, "git", "-C", root, "worktree", "add", "-q", "--detach", before, base); err != nil {
+		return err
+	}
+	return compare(ctx, before, root, raise)
+}
+
 // compare asks for a new version of each module that is not the same as before,
 // even if only the SDK or the version of Go changed: who has the old one has to
 // be able to see that there is another.
-func compare(base, root string, raise bool) error {
-	before, err := build(base)
+func compare(ctx context.Context, base, root string, raise bool) error {
+	before, err := build(ctx, base)
 	if err != nil {
 		return fmt.Errorf("building %s: %w", base, err)
 	}
-	now, err := build(root)
+	now, err := build(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -304,7 +343,7 @@ func next(last official.List, now []built, defects map[string]map[string]string,
 	return out, news, nil
 }
 
-func list(ctx context.Context, folder, places string) error {
+func list(ctx context.Context, gh runner, folder string) error {
 	var last official.List
 	signed, err := official.Fetch(ctx)
 	switch {
@@ -317,21 +356,21 @@ func list(ctx context.Context, folder, places string) error {
 			return err
 		}
 	}
-	now, err := build(".")
+	now, err := build(ctx, ".")
 	if err != nil {
 		return err
 	}
 	if err := write(folder, now); err != nil {
 		return err
 	}
-	text, err := os.ReadFile(places)
+	all, err := places(ctx, gh)
 	if err != nil {
 		return err
 	}
 	where := map[string]string{}
-	for line := range strings.Lines(string(text)) {
-		if release, file, ok := strings.Cut(strings.TrimSpace(line), " "); ok && where[file] == "" {
-			where[file] = release
+	for _, p := range all {
+		if where[p.file] == "" {
+			where[p.file] = p.release
 		}
 	}
 	defects, err := readDefects(".")
@@ -345,7 +384,8 @@ func list(ctx context.Context, folder, places string) error {
 		return err
 	}
 	if len(news) == 0 {
-		return fmt.Errorf("there is nothing to sign: nothing changed since the list of %s", last.Made.Local().Format("2006-01-02 15:04"))
+		fmt.Printf("Nothing changed since the list of %s\n", last.Made.Local().Format("2006-01-02 15:04"))
+		return nil // and there is no list to sign
 	}
 	fmt.Println("\nWhat changes in the list:")
 	for _, n := range news {

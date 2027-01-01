@@ -51,7 +51,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **A step is written in one order**: `name`, the module, and then `if`, `for` and the others. The guides, the templates and what the editor and the web interface write follow it, and a test looks. Whoever writes another way is not refused.
 - **A module has one name inside of the program.** `core.file` is `file`, and one of the project is always `module.NAME`, or `module.NAME.PART` when it looks after more than one thing. There is no other level. `ModuleName` (`internal/project/names.go`) settles it when a step is read, so whoever compares names never sees the other form. Who reads the text itself, like the editor, has to call it.
 - **Only the built-in modules are in the program.** The official ones are in `modules/`, always in Go and small, made with `pkg/sdk` and the standard library, and are downloaded when somebody asks. A test looks at the form of each one: its version, what it says of itself and of each option, `--check`, its tests, and its part in `docs/en/tasks/official.md`. No compiled file goes in Git.
-- **The core is one thing and a module is another.** All that they say to each other is the JSON of [docs/en/tasks/module-spec.md](docs/en/tasks/module-spec.md), and what is new goes there first, so that a module in any language can do it. That page also says what can be added without a new version of the protocol. What is new gets its cases in `scripts/conformance`, which are only data, and `pkg/sdk` passes all of them. `pkg/sdk` is a shorter way of writing it in Go: who makes a module may use it, and an official one has to. The core has no rule, word or package about any module, and `modules/modules_test.go` looks.
+- **The core is one thing and a module is another.** All that they say to each other is the JSON of [docs/en/tasks/module-spec.md](docs/en/tasks/module-spec.md), and what is new goes there first, so that a module in any language can do it. That page also says what can be added without a new version of the protocol. What is new gets its cases in `tools/conformance`, which are only data, and `pkg/sdk` passes all of them. `pkg/sdk` is a shorter way of writing it in Go: who makes a module may use it, and an official one has to. The core has no rule, word or package about any module, and `modules/modules_test.go` looks.
 - **What changes the program of an official module needs a new version of it**, also when the change was in `pkg/sdk` or in the version of Go. `make check-modules` says which, and `make raise-modules` raises them. A version that was published never changes: one with a serious defect goes in `modules/defects.yaml`, with the reason.
 - **`pkg/sdk` is a promise.** A module made with an old one works in every newer capiops: `pkg/sdk/testdata` has what they say to each other, and what is there only grows. A name that is public there is not taken away.
 - **Nothing goes to the internet by itself.** Only `cops module list`, `install` and `update` look at the official modules, and the page of the web interface. The editor, `lint` and a run use the last signed list that was kept.
@@ -66,7 +66,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **On a host, root never trusts a path that another user can change**: go through `internal/helper/place.go`.
 - **The helper that stays in a host is only run after its SHA-256 is checked**, from a directory that nobody else can change (`bootstrap` in `internal/remote`). An open connection is never shared between projects.
 - **Conventional Commits**: `fix(api): keep the order of the hosts`.
-- **The merge that changes `VERSION` is the release.** GitHub builds it and publishes a pre-release. Its owner builds the same files, compares and signs them; the installer (`deploy/setup.sh`) takes only what is signed.
+- **The merge that changes `VERSION` is the release.** GitHub builds it and publishes a pre-release. Its owner builds the same files, compares and signs them, with `make sign-release`; the installer (`deploy/setup.sh`) takes only what is signed.
 - **The image is published by the signature.** When a signed version stops being a pre-release, `.github/workflows/image.yml` checks who signed it and publishes `ghcr.io/capikit/capiops`, for amd64 and arm64, with those same programs: it compiles nothing.
 - **The official modules are published apart.** After a merge, GitHub builds the new versions into a pre-release `modules-N`, never the latest one, and never replaces a file. The owner builds the same, compares and signs one list of all of them.
 - **Nobody waits in front of a still terminal.** What takes a while shows it with `internal/steps` (Bubble Tea), and leaves a line of what ended. In a pipe or in a log there is only plain text. Every command has to be useful there, for `grep` and `awk`: no marks or frames, the name first, and `failed` in all that went wrong.
@@ -75,6 +75,7 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 - **A change in the commands looks at the output of all of them**, not only of the one that changed: in a terminal, dark and light, in a pipe, and with `-o json`. When the look changes, `deploy/setup.sh` changes too, because it has the same one written by hand.
 - **Look for a proven library before writing one**, with a permissive licence.
 - **One binary that needs nothing else**: `CGO_ENABLED=0`.
+- **`make` is all that a person types** to work on this repository. What is more than a few lines is a Go program in `tools/`, with tests, and not a script. Only `deploy/setup.sh` and `deploy/docker.sh` are shell, because they run where nothing is installed.
 - Only [Bun](https://bun.sh), never node, npm or npx. No command that deletes files in the Makefile.
 
 ## Commands
@@ -87,11 +88,12 @@ The code is divided by layer, as in capibox. Each program starts in `cmd/NAME/ma
 | run the tests that need root, in a container | `make test-root` |
 | run all the checks | `make check` |
 | build the files of a release | `make release VERSION=v1.2.3` |
+| make the key that signs, once, for the owner | `make new-key` |
 | sign a release, for the owner | `make sign-release VERSION=v1.2.3` |
 | try the official modules of this source, before they are published | `make try-modules` |
 | see which official modules need a new version, and raise them | `make check-modules` and `make raise-modules` |
-| try an SDK of any language | `go run ./scripts/conformance PROGRAM` |
+| try an SDK of any language | `make conformance PROGRAM=./my-example` |
 | build the official modules | `make modules` |
 | sign the list of the official modules, for the owner | `make sign-modules` |
-| look for private data in the commits | `sh scripts/check-private.sh all HEAD` |
+| look for private data in the commits since `main`, or in all of them | `make check-private` and `make check-private BASE=all` |
 | format | `make fmt` |

@@ -10,7 +10,6 @@
 !Makefile
 !LICENSE
 !NOTICE
-!scripts
 internal/bundle/bin/*
 !internal/bundle/bin/.gitkeep
 internal/ui/dist/*

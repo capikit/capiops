@@ -50,27 +50,27 @@ func source(t *testing.T, version, said string) string {
 
 func TestWhatChangedNeedsANewVersion(t *testing.T) {
 	base := source(t, "1.0.9", "one")
-	if err := compare(base, source(t, "1.0.9", "one"), false); err != nil {
+	if err := compare(t.Context(), base, source(t, "1.0.9", "one"), false); err != nil {
 		t.Error("the same source in another place:", err)
 	}
 	// Only the shared package changed.
 	other := source(t, "1.0.9", "two")
-	if err := compare(base, other, false); err == nil || !strings.Contains(err.Error(), "make raise-modules") {
+	if err := compare(t.Context(), base, other, false); err == nil || !strings.Contains(err.Error(), "make raise-modules") {
 		t.Error(err)
 	}
-	if err := compare(base, source(t, "1.0.8", "two"), false); err == nil {
+	if err := compare(t.Context(), base, source(t, "1.0.8", "two"), false); err == nil {
 		t.Error("an older version")
 	}
-	if err := compare(base, other, true); err != nil {
+	if err := compare(t.Context(), base, other, true); err != nil {
 		t.Error(err)
 	}
 	if text, err := os.ReadFile(filepath.Join(other, "modules/a/module.yaml")); err != nil || !strings.Contains(string(text), "\nversion: 1.0.10\n") {
 		t.Errorf("%s %v", text, err)
 	}
-	if err := compare(base, other, false); err != nil {
+	if err := compare(t.Context(), base, other, false); err != nil {
 		t.Error(err)
 	}
-	if err := compare(t.TempDir(), other, false); err == nil {
+	if err := compare(t.Context(), t.TempDir(), other, false); err == nil {
 		t.Error("a base that is not a repository")
 	}
 }
@@ -92,11 +92,11 @@ func key(t *testing.T) minisign.PrivateKey {
 }
 
 func TestNextList(t *testing.T) {
-	one, err := build(source(t, "1.0.0", "one"))
+	one, err := build(t.Context(), source(t, "1.0.0", "one"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	two, err := build(source(t, "1.1.0", "two"))
+	two, err := build(t.Context(), source(t, "1.1.0", "two"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestNextList(t *testing.T) {
 
 // From the source to what somebody without internet installs.
 func TestPack(t *testing.T) {
-	all, err := build(source(t, "1.0.0", "one"))
+	all, err := build(t.Context(), source(t, "1.0.0", "one"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,22 +210,8 @@ func TestReleasesAreNotATry(t *testing.T) {
 		t.Skip("this is not a copy of the repository")
 	}
 	for f := range strings.FieldsSeq(string(out)) {
-		if f != "scripts/modules/try.go" && f != "scripts/modules/main_test.go" {
+		if f != "tools/modules/try.go" && f != "tools/modules/main_test.go" {
 			t.Errorf("%s builds the cops that trusts another key", f)
-		}
-	}
-	for _, f := range []string{"publish-modules.sh", "sign-modules.sh"} {
-		b, err := os.ReadFile("../" + f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for line := range strings.Lines(string(b)) {
-			if strings.Contains(line, "release create") && (!strings.Contains(line, "--prerelease") || !strings.Contains(line, "--latest=false")) {
-				t.Errorf("%s: a release of modules can be taken for the latest version: %s", f, line)
-			}
-			if strings.Contains(line, "release upload \"modules-") && strings.Contains(line, "--clobber") && !strings.Contains(line, "without --clobber") {
-				t.Errorf("%s: an archive is never replaced: %s", f, line)
-			}
 		}
 	}
 }

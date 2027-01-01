@@ -10,9 +10,9 @@ name: Modules
 on:
   push:
     branches: [main]
-    paths: [modules/**, pkg/sdk/**, go.mod, scripts/modules/**, .github/workflows/modules.yml]
+    paths: [modules/**, pkg/sdk/**, go.mod, tools/modules/**, .github/workflows/modules.yml]
   pull_request:
-    paths: [modules/**, pkg/sdk/**, go.mod, scripts/modules/**, .github/workflows/modules.yml]
+    paths: [modules/**, pkg/sdk/**, go.mod, tools/modules/**, .github/workflows/modules.yml]
 
 permissions:
   contents: read
@@ -48,4 +48,4 @@ jobs:
           cache: false
       - run: make -s modules
       - name: Send the archives that are new
-        run: scripts/publish-modules.sh
+        run: go run ./tools/modules publish dist/modules

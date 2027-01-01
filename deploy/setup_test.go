@@ -40,7 +40,7 @@ func TestInstallerChecksWhoSigned(t *testing.T) {
 	pub, priv := newKey()
 	_, stranger := newKey()
 	binary := []byte("#!/bin/sh\necho capiops v1.2.3\n")
-	sums := []byte(fmt.Sprintf("%x  capiops_linux_amd64\n%x  capiops_linux_arm64\n", sha256.Sum256(binary), sha256.Sum256(binary)))
+	sums := []byte(fmt.Sprintf("%x  capiops_linux_amd64\n%x  capiops_linux_arm64\n%x  THIRD_PARTY_NOTICES.txt\n", sha256.Sum256(binary), sha256.Sum256(binary), sha256.Sum256(nil)))
 	sign := func(k minisign.PrivateKey, comment string) []byte {
 		return minisign.SignWithComments(k, sums, comment, "")
 	}

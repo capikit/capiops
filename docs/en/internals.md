@@ -169,7 +169,10 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/official`, `internal/app/modules.go` | The signed list of the official modules and their files: how they are downloaded, checked and opened. `internal/project/installed.go` has `modules.yaml` |
 | `modules` | The code of the [official modules](tasks/official.md#make-an-official-one). It is not in the program |
 | `pkg/sdk` | What a module in Go imports, also in another repository. Only what others may import is in `pkg` |
-| `scripts/conformance` | The cases that show that an SDK, in any language, follows [the protocol of the modules](tasks/module-spec.md) |
+| `tools/conformance` | The cases that show that an SDK, in any language, follows [the protocol of the modules](tasks/module-spec.md) |
+| `tools/release` | Makes the key, signs what is published, and brings signed files for the image. Most of it is in [capikit/release](https://github.com/capikit/release) |
+| `tools/modules` | Builds, compares and publishes the official modules |
+| `tools/private` | Looks for private data in what a change adds |
 | `internal/app` | The home with all projects, an open project and its executions |
 | `internal/app/schedules.go`, `internal/when` | What a server runs by itself, and the sentences that say the time. `internal/store/schedules.go` keeps them in the database of the project |
 | `internal/app/approvals.go` | What waits for another person. Everything that runs goes through `begin` in `runs.go`, that looks there. `internal/store/approvals.go` keeps the requests in the database of the project |
@@ -205,9 +208,26 @@ A release is a pull request that only changes the file `VERSION`, like `0.1.0`. 
 make sign-release VERSION=v0.1.0
 ```
 
-It asks for the password of the key, builds the same files, compares them with the published ones, signs their sums and marks the release as the latest. The key is one for the whole family: `~/.config/capikit/release.key`, or the file that `CAPIKIT_RELEASE_KEY` names. GitHub then publishes the [Docker image](interfaces/docker.md) with those same programs.
+It asks for the password of the key and does the rest by itself. It builds the same files, compares them with the published ones, signs their sums and marks the release as the latest. If one file is different, nothing is signed. GitHub then publishes the [Docker image](interfaces/docker.md) with those same programs.
 
-`go run ./scripts/release-sign new` makes a key, and puts its public half in the installer and in the program: commit both. What was installed before trusts only the key that it knows, so after a change of key install it once more with the line of the README. To sign without typing, have the password in `CAPIKIT_RELEASE_PASSWORD`.
+It needs `git` and `gh`, already signed in to GitHub. To sign without typing, have the password in `CAPIKIT_RELEASE_PASSWORD`.
+
+### The key
+
+The key is a file that proves who made a release. It is made only once, and is the same for the whole family:
+
+```bash
+make new-key
+```
+
+It asks for a new password, of at least 16 characters, and leaves two halves:
+
+- **The private one** is the file `~/.config/capikit/release.key`, closed with that password. It never goes to GitHub. `CAPIKIT_RELEASE_KEY` can name another file.
+- **The public one** goes in the installer and in the program, which check the releases with it. It is not a secret: commit both files.
+
+Then keep a copy of the private file and its password outside of this computer, for example in a password manager. To sign on another computer, put the copy in the same place there.
+
+Without the file or without its password, nothing more can be signed, and nobody can get them back. What is installed goes on working, but only takes releases of the key that it knows. In that case, move the old file away, run `make new-key` again, publish a release and tell people to install capiops once more with the line of the README.
 
 ## Publishing the modules
 

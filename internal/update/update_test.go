@@ -83,7 +83,7 @@ func TestGet(t *testing.T) {
 	pub, key, _ := minisign.GenerateKey(rand.Reader)
 	_, stranger, _ := minisign.GenerateKey(rand.Reader)
 	const program = "#!/bin/sh\necho capiops v1.2.3\n"
-	sums := fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(program)), asset())
+	sums := fmt.Sprintf("%x  %s\n%x  THIRD_PARTY_NOTICES.txt\n", sha256.Sum256([]byte(program)), asset(), sha256.Sum256(nil))
 	sign := func(k minisign.PrivateKey, sums, comment string) string {
 		return string(minisign.SignWithComments(k, []byte(sums), comment, ""))
 	}

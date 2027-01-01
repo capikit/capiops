@@ -191,12 +191,12 @@ What each side says is written in `pkg/sdk/testdata`, and tested from the two si
 
 An SDK has the form that is natural in its language. It is right when a module made with it follows this page, and there is a way to prove it, that does not depend on the language.
 
-1. Make the module `example` with your SDK, as `scripts/conformance/example/module.yaml` describes it.
+1. Make the module `example` with your SDK, as `tools/conformance/example/module.yaml` describes it.
 2. Try it, with [Go](https://go.dev) installed and in a copy of [the repository](https://github.com/capikit/capiops). What comes at the end is how your program starts:
 
 ```bash
-go run ./scripts/conformance ./my-example
-go run ./scripts/conformance python3 my_example.py
+make conformance PROGRAM=./my-example
+make conformance PROGRAM='python3 my_example.py'
 ```
 
 It runs the program once for each case, says `ok` or `failed` and why, and ends with `0` only when all of them are right. Its directory also has the same module with `pkg/sdk`, in `example/go`, and without any SDK, in `example/example.py`.
@@ -214,7 +214,7 @@ It runs the program once for each case, says `ok` or `failed` and why, and ends 
 
 ### The cases
 
-They are in `scripts/conformance/cases.json`, only data, so that the tests of an SDK can read them too. In all the texts, `{dir}` is a new directory, and `{long}` is a text with 100,000 times the letter `x`.
+They are in `tools/conformance/cases.json`, only data, so that the tests of an SDK can read them too. In all the texts, `{dir}` is a new directory, and `{long}` is a text with 100,000 times the letter `x`.
 
 | Field | What it is |
 |---|---|
