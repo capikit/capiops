@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import { api, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
 	import { session } from '#lib/session.svelte.js';
 	import type { Secret } from '#lib/types.js';
 	import { dayIn, wrongSecret } from '#lib/vault.js';
@@ -52,7 +53,7 @@
 			if (!s) return;
 			saved(s);
 			open = false;
-			toast.success(`Saved ${s.name}`);
+			toast.success(t('Saved {name}', { name: s.name }));
 		} catch (e) {
 			wrong = wrongSecret(e, ['user', 'description', 'expires']);
 		} finally {
@@ -63,14 +64,14 @@
 
 <Panel
 	bind:open
-	title="Edit {secret.name}"
-	about="None of this is secret."
+	title={t('Edit {name}', { name: secret.name })}
+	about={t('None of this is secret.')}
 	error={wrong.form ?? ''}
 	typed
 	onsubmit={save}
 >
 	<Field.Group class="gap-6">
-		<FormField id="edit-description" label="What it is for" error={wrong.description}>
+		<FormField id="edit-description" label={t('What it is for')} error={wrong.description}>
 			{#snippet children(p)}
 				<Input
 					{...p}
@@ -84,8 +85,8 @@
 		{#if hasUser}
 			<FormField
 				id="edit-user"
-				label="User"
-				help="The hosts that do not say another user get in as this one."
+				label={t('User')}
+				help={t('The hosts that do not say another user get in as this one.')}
 				error={wrong.user}
 			>
 				{#snippet children(p)}
@@ -104,8 +105,8 @@
 		{#if secret.kind !== 'certificate'}
 			<FormField
 				id="edit-expires"
-				label="Last day that it is good"
-				help="Empty, it has no end. The vault warns you 30 days before."
+				label={t('Last day that it is good')}
+				help={t('Empty, it has no end. The vault warns you 30 days before.')}
 				error={wrong.expires}
 			>
 				{#snippet children(p)}
@@ -115,9 +116,10 @@
 		{/if}
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if} Save
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{t('Save')}
 		</Button>
 	{/snippet}
 </Panel>

@@ -1,4 +1,5 @@
 import { reachesHere } from './format';
+import { t } from './i18n/text';
 import type { Host, Run } from './types';
 
 /** Which executions the page shows. It is in its address, so it can be kept and shared. */
@@ -19,9 +20,13 @@ export function writeFilter(f: Filter) {
 
 /** What to say when the filter finds nothing. */
 export function noneOf(f: Filter) {
-	const what = f.task === 'exec' ? 'No command' : f.task ? `No execution of ${f.task}` : '';
-	if (f.failed) return `${what || 'No execution'} failed.`;
-	return what ? `${what} in the history.` : 'No execution like this.';
+	const { task, failed } = f;
+	if (task === 'exec') return failed ? t('No command failed.') : t('No command in the history.');
+	if (task)
+		return failed
+			? t('No execution of {task} failed.', { task })
+			: t('No execution of {task} in the history.', { task });
+	return failed ? t('No execution failed.') : t('No execution like this.');
 }
 
 /**

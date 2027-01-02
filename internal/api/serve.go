@@ -104,6 +104,10 @@ func Serve(h *app.Home, n Network) http.Handler {
 	r.Get(root+"/setup", s.open(s.setup))
 	r.Post(root+"/setup", s.open(s.registerOwner))
 	r.Post(root+"/auth/login", s.open(s.signIn))
+	r.Post(root+"/auth/passkey/begin", s.open(s.askPasskey))
+	r.Post(root+"/auth/passkey", s.open(s.signInPasskey))
+	r.Post(root+"/auth/company/begin", s.open(s.goCompany))
+	r.Post(root+"/auth/company", s.open(s.backCompany))
 	r.Post(root+"/auth/invitation", s.open(s.accept))
 	r.Post(root+"/auth/logout", s.open(s.signOut))
 	ask, poll := s.terminalsOpen()
@@ -114,6 +118,10 @@ func Serve(h *app.Home, n Network) http.Handler {
 	// that does not.
 	inside := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, by, err := who(r)
+		if errors.Is(err, app.ErrStale) {
+			reply(w, http.StatusUnauthorized, app.Error{Message: app.StaleText, Code: errToken.Code})
+			return
+		}
 		if errors.Is(err, store.ErrNotFound) {
 			if given(r) {
 				s.wrongKey(w, r)

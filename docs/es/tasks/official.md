@@ -191,7 +191,7 @@ El módulo pone una marca en cada máquina y en cada red que crea, y nunca cambi
 | Dejar que las tareas lo usen otra vez | `cops module enable firewall` |
 | Borrar uno del proyecto | `cops module delete firewall` |
 
-También puedes hacer todo esto en la página **Modules** (módulos) del [panel web](../interfaces/web.md). En un servidor de capiops, solo un administrador del proyecto puede cambiar los módulos, y la [auditoría](../server/audit.md) muestra quién lo hizo.
+También puedes hacer todo esto en la página **Módulos** del [panel web](../interfaces/web.md). En un servidor de capiops, solo un administrador del proyecto puede cambiar los módulos, y la [auditoría](../server/audit.md) muestra quién lo hizo.
 
 Un módulo instalado está en la carpeta `modules/` del proyecto. No se descarga nada cuando se ejecuta una tarea, y la versión solo cambia cuando lo pides. Si cambiaste los archivos de un módulo, la actualización lo deja como está y dice cómo seguir.
 

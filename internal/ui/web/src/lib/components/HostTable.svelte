@@ -1,164 +1,126 @@
 <script lang="ts">
 	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 	import Terminal from '@lucide/svelte/icons/terminal';
-	import { condition, runsOf, type Condition } from '#lib/fleet.svelte.js';
-	import { address, ago, diskUse, gb, silent } from '#lib/format.js';
+	import { condition, type Condition } from '#lib/fleet.svelte.js';
+	import { address, ago, diskUse, gb, os, silent } from '#lib/format.js';
 	import { link } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
 	import { ask, isAdmin, session } from '#lib/session.svelte.js';
 	import type { Host } from '#lib/types.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Disk from './Disk.svelte';
-	import Lights from './Lights.svelte';
 	import RowActions, { type RowAction } from './RowActions.svelte';
-	import StateDot, { type Tone } from './StateDot.svelte';
 
-	// The hosts with how the last execution went there and what it read.
-	let {
-		hosts,
-		full = false
-	}: {
-		hosts: Host[];
-		/** With the address, the groups, why it failed and a way to run there. */
-		full?: boolean;
-	} = $props();
+	// The hosts, in parts when they have a title: how the last execution went there
+	// and what it read. On a phone each one is a block.
+	let { parts }: { parts: { title?: string; hosts: Host[] }[] } = $props();
 
-	const tones: Record<Condition['light'], Tone> = {
-		ok: 'off',
-		unknown: 'off',
-		failed: 'bad',
-		running: 'busy'
+	const tone: Record<Condition['light'], string> = {
+		ok: '',
+		unknown: 'text-muted-foreground',
+		failed: 'font-medium text-destructive',
+		running: 'font-medium text-warning'
 	};
 	function word(h: Host, c: Condition) {
 		if (c.light !== 'failed')
-			return { ok: 'Worked', running: 'Running', unknown: c.run ? 'Stopped' : 'Nothing ran yet' }[
-				c.light
-			];
+			return {
+				ok: t('Worked'),
+				running: t('Running'),
+				unknown: c.run ? t('Stopped') : t('Nothing ran yet')
+			}[c.light];
 		const end = c.run?.summary?.hosts.find((x) => x.host === h.name);
-		return end && silent(end) ? 'No connection' : 'Failed';
+		return end && silent(end) ? t('No connection') : t('Failed');
 	}
-	const why = (c: Condition) =>
-		full && c.light === 'failed' ? c.text.replace(/^Failed: /, '') : '';
-	const system = (h: Host) => [h.facts?.os, h.facts?.os_version].filter(Boolean).join(' ');
 	const actionsOf = (h: Host): RowAction[] => [
 		// What is typed in a terminal cannot be approved before.
 		...(h.protected
 			? []
-			: [{ label: 'Open terminal', icon: Terminal, run: () => (session.terminal = h.name) }]),
-		{ label: 'Run a command', icon: SquareTerminal, run: () => ask({ hosts: [h.name] }) }
+			: [{ label: t('Open terminal'), icon: Terminal, run: () => (session.terminal = h.name) }]),
+		{ label: t('Run a command'), icon: SquareTerminal, run: () => ask({ hosts: [h.name] }) }
 	];
-	const page = (h: Host) => link(`/hosts/${encodeURIComponent(h.name)}`);
+	const head = 'h-10 px-4 text-[13.5px] font-normal text-muted-foreground';
+	const cell = 'px-4 max-md:p-0';
 </script>
 
-{#snippet run(h: Host)}
-	<RowActions of="on {h.name}" actions={actionsOf(h)} />
-{/snippet}
-
-{#snippet groups(h: Host)}
-	{#each h.groups as g (g)}<Badge variant="secondary">{g}</Badge>{/each}
-{/snippet}
-
-<ul class="divide-y overflow-hidden rounded-xl border bg-card sm:hidden">
-	{#each hosts as h (h.name)}
-		{const c = $derived(condition(h.name))}
-		<li class="relative flex items-center gap-1 py-3 pr-2 pl-4 active:bg-muted/60">
-			<div class={['min-w-0 flex-1', !(full && isAdmin()) && 'pr-2']}>
-				<p class="flex items-center justify-between gap-3">
-					<a class="truncate text-sm font-medium after:absolute after:inset-0" href={page(h)}>
-						{h.name}
-					</a>
-					<span class="shrink-0">
-						<StateDot tone={tones[c.light]} label={word(h, c)} />
-						{#if c.run}
-							<span class="ml-1 text-xs text-muted-foreground">{ago(c.run.started)}</span>
-						{/if}
-					</span>
-				</p>
-				{#if why(c)}
-					<p class="mt-0.5 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{why(c)}</p>
-				{/if}
-				{#if full}
-					<div class="mt-1 flex flex-wrap items-center gap-1.5">
-						<span class="mr-1 max-w-full truncate font-mono text-xs text-muted-foreground">
-							{address(h)}
-						</span>
-						{@render groups(h)}
-					</div>
-				{/if}
-				<p class="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-					{#if system(h)}
-						<span>{system(h)}</span><span>{gb(h.facts?.memory_mb)}</span>
-						{#if diskUse(h) !== undefined}<span>{diskUse(h)}% of the disk</span>{/if}
-					{/if}
-				</p>
-			</div>
-			{#if full && isAdmin()}<div class="relative z-10">{@render run(h)}</div>{/if}
-		</li>
-	{/each}
-</ul>
-<div class="hidden overflow-x-auto rounded-xl border bg-card sm:block">
-	<Table.Root class="text-[13px]">
-		<Table.Header class="list-head">
-			<Table.Row>
-				<Table.Head class="px-4">Host</Table.Head>
-				<Table.Head>Last time</Table.Head>
-				{#if full}<Table.Head class="max-xl:hidden">Last 12</Table.Head>{/if}
-				<Table.Head>System</Table.Head>
-				<Table.Head class={full ? 'max-lg:hidden' : ''}>Memory</Table.Head>
-				<Table.Head class="pr-4">Disk</Table.Head>
-				{#if full && isAdmin()}
-					<Table.Head class="w-0"><span class="sr-only">Actions</span></Table.Head>
+<div class="overflow-hidden rounded-xl bg-card">
+	<Table.Root class="text-[14.5px] max-md:block" aria-label={t('Hosts')}>
+		<Table.Header class="max-md:hidden">
+			<Table.Row class="hover:bg-transparent">
+				<Table.Head class={head}>{t('Host')}</Table.Head>
+				<Table.Head class={head}>{t('Address')}</Table.Head>
+				<Table.Head class={head}>{t('Last execution')}</Table.Head>
+				<Table.Head class={[head, 'max-xl:hidden']}>{t('System')}</Table.Head>
+				<Table.Head class={[head, 'max-[1400px]:hidden']}>{t('Memory')}</Table.Head>
+				<Table.Head class={[head, 'max-xl:hidden']}>{t('Disk')}</Table.Head>
+				{#if isAdmin()}
+					<Table.Head class="w-0"><span class="sr-only">{t('Actions')}</span></Table.Head>
 				{/if}
 			</Table.Row>
 		</Table.Header>
-		<Table.Body>
-			{#each hosts as h (h.name)}
-				{const c = $derived(condition(h.name))}
-				<Table.Row class={full ? 'h-14' : 'h-11'}>
-					<Table.Cell class={['px-4 font-medium', full ? 'max-w-64' : 'max-w-44']}>
-						{#if full}
-							<div class="flex items-center gap-2">
-								<a class="touch-area relative truncate text-sm hover:underline" href={page(h)}>
-									{h.name}
-								</a>
-								{@render groups(h)}
-							</div>
-							<span class="block truncate font-mono text-xs font-normal text-muted-foreground">
-								{address(h)}
-							</span>
-						{:else}
-							<a class="touch-area relative block truncate hover:underline" href={page(h)}>
+		{#each parts as part (part.title ?? '')}
+			<Table.Body class="border-b last:border-b-0 max-md:block">
+				{#if part.title}
+					<Table.Row class="bg-muted hover:bg-muted max-md:block">
+						<th
+							scope="rowgroup"
+							colspan={isAdmin() ? 7 : 6}
+							class="h-[38px] px-4 text-left font-medium max-md:flex max-md:items-center"
+						>
+							{part.title}
+						</th>
+					</Table.Row>
+				{/if}
+				{#each part.hosts as h (h.name)}
+					{const c = $derived(condition(h.name))}
+					<Table.Row
+						class="h-12 max-md:relative max-md:grid max-md:h-auto max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:gap-y-0.5 max-md:py-3 max-md:pr-2 max-md:pl-4"
+					>
+						<Table.Cell class={[cell, 'max-w-60']}>
+							<a
+								class="touch-area relative block truncate font-medium hover:underline max-md:static max-md:after:absolute max-md:after:inset-0"
+								href={link(`/hosts/${encodeURIComponent(h.name)}`)}
+							>
 								{h.name}
 							</a>
-						{/if}
-					</Table.Cell>
-					<Table.Cell class={full ? 'max-w-44 lg:max-w-60' : ''}>
-						<StateDot tone={tones[c.light]} label={word(h, c)} />
-						{#if c.run}
-							<span class="ml-1.5 text-xs text-muted-foreground">{ago(c.run.started)}</span>
-						{/if}
-						{#if why(c)}
-							<span class="block truncate text-xs text-muted-foreground" title={why(c)}>
-								{why(c)}
-							</span>
-						{/if}
-					</Table.Cell>
-					{#if full}
-						<Table.Cell class="max-xl:hidden">
-							<Lights runs={runsOf(h.name)} host={h.name} />
 						</Table.Cell>
-					{/if}
-					<Table.Cell class="text-muted-foreground">
-						{system(h) || 'Not read yet'}
-						{#if full && h.read}<span class="block text-xs">read {ago(h.read)}</span>{/if}
-					</Table.Cell>
-					<Table.Cell class={['text-muted-foreground tabular-nums', full && 'max-lg:hidden']}>
-						{gb(h.facts?.memory_mb)}
-					</Table.Cell>
-					<Table.Cell class="pr-4"><Disk use={diskUse(h)} of="" /></Table.Cell>
-					{#if full && isAdmin()}<Table.Cell class="pr-2 pl-0">{@render run(h)}</Table.Cell>{/if}
-				</Table.Row>
-			{/each}
-		</Table.Body>
+						<Table.Cell
+							class={[cell, 'max-w-44 truncate text-muted-foreground max-md:row-start-3']}
+							title={address(h)}
+						>
+							{address(h)}
+						</Table.Cell>
+						<Table.Cell
+							class={[cell, 'whitespace-normal max-md:row-start-2 md:w-2/5']}
+							title={c.why}
+						>
+							<span class="line-clamp-2 leading-5 wrap-anywhere">
+								<span class={tone[c.light]}>{word(h, c)}</span>
+								{#if c.run}<span class="text-muted-foreground">
+										{c.why ? c.why + ', ' : ''}<span class="whitespace-nowrap">
+											{ago(c.run.started)}
+										</span>
+									</span>{/if}
+							</span>
+						</Table.Cell>
+						<Table.Cell class={[cell, 'max-xl:hidden']}>
+							{#if os(h)}{os(h)}{:else}<span class="text-muted-foreground">
+									{t('Not read yet')}
+								</span>{/if}
+						</Table.Cell>
+						<Table.Cell class={[cell, 'tabular-nums max-[1400px]:hidden']}>
+							{gb(h.facts?.memory_mb)}
+						</Table.Cell>
+						<Table.Cell class={[cell, 'max-xl:hidden']}><Disk use={diskUse(h)} of="" /></Table.Cell>
+						{#if isAdmin()}
+							<Table.Cell
+								class="py-0 pr-3 pl-0 max-md:relative max-md:z-10 max-md:col-start-2 max-md:row-span-3 max-md:row-start-1 max-md:self-center max-md:p-0"
+							>
+								<RowActions of={t('on {name}', { name: h.name })} actions={actionsOf(h)} />
+							</Table.Cell>
+						{/if}
+					</Table.Row>
+				{/each}
+			</Table.Body>
+		{/each}
 	</Table.Root>
 </div>

@@ -5,6 +5,7 @@
 	import { link } from '#lib/here.js';
 	import { keepsVault, session } from '#lib/session.svelte.js';
 	import type { Run } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
 
 	// How an execution is in all its hosts, in one bar, and then who, when, how
 	// long and with which files. A part of the bar also chooses its hosts.
@@ -25,13 +26,13 @@
 		not_run: 'bg-done/40'
 	};
 	const parts = $derived(ends.filter((e) => n[e]));
-	const by = $derived(runBy(run) || 'the owner');
+	const by = $derived(runBy(run) || t('the owner'));
 	let every = $state(false);
 	const files = $derived(run.files ?? []);
 	const FEW = 2;
 </script>
 
-<div class="rounded-xl border bg-card">
+<div class="rounded-xl bg-card">
 	{#if run.hosts.length > 1 && run.state !== 'missed'}
 		<div class="border-b p-4">
 			<div class="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
@@ -46,7 +47,7 @@
 			<div
 				class="mt-3 -mb-1 -ml-2.5 flex flex-wrap gap-1"
 				role="group"
-				aria-label="Show only the hosts"
+				aria-label={t('Show only the hosts')}
 			>
 				{#each parts as e (e)}
 					<button
@@ -58,7 +59,7 @@
 						<span class={['size-2 rounded-full', colors[e]]} aria-hidden="true"></span>
 						<span>
 							<span class="font-semibold tabular-nums">{n[e]}</span>
-							{endWord(e, run.check)}
+							{endWord(e, run.check, n[e])}
 						</span>
 					</button>
 				{/each}
@@ -69,41 +70,41 @@
 		class="flex flex-wrap gap-x-8 gap-y-3 p-4 text-sm *:min-w-0 [&_dd]:wrap-anywhere [&_dt]:text-xs [&_dt]:text-muted-foreground"
 	>
 		<div>
-			<dt>{run.state === 'missed' ? 'It was for' : 'Started'}</dt>
+			<dt>{run.state === 'missed' ? t('It was for') : t('Started')}</dt>
 			<dd>{when(run.started)} <span class="text-muted-foreground">{ago(run.started)}</span></dd>
 		</div>
 		{#if run.state === 'running'}
 			<div>
-				<dt>Running for</dt>
+				<dt>{t('Running for')}</dt>
 				<dd class="tabular-nums">{counting(clock - Date.parse(run.started))}</dd>
 			</div>
 		{:else if run.summary}
 			<div>
-				<dt>Took</dt>
+				<dt>{t('Took')}</dt>
 				<dd class="tabular-nums">{took(run.summary.took_ns)}</dd>
 			</div>
 		{/if}
 		{#if by}<div>
-				<dt>Started by</dt>
+				<dt>{t('Started by')}</dt>
 				<dd>{by}</dd>
 			</div>{/if}
 		{#if run.approval}
 			<div>
-				<dt>Approved by</dt>
+				<dt>{t('Approved by')}</dt>
 				<dd>
-					{run.approved_by || 'the owner'},
+					{run.approved_by || t('the owner')},
 					<a
 						href={link(`/approvals/${run.approval}`)}
 						class="touch-area relative underline underline-offset-4"
 					>
-						request {run.approval}
+						{t('request {id}', { id: run.approval })}
 					</a>
 				</dd>
 			</div>
 		{/if}
 		{#if run.task !== 'exec'}
 			<div>
-				<dt>Task</dt>
+				<dt>{t('Task')}</dt>
 				<dd>
 					<a
 						href={link(`/tasks/${encodeURIComponent(run.task)}`)}
@@ -116,7 +117,7 @@
 		{/if}
 		{#if run.secrets?.length}
 			<div>
-				<dt>Used from the vault</dt>
+				<dt>{t('Used from the vault')}</dt>
 				<dd class="flex flex-wrap gap-x-3">
 					{#each run.secrets as s (s)}
 						{#if keepsVault()}
@@ -133,7 +134,7 @@
 		{/if}
 		{#if files.length}
 			<div>
-				<dt>Version of the files</dt>
+				<dt>{t('Version of the files')}</dt>
 				<dd>
 					{#each every ? files : files.slice(0, FEW) as f (f.file + f.mark)}
 						<span class="mr-3 inline-block">
@@ -147,7 +148,7 @@
 							class="touch-area relative text-muted-foreground underline underline-offset-4 hover:text-foreground"
 							onclick={() => (every = !every)}
 						>
-							{every ? 'Show fewer' : `and ${files.length - FEW} more`}
+							{every ? t('Show fewer') : t('and {n} more', { n: files.length - FEW })}
 						</button>
 					{/if}
 				</dd>

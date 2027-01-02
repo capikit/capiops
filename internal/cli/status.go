@@ -253,14 +253,10 @@ func serving(ctx context.Context, listen string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	scheme, ip := "http", net.ParseIP(host)
-	switch {
-	case host == "" || host == "localhost" || ip.IsUnspecified():
+	if ip := net.ParseIP(host); host == "" || host == "localhost" || ip.IsUnspecified() {
 		host = "127.0.0.1"
-	case !ip.IsLoopback():
-		scheme = "https"
 	}
-	at := scheme + "://" + net.JoinHostPort(host, port)
+	at := "https://" + net.JoinHostPort(host, port)
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, at+"/api/v1/health", nil)

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -14,13 +15,16 @@ type userRow struct {
 	Name          string `bun:",pk"`
 	Created       int64  `bun:",notnull"`
 	// Owner is of one of them, at most: the database has an index for that.
-	Owner bool `bun:",notnull"`
+	Owner    bool   `bun:",notnull"`
+	FullName string `bun:",notnull"`
+	Email    string `bun:",notnull"` // of only one of them, when there is one
 	// PasswordHash is empty for who has none: they did not accept their invitation
 	// yet. Nothing else depends on having one, so there can be other ways to sign in.
 	PasswordHash string `bun:",notnull"`
 	Seen         *int64 `bun:","`         // in a browser
 	Used         *int64 `bun:",scanonly"` // of its keys
 	Invited      *int64 `bun:",scanonly"` // until when their code is good
+	Company      bool   `bun:",scanonly"`
 }
 
 type accessRow struct {
@@ -51,16 +55,22 @@ func (a Access) KeepsVault() bool { return a.Vault != nil && *a.Vault }
 
 // User is somebody, or a device, that uses the capiops of a server.
 type User struct {
-	Name    string     `json:"name"`
-	Access  []Access   `json:"access"`
-	Created time.Time  `json:"created"`
-	Used    *time.Time `json:"used,omitempty"` // the last time, more or less
+	// Name is who they are, and never changes. FullName is how the pages call them,
+	// and Email is another way to sign in. Both can be empty.
+	Name     string     `json:"name"`
+	FullName string     `json:"full_name,omitempty"`
+	Email    string     `json:"email,omitempty"`
+	Access   []Access   `json:"access"`
+	Created  time.Time  `json:"created"`
+	Used     *time.Time `json:"used,omitempty"` // the last time, more or less
 	// Owner is the first one, who does everything and has no access to list.
 	Owner bool `json:"owner,omitempty"`
 	// HasPassword is false until they accept an invitation, and Invited is until
 	// when the one that they have is good.
 	HasPassword bool       `json:"has_password"`
 	Invited     *time.Time `json:"invited,omitempty"`
+	// Company is for who comes in with the login of the company.
+	Company bool `json:"company,omitempty"`
 }
 
 func userOf(r userRow, all []accessRow) User {
@@ -68,7 +78,7 @@ func userOf(r userRow, all []accessRow) User {
 	if used == nil || r.Seen != nil && *r.Seen > *used {
 		used = r.Seen
 	}
-	return User{Name: r.Name, Access: accessOf(all, r.Name), Created: time.UnixMilli(r.Created), Used: timeOf(used), Owner: r.Owner, HasPassword: r.PasswordHash != "", Invited: timeOf(r.Invited)}
+	return User{Name: r.Name, FullName: r.FullName, Email: r.Email, Access: accessOf(all, r.Name), Created: time.UnixMilli(r.Created), Used: timeOf(used), Owner: r.Owner, HasPassword: r.PasswordHash != "", Invited: timeOf(r.Invited), Company: r.Company}
 }
 
 // User is one of them, without when they last came in.
@@ -94,6 +104,7 @@ func (s *Home) Users(ctx context.Context) ([]User, error) {
 	if err := s.db.NewSelect().Model(&rows).ColumnExpr("?TableAlias.*").
 		ColumnExpr("(?) AS used", s.db.NewSelect().Model((*keyRow)(nil)).ColumnExpr("max(used)").Where("? = ?", bun.Ident("api_keys.user"), bun.Ident("users.name"))).
 		ColumnExpr("(?) AS invited", s.db.NewSelect().Model((*codeRow)(nil)).ColumnExpr("max(expires)").Where("? = ?", bun.Ident("codes.user"), bun.Ident("users.name")).Where("expires > ?", now())).
+		ColumnExpr("EXISTS (?) AS company", s.db.NewSelect().Model((*identityRow)(nil)).ColumnExpr("1").Where("? = ?", bun.Ident("identities.user"), bun.Ident("users.name"))).
 		Order("name").Scan(ctx); err != nil {
 		return nil, err
 	}
@@ -147,7 +158,10 @@ func setAccess(ctx context.Context, tx bun.Tx, u User) error {
 // AddUser also keeps their invitation, and says whether the name was free.
 func (s *Home) AddUser(ctx context.Context, u User, code []byte, until time.Time) (added bool, err error) {
 	err = s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		r, err := tx.NewInsert().Model(&userRow{Name: u.Name, Created: now()}).On("CONFLICT (name) DO NOTHING").Exec(ctx)
+		if err := emailIsFree(ctx, tx, u.Email, u.Name); err != nil {
+			return err
+		}
+		r, err := tx.NewInsert().Model(&userRow{Name: u.Name, FullName: u.FullName, Email: u.Email, Created: now()}).On("CONFLICT (name) DO NOTHING").Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -169,7 +183,20 @@ func (s *Home) AddUser(ctx context.Context, u User, code []byte, until time.Time
 // EditUser changes all of what a user can do. The owner is not one of them here:
 // there is nothing to change.
 func (s *Home) EditUser(ctx context.Context, u User) error {
+	return s.editUser(ctx, u, func(context.Context, bun.Tx) error { return nil })
+}
+
+// FollowCompany is EditUser by what the company says, with the settings that it was
+// asked with.
+func (s *Home) FollowCompany(ctx context.Context, u User, settings string) error {
+	return s.editUser(ctx, u, func(ctx context.Context, tx bun.Tx) error { return sameCompany(ctx, tx, settings) })
+}
+
+func (s *Home) editUser(ctx context.Context, u User, good func(ctx context.Context, tx bun.Tx) error) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := good(ctx, tx); err != nil {
+			return err
+		}
 		n, err := tx.NewSelect().Model((*userRow)(nil)).Where("name = ?", u.Name).Where("NOT owner").Count(ctx)
 		if err != nil {
 			return err
@@ -202,7 +229,9 @@ func (s *Home) DeleteUser(ctx context.Context, name string) error {
 //
 // Another user that has the name of the owner here does not come: their keys would
 // be worth as much as the ones of the owner.
-func (s *Home) Adopt(ctx context.Context, from *Home) error {
+//
+// Sealed is what was closed here and stays, closed again by the vault that comes.
+func (s *Home) Adopt(ctx context.Context, from *Home, sealed Sealed) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		var (
 			vault  []vaultRow
@@ -210,11 +239,16 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 			access []accessRow
 			keys   []keyRow
 			audit  []auditRow
+			passes []passkeyRow
+			steps  []stepRow
+			codes  []reserveRow
+			firm   []companyRow
+			people []identityRow
 		)
 		if err := from.db.NewSelect().Model(&users).Scan(ctx); err != nil {
 			return err
 		}
-		for _, rows := range []any{&vault, &access, &keys, &audit} {
+		for _, rows := range []any{&vault, &access, &keys, &audit, &passes, &steps, &codes, &firm, &people} {
 			if err := from.db.NewSelect().Model(rows).Scan(ctx); err != nil {
 				return err
 			}
@@ -238,6 +272,7 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 		if err != nil {
 			return err
 		}
+		stays := owner
 		other := "" // a user of there that is not the owner of here
 		if owner != "" {
 			for i := range users {
@@ -251,6 +286,17 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 			}
 			users = slices.DeleteFunc(users, func(u userRow) bool { return u.Name == owner })
 			access = slices.DeleteFunc(access, func(a accessRow) bool { return a.User == owner })
+		}
+		if stays != "" {
+			me, err := emailIn(ctx, tx, stays)
+			if err != nil {
+				return err
+			}
+			for i := range users {
+				if users[i].Email == me {
+					users[i].Email = ""
+				}
+			}
 		}
 		if err := add(len(users), &users); err != nil {
 			return err
@@ -285,6 +331,46 @@ func (s *Home) Adopt(ctx context.Context, from *Home) error {
 		keys = slices.DeleteFunc(keys, func(k keyRow) bool {
 			return slices.ContainsFunc(here, func(h keyRow) bool { return h.User == k.User && h.Name == k.Name })
 		})
+		var mine [][]byte
+		if err := tx.NewSelect().Model((*passkeyRow)(nil)).Column("id").Scan(ctx, &mine); err != nil {
+			return err
+		}
+		passes = slices.DeleteFunc(passes, func(p passkeyRow) bool {
+			return other != "" && p.User == other || slices.ContainsFunc(mine, func(id []byte) bool { return bytes.Equal(id, p.ID) })
+		})
+		if err := add(len(passes), &passes); err != nil {
+			return err
+		}
+		// Who is here already has what they chose here.
+		steps = slices.DeleteFunc(steps, func(x stepRow) bool { return stays != "" && x.User == stays })
+		codes = slices.DeleteFunc(codes, func(x reserveRow) bool { return stays != "" && x.User == stays })
+		if err := add(len(steps), &steps); err != nil {
+			return err
+		}
+		if err := add(len(codes), &codes); err != nil {
+			return err
+		}
+		if len(firm) > 0 {
+			if _, err := tx.NewDelete().Model((*companyRow)(nil)).Where("1 = 1").Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := add(len(firm), &firm); err != nil {
+			return err
+		}
+		var known []identityRow
+		if err := tx.NewSelect().Model(&known).Scan(ctx); err != nil {
+			return err
+		}
+		people = slices.DeleteFunc(people, func(p identityRow) bool {
+			return other != "" && p.User == other || slices.ContainsFunc(known, func(k identityRow) bool { return k.Provider == p.Provider && k.Subject == p.Subject })
+		})
+		if err := add(len(people), &people); err != nil {
+			return err
+		}
+		if err := sealed.put(ctx, tx, len(firm) == 0); err != nil {
+			return err
+		}
 		for i := range audit {
 			audit[i].ID = 0 // what was done here already stays
 		}

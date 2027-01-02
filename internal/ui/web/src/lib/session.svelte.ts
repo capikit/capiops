@@ -1,4 +1,5 @@
 import { project } from './here';
+import { people } from './people';
 import type { Access, Me, RunRequest, Task } from './types';
 
 /** What this tab knows. What opens the door is in a cookie, that no script reads. */
@@ -7,6 +8,8 @@ export const session = $state({
 	open: true,
 	/** Whose session it is, once the API has said so. */
 	me: undefined as Me | undefined,
+	/** The full names of who they work with, by username. */
+	names: {} as Record<string, string>,
 	/** Somebody waits for the vault to open; call it with whether it did. */
 	unlock: null as null | ((opened: boolean) => void),
 	/** What the window to run something was opened for. */
@@ -18,6 +21,8 @@ export const session = $state({
 	/** They have already seen the projects, so they are not taken into the only one. */
 	arrived: false
 });
+
+people.names = () => session.names;
 
 export type Asked = {
 	task?: Task;
@@ -73,6 +78,7 @@ export function cameIn(me: Me) {
 export function signedOut() {
 	session.open = false;
 	session.me = undefined;
+	session.names = {};
 }
 
 /**

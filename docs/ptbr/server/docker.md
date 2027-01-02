@@ -23,9 +23,20 @@ docker compose up -d
 docker exec capiops cops server setup
 ```
 
-Ele mostra o endereço e um código, que vale por uma hora e uma vez só. Abra o endereço no navegador, digite o código e escolha um nome e uma senha.
+Ele mostra o endereço e um código, que vale por uma hora e uma vez só. Abra o endereço no navegador, digite o código e escolha um nome de usuário e uma senha.
 
 Daqui em diante, siga [os mesmos passos de qualquer servidor](server.md#usar-do-seu-computador).
+
+Para começar com os projetos e os usuários prontos, escreva um [`setup.yaml`](server.md#começar-com-tudo-pronto) ao lado do `compose.yaml` e adicione isto ao serviço. Depois, o `docker compose up -d` faz o que está nele, só na primeira vez:
+
+```yaml
+    command: [server, run, --setup, /setup.yaml]
+    volumes:
+      - ${CAPIOPS_DIR:-capiops}:/data
+      - ./setup.yaml:/setup.yaml:ro
+```
+
+Os códigos dos usuários não vão para o log. O `docker exec capiops cops server setup` mostra o do dono, que convida os outros de novo em **Usuários**.
 
 ## Cuidar dele
 

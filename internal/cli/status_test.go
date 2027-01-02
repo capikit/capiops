@@ -13,13 +13,13 @@ import (
 
 func TestServing(t *testing.T) {
 	for text, want := range map[string]bool{`{"status":"ok","name":"capiops"}`: true, `{"status":"ok"}`: false, "hello": false} {
-		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(text)) }))
-		at, on := serving(t.Context(), strings.TrimPrefix(s.URL, "http://"))
+		s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(text)) }))
+		at, on := serving(t.Context(), strings.TrimPrefix(s.URL, "https://"))
 		if on != want || at != s.URL {
 			t.Error(text, at, on)
 		}
 		s.Close()
-		if _, on := serving(t.Context(), strings.TrimPrefix(s.URL, "http://")); on {
+		if _, on := serving(t.Context(), strings.TrimPrefix(s.URL, "https://")); on {
 			t.Error("closed, and it answers")
 		}
 	}

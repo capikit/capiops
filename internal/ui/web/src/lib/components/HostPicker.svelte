@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { many, reach, reachesHere } from '#lib/format.js';
+	import { t } from '#lib/i18n/text.js';
 	import { session } from '#lib/session.svelte.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -36,38 +37,39 @@
 	const rows = $derived(
 		[
 			...(only.length === hosts.length && hosts.length && like('all')
-				? [{ name: 'all', label: 'All hosts', about: String(hosts.length) }]
+				? [{ name: 'all', label: t('All hosts'), about: String(hosts.length) }]
 				: []),
 			...(local
 				? [
 						{
 							name: 'here',
-							label: 'The server of capiops',
-							about: 'here, without SSH'
+							label: t('The server of capiops'),
+							about: t('here, without SSH')
 						}
 					]
 				: []),
 			...[...groups, ...both].filter(like).map((g) => ({
 				name: g,
 				label: g,
-				about: `group, ${many(reach(hosts, [g]).length, 'host')}`
+				about: t('group, {hosts}', { hosts: many(reach(hosts, [g]).length, 'host') }),
+				group: true
 			})),
 			...only
 				.filter((h) => like(h.name))
 				.map((h) => ({
 					name: h.name,
 					label: h.name,
-					about: h.protected ? 'protected' : ''
+					about: h.protected ? t('protected') : ''
 				}))
 		].sort((a, b) => Number(early.has(b.name)) - Number(early.has(a.name)))
 	);
 	// A host that is already in a group that was chosen.
 	const inside = (name: string) => {
 		if (value.includes(name)) return '';
-		if (value.includes('all')) return name === 'all' ? '' : 'in all hosts';
+		if (value.includes('all')) return name === 'all' ? '' : t('in all hosts');
 		const host = hosts.find((h) => h.name === name);
 		const by = host && value.find((v) => v !== name && reach([host], [v]).length);
-		return by ? `in ${by}` : '';
+		return by ? t('in {group}', { group: by }) : '';
 	};
 
 	function toggle(name: string) {
@@ -82,14 +84,14 @@
 		<Input
 			bind:value={search}
 			type="search"
-			placeholder="Search hosts and groups"
-			aria-label="Search hosts and groups"
+			placeholder={t('Search hosts and groups')}
+			aria-label={t('Search hosts and groups')}
 			class="rounded-none border-0 border-b shadow-none focus-visible:ring-0 dark:bg-transparent"
 			onkeydown={(e) => e.key === 'Enter' && e.preventDefault()}
 		/>
 	{/if}
 	<ul class="max-h-60 divide-y overflow-y-auto overscroll-contain">
-		{#each rows as r, i (r.name + (i && r.about.startsWith('group') ? ' group' : ''))}
+		{#each rows as r, i (r.name + (i && 'group' in r ? ' group' : ''))}
 			{const by = $derived(inside(r.name))}
 			<li>
 				<label
@@ -108,7 +110,7 @@
 			</li>
 		{:else}
 			<li class="px-3 py-3 text-sm text-muted-foreground">
-				{hosts.length ? 'No host like this.' : 'No hosts here.'}
+				{hosts.length ? t('No host like this.') : t('No hosts here.')}
 			</li>
 		{/each}
 	</ul>

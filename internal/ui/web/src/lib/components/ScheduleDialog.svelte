@@ -5,9 +5,21 @@
 	import { reach } from '#lib/format.js';
 	import { here } from '#lib/here.js';
 	import { session } from '#lib/session.svelte.js';
-	import { days, kinds, nameFor, read, usual, waits, write, zoneOf } from '#lib/times.js';
+	import {
+		dayName,
+		days,
+		everyText,
+		kinds,
+		nameFor,
+		read,
+		usual,
+		waits,
+		write,
+		zoneOf
+	} from '#lib/times.js';
 	import type { Kind } from '#lib/times.js';
 	import type { Schedule } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -92,11 +104,11 @@
 
 	async function save() {
 		wrong = {
-			task: task ? '' : 'Choose the task.',
-			when: times.kind === 'week' && !times.days.length ? 'Choose at least one day.' : '',
+			task: task ? '' : t('Choose the task.'),
+			when: times.kind === 'week' && !times.days.length ? t('Choose at least one day.') : '',
 			where:
 				chosen && !chosen.hosts?.length && !hosts.length
-					? 'Choose where: this task does not say on which hosts it runs.'
+					? t('Choose where: this task does not say on which hosts it runs.')
 					: ''
 		};
 		if (Object.values(wrong).some(Boolean)) return;
@@ -117,7 +129,7 @@
 			if (old) await api('PUT', here('/schedules/' + encodeURIComponent(old.name)), body);
 			else await api('POST', here('/schedules'), { name, ...body });
 			open = false;
-			toast.success(old ? `Saved ${old.name}` : `Created ${name}`);
+			toast.success(old ? t('Saved {name}', { name: old.name }) : t('Created {name}', { name }));
 			onsaved();
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'exists') wrong.name = message(e);
@@ -136,16 +148,16 @@
 	bind:open
 	{error}
 	typed
-	title={old ? `Edit ${old.name}` : 'New schedule'}
-	about="The server runs a task by itself, at this time."
+	title={old ? t('Edit {name}', { name: old.name }) : t('New schedule')}
+	about={t('The server runs a task by itself, at this time.')}
 	onsubmit={save}
 >
 	<Field.Group class="gap-6">
-		<FormField id="schedule-task" label="Task" error={wrong.task}>
+		<FormField id="schedule-task" label={t('Task')} error={wrong.task}>
 			{#snippet children(p)}
 				<Select.Root type="single" value={task} onValueChange={choose}>
 					<Select.Trigger {...p} class="h-10 w-full">
-						<span class="truncate">{task || 'Choose one'}</span>
+						<span class="truncate">{task || t('Choose one')}</span>
 					</Select.Trigger>
 					<Select.Content class="max-h-72">
 						<Select.Group>
@@ -161,7 +173,7 @@
 									</span>
 								</Select.Item>
 							{:else}
-								<p class="px-2 py-3 text-sm text-muted-foreground">There is no task yet.</p>
+								<p class="px-2 py-3 text-sm text-muted-foreground">{t('There is no task yet.')}</p>
 							{/each}
 						</Select.Group>
 					</Select.Content>
@@ -171,8 +183,8 @@
 		{#if !old}
 			<FormField
 				id="schedule-name"
-				label="Name"
-				help="Lowercase letters, numbers, - and _"
+				label={t('Name')}
+				help={t('Lowercase letters, numbers, - and _')}
 				error={wrong.name}
 			>
 				{#snippet children(p)}
@@ -190,7 +202,7 @@
 			</FormField>
 		{/if}
 		<Field.Set class="gap-3">
-			<Field.Legend variant="label" class="mb-2">When</Field.Legend>
+			<Field.Legend variant="label" class="mb-2">{t('When')}</Field.Legend>
 			<Select.Root
 				type="single"
 				value={times.kind}
@@ -200,22 +212,22 @@
 					times.kind = v as Kind;
 				}}
 			>
-				<Select.Trigger class="h-10 w-full" aria-label="How often">
-					{kinds.find(([k]) => k === times.kind)?.[1]}
+				<Select.Trigger class="h-10 w-full" aria-label={t('How often')}>
+					{t(kinds.find(([k]) => k === times.kind)![1])}
 				</Select.Trigger>
 				<Select.Content>
 					<Select.Group>
 						{#each kinds as [value, label] (value)}
-							<Select.Item {value} class="min-h-10">{label}</Select.Item>
+							<Select.Item {value} class="min-h-10">{t(label)}</Select.Item>
 						{/each}
 					</Select.Group>
 				</Select.Content>
 			</Select.Root>
 			{#if times.kind === 'week'}
-				<div class="flex flex-wrap gap-2" role="group" aria-label="Days of the week">
+				<div class="flex flex-wrap gap-2" role="group" aria-label={t('Days of the week')}>
 					{#each days as d (d)}
 						<Chip
-							label={capital(d.slice(0, 3))}
+							label={capital(dayName(d, 'short'))}
 							on={times.days.includes(d)}
 							onclick={() => ((wrong.when = ''), flip(d))}
 						/>
@@ -224,11 +236,13 @@
 			{/if}
 			{#if times.kind === 'often'}
 				<Select.Root type="single" bind:value={times.often}>
-					<Select.Trigger class="h-10 w-full" aria-label="Wait">Every {times.often}</Select.Trigger>
+					<Select.Trigger class="h-10 w-full" aria-label={t('Wait')}>
+						{everyText(times.often)}
+					</Select.Trigger>
 					<Select.Content class="max-h-72">
 						<Select.Group>
 							{#each choices as w (w)}
-								<Select.Item value={w} class="min-h-10">Every {w}</Select.Item>
+								<Select.Item value={w} class="min-h-10">{everyText(w)}</Select.Item>
 							{/each}
 						</Select.Group>
 					</Select.Content>
@@ -238,7 +252,7 @@
 					bind:value={times.hand}
 					class="font-mono"
 					placeholder="0 3 * * *"
-					aria-label="The time"
+					aria-label={t('The time')}
 					aria-describedby="schedule-hand"
 					autocapitalize="off"
 					autocomplete="off"
@@ -246,39 +260,43 @@
 					required
 				/>
 				<Field.Description id="schedule-hand">
-					As cron does (minute, hour, day, month, day of the week), or a sentence.
+					{t('As cron does (minute, hour, day, month, day of the week), or a sentence.')}
 				</Field.Description>
 			{:else}
 				<div class="flex gap-3">
 					{#if times.kind === 'month'}
-						<FormField id="schedule-day" label="Day of the month">
+						<FormField id="schedule-day" label={t('Day of the month')}>
 							{#snippet children(p)}
 								<Input {...p} type="number" min="1" max="31" bind:value={times.day} required />
 							{/snippet}
 						</FormField>
 					{/if}
-					<FormField id="schedule-at" label="At">
+					<FormField id="schedule-at" label={t('At')}>
 						{#snippet children(p)}
 							<Input {...p} type="time" bind:value={times.at} required />
 						{/snippet}
 					</FormField>
 				</div>
 				{#if times.kind === 'month' && times.day > 28}
-					<Field.Description>A month without this day is skipped.</Field.Description>
+					<Field.Description>{t('A month without this day is skipped.')}</Field.Description>
 				{/if}
 			{/if}
 			{#if far && times.kind !== 'often'}
 				<Field.Description>
-					This is the time of the server (UTC{zone}), and not of this device.
+					{t('This is the time of the server (UTC{zone}), and not of this device.', {
+						zone: zone ?? ''
+					})}
 				</Field.Description>
 			{/if}
 			{#if wrong.when}<Field.Error>{wrong.when}</Field.Error>{/if}
 		</Field.Set>
 		<Field.Set class="gap-3">
-			<Field.Legend variant="label" class="mb-2">Where</Field.Legend>
+			<Field.Legend variant="label" class="mb-2">{t('Where')}</Field.Legend>
 			{#if chosen?.hosts?.length && !hosts.length}
 				<Field.Description>
-					Where the task says: {chosen.hosts.join(', ')}. Choose here to change it.
+					{t('Where the task says: {hosts}. Choose here to change it.', {
+						hosts: chosen.hosts.join(', ')
+					})}
 				</Field.Description>
 			{/if}
 			<HostPicker hosts={fleet.hosts ?? []} bind:value={hosts} />
@@ -286,9 +304,11 @@
 		</Field.Set>
 		{#if asked.length}
 			<Field.Set class="gap-4">
-				<Field.Legend variant="label" class="mb-2">Variables, only for this schedule</Field.Legend>
+				<Field.Legend variant="label" class="mb-2">
+					{t('Variables, only for this schedule')}
+				</Field.Legend>
 				<Field.Description>
-					Everybody in the project sees them. A password goes in the vault.
+					{t('Everybody in the project sees them. A password goes in the vault.')}
 				</Field.Description>
 				{#each asked as [k, value] (k)}
 					{const needed = $derived(!!chosen?.needs?.includes(k))}
@@ -297,7 +317,7 @@
 							<Input
 								{...p}
 								bind:value={() => vars[k] ?? '', (v) => (vars[k] = v)}
-								placeholder={needed ? 'required' : value}
+								placeholder={needed ? t('required') : value}
 								required={needed}
 								autocapitalize="off"
 								autocomplete="off"
@@ -310,9 +330,11 @@
 		{#if guarded}
 			<Problem
 				warning
-				text="It reaches a protected host, so it does not run before another person approves it."
+				text={t(
+					'It reaches a protected host, so it does not run before another person approves it.'
+				)}
 			/>
-			<FormField id="schedule-reason" label="Why, for who approves it">
+			<FormField id="schedule-reason" label={t('Why, for who approves it')}>
 				{#snippet children(p)}
 					<Input {...p} bind:value={reason} maxlength={500} autocomplete="off" />
 				{/snippet}
@@ -320,10 +342,10 @@
 		{/if}
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
 			{#if busy}<Spinner data-icon="inline-start" />{/if}
-			{old ? 'Save' : 'Create'}
+			{old ? t('Save') : t('Create')}
 		</Button>
 	{/snippet}
 </Panel>

@@ -23,7 +23,7 @@ func owned(t *testing.T, password string) *Home {
 
 func own(t *testing.T, s *Home, name, password string) {
 	t.Helper()
-	if err := errors.Join(s.SetOwnerCode(t.Context(), "", []byte("setup"), soon()), s.AddOwner(t.Context(), name, password, []byte("setup"))); err != nil {
+	if err := errors.Join(s.SetOwnerCode(t.Context(), "", []byte("setup"), soon()), s.AddOwner(t.Context(), User{Name: name}, password, []byte("setup"))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -106,13 +106,13 @@ func TestSignInFromBefore(t *testing.T) {
 // Only one becomes the owner, with one code.
 func TestOneOwner(t *testing.T) {
 	s, ctx := homeAt(t, filepath.Join(t.TempDir(), "home.db")), t.Context()
-	if err := s.AddOwner(ctx, "ana", "x", []byte("none")); !errors.Is(err, ErrNotFound) {
+	if err := s.AddOwner(ctx, User{Name: "ana"}, "x", []byte("none")); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
 	}
 	if err := s.SetOwnerCode(ctx, "", []byte("late"), time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddOwner(ctx, "ana", "x", []byte("late")); !errors.Is(err, ErrNotFound) {
+	if err := s.AddOwner(ctx, User{Name: "ana"}, "x", []byte("late")); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a code that ended: %v", err)
 	}
 	if err := s.SetOwnerCode(ctx, "", []byte("one"), soon()); err != nil {
@@ -122,7 +122,7 @@ func TestOneOwner(t *testing.T) {
 	made := make(chan string, 8)
 	for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
 		wg.Go(func() {
-			if s.AddOwner(ctx, name, "x", []byte("one")) == nil {
+			if s.AddOwner(ctx, User{Name: name}, "x", []byte("one")) == nil {
 				made <- name
 			}
 		})
@@ -135,7 +135,7 @@ func TestOneOwner(t *testing.T) {
 	if err := s.SetOwnerCode(ctx, "", []byte("two"), soon()); !errors.Is(err, ErrOwner) {
 		t.Error(err)
 	}
-	if err := s.AddOwner(ctx, "z", "x", []byte("two")); !errors.Is(err, ErrOwner) {
+	if err := s.AddOwner(ctx, User{Name: "z"}, "x", []byte("two")); !errors.Is(err, ErrOwner) {
 		t.Error(err)
 	}
 	for _, err := range []error{s.DeleteUser(ctx, owner), s.EditUser(ctx, User{Name: owner}), s.Invite(ctx, owner, []byte("x"), soon())} {
@@ -151,7 +151,9 @@ func TestOneOwner(t *testing.T) {
 // A session is only opened with the password that is there now.
 func TestSessionAndPassword(t *testing.T) {
 	s, ctx := owned(t, "one"), t.Context()
-	open := func(hash, password string) error { return s.AddSession(ctx, []byte(hash), "ana", password, soon()) }
+	open := func(hash, password string) error {
+		return s.AddSession(ctx, []byte(hash), "ana", Proof{Password: password}, soon())
+	}
 	if err := errors.Join(open("here", "one"), open("there", "one")); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +210,7 @@ func TestAdoptOwners(t *testing.T) {
 	// Another owner is an admin here. ana of there, who was only a viewer, does not
 	// become the ana of here.
 	s := owned(t, ours)
-	if err := s.Adopt(t.Context(), from("rui")); err != nil {
+	if err := s.Adopt(t.Context(), from("rui"), Sealed{}); err != nil {
 		t.Fatal(err)
 	}
 	if u, hash := password(s, "ana"); !u.Owner || hash != ours || len(u.Access) != 0 {
@@ -225,7 +227,7 @@ func TestAdoptOwners(t *testing.T) {
 
 	// The same person keeps the password of here.
 	s = owned(t, ours)
-	if err := s.Adopt(t.Context(), from("ana")); err != nil {
+	if err := s.Adopt(t.Context(), from("ana"), Sealed{}); err != nil {
 		t.Fatal(err)
 	}
 	if u, hash := password(s, "ana"); !u.Owner || hash != ours {
@@ -238,13 +240,13 @@ func TestAdoptOwners(t *testing.T) {
 		if err := s.SetOwnerCode(t.Context(), "", []byte("setup"), soon()); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Adopt(t.Context(), from(owner)); err != nil {
+		if err := s.Adopt(t.Context(), from(owner), Sealed{}); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := s.Owner(t.Context()); err != nil || got != owner {
 			t.Errorf("%q, not %q: %v", got, owner, err)
 		}
-		if err := s.AddOwner(t.Context(), "new", "x", []byte("setup")); (err == nil) != (owner == "") {
+		if err := s.AddOwner(t.Context(), User{Name: "new"}, "x", []byte("setup")); (err == nil) != (owner == "") {
 			t.Errorf("with the owner %q: %v", owner, err)
 		}
 	}

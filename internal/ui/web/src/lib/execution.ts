@@ -1,5 +1,7 @@
 import type { Began, Event, Run, Status } from './types';
 import { many, silent } from './format';
+import { t } from './i18n/text';
+import { said } from './i18n/said';
 
 /** How an execution is in one host. */
 export type End = 'failed' | 'stopped' | 'running' | 'changed' | 'ok' | 'waiting' | 'not_run';
@@ -26,16 +28,27 @@ export function endOf(run: Run, host: string, events: Event[], at?: Began): End 
 }
 
 /** What each one is called, for a number of hosts: 2 failed, 3 would change. */
-export const endWord = (end: End, check = false) =>
-	({
-		failed: 'failed',
-		stopped: 'stopped',
-		running: 'running',
-		changed: check ? 'would change' : 'changed',
-		ok: check ? 'already right' : 'ok',
-		waiting: 'waiting',
-		not_run: 'not run'
-	})[end];
+export function endWord(end: End, check = false, n = 1): string {
+	const one = n === 1;
+	switch (end) {
+		case 'failed':
+			return one ? t('failed') : t('failed|several');
+		case 'stopped':
+			return one ? t('stopped') : t('stopped|several');
+		case 'running':
+			return t('running');
+		case 'changed':
+			if (check) return one ? t('would change') : t('would change|several');
+			return one ? t('changed') : t('changed|several');
+		case 'ok':
+			if (!check) return 'ok';
+			return one ? t('already right') : t('already right|several');
+		case 'waiting':
+			return t('waiting');
+		case 'not_run':
+			return one ? t('not run') : t('not run|several');
+	}
+}
 
 export function tally(all: End[]): Record<End, number> {
 	const n = { failed: 0, stopped: 0, running: 0, changed: 0, ok: 0, waiting: 0, not_run: 0 };
@@ -61,24 +74,27 @@ export function verdict(
 	run: Run,
 	n: Record<End, number>
 ): { tone: 'ok' | 'busy' | 'bad' | 'changed' | 'off'; text: string } {
-	if (run.state === 'running') return { tone: 'busy', text: 'Running' };
-	if (run.state === 'missed') return { tone: 'off', text: 'Did not run' };
-	if (run.state === 'lost' || !run.summary) return { tone: 'bad', text: 'Stopped halfway' };
+	if (run.state === 'running') return { tone: 'busy', text: t('Running') };
+	if (run.state === 'missed') return { tone: 'off', text: t('Did not run') };
+	if (run.state === 'lost' || !run.summary) return { tone: 'bad', text: t('Stopped halfway') };
 	if (n.failed)
 		return {
 			tone: 'bad',
 			text:
 				run.hosts.length === 1
-					? 'Failed'
-					: `Failed on ${n.failed} of ${many(run.hosts.length, 'host')}`
+					? t('Failed')
+					: t('Failed on {n} of {hosts}', {
+							n: n.failed,
+							hosts: many(run.hosts.length, 'host')
+						})
 		};
-	if (n.stopped) return { tone: 'off', text: 'Stopped before the end' };
+	if (n.stopped) return { tone: 'off', text: t('Stopped before the end') };
 	if (run.check)
 		return {
 			tone: n.changed ? 'changed' : 'ok',
-			text: n.changed ? 'Ready to apply' : 'Nothing to change'
+			text: n.changed ? t('Ready to apply') : t('Nothing to change')
 		};
-	return { tone: 'ok', text: 'Worked' };
+	return { tone: 'ok', text: t('Worked') };
 }
 
 /**
@@ -107,8 +123,8 @@ export function counting(ms: number) {
 /** Why it could not even start on a host: then it is all that there is to say. */
 export function noStart(run: Run, host: string, events: Event[]): string {
 	const end = run.summary?.hosts.find((h) => h.host === host);
-	if (end && silent(end) && end.error) return end.error;
-	return (events.length === 1 && !events[0].result && events[0].error) || '';
+	if (end && silent(end) && end.error) return said(end.error);
+	return said((events.length === 1 && !events[0].result && events[0].error) || '');
 }
 
 /** Whether a host has more to show than its line, which already has a short answer of a command. */

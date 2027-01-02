@@ -18,7 +18,7 @@ Na primeira vez, o capiops mostra a identidade do servidor e pergunta se ele é 
 
 Depois que você confirma, o capiops escreve o servidor no `hosts.yaml` e testa a conexão. O teste também deixa o servidor preparado, então os próximos comandos são mais rápidos. Se o teste falhar, o servidor continua no arquivo, e você pode tentar de novo com `cops exec web1 -- uptime`.
 
-Se preferir clicar, use **Add a host** (adicionar um servidor) no [painel web](../interfaces/web.md).
+Se preferir clicar, use **Adicionar um host** no [painel web](../interfaces/web.md).
 
 Alguns servidores precisam de mais uma opção no comando:
 
@@ -131,7 +131,7 @@ cops ssh db -- -L 5432:localhost:5432
 cops ssh web1 -- -t htop
 ```
 
-Se você estiver fora da pasta do projeto, informe o nome dele: `cops ssh web1 --project shop`. No [navegador](../interfaces/web.md#um-terminal-no-navegador), use o botão **Open terminal** (abrir terminal), na página do servidor.
+Se você estiver fora da pasta do projeto, informe o nome dele: `cops ssh web1 --project shop`. No [navegador](../interfaces/web.md#um-terminal-no-navegador), use o botão **Abrir terminal**, na página do servidor.
 
 ## Grupos
 

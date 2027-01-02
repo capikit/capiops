@@ -17,6 +17,8 @@
 					localStorage.setItem('capiops.theme', 'chosen');
 				}
 				if (localStorage.getItem(mode) !== 'light') document.documentElement.classList.add('dark');
+				const colours = localStorage.getItem('capiops.colours');
+				if (colours) document.documentElement.dataset.colours = colours;
 			} catch {
 				document.documentElement.classList.add('dark');
 			}

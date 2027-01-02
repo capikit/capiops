@@ -447,6 +447,10 @@ func (t tools) manage() {
 			all, err := d.API.Settings(ctx, d.Project)
 			return append(common, all...), err
 		})
+	tool(t, "get_domain", "The name of a server on its private network, and how its certificate is. Only a person gives it one or changes it, with cops config edit domain in a terminal, because that needs the token of an account.", looks,
+		func(ctx context.Context, d Desk, _ struct{}) (any, error) { return d.API.HTTPS(ctx) })
+	tool(t, "get_sign_in", "How the people of a company sign in here: with OpenID Connect or with a directory (LDAP), and what each group can do. Only a person changes it, in Settings or with cops config edit sign_in, because that needs a secret.", looks,
+		func(ctx context.Context, d Desk, _ struct{}) (any, error) { return d.API.Company(ctx) })
 	tool(t, "change_setting", "Changes a setting.", risks,
 		func(ctx context.Context, d Desk, in struct {
 			Name  string `json:"name" jsonschema:"as in list_settings"`

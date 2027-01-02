@@ -1,3 +1,4 @@
+import { t } from './i18n/text';
 import { toast } from 'svelte-sonner';
 
 /** Puts a text on the clipboard, or throws. Browsers give navigator.clipboard
@@ -11,7 +12,7 @@ export async function toClipboard(text: string) {
 			// Refused: the other way may still do.
 		}
 	}
-	if (!copied(text)) throw new Error('the browser did not copy');
+	if (!copied(text)) throw new Error(t('the browser did not copy'));
 }
 
 // A selection of its own, so no field loses the focus nor a dialog has to let
@@ -45,8 +46,8 @@ function copied(text: string): boolean {
 export async function copyText(text: string) {
 	try {
 		await toClipboard(text);
-		toast.success('Copied');
+		toast.success(t('Copied'));
 	} catch {
-		toast.error('The browser did not let it copy. Select the text instead.');
+		toast.error(t('The browser did not let it copy. Select the text instead.'));
 	}
 }

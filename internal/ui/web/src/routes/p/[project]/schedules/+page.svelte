@@ -2,32 +2,41 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Play from '@lucide/svelte/icons/play';
-	import Plus from '@lucide/svelte/icons/plus';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
 	import { api, get, message } from '#lib/api.js';
 	import { stateOf } from '#lib/approval.js';
-	import { fleet, light } from '#lib/fleet.svelte.js';
+	import { fleet, light, tint } from '#lib/fleet.svelte.js';
 	import { ago, outcome, when } from '#lib/format.js';
 	import { here, link } from '#lib/here.js';
 	import { names, until } from '#lib/overview.js';
 	import { isAdmin } from '#lib/session.svelte.js';
+	import { timesText } from '#lib/times.js';
 	import type { Schedule } from '#lib/types.js';
+	import Rich from '#lib/i18n/Rich.svelte';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Nothing from '#lib/components/Nothing.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
-	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
+	import ListBox, { cell, first, last, row, small, title } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Page from '#lib/components/Page.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import RowActions from '#lib/components/RowActions.svelte';
 	import ScheduleDialog from '#lib/components/ScheduleDialog.svelte';
-	import StateDot from '#lib/components/StateDot.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
 
 	let schedules = $state<Schedule[]>();
+	let search = $state('');
+	const shown = $derived(
+		(schedules ?? []).filter((s) =>
+			`${s.name} ${s.task} ${(s.hosts ?? []).join(' ')}`
+				.toLowerCase()
+				.includes(search.trim().toLowerCase())
+		)
+	);
 	let failed = $state(''); // to load
 	let error = $state(''); // of a button
 	let busy = $state(false);
@@ -72,143 +81,158 @@
 	}
 	async function remove() {
 		await api('DELETE', at(gone));
-		toast.success(`Deleted ${gone}`);
+		toast.success(t('Deleted {name}', { name: gone }));
 		load();
 	}
 
 	const actions = (s: Schedule) => [
-		{ label: 'Edit', icon: Pencil, run: () => edit(s) },
+		{ label: t('Edit'), icon: Pencil, run: () => edit(s) },
 		s.paused
 			? {
-					label: 'Resume',
+					label: t('Resume'),
 					icon: Play,
-					tip: 'Resume: it runs again at its times',
-					run: () => save(s, false, `${s.name} runs again at its times`)
+					tip: t('Resume: it runs again at its times'),
+					run: () => save(s, false, t('{name} runs again at its times', { name: s.name }))
 				}
 			: {
-					label: 'Pause',
+					label: t('Pause'),
 					icon: Pause,
-					tip: 'Pause: it does not run until you resume it',
-					run: () => save(s, true, `${s.name} is paused`)
+					tip: t('Pause: it does not run until you resume it'),
+					run: () => save(s, true, t('{name} is paused', { name: s.name }))
 				},
 		{
-			label: 'Delete',
+			label: t('Delete'),
 			icon: Trash2,
 			danger: true,
 			run: () => ((gone = s.name), (deleting = true))
 		}
 	];
-	const tones = {
-		ok: 'off',
-		missed: 'off',
-		stopped: 'off',
-		changed: 'changed',
-		failed: 'bad',
-		running: 'busy'
-	} as const;
+	const capital = (x: string) => x[0].toUpperCase() + x.slice(1);
 	const under = 'touch-area relative hover:underline';
 </script>
 
-{#snippet tools()}
-	<Button onclick={() => edit()}><Plus data-icon="inline-start" /> New schedule</Button>
+{#snippet create()}
+	<Button onclick={() => edit()}>{t('New schedule')}</Button>
 {/snippet}
 
-<Page
-	title="Schedules"
+{#snippet tools()}
+	<SearchBox
+		bind:value={search}
+		placeholder={t('Name, task or host')}
+		label={t('Search schedules')}
+	/>
+	{#if isAdmin()}{@render create()}{/if}
+{/snippet}
+
+<ListPage
+	title={t('Schedules')}
 	count={schedules?.length}
-	about="Tasks that the server runs by itself, at the time that you say."
-	tools={isAdmin() && schedules?.length ? tools : undefined}
+	tools={schedules?.length ? tools : undefined}
 >
 	<LoadFailed text={failed} retry={load} class="mb-6" />
 	{#if error}<div class="mb-4"><Problem text={error} /></div>{/if}
 	{#if schedules?.length === 0}
 		<Nothing
-			title="Nothing runs by itself yet"
-			text="Choose a task and a time, like a backup every night at 03:00. The server runs it, and how it went stays in the executions."
+			title={t('Nothing runs by itself yet')}
+			text={t(
+				'Choose a task and a time, like a backup every night at 03:00. The server runs it, and how it went stays in the executions.'
+			)}
 		>
-			{#if isAdmin()}{@render tools()}{/if}
+			{#if isAdmin()}{@render create()}{/if}
 		</Nothing>
 	{:else if schedules}
-		<ListBox
-			label="Schedules"
-			heads={['Schedule', 'When', 'Next time', 'Last time', ...(isAdmin() ? ['.Actions'] : [])]}
-		>
-			{#each schedules as s (s.name)}
-				{const blocked = $derived(s.approval && s.approval.state !== 'approved')}
-				<Table.Row class={row}>
-					<Table.Cell class="{isAdmin() ? first : cell} md:max-w-64">
-						<span class="block text-sm font-medium wrap-anywhere">{s.name}</span>
-						<span class="text-xs wrap-anywhere text-muted-foreground">
-							<a href={link(`/tasks/${encodeURIComponent(s.task)}`)} class={under}>{s.task}</a>{s
-								.hosts?.length
-								? ` on ${names(s.hosts)}`
-								: ''}
-						</span>
-					</Table.Cell>
-					<Table.Cell class={small}>
-						<span class="block first-letter:uppercase">{s.when}</span>
-					</Table.Cell>
-					<Table.Cell class={cell}>
-						<span class="text-muted-foreground md:hidden">Next: </span>
-						{#if s.paused}
-							<span class={['font-medium', blocked && 'mr-3']}>Paused</span>
-						{:else if s.next && !blocked}
-							<span class="font-medium">{until(s.next)}</span>
-							<span class="text-xs text-muted-foreground md:block">{when(s.next)}</span>
-						{/if}
-						{#if blocked}
-							<span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 align-middle">
-								<a
-									href={link(`/approvals/${s.approval!.id}`)}
-									class="touch-area relative inline-flex items-center gap-1.5 text-xs hover:underline"
-								>
-									<ShieldCheck class="size-3.5 text-warning" aria-hidden="true" />
-									{s.approval!.state === 'waiting'
-										? 'Waits for approval'
-										: `Approval ${stateOf(s.approval!)}`}
-								</a>
-								{#if s.approval!.state !== 'waiting' && !s.paused && isAdmin()}
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={busy}
-										aria-label="Ask again to approve {s.name}"
-										onclick={() => save(s, false, 'Asked again')}
-									>
-										Ask again
-									</Button>
-								{/if}
-							</span>
-						{/if}
-					</Table.Cell>
-					<Table.Cell class="{cell} {s.last ? '' : 'max-md:hidden'}">
-						<span class="text-muted-foreground md:hidden">Last: </span>
-						{#if s.last}
-							<a href={link(`/executions/${s.last.id}`)} class="{under} inline-flex">
-								<StateDot tone={tones[light(s.last)]} label={outcome(s.last).text} />
-							</a>
-							<span class="ml-1 text-xs text-muted-foreground md:ml-0 md:block">
-								{ago(s.last.started)}
-							</span>
-						{:else}
-							<span class="text-muted-foreground">Never</span>
-						{/if}
-					</Table.Cell>
-					{#if isAdmin()}
-						<Table.Cell class="{first} max-md:-mr-2 md:w-32">
-							<RowActions of={s.name} actions={actions(s)} disabled={busy} />
+		{#if shown.length}
+			<ListBox
+				label={t('Schedules')}
+				heads={[
+					t('Schedule'),
+					t('Task'),
+					t('When'),
+					t('Next time'),
+					t('Last time'),
+					...(isAdmin() ? ['.' + t('Actions')] : [])
+				]}
+			>
+				{#each shown as s (s.name)}
+					{const blocked = $derived(s.approval && s.approval.state !== 'approved')}
+					{#snippet task()}
+						<a href={link(`/tasks/${encodeURIComponent(s.task)}`)} class={under}>{s.task}</a>
+					{/snippet}
+					<Table.Row class={row}>
+						<Table.Cell class={[isAdmin() ? first : cell, title]}>{s.name}</Table.Cell>
+						<Table.Cell class={[small, 'wrap-anywhere']}>
+							{#if s.hosts?.length}
+								<Rich text={'{task} on {hosts}'} vars={{ hosts: names(s.hosts) }} {task} />
+							{:else}{@render task()}{/if}
 						</Table.Cell>
-					{/if}
-				</Table.Row>
-			{/each}
-		</ListBox>
+						<Table.Cell class={small}>
+							<span class="block first-letter:uppercase">{timesText(s.when)}</span>
+						</Table.Cell>
+						<Table.Cell class={cell}>
+							<span class="text-muted-foreground md:hidden">{t('Next:')} </span>
+							{#if s.paused}
+								<span class={['text-muted-foreground', blocked && 'mr-3']}>{t('Paused')}</span>
+							{:else if s.next && !blocked}
+								<span class="whitespace-nowrap" title={when(s.next)}>{until(s.next)}</span>
+							{/if}
+							{#if blocked}
+								<span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 align-middle">
+									<a href={link(`/approvals/${s.approval!.id}`)} class={[under, tint.running]}>
+										{s.approval!.state === 'waiting'
+											? t('Waits for approval')
+											: t('Approval {state}', { state: stateOf(s.approval!) })}
+									</a>
+									{#if s.approval!.state !== 'waiting' && !s.paused && isAdmin()}
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={busy}
+											aria-label={t('Ask again to approve {name}', { name: s.name })}
+											onclick={() => save(s, false, t('Asked again'))}
+										>
+											{t('Ask again')}
+										</Button>
+									{/if}
+								</span>
+							{/if}
+						</Table.Cell>
+						<Table.Cell class={[cell, !s.last && 'max-md:hidden']}>
+							<span class="text-muted-foreground md:hidden">{t('Last:')} </span>
+							{#if s.last}
+								<a href={link(`/executions/${s.last.id}`)} class={[under, tint[light(s.last)]]}>
+									{light(s.last) === 'ok' ? t('Worked') : capital(outcome(s.last).text)}
+								</a>
+								<span class="whitespace-nowrap text-muted-foreground">{ago(s.last.started)}</span>
+							{:else}
+								<span class="text-muted-foreground">{t('Never')}</span>
+							{/if}
+						</Table.Cell>
+						{#if isAdmin()}
+							<Table.Cell class={last}>
+								<RowActions of={s.name} actions={actions(s)} disabled={busy} />
+							</Table.Cell>
+						{/if}
+					</Table.Row>
+				{/each}
+			</ListBox>
+		{:else}
+			<Nothing title={t('No schedule like this')}>
+				<Button variant="outline" onclick={() => (search = '')}>{t('Take the filters out')}</Button>
+			</Nothing>
+		{/if}
 	{:else if !failed}
 		<ListWaiting />
 	{/if}
-</Page>
+</ListPage>
 
 <ScheduleDialog bind:open={editing} {old} onsaved={load} />
 
-<Confirm bind:open={deleting} title="Delete {gone}?" action="Delete" danger run={remove}>
-	The task does not run at this time anymore. What it ran stays in the executions.
+<Confirm
+	bind:open={deleting}
+	title={t('Delete {name}?', { name: gone })}
+	action={t('Delete')}
+	danger
+	run={remove}
+>
+	{t('The task does not run at this time anymore. What it ran stays in the executions.')}
 </Confirm>

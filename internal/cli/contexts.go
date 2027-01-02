@@ -165,6 +165,9 @@ func (o *options) login() (*login, error) {
 	if x == nil {
 		return nil, fmt.Errorf("there is no login called %q. There is: %s", name, strings.Join(l.names(), ", "))
 	}
+	if at, plain := strings.CutPrefix(x.Server, "http://"); plain { // of before a server always had https
+		return nil, fmt.Errorf("the server %s only answers with https now. Sign in again: `cops logout %s`, and then `cops login %s`", x.Name, x.Name, at)
+	}
 	return x, nil
 }
 
@@ -203,11 +206,7 @@ func serverAddress(typed string) (string, error) {
 		if _, _, err := net.SplitHostPort(typed); err != nil && typed != "" && !strings.ContainsAny(typed, "/?#@") {
 			typed += ":" + usualPort
 		}
-		if isLoopback(hostOf("http://" + typed)) {
-			typed = "http://" + typed
-		} else {
-			typed = "https://" + typed
-		}
+		typed = "https://" + typed
 	}
 	u, err := url.Parse(typed)
 	if err != nil {
@@ -218,7 +217,7 @@ func serverAddress(typed string) (string, error) {
 		return "", fmt.Errorf("%q is not an address. Write it as https://infra.example.com", typed)
 	case u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "":
 		return "", fmt.Errorf("write only the start of the address, as in %s://%s", u.Scheme, u.Host)
-	case u.Scheme == "http" && !isLoopback(u.Hostname()):
+	case u.Scheme == "http":
 		return "", fmt.Errorf("the key would go without encryption: use https://%s", u.Host)
 	}
 	return u.Scheme + "://" + strings.ToLower(u.Host), nil

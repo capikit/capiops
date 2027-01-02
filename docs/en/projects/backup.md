@@ -14,7 +14,7 @@ capiops asks for the master password and leaves a file like `capiops-2026-01-31-
 |---|---|
 | Save it in another place | `cops backup /mnt/disk/`, with a directory or the name of a file |
 | Save only one project | `cops backup --project shop`, or the button in the settings of the project |
-| Use the browser | **Settings**, and then **Download a backup** |
+| Use the browser | **Settings**, then **Backup and directories**, and **Download a backup** |
 
 ### What is in it
 

@@ -1,30 +1,36 @@
 <script lang="ts">
-	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
-	import ListChecks from '@lucide/svelte/icons/list-checks';
-	import { light, type Light } from '#lib/fleet.svelte.js';
+	import { light, tint } from '#lib/fleet.svelte.js';
 	import { link } from '#lib/here.js';
 	import { ago, outcome, runBy, runName, took } from '#lib/format.js';
 	import { commands } from '#lib/session.svelte.js';
 	import type { Run } from '#lib/types.js';
-	import StateDot, { type Tone } from './StateDot.svelte';
+	import { many, t } from '#lib/i18n/text.js';
+	import ListBox, { cell, first, row, small } from './ListBox.svelte';
+	import ListPart from './ListPart.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 
 	// The executions as a table, with a name on each column as in every list.
 	/** host says that only that one matters. */
-	let { runs, host }: { runs: Run[]; host?: string } = $props();
+	let {
+		runs = [],
+		days,
+		host
+	}: {
+		runs?: Run[];
+		/** The whole page is the list, and it is separated by day. */
+		days?: { name: string; runs: Run[] }[];
+		host?: string;
+	} = $props();
+	const parts = $derived(days ?? [{ name: '', runs }]);
 
-	const tones: Record<Light, Tone> = {
-		ok: 'ok',
-		missed: 'off',
-		stopped: 'off',
-		changed: 'changed',
-		failed: 'bad',
-		running: 'busy'
-	};
+	const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 	function where(r: Run) {
 		return r.hosts.length > 3
-			? `${r.hosts.slice(0, 2).join(', ')} and ${r.hosts.length - 2} more`
+			? t('{hosts} and {n} more', {
+					hosts: r.hosts.slice(0, 2).join(', '),
+					n: r.hosts.length - 2
+				})
 			: r.hosts.join(', ');
 	}
 	function result(r: Run) {
@@ -32,73 +38,77 @@
 		const now = light(r, host);
 		if (now === 'running' || now === 'missed' || now === 'stopped' || r.state === 'lost')
 			return all.text;
-		if (now === 'failed') return host ? 'Failed' : all.text;
+		if (now === 'failed') return host ? t('Failed') : all.text;
 		const of = (r.summary?.hosts ?? []).filter((h) => !host || h.host === host);
 		const n = of.reduce((sum, h) => sum + h.changed, 0);
-		if (n) return `${n} ${r.check ? 'would change' : 'changed'}`;
+		if (n)
+			return r.check
+				? many(n, 'would change', 'would change|several')
+				: many(n, 'changed', 'changed|several');
 		const ran = r.check ? of.reduce((sum, h) => sum + h.ran, 0) : 0;
-		return ran ? `${ran} would run` : 'Worked';
+		return ran ? many(ran, 'would run', 'would run|several') : t('Worked');
 	}
 </script>
 
-{#snippet icon(r: Run)}
-	{#if r.task === 'exec'}<SquareTerminal class="size-4 shrink-0 text-muted-foreground" />
-	{:else}<ListChecks class="size-4 shrink-0 text-muted-foreground" />{/if}
-{/snippet}
-{#snippet name(r: Run)}
-	<a
-		href={link(`/executions/${r.id}`)}
-		class="truncate font-medium after:absolute after:inset-0 hover:underline"
-	>
-		{commands.get(r.id) ?? runName(r)}
-	</a>
-	{#if r.check}<Badge variant="secondary">check only</Badge>{/if}
-{/snippet}
-
-<ul class="divide-y overflow-hidden rounded-xl border bg-card text-sm sm:hidden">
-	{#each runs as r (r.id)}
-		<li class="relative flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-muted/60">
-			{@render icon(r)}
-			<div class="min-w-0 flex-1">
-				<p class="flex items-center gap-2">{@render name(r)}</p>
-				<p class="truncate text-xs text-muted-foreground">{host ? `#${r.id}` : where(r)}</p>
-			</div>
-			<div class="shrink-0 text-right">
-				<StateDot tone={tones[light(r, host)]} label={result(r)} />
-				<span class="block text-xs text-muted-foreground">{ago(r.started)}</span>
-			</div>
-		</li>
-	{/each}
-</ul>
-<div class="hidden overflow-x-auto rounded-xl border bg-card sm:block">
-	<Table.Root class="text-[13px]">
-		<Table.Header class="list-head">
-			<Table.Row>
-				<Table.Head class="px-4">Name</Table.Head>
-				<Table.Head>State</Table.Head>
-				{#if !host}<Table.Head>Hosts</Table.Head>{/if}
-				<Table.Head class="max-md:hidden">Who</Table.Head>
-				<Table.Head>When</Table.Head>
-				<Table.Head class="pr-4 text-right">Took</Table.Head>
+<ListBox
+	label={t('Executions')}
+	heads={[
+		t('Name'),
+		t('State'),
+		...(host ? [] : [t('Hosts')]),
+		[t('Who'), 'max-lg:hidden'],
+		t('When'),
+		[t('Took'), 'text-right max-lg:hidden']
+	]}
+>
+	{#each parts as d (d.name + d.runs[0]?.id)}
+		{#if d.name}<ListPart title={d.name} columns={host ? 5 : 6} />{/if}
+		{#each d.runs as r (r.id)}
+			{const command = $derived(r.task === 'exec')}
+			<Table.Row class={row}>
+				<Table.Cell class={[first, 'md:w-2/5 md:max-w-0']}>
+					<div class="flex items-center gap-2.5">
+						<a
+							href={link(`/executions/${r.id}`)}
+							class={[
+								'truncate font-medium after:absolute after:inset-0 hover:underline',
+								command && 'font-mono text-[13.5px]'
+							]}
+						>
+							{commands.get(r.id) ?? runName(r)}
+						</a>
+						{#if r.check}<Badge variant="secondary">{t('check only')}</Badge>{/if}
+					</div>
+				</Table.Cell>
+				<Table.Cell
+					class={[
+						cell,
+						'whitespace-nowrap max-md:col-span-1 max-md:row-start-1 max-md:text-right',
+						tint[light(r, host)]
+					]}
+				>
+					{capital(result(r))}
+				</Table.Cell>
+				{#if !host}
+					<Table.Cell
+						class={[
+							small,
+							'truncate whitespace-nowrap max-md:col-span-1 max-md:max-w-full md:max-w-32 xl:max-w-56'
+						]}
+					>
+						{where(r)}
+					</Table.Cell>
+				{/if}
+				<Table.Cell class={[small, 'max-lg:hidden']}>{runBy(r) || t('you')}</Table.Cell>
+				<Table.Cell
+					class={[small, 'whitespace-nowrap', host ? '' : 'max-md:col-span-1 max-md:text-right']}
+				>
+					{ago(r.started)}
+				</Table.Cell>
+				<Table.Cell class={[small, 'text-right tabular-nums max-lg:hidden']}>
+					{r.summary ? took(r.summary.took_ns) : ''}
+				</Table.Cell>
 			</Table.Row>
-		</Table.Header>
-		<Table.Body>
-			{#each runs as r (r.id)}
-				<Table.Row class="relative h-11">
-					<Table.Cell class="w-2/5 max-w-0 px-4">
-						<div class="flex items-center gap-3">{@render icon(r)}{@render name(r)}</div>
-					</Table.Cell>
-					<Table.Cell><StateDot tone={tones[light(r, host)]} label={result(r)} /></Table.Cell>
-					{#if !host}
-						<Table.Cell class="max-w-56 truncate text-muted-foreground">{where(r)}</Table.Cell>
-					{/if}
-					<Table.Cell class="text-muted-foreground max-md:hidden">{runBy(r) || 'you'}</Table.Cell>
-					<Table.Cell class="text-muted-foreground">{ago(r.started)}</Table.Cell>
-					<Table.Cell class="pr-4 text-right text-muted-foreground tabular-nums">
-						{r.summary ? took(r.summary.took_ns) : ''}
-					</Table.Cell>
-				</Table.Row>
-			{/each}
-		</Table.Body>
-	</Table.Root>
-</div>
+		{/each}
+	{/each}
+</ListBox>

@@ -57,7 +57,14 @@ type NewBackup struct {
 
 // User is what is said to create or edit one.
 type User struct {
-	Name   string         `json:"name,omitempty"`
+	Name     string         `json:"name,omitempty"`
+	FullName string         `json:"full_name,omitempty"`
+	Email    string         `json:"email,omitempty"`
+	Access   []store.Access `json:"access"`
+}
+
+// UserAccess is what is said to change what one can do.
+type UserAccess struct {
 	Access []store.Access `json:"access"`
 }
 

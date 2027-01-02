@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
+	import { t } from '#lib/i18n/text.js';
 	import type { Secret } from '#lib/types.js';
 	import { kindOf } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -21,6 +22,14 @@
 		create?: () => void;
 	} = $props();
 
+	/** The API says "expired on 2027-01-10", or "expires on" it. */
+	function late(warning: string) {
+		const day = warning.split(' ').at(-1)!;
+		return warning.startsWith('expired')
+			? t('This one expired on {day}', { day })
+			: t('This one expires on {day}', { day });
+	}
+
 	const MANY = 6;
 	let search = $state('');
 	const options = $derived([
@@ -31,13 +40,13 @@
 				label: s.name,
 				about: [
 					kindOf(s.kind).label,
-					s.fields.user && `gets in as ${s.fields.user}`,
-					s.name === usual && 'the one of this project'
+					s.fields.user && t('gets in as {user}', { user: s.fields.user }),
+					s.name === usual && t('the one of this project')
 				]
 					.filter(Boolean)
 					.join(', '),
 				find: `${s.name} ${s.description ?? ''} ${s.fields.user ?? ''}`.toLowerCase(),
-				warning: s.warning
+				warning: s.warning && late(s.warning)
 			})),
 		// When the project has one for all, a host cannot say that it wants none.
 		...(usual
@@ -45,8 +54,8 @@
 			: [
 					{
 						value: '',
-						label: "The server's own key",
-						about: 'Every project of this server can use it',
+						label: t("The server's own key"),
+						about: t('Every project of this server can use it'),
 						find: '',
 						warning: ''
 					}
@@ -58,27 +67,29 @@
 </script>
 
 <fieldset>
-	<legend class="mb-2 text-sm font-medium">How does capiops get in?</legend>
+	<legend class="mb-2 text-sm font-medium">{t('How does capiops get in?')}</legend>
 	{#if !all.length && create}
 		<!-- The way that is good for most people comes first, and does not look like one more option. -->
 		<div class="mb-4 space-y-3 rounded-xl border bg-card p-4">
 			<p class="text-sm text-muted-foreground">
-				A credential is an SSH key, or a user and a password. You save it once, in the vault, and
-				use it in as many hosts as you want.
+				{t(
+					'A credential is an SSH key, or a user and a password. You save it once, in the vault, and use it in as many hosts as you want.'
+				)}
 			</p>
 			<Button variant="outline" onclick={create}>
-				<Plus data-icon="inline-start" /> Create the first credential
+				<Plus data-icon="inline-start" />
+				{t('Create the first credential')}
 			</Button>
 		</div>
-		<p class="mb-2 text-sm text-muted-foreground">Or, without saving anything:</p>
+		<p class="mb-2 text-sm text-muted-foreground">{t('Or, without saving anything:')}</p>
 	{/if}
 	<div class="overflow-hidden rounded-xl border bg-card">
 		{#if all.length > MANY}
 			<Input
 				bind:value={search}
 				type="search"
-				placeholder="Search credentials"
-				aria-label="Search credentials"
+				placeholder={t('Search credentials')}
+				aria-label={t('Search credentials')}
 				class="rounded-none border-0 border-b shadow-none focus-visible:ring-0 dark:bg-transparent"
 				onkeydown={(e) => e.key === 'Enter' && e.preventDefault()}
 			/>
@@ -100,7 +111,7 @@
 						<span class="block text-sm font-medium wrap-anywhere">{o.label}</span>
 						<span class="block text-xs wrap-anywhere text-muted-foreground">{o.about}</span>
 						{#if o.warning}
-							<span class="block text-xs text-warning">This one {o.warning}</span>
+							<span class="block text-xs text-warning">{o.warning}</span>
 						{/if}
 					</span>
 				</label>
@@ -109,7 +120,8 @@
 	</div>
 	{#if create && all.length}
 		<Button variant="outline" class="mt-3" onclick={create}>
-			<Plus data-icon="inline-start" /> New credential
+			<Plus data-icon="inline-start" />
+			{t('New credential')}
 		</Button>
 	{/if}
 </fieldset>

@@ -41,11 +41,12 @@
 		wait: Hourglass,
 		'module.firewall': BrickWallShield
 	};
+	export const moduleIcon = (module: string) => icons[module] ?? Blocks;
 </script>
 
 <script lang="ts">
 	let { module, class: className = 'size-4' }: { module: string; class?: string } = $props();
-	const Icon = $derived(icons[module] ?? Blocks);
+	const Icon = $derived(moduleIcon(module));
 </script>
 
 <Icon class={className} aria-hidden="true" />

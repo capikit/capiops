@@ -195,7 +195,7 @@ func (c *Content) certificate() error {
 	block, _ := pem.Decode([]byte(key))
 	switch {
 	case block == nil || !strings.HasSuffix(block.Type, "PRIVATE KEY"):
-		return errors.New("the private key of the certificate is not in PEM: it starts with -----BEGIN PRIVATE KEY-----, or RSA or EC in the middle") // private-check: ignore
+		return errors.New("the private key of the certificate is not in PEM: its first line says BEGIN PRIVATE KEY, or has RSA or EC in the middle")
 	case block.Type == "ENCRYPTED PRIVATE KEY" || block.Headers["Proc-Type"] != "":
 		return errors.New("the private key of the certificate has a password. Save it without one: the vault encrypts it already")
 	}

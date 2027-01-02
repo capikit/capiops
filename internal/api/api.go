@@ -37,7 +37,9 @@ func newServer(h *app.Home, log *slog.Logger) *server {
 	s.routes()
 	s.terminalsInside()
 	s.agentsInside()
-	s.handle("PUT /auth/password", s.changePassword)
+	s.signInside()
+	s.secondInside()
+	s.companyInside()
 	s.handle("GET ", s.reference)
 	s.handle("GET /reference", s.reference)
 	s.router.NotFound(func(w http.ResponseWriter, r *http.Request) {

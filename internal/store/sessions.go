@@ -1,8 +1,8 @@
 package store
 
 import (
-	"cmp"
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -17,13 +17,55 @@ type sessionRow struct {
 	Expires       int64  `bun:",notnull"`
 }
 
-// AddSession is for who proved to be a user, while their password is still the one
-// that they proved it with: it can have changed just now. It also forgets the ones
-// that ended.
-func (s *Home) AddSession(ctx context.Context, hash []byte, user, password string, until time.Time) error {
+// Proof is how somebody proved to be a user. Only what was used is filled in, and
+// it has to be still there when they come in: it can have changed just now.
+type Proof struct {
+	Password string // its hash
+	// Passkey also says what the device counts now.
+	Passkey *Passkey
+	// Second goes with the password, for who has a second step.
+	Second *Second
+	// Identity is for who the company says that they are.
+	Identity *Identity
+}
+
+func hasPassword(ctx context.Context, tx bun.Tx, user, hash string) error {
+	n, err := tx.NewSelect().Model((*userRow)(nil)).Where("name = ?", user).Where("password_hash = ?", hash).Count(ctx)
+	if err == nil && n == 0 {
+		err = ErrNotFound
+	}
+	return err
+}
+
+func (p Proof) check(ctx context.Context, tx bun.Tx, user string) error {
+	switch {
+	case p.Passkey != nil:
+		return one(tx.NewUpdate().Model((*passkeyRow)(nil)).Set("credential = ?", p.Passkey.Credential).Set("used = ?", now()).
+			Where("id = ?", p.Passkey.ID).Where("? = ?", bun.Ident("user"), user).Exec(ctx))
+	case p.Identity != nil:
+		if err := sameCompany(ctx, tx, p.Identity.Settings); err != nil {
+			return err
+		}
+		groups, err := json.Marshal(p.Identity.Groups)
+		if err != nil {
+			return err
+		}
+		return one(tx.NewUpdate().Model((*identityRow)(nil)).Set("groups = ?", string(groups)).Set("seen = ?", now()).
+			Where("provider = ?", p.Identity.Provider).Where("subject = ?", p.Identity.Subject).Where("? = ?", bun.Ident("user"), user).Exec(ctx))
+	case p.Password != "":
+		if err := hasPassword(ctx, tx, user, p.Password); err != nil {
+			return err
+		}
+		return useSecond(ctx, tx, user, p.Second)
+	}
+	return ErrNotFound
+}
+
+// AddSession is for who proved to be a user. It also forgets the ones that ended.
+func (s *Home) AddSession(ctx context.Context, hash []byte, user string, proof Proof, until time.Time) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if n, err := tx.NewSelect().Model((*userRow)(nil)).Where("name = ?", user).Where("password_hash = ?", password).Count(ctx); err != nil || n == 0 {
-			return cmp.Or(err, ErrNotFound)
+		if err := proof.check(ctx, tx, user); err != nil {
+			return err
 		}
 		if _, err := tx.NewDelete().Model((*sessionRow)(nil)).Where("expires < ?", now()).Exec(ctx); err != nil {
 			return err

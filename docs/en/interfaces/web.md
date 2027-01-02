@@ -2,13 +2,19 @@
 
 The web interface does in the browser what the commands do in the terminal. It works on the computer and on the phone, and comes with [a capiops server](../server/server.md): the installation shows its address.
 
-You sign in with your name and your password. If you only use capiops on your own computer, you have [the terminal](terminal.md) and [your editor](editor.md), and need no server.
+You sign in with your username, or your e-mail, and your password, or in [another way](../server/sign-in.md). If you only use capiops on your own computer, you have [the terminal](terminal.md) and [your editor](editor.md), and need no server.
 
 ## The first time
 
-1. **Register the administrator.** The page asks for a code, that [only the terminal of the server shows](../server/server.md), and for the name and the password that you want.
+1. **Register the administrator.** The page asks for a code, that [only the terminal of the server shows](../server/server.md), and for your full name, the username and the password that you want. The e-mail is optional.
 2. **Create a project**, which only needs a name, like `shop` or `home`.
 3. **Add a server.** Choose how capiops gets in: with a credential of the [vault](../projects/vault.md), which you can create right there, or with the key of the server itself. Then capiops shows the identity of the machine (a number that no other server has) for you to confirm, and tests the connection. If something is wrong, you can correct it right there.
+4. **Run the first task.** A ready one, called `hello`, creates a small text file in `/tmp`. You see first what would change, and then apply it.
+5. **Choose a time** for it to run by itself, if you want.
+
+On the first visit, a short tour shows what capiops does, and you can skip it. To see it again, open the menu of your account and choose **Tour of capiops**.
+
+The page **First steps** leads you through this, and a line at the top of each page says what to do there. It is shown to the admin of the first project without a server, and remembered in the browser. **Skip the first steps** takes it away. In a project without servers, **See the first steps** brings it back.
 
 If you already use capiops on another computer, choose **Restore a backup** instead of creating a project.
 
@@ -65,7 +71,9 @@ And these are about all the projects:
 | Users | Choose who else can come in, and [in which projects](../server/users.md#in-which-projects). Only on [a server](../server/server.md) |
 | Audit | See [who changed what](../server/audit.md), when and from where. Only for an admin |
 
-The menu of your account, at the top right, changes between the dark and the light theme.
+The menu of your account, at the top right, changes between the dark and the light theme, and chooses the language: English, Portuguese or Spanish. At first it is the one of your browser. The page to sign in has the same choice at the bottom.
+
+The other colors are in **Settings**, in **Your account**, **Appearance**: four themes, each with its dark and its light version. The choice is only of that browser.
 
 ### The little bars
 
@@ -113,6 +121,7 @@ On the network, everything is encrypted with HTTPS. The certificate, which prove
 
 First, check that you are talking to your own server, and not to somebody in the middle. In the warning, open the details of the certificate and compare the SHA-256 with the one that `sudo cops server status` shows on the server. This matters most on a network that is not yours. If they are the same, choose one of these:
 
+- **Give the server a name.** It is free, and no device warns anymore: [how to do it](../server/server.md#a-name-without-the-warning).
 - **Only go on.** It is quick, but the browser may ask again now and then.
 - **Install the certificate on the phone**, and the warning does not come back. Download it from `https://IP:7070/ca.crt`, and then:
   - Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
@@ -132,6 +141,6 @@ If you are on a guest network, use the main one. Guest networks usually stop one
 
 ## Your session
 
-The browser stays signed in for 30 days. To sign out before that, use **Sign out** in the menu of your account. To end the sessions of your other browsers, change your password in **Settings**.
+The browser stays signed in for 30 days, or for 12 hours with the login of a company. To sign out before that, use **Sign out** in the menu of your account. To end the sessions of your other browsers, change your password in **Settings**.
 
 After you sign in, the browser keeps a cookie, and not the password, and no script of a page can read it.

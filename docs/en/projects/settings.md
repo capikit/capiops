@@ -18,6 +18,8 @@ These are the commands:
 |---|---|
 | `cops config list` | Shows the settings and the values in use |
 | `cops config edit NAME VALUE` | Changes one setting. The rest of the file and its comments stay as they are |
+| `cops config edit domain NAME` | In a server, [its name](../server/server.md#a-name-without-the-warning) |
+| `cops config edit sign_in` | In a server, [the login of a company](../server/sign-in.md#the-login-of-a-company) |
 | `cops config edit` | Opens the file of the project in your editor, and saves it only if it has no mistakes |
 | `cops config reset NAME` | Puts a setting back to its default |
 

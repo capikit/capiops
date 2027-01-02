@@ -28,7 +28,7 @@ func registered(t *testing.T, h *app.Home) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Register(t.Context(), "ana", code, goodPassword); err != nil {
+	if err := h.Register(t.Context(), store.User{Name: "ana"}, code, goodPassword); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -108,7 +108,7 @@ func TestRegister(t *testing.T) {
 	code := c.code()
 	c.is(try(before), "wrong_code")
 	// A mistake in the form is not a wrong code, and says where it is.
-	for field, x := range map[string]Setup{"name": {code, "Not a name", goodPassword}, "password": {code, "ana", "short"}} {
+	for field, x := range map[string]Setup{"name": {Code: code, Name: "Not a name", Password: goodPassword}, "email": {Code: code, Name: "ana", Email: "ana", Password: goodPassword}, "password": {Code: code, Name: "ana", Password: "short"}} {
 		var e *app.Error
 		if err := c.post(c.page(), "/setup", x); !errors.As(err, &e) || e.Code != "invalid" || e.Field != field {
 			t.Errorf("%s: %+v", field, err)
@@ -483,4 +483,30 @@ func TestPace(t *testing.T) {
 	if v6("2001:db8::1") != v6("2001:db8::ffff:1") || v6("2001:db8::1") == v6("2001:db8:0:1::1") || fromOf(&http.Request{RemoteAddr: "192.0.2.1:3"}) != "192.0.2.1" {
 		t.Error("addresses")
 	}
+}
+
+// A name and an e-mail are the same person, also for how much they can try.
+func TestSignInWithEmail(t *testing.T) {
+	c := newSignCase(t)
+	in := Setup{Name: "ana", FullName: "Ana Souza", Email: "Ana@Example.com", Password: goodPassword}
+	in.Code = c.code()
+	if err := c.post(c.page(), "/setup", in); err != nil {
+		t.Fatal(err)
+	}
+	me, err := c.me(c.in(" ANA@example.com", goodPassword))
+	if err != nil || me.Name != "ana" || me.FullName != "Ana Souza" || me.Email != "ana@example.com" {
+		t.Fatalf("%+v %v", me, err)
+	}
+	c.is(c.post(c.page(), "/auth/login", SignIn{Name: "other@example.com", Password: goodPassword}), "wrong_sign_in")
+	p := c.page()
+	for i := range 30 {
+		name := []string{"ana", "ana@example.com"}[i%2]
+		if err = c.post(p, "/auth/login", SignIn{Name: name, Password: "not this one"}); code(err) == "rate_limited" {
+			if i > 20 {
+				t.Error("an e-mail gives more tries:", i)
+			}
+			return
+		}
+	}
+	t.Error("they try for ever")
 }

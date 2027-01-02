@@ -10,7 +10,7 @@ Se a sua mensagem não está aqui, `cops status` mostra em qual projeto ou servi
 
 *Este servidor ainda não é conhecido, ou a identidade dele mudou.* Cada servidor tem uma identidade própria, que o capiops confere antes de se conectar. Ou ninguém confirmou ainda a identidade deste, ou ela não é mais a mesma.
 
-- **Se é a primeira vez,** rode `cops host trust NAME` e confirme. No navegador, abra a página do servidor e clique em **See its identity** (ver a identidade), em **Details** (detalhes).
+- **Se é a primeira vez,** rode `cops host trust NAME` e confirme. No navegador, abra a página do servidor e clique em **Ver a identidade**, em **Detalhes**.
 - **Se você já tinha se conectado a ele** e não reinstalou o servidor, pare. Descubra por que a identidade mudou antes de continuar, porque pode haver outro computador respondendo no lugar dele.
 
 ### `this server has another identity than the one that was known`

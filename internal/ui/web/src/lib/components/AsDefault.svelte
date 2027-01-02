@@ -3,6 +3,7 @@
 	import { api, get, withVault } from '#lib/api.js';
 	import { readProject } from '#lib/fleet.svelte.js';
 	import { here } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import type { File } from '#lib/types.js';
 	import { withDefault } from '#lib/vault.js';
@@ -29,24 +30,25 @@
 	async function save() {
 		const f = await get<File>(route); // the one of now
 		const text = withDefault(f.text, name);
-		if (!text) throw new Error('The file of the hosts changed. Edit it in Hosts.');
+		if (!text) throw new Error(t('The file of the hosts changed. Edit it in Hosts.'));
 		if (!(await withVault(() => api('PUT', route, { text, mark: f.mark })))) return;
 		can = false;
-		toast.success(`The hosts of this project get in with ${name}`);
+		toast.success(t('The hosts of this project get in with {name}', { name }));
 		readProject();
 		done();
 	}
 </script>
 
 {#if can}
-	<Button variant="outline" onclick={() => (asking = true)}>Use it for all hosts</Button>
+	<Button variant="outline" onclick={() => (asking = true)}>{t('Use it for all hosts')}</Button>
 {/if}
 <Confirm
 	bind:open={asking}
-	title="Use {name} for all the hosts?"
-	action="Use it for all"
+	title={t('Use {name} for all the hosts?', { name })}
+	action={t('Use it for all')}
 	run={save}
 >
-	Every host of this project that does not have its own credential, key or password gets in with it,
-	and the next ones too. Check before that it is good for the ones that you have already.
+	{t(
+		'Every host of this project that does not have its own credential, key or password gets in with it, and the next ones too. Check before that it is good for the ones that you have already.'
+	)}
 </Confirm>

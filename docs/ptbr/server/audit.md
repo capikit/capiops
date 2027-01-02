@@ -14,7 +14,7 @@ WHEN              WHO        FROM        PROJECT  WHAT               CHANGE
 2026-12-30 14:02  ana        192.0.2.50           user create maria  shop: viewer
 ```
 
-No navegador, é a página **Audit** (auditoria). Ela também funciona no seu próprio computador, onde todas as mudanças são suas.
+No navegador, é a página **Auditoria**. Ela também funciona no seu próprio computador, onde todas as mudanças são suas.
 
 A auditoria é sobre o próprio capiops. Para ver o que rodou nos servidores, use o histórico: `cops execution list`.
 

@@ -63,12 +63,12 @@ claude mcp add --scope user --transport http capiops https://infra.example.com/a
 ```
 
 1. Peça ao agente para entrar. No Claude Code, digite `/mcp` e escolha **capiops** e depois **Authenticate** (autenticar).
-2. O navegador abre no painel web do servidor. Confira o nome do agente. Se você não conectou nenhum agora, clique em **Refuse** (recusar).
-3. Marque **Read-only** (só leitura) se o agente só precisa olhar, e clique em **Allow** (permitir).
+2. O navegador abre no painel web do servidor. Confira o nome do agente. Se você não conectou nenhum agora, clique em **Recusar**.
+3. Marque **Só leitura** se o agente só precisa olhar, e clique em **Permitir**.
 
 Você não copia nenhuma chave. O agente recebe uma só dele, que funciona apenas nesse endereço e vence em uma hora. Enquanto está em uso, o próprio agente renova a chave.
 
-Para tirar o acesso, apague a chave em **Settings** (configurações). O nome dela começa com `agent_`.
+Para tirar o acesso, apague a chave em **Configurações**. O nome dela começa com `agent_`.
 
 Em um servidor, o que o agente roda continua mesmo que você feche o agente.
 

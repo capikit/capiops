@@ -1,5 +1,5 @@
-// Package lan opens a port that is safe on a local network: plain only for
-// this same computer and TLS for everybody else, with certificates made here.
+// Package lan opens a port that is safe on a local network: always with TLS, and
+// with certificates made here.
 package lan
 
 import (
@@ -181,7 +181,7 @@ func (ca *CA) leaf(ip net.IP) (*tls.Certificate, error) {
 	name := files.Private + "/cert-" + strings.ReplaceAll(ip.String(), ":", "-") + ".pem"
 	if text, err := root.ReadFile(name); err == nil {
 		c, err := tls.X509KeyPair(text, text)
-		if err == nil && c.Leaf.CheckSignatureFrom(ca.Cert) == nil && time.Until(c.Leaf.NotAfter) > 7*24*time.Hour {
+		if err == nil && c.Leaf.CheckSignatureFrom(ca.Cert) == nil && len(c.Leaf.DNSNames) == len(namesOf(ip)) && time.Until(c.Leaf.NotAfter) > 7*24*time.Hour {
 			return &c, nil
 		}
 	}
@@ -193,7 +193,7 @@ func (ca *CA) leaf(ip net.IP) (*tls.Certificate, error) {
 	t.NotAfter = time.Now().AddDate(1, 0, 0) // iPhones refuse more than 398 days
 	t.KeyUsage = x509.KeyUsageDigitalSignature
 	t.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
-	t.IPAddresses = []net.IP{ip}
+	t.IPAddresses, t.DNSNames = []net.IP{ip}, namesOf(ip)
 	der, err := x509.CreateCertificate(rand.Reader, t, ca.Cert, key.Public(), ca.key)
 	if err != nil {
 		return nil, err
@@ -211,4 +211,13 @@ func (ca *CA) leaf(ip net.IP) (*tls.Certificate, error) {
 	}
 	c, err := tls.X509KeyPair(text, text)
 	return &c, err
+}
+
+// namesOf is localhost for the address that only this computer reaches, also by a
+// tunnel of SSH.
+func namesOf(ip net.IP) []string {
+	if ip.IsLoopback() {
+		return []string{"localhost"}
+	}
+	return nil
 }

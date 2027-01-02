@@ -40,7 +40,7 @@ func TestServe(t *testing.T) {
 	if err != nil || !again.Cert.Equal(ca.Cert) {
 		t.Errorf("the phone would have to trust it again: %v", err)
 	}
-	s, err := Serve("0.0.0.0:0", ca, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "oi") }))
+	s, err := Serve("0.0.0.0:0", ca, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "oi") }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +62,13 @@ func TestServe(t *testing.T) {
 		return r.StatusCode, string(b), r.Header.Get("Location")
 	}
 	ip := ownAddress(t)
-	if code, body, _ := get("http://127.0.0.1:" + port); code != 200 || body != "oi" {
-		t.Errorf("this computer: %d %s", code, body)
+	if code, body, to := get("http://127.0.0.1:" + port); code != 307 || body == "oi" || to != "https://127.0.0.1:"+port+"/" {
+		t.Errorf("plain, from this computer: %d %s %s", code, body, to)
+	}
+	for _, host := range []string{"127.0.0.1", "localhost"} {
+		if code, body, _ := get("https://" + host + ":" + port); code != 200 || body != "oi" {
+			t.Errorf("this computer: %d %s", code, body)
+		}
 	}
 	if code, body, _ := get("https://" + ip + ":" + port); code != 200 || body != "oi" {
 		t.Errorf("https: %d %s", code, body)

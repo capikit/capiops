@@ -1,6 +1,8 @@
 <script lang="ts">
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
+	import { t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import { api, message } from '#lib/api.js';
 	import { here } from '#lib/here.js';
 	import { size, told } from '#lib/modules.js';
@@ -60,7 +62,7 @@
 				changes.push(...((await send({ trust: inside.sha256! })).changes ?? []));
 			}
 			open = false;
-			toast.success(`Installed ${told(changes).done}`);
+			toast.success(t('Installed {what}', { what: told(changes).done }));
 			done();
 		} catch (e) {
 			error = message(e);
@@ -77,25 +79,27 @@
 	bind:open
 	{error}
 	typed={!!inside}
-	title={inside?.name ? `Install ${inside.name}?` : 'Install from a file'}
+	title={inside?.name ? t('Install {name}?', { name: inside.name }) : t('Install from a file')}
 	about={inside?.name
-		? `${inside.version ?? 'No version'}. ${inside.description ?? ''}`
-		: 'Any module in a .tar.gz or .zip, or capiops-modules.tar.gz, that has the official ones for a place with no internet.'}
+		? `${inside.version ?? t('No version')}. ${said(inside.description ?? '')}`
+		: t(
+				'Any module in a .tar.gz or .zip, or capiops-modules.tar.gz, that has the official ones for a place with no internet.'
+			)}
 	onsubmit={submit}
 >
 	{#if !inside}
 		<FormField
 			id="module-file"
-			label="The file"
-			help="You see what is inside before anything is installed."
+			label={t('The file')}
+			help={t('You see what is inside before anything is installed.')}
 		>
 			{#snippet children(p)}
 				<Input {...p} type="file" bind:files accept=".gz,.tgz,.zip" required />
 			{/snippet}
 		</FormField>
 	{:else if inside.official}
-		<p>The signature of capiops is right. Which ones do you want?</p>
-		<div class="flex flex-wrap gap-2" role="group" aria-label="Official modules">
+		<p>{t('The signature of capiops is right. Which ones do you want?')}</p>
+		<div class="flex flex-wrap gap-2" role="group" aria-label={t('Official modules')}>
 			{#each useful as m (m.name)}
 				<Chip
 					label="{m.name} {m.newer ?? m.version}"
@@ -103,23 +107,26 @@
 					onclick={() => toggle(m.name)}
 				/>
 			{:else}
-				<p class="text-muted-foreground">This project already has all that is in it.</p>
+				<p class="text-muted-foreground">{t('This project already has all that is in it.')}</p>
 			{/each}
 		</div>
 	{:else}
 		<Alert.Root variant="destructive">
 			<TriangleAlert />
-			<Alert.Title>Nobody signed this module</Alert.Title>
+			<Alert.Title>{t('Nobody signed this module')}</Alert.Title>
 			<Alert.Description class="text-foreground!">
-				It is not an official one of capiops. It runs on your hosts, and with sudo it can do
-				anything there. Install it only if you know who made it.
+				{t(
+					'It is not an official one of capiops. It runs on your hosts, and with sudo it can do anything there. Install it only if you know who made it.'
+				)}
 			</Alert.Description>
 		</Alert.Root>
 		<ul class="divide-y rounded-lg border text-sm">
 			{#each inside.files ?? [] as f (f.name)}
 				<li class="flex items-baseline gap-3 px-3 py-2">
 					<span class="min-w-0 flex-1 font-mono break-all">{f.name}</span>
-					{#if f.program}<span class="shrink-0 text-xs font-medium">runs on the hosts</span>{/if}
+					{#if f.program}<span class="shrink-0 text-xs font-medium">
+							{t('runs on the hosts')}
+						</span>{/if}
 					<span class="shrink-0 text-muted-foreground">{size(f.size)}</span>
 				</li>
 			{/each}
@@ -129,10 +136,10 @@
 		</p>
 	{/if}
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy || (!!inside?.official && !chosen.length)}>
 			{#if busy}<Spinner data-icon="inline-start" />{/if}
-			{inside ? 'Install' : 'See what is inside'}
+			{inside ? t('Install') : t('See what is inside')}
 		</Button>
 	{/snippet}
 </Panel>

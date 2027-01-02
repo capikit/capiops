@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Step } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
 	import ModuleIcon from './ModuleIcon.svelte';
 
 	let { steps, onpick }: { steps: Step[]; onpick: (s: Step) => void } = $props();
@@ -13,13 +14,13 @@
 	</span>
 {/snippet}
 
-<ol class="divide-y overflow-hidden rounded-xl border bg-card">
+<ol class="divide-y overflow-hidden rounded-xl bg-card">
 	{#each steps as s, i (s.line)}
 		<li>
 			<button
 				type="button"
 				onclick={() => onpick(s)}
-				title="Line {s.line}"
+				title={t('Line {n}', { n: s.line })}
 				class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/60"
 			>
 				<span
@@ -36,17 +37,19 @@
 						<span class="shrink-0">{s.module}{s.state ? `, ${s.state}` : ''}</span>
 						{#if s.name && s.about}<code class="min-w-0 truncate">{s.about}</code>{/if}
 					</span>
-					{#if s.for}{@render note('Once for each', s.for)}{/if}
-					{#if s.if}{@render note('Only if', s.if)}{/if}
+					{#if s.for}{@render note(t('Once for each'), s.for)}{/if}
+					{#if s.if}{@render note(t('Only if'), s.if)}{/if}
 					{#if s.if_changed?.length}
-						{@render note('Only if this changed:', s.if_changed.join(', '))}
+						{@render note(t('Only if this changed:'), s.if_changed.join(', '))}
 					{/if}
-					{#if s.save_as}{@render note('Keeps the answer in', `saved.${s.save_as}`)}{/if}
-					{#if s.time_limit}{@render note('Stopped if it does not end in', s.time_limit)}{/if}
-					{#if s.always}{@render note('Even if a step before it failed')}{/if}
+					{#if s.save_as}{@render note(t('Keeps the answer in'), `saved.${s.save_as}`)}{/if}
+					{#if s.time_limit}{@render note(t('Stopped if it does not end in'), s.time_limit)}{/if}
+					{#if s.always}{@render note(t('Even if a step before it failed'))}{/if}
 					{#if s.here}
 						{@render note(
-							s.once ? 'Where capiops runs, one time only' : 'Where capiops runs, not on the host'
+							s.once
+								? t('Where capiops runs, one time only')
+								: t('Where capiops runs, not on the host')
 						)}
 					{/if}
 				</span>
@@ -54,6 +57,6 @@
 			</button>
 		</li>
 	{:else}
-		<li class="px-4 py-5 text-sm text-muted-foreground">This task has no steps yet.</li>
+		<li class="px-4 py-5 text-sm text-muted-foreground">{t('This task has no steps yet.')}</li>
 	{/each}
 </ol>

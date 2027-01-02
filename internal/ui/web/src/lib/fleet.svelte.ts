@@ -1,6 +1,9 @@
+import { readMe } from './me';
 import { get, message } from './api';
 import { reach, silent } from './format';
 import { here, project } from './here';
+import { t } from './i18n/text';
+import { said } from './i18n/said';
 import { checks, commands, isAdmin, isOperator, places, session } from './session.svelte';
 import type { Approval, Host, Me, Problem, Run, Task } from './types';
 
@@ -40,7 +43,7 @@ export async function readProject() {
 	const name = project();
 	const late = () => project() !== name; // the person is in another one now
 	try {
-		session.me = await get<Me>('/auth/me'); // first: the files can have a mistake
+		await readMe(); // first: the files can have a mistake
 		fleet.error = '';
 		if (!name || late()) return;
 		readWaiting(late); // it had to know first whether this is a server
@@ -54,7 +57,7 @@ export async function readProject() {
 		if (late()) return;
 		fleet.error = message(e);
 	}
-	const problems = await get<Problem[]>(here('/lint')).catch(() => []);
+	const problems = name ? await get<Problem[]>(here('/lint')).catch(() => []) : [];
 	if (!late()) fleet.problems = problems;
 }
 
@@ -89,18 +92,7 @@ async function readWaiting(late: () => boolean) {
 	if (all && !late() && ids(all) !== ids(fleet.waiting)) fleet.waiting = all;
 }
 
-/** Missed is a time of a schedule when nothing ran: neither good nor bad. */
-export type Light = 'ok' | 'changed' | 'failed' | 'stopped' | 'running' | 'missed';
-
-/** How a run ended in a host, or in all of them. */
-export function light(run: Run, host?: string): Light {
-	if (run.state === 'running' || run.state === 'missed') return run.state;
-	if (!run.summary) return 'failed';
-	const ends = run.summary.hosts.filter((h) => !host || h.host === host);
-	if (!ends.length || ends.some((h) => h.failed)) return 'failed';
-	if (ends.some((h) => h.stopped)) return 'stopped';
-	return !run.check && ends.some((h) => h.changed) ? 'changed' : 'ok';
-}
+export { light, tint, type Light } from './light';
 
 /** What was missed got to no host, so it says nothing of them. */
 const real = () => (fleet.runs ?? []).filter((r) => r.state !== 'missed');
@@ -112,19 +104,29 @@ export const runsOf = (host: string) =>
 	);
 export const runsOfTask = (task: string) => real().filter((r) => r.task === task);
 
-export type Condition = { light: 'ok' | 'failed' | 'running' | 'unknown'; text: string; run?: Run };
+export type Condition = {
+	light: 'ok' | 'failed' | 'running' | 'unknown';
+	text: string;
+	/** Of a failure, only the reason. */
+	why?: string;
+	run?: Run;
+};
 
 /** How a host is, as far as the last run there knows. */
 export function condition(host: string): Condition {
 	const run = runsOf(host)[0];
-	if (!run) return { light: 'unknown', text: 'Never reached' };
-	if (run.state === 'running') return { light: 'running', text: 'Running now', run };
+	if (!run) return { light: 'unknown', text: t('Never reached') };
+	if (run.state === 'running') return { light: 'running', text: t('Running now'), run };
+	const bad = (why: string, text = why): Condition => ({ light: 'failed', text, why, run });
 	const end = run.summary?.hosts.find((h) => h.host === host);
-	if (!end) return { light: 'failed', text: 'Stopped halfway', run };
-	if (end.stopped) return { light: 'unknown', text: 'Stopped before the end', run };
-	if (silent(end)) return { light: 'failed', text: end.error || 'No connection', run };
-	if (end.failed) return { light: 'failed', text: `Failed: ${end.error || run.task}`, run };
-	return { light: 'ok', text: 'Working', run };
+	if (!end) return bad(t('Stopped halfway'));
+	if (end.stopped) return { light: 'unknown', text: t('Stopped before the end'), run };
+	if (silent(end)) return bad((end.error && said(end.error)) || t('No connection'));
+	if (end.failed) {
+		const why = (end.error && said(end.error)) || run.task;
+		return bad(why, t('Failed: {why}', { why }));
+	}
+	return { light: 'ok', text: t('Working'), run };
 }
 
 /** The hosts where this person can run. */

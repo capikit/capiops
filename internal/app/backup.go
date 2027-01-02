@@ -320,7 +320,11 @@ func (h *Home) Restore(ctx context.Context, r io.Reader, password, only string) 
 	if !out.Whole {
 		return out, lost
 	}
-	if err := h.Store.Adopt(ctx, from); err != nil {
+	sealed, err := h.sealedFor(ctx, theirs)
+	if err != nil {
+		return out, err
+	}
+	if err := h.Store.Adopt(ctx, from, sealed); err != nil {
 		return out, err
 	}
 	lost = cmp.Or(lost, h.changed(ctx, store.Change{Action: "restore", Target: "users, keys, settings and vault"}))
@@ -374,4 +378,48 @@ func (h *Home) place(from *Home, all []string) error {
 		}
 	}
 	return nil
+}
+
+// sealedFor closes again, for the vault that takes the place of the one of here,
+// what this server already has: the second step of its owner, its name and the
+// login of a company.
+func (h *Home) sealedFor(ctx context.Context, theirs *vault.Vault) (out store.Sealed, err error) {
+	if theirs == nil || !theirs.IsOpen() || !h.Vault.IsOpen() {
+		return out, nil
+	}
+	again := func(box *[]byte, about string) {
+		if err != nil || len(*box) == 0 {
+			return
+		}
+		var text []byte
+		if text, err = h.Vault.Unseal(ctx, *box, about); err == nil {
+			*box, err = theirs.Seal(ctx, text, about)
+		}
+	}
+	owner, err := h.Store.Owner(ctx)
+	if err != nil {
+		return out, err
+	}
+	if x, e := h.Store.SecondStep(ctx, owner); e == nil {
+		again(&x.Secret, aboutSecond+owner)
+		out.Second = map[string][]byte{owner: x.Secret}
+	} else if !errors.Is(e, store.ErrNotFound) {
+		return out, e
+	}
+	if x, e := h.Store.HTTPS(ctx); e == nil {
+		again(&x.Token, aboutToken)
+		again(&x.Account, aboutAccount)
+		again(&x.Certificate, aboutCertificate)
+		out.HTTPS = x
+	} else if !errors.Is(e, store.ErrNotFound) {
+		return out, e
+	}
+	c, e := h.Store.Company(ctx)
+	if e != nil {
+		return out, e
+	}
+	again(&c.OIDCSecret, aboutOIDC)
+	again(&c.LDAPPassword, aboutLDAP)
+	out.Company = &c
+	return out, err
 }

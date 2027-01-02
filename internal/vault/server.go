@@ -22,7 +22,8 @@ import (
 // Credential is the name that systemd gives to the key.
 const Credential = "capiops.server_key"
 
-const envCredentials = "CREDENTIALS_DIRECTORY"
+// EnvCredentials is where systemd says that it is.
+const EnvCredentials = "CREDENTIALS_DIRECTORY"
 
 // NewServerKey is one that nobody guesses.
 func NewServerKey() string { return rand.Text() + rand.Text() }
@@ -30,9 +31,9 @@ func NewServerKey() string { return rand.Text() + rand.Text() }
 // serverKey is empty where there is no server.
 func serverKey(file string) (string, error) {
 	paths := []string{file}
-	if dir := os.Getenv(envCredentials); dir != "" {
+	if dir := os.Getenv(EnvCredentials); dir != "" {
 		paths = []string{filepath.Join(dir, Credential), file}
-		_ = os.Unsetenv(envCredentials) // it is not for the programs of the tasks
+		_ = os.Unsetenv(EnvCredentials) // it is not for the programs of the tasks
 	}
 	for _, path := range paths {
 		b, err := os.ReadFile(path)

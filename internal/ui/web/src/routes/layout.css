@@ -1,70 +1,208 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn-svelte/tailwind.css';
-@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource-variable/onest';
 @import '@fontsource-variable/jetbrains-mono';
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * The colours, the type and the times of capibox: a quiet graphite workbench,
- * where what runs stands out. One accent, the caramel of the capybara, marks
- * the main action of a screen and where one is in the menu. Green only says
- * that something worked. Dark is the default; light is the same bench by day.
+ * The colours and the type. The theme that comes first, obsidian: warm black and champagne by night, pale grey and
+ * bronze by day: quiet surfaces, where only what needs a person has a colour.
+ * The accent marks the main action of a screen and nothing that is a state.
+ * Red and yellow are for what went wrong and for what waits; green only says,
+ * in one place of a page, that all went well. Dark is the default.
  *
- * What is only of capiops is what happened in a step: what changed stands out,
- * what was already right (done) and what is to come (todo) do not, and neither
- * takes the caramel from the main action.
- * No screen has a colour of its own (src/lib/colours.test.ts).
+ * Of what happened in a step, what changed stands out; what was already right
+ * (done) and what is to come (todo) do not.
+ * No screen has a colour of its own (test/colours.test.ts).
  */
-:root {
+:root,
+[data-colours='obsidian'] {
 	color-scheme: light;
-	--background: #ffffff;
-	--foreground: #17181c;
+	--background: #ededee;
+	--foreground: #1f1b18;
 	--card: #ffffff;
 	--popover: #ffffff;
-	--primary: #ef8336;
-	--primary-foreground: #1f1206;
-	--secondary: #f1f2f4;
-	--muted: #f4f5f7;
-	--muted-foreground: #5b606b;
-	--accent: #eef0f3;
-	--destructive: #c4342a; /* darker than in capibox: here it is also small text */
-	--border: #e6e8ec;
-	--input: #d6d9df;
-	--ring: #e07524;
-	--changed: #454a56;
-	--success: #2f8a4c;
-	--done: #8b919d;
-	--todo: #e3e5e9;
-	--warning: #8f5c10;
-	--radius: 0.5rem;
+	--primary: #5c4820;
+	--primary-foreground: #ffffff;
+	--secondary: #eeecea;
+	--muted: #f5f5f4;
+	--muted-foreground: #645d56;
+	--accent: #dddad4;
+	--destructive: #a82f1c;
+	--border: #dcdcdd;
+	--input: #c9c6c2;
+	--ring: #5c4820;
+	--changed: #46403a;
+	--success: #2e7846;
+	--done: #8f8780;
+	--todo: #dedcda;
+	--warning: #7a5200;
+	--radius: 0.625rem;
 	--radius-panel: 0.625rem;
 }
-.dark {
+.dark,
+.dark [data-colours='obsidian'] {
 	color-scheme: dark;
-	--background: #17181c;
-	--foreground: #eceef2;
-	--card: #1c1d22;
-	--popover: #202127;
-	--primary: #f08a3c;
-	--secondary: #24252c;
-	--muted: #202127;
-	--muted-foreground: #a0a4af;
-	--accent: #2a2c33;
-	--destructive: #f0645a;
-	--border: #2a2c33;
-	--input: #35373f;
-	--ring: #f08a3c;
-	--changed: #d5d9e2;
-	--success: #5cbf7a;
-	--done: #6b707d;
-	--todo: #2a2c33;
-	--warning: #e9a23b;
+	--background: #1a1715;
+	--foreground: #f3eee8;
+	--card: #25211e;
+	--popover: #2b2622;
+	--primary: #dcc69c;
+	--primary-foreground: #221b0e;
+	--secondary: #332d29;
+	--muted: #2d2824;
+	--muted-foreground: #a89f95;
+	--accent: #39322b;
+	--destructive: #f58a78;
+	--border: #38322d;
+	--input: #453e38;
+	--ring: #dcc69c;
+	--changed: #e0d8ce;
+	--success: #86c095;
+	--done: #8a8077;
+	--todo: #3c3631;
+	--warning: #e9bd62;
+}
+
+/*
+ * The other themes: only the colours change, and each has both too. An element
+ * with data-colours shows its own, as the samples in the settings do.
+ * test/themes.test.ts checks that all of them can be read.
+ */
+[data-colours='graphite'] {
+	--background: #f4f5f5;
+	--foreground: #1d1f21;
+	--card: #ffffff;
+	--popover: #ffffff;
+	--primary: #1d1f21;
+	--primary-foreground: #ffffff;
+	--secondary: #e9ebec;
+	--muted: #fafafa;
+	--muted-foreground: #5d6267;
+	--accent: #e1e4e6;
+	--destructive: #b92626;
+	--border: #e2e4e6;
+	--input: #c2c5c8;
+	--ring: #1d1f21;
+	--changed: #2e3134;
+	--success: #2f7a48;
+	--done: #8e9296;
+	--todo: #dfe2e4;
+	--warning: #835900;
+}
+.dark[data-colours='graphite'],
+.dark [data-colours='graphite'] {
+	--background: #1d1f21;
+	--foreground: #eceded;
+	--card: #25282a;
+	--popover: #2d3031;
+	--primary: #eceded;
+	--primary-foreground: #1d1f21;
+	--secondary: #2e3235;
+	--muted: #2f3234;
+	--muted-foreground: #a8acaf;
+	--accent: #3c3f41;
+	--destructive: #ff8b83;
+	--border: #313437;
+	--input: #404346;
+	--ring: #eceded;
+	--changed: #d8d9da;
+	--success: #86c095;
+	--done: #6c7176;
+	--todo: #373b3f;
+	--warning: #e3b257;
+}
+[data-colours='navy'] {
+	--background: #f3f5f8;
+	--foreground: #13203a;
+	--card: #ffffff;
+	--popover: #ffffff;
+	--primary: #1b4f9c;
+	--primary-foreground: #ffffff;
+	--secondary: #e8edf5;
+	--muted: #fafafc;
+	--muted-foreground: #535f76;
+	--accent: #d3dcea;
+	--destructive: #b3261e;
+	--border: #dfe4ec;
+	--input: #bec5d1;
+	--ring: #1b4f9c;
+	--changed: #25324c;
+	--success: #2f7a48;
+	--done: #8b95a6;
+	--todo: #e1e7f0;
+	--warning: #825500;
+}
+.dark[data-colours='navy'],
+.dark [data-colours='navy'] {
+	--background: #0f1624;
+	--foreground: #e5eaf3;
+	--card: #151e2f;
+	--popover: #1d2636;
+	--primary: #5b93e0;
+	--primary-foreground: #08101f;
+	--secondary: #1c2a41;
+	--muted: #1a2438;
+	--muted-foreground: #93a0b7;
+	--accent: #283245;
+	--destructive: #f0837a;
+	--border: #25314a;
+	--input: #344159;
+	--ring: #5b93e0;
+	--changed: #d0d8e4;
+	--success: #86c095;
+	--done: #66748d;
+	--todo: #2a3650;
+	--warning: #e2b25c;
+}
+[data-colours='copper'] {
+	--background: #eceff3;
+	--foreground: #1a212c;
+	--card: #ffffff;
+	--popover: #ffffff;
+	--primary: #8a532a;
+	--primary-foreground: #ffffff;
+	--secondary: #f3eeea;
+	--muted: #f6f8fa;
+	--muted-foreground: #535e6d;
+	--accent: #ddd8d5;
+	--destructive: #ae2c28;
+	--border: #d9dfe7;
+	--input: #b9c0ca;
+	--ring: #8a532a;
+	--changed: #2a323e;
+	--success: #2e7847;
+	--done: #8a929d;
+	--todo: #d9dfe7;
+	--warning: #7e5500;
+}
+.dark[data-colours='copper'],
+.dark [data-colours='copper'] {
+	--background: #1b222d;
+	--foreground: #eaedf2;
+	--card: #222b38;
+	--popover: #2a323f;
+	--primary: #d9a780;
+	--primary-foreground: #23150b;
+	--secondary: #34373f;
+	--muted: #293443;
+	--muted-foreground: #a3aebe;
+	--accent: #37414f;
+	--destructive: #ff8c86;
+	--border: #323d4d;
+	--input: #414c5c;
+	--ring: #d9a780;
+	--changed: #d6dce4;
+	--success: #86c095;
+	--done: #66748a;
+	--todo: #323d4d;
+	--warning: #e6bb62;
 }
 
 @theme inline {
-	--font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -237,19 +375,23 @@
 	color: var(--destructive);
 }
 
-/* Every page starts its content at the same place with the same title, so
-   moving between them does not shift it. */
+/* The bar at the top goes from side to side; what is under it has the same
+   width on every page and stays in the middle of a large screen, so moving
+   between pages does not shift it. */
+@utility page-width {
+	@apply mx-auto w-full max-w-[85rem] px-4 sm:px-8;
+}
 @utility page-frame {
-	@apply w-full max-w-7xl px-4 pt-6 pb-12 sm:px-8 sm:pt-7;
+	@apply page-width pt-6 pb-12 sm:pt-7;
 }
 @utility page-title {
-	@apply text-[26px] leading-tight font-semibold tracking-tight;
+	@apply text-2xl leading-8 font-semibold tracking-tight;
 }
 /* What the page is for, under the title. */
 @utility page-lead {
-	@apply mt-1.5 max-w-3xl text-[15px] text-pretty text-muted-foreground;
+	@apply mt-1 max-w-3xl text-[15px] text-pretty text-muted-foreground;
 }
 /* The header row of a list: shaded, with short upper-case column names. */
 @utility list-head {
-	@apply bg-muted [&_th]:h-11 [&_th]:text-[12px] [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-muted-foreground [&_th]:uppercase;
+	@apply [&_th]:h-10 [&_th]:text-[13.5px] [&_th]:font-normal [&_th]:text-muted-foreground;
 }

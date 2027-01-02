@@ -1,0 +1,17 @@
+- name: hello
+  description: Creates a small text file, to see how capiops works
+  hosts: all
+  steps:
+    - name: how long it is on
+      run:
+        script: uptime
+        read_only: true
+
+    # It is only written when the text there is another one. Run it twice, and the
+    # second time nothing changes.
+    - name: a small text file
+      file:
+        path: /tmp/capiops-hello.txt
+        state: present
+        content: |
+          capiops was here, on ${{ host.name }}.

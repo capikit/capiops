@@ -11,6 +11,7 @@ import (
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/lan"
+	"github.com/capikit/capiops/internal/store"
 )
 
 // Two servers never run the same schedules: the second one does not open.
@@ -63,10 +64,10 @@ func TestServerSetup(t *testing.T) {
 	}
 	one := give("choose your name and your password")
 	two := give("choose your name and your password")
-	if err := h.Register(t.Context(), "ana", one, password); !errors.Is(err, app.ErrCode) {
+	if err := h.Register(t.Context(), store.User{Name: "ana"}, one, password); !errors.Is(err, app.ErrCode) {
 		t.Error("the one before has to stop:", err)
 	}
-	if err := h.Register(t.Context(), "ana", two, password); err != nil {
+	if err := h.Register(t.Context(), store.User{Name: "ana"}, two, password); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := typed(t, "", "server", "setup", "--missing"); err != nil || out != "" {

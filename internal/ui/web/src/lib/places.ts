@@ -19,8 +19,6 @@ export type Place = {
 	/** What it is for, in a few words. */
 	help: string;
 	icon: Component<{ class?: string }>;
-	/** In the bar of the phone, where four fit beside "More". */
-	bar?: boolean;
 	/** The others have nothing to do there. */
 	admin?: boolean;
 	/** Of an admin, and of who looks after the secrets. */
@@ -38,8 +36,7 @@ const inProject: Group[] = [
 				path: '/',
 				label: 'Overview',
 				help: 'What needs you, and how the hosts are',
-				icon: LayoutDashboard,
-				bar: true
+				icon: LayoutDashboard
 			}
 		]
 	},
@@ -50,8 +47,7 @@ const inProject: Group[] = [
 				path: '/executions',
 				label: 'Executions',
 				help: 'What ran, and what is running',
-				icon: Play,
-				bar: true
+				icon: Play
 			},
 			{
 				path: '/approvals',
@@ -74,15 +70,13 @@ const inProject: Group[] = [
 				path: '/hosts',
 				label: 'Hosts',
 				help: 'The servers that it looks after',
-				icon: Server,
-				bar: true
+				icon: Server
 			},
 			{
 				path: '/tasks',
 				label: 'Tasks',
 				help: 'What can be done on them, step by step',
-				icon: ListChecks,
-				bar: true
+				icon: ListChecks
 			},
 			{ path: '/modules', label: 'Modules', help: 'What a step of a task can do', icon: Blocks },
 			{
@@ -104,31 +98,27 @@ const ofAll: Group[] = [
 				path: '/',
 				label: 'Projects',
 				help: 'Each one with its own servers',
-				icon: LayoutGrid,
-				bar: true
+				icon: LayoutGrid
 			},
 			{
 				path: '/users',
 				label: 'Users',
 				help: 'Who else can come in',
 				icon: Users,
-				admin: true,
-				bar: true
+				admin: true
 			},
 			{
 				path: '/audit',
 				label: 'Audit',
 				help: 'Who changed what, and when',
 				icon: ScrollText,
-				audit: true,
-				bar: true
+				audit: true
 			},
 			{
 				path: '/settings',
 				label: 'Settings',
 				help: 'The ones of all projects',
-				icon: Settings,
-				bar: true
+				icon: Settings
 			}
 		]
 	}

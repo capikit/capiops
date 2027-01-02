@@ -14,7 +14,7 @@ O capiops pede a senha mestra e deixa um arquivo como `capiops-2026-01-31-0900.t
 |---|---|
 | Salvar em outro lugar | `cops backup /mnt/disk/`, com uma pasta ou o nome de um arquivo |
 | Salvar um projeto só | `cops backup --project shop`, ou o botão nas configurações do projeto |
-| Usar o navegador | **Settings** (configurações) e depois **Download a backup** (baixar um backup) |
+| Usar o navegador | **Configurações**, depois **Backup e pastas**, e **Baixar um backup** |
 
 ### O que vai nele
 
@@ -37,7 +37,7 @@ cops restore capiops-2026-01-31-0900.tar.gz.age
 
 O capiops pede a senha e coloca os projetos em `~/.local/share/capiops/projects`. Depois, você pode mover cada um para onde quiser e rodar `cops init` lá.
 
-Para trazer um projeto só, acrescente `--project shop`. No navegador, use **Restore a backup** (restaurar um backup), na página dos projetos.
+Para trazer um projeto só, acrescente `--project shop`. No navegador, use **Restaurar um backup**, na página dos projetos.
 
 ### Em um computador novo
 

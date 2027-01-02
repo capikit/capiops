@@ -28,20 +28,23 @@ func (h *Home) AddUser(ctx context.Context, u store.User) (code string, err erro
 	if err := checkName(u.Name); err != nil {
 		return "", err
 	}
+	if err := cleanProfile(&u); err != nil {
+		return "", err
+	}
 	if err := h.checkAccess(u.Access, nil); err != nil {
 		return "", err
 	}
 	code = NewCode()
-	c := store.Change{Action: "user create", Target: u.Name, After: accessText(u.Access)}
+	c := store.Change{Action: "user create", Target: u.Name, After: accessText(u.Access), Detail: profileText(u)}
 	err = h.changing(ctx, c, func(ctx context.Context) error {
 		added, err := h.Store.AddUser(ctx, u, hashCode(code), time.Now().Add(InviteTime))
 		if err == nil && !added {
-			err = ErrTaken
+			err = FieldError{"name", ErrTaken}
 		}
 		return err
 	})
 	if err != nil {
-		return "", err
+		return "", emailTaken(err)
 	}
 	h.out.set(outUser(u.Name), false) // there was one with this name before
 	return code, nil

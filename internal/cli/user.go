@@ -40,6 +40,12 @@ func userCmd(o *options) *cobra.Command {
 		_ = c.RegisterFlagCompletionFunc("tasks", o.taskLists())
 		return c
 	}
+	var who store.Profile // nil is what nobody said
+	called := func(c *cobra.Command) *cobra.Command {
+		c.Flags().Var(optional{&who.FullName}, "full-name", "how the pages call them, as in \"Ana Souza\"")
+		c.Flags().Var(optional{&who.Email}, "email", "to sign in with it too, instead of the username")
+		return c
+	}
 	remove := false
 	editFlags := func(c *cobra.Command) *cobra.Command {
 		c.Flags().BoolVar(&remove, "no-access", false, "they do not see the project anymore")
@@ -60,25 +66,25 @@ func userCmd(o *options) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows := [][]string{{"NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "VAULT", "PASSWORD", "LAST USED"}}
+				rows := [][]string{{"USER", "FULL NAME", "PROJECT", "ROLE", "RUNS ON", "TASKS", "VAULT", "PASSWORD", "LAST USED"}}
 				for _, u := range users {
 					if u.Owner {
-						rows = append(rows, []string{u.Name, "all", "owner", "all", "all", "yes", hasPassword(u), lastUsed(u.Used)})
+						rows = append(rows, []string{u.Name, cmp.Or(u.FullName, "-"), "all", "owner", "all", "all", "yes", hasPassword(u), lastUsed(u.Used)})
 						continue
 					}
-					name, password, used := u.Name, hasPassword(u), lastUsed(u.Used)
+					name, full, password, used := u.Name, cmp.Or(u.FullName, "-"), hasPassword(u), lastUsed(u.Used)
 					for _, a := range u.Access {
-						rows = append(rows, []string{name, a.Project, a.Role, places(a), given(a), looksAfter(a), password, used})
-						name, password, used = "", "", ""
+						rows = append(rows, []string{name, full, a.Project, a.Role, places(a), given(a), looksAfter(a), password, used})
+						name, full, password, used = "", "", "", ""
 					}
 				}
 				return o.list(users, rows, "No users yet. Make one with `cops user create NAME`")
 			}),
 		},
-		flags(&cobra.Command{
+		called(flags(&cobra.Command{
 			Use: "create NAME", Short: "Create a user, and show the code of their invitation", Args: takes("NAME"),
 			Long:    "Create a user, and show an invitation for them: an address and a code. They open the address,\nchoose \"I have a code\", and choose a password that only they know. The code is good for 3 days, and\nonly once. For another one: `cops user invite NAME`\n\nFor a program, make a key: `cops key create NAME`",
-			Example: "  cops user create ana --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk\n  cops user create rita --project web-shop --role viewer --vault",
+			Example: "  cops user create ana --full-name \"Ana Souza\" --email ana@example.com --role admin --all-projects\n  cops user create maria --project web-shop --role operator --on web\n  cops user create joao --project web-shop --role operator --on web --tasks restart-nginx,check-disk\n  cops user create rita --project web-shop --role viewer --vault",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
 				in, err := where(ctx, c)
 				if err != nil {
@@ -92,20 +98,30 @@ func userCmd(o *options) *cobra.Command {
 						return err
 					}
 				}
-				out, err := c.api.AddUser(ctx, store.User{Name: args[0], Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks, Vault: vault}}})
+				out, err := c.api.AddUser(ctx, store.User{Name: args[0], FullName: said(who.FullName), Email: said(who.Email), Access: []store.Access{{Project: in, Role: role, On: anywhere(all, role, on), Tasks: tasks, Vault: vault}}})
 				if err != nil {
 					return err
 				}
 				return c.showCode("User "+args[0]+" created", args[0], out)
 			}),
-		}),
-		editFlags(&cobra.Command{
-			Use: "edit NAME", Short: "Change what a user can do in a project", Args: takes("NAME"),
+		})),
+		called(editFlags(&cobra.Command{
+			Use: "edit NAME", Short: "Change what a user can do in a project, their full name or their e-mail", Args: takes("NAME"),
 			ValidArgsFunction: o.userNames(),
-			Example:           "  cops user edit maria --on web,db\n  cops user edit maria --tasks restart-nginx,check-disk\n  cops user edit maria --tasks all\n  cops user edit maria --vault\n  cops user edit maria --vault=false\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
+			Example:           "  cops user edit maria --full-name \"Maria Silva\" --email maria@example.com\n  cops user edit maria --on web,db\n  cops user edit maria --tasks restart-nginx,check-disk\n  cops user edit maria --tasks all\n  cops user edit maria --vault\n  cops user edit maria --vault=false\n  cops user edit maria --project web-shop --role viewer\n  cops user edit maria --project web-shop --no-access",
 			RunE: o.there(o.above, func(ctx context.Context, c *client, args []string) error {
-				if role == "" && len(on) == 0 && len(tasks) == 0 && !remove && vault == nil {
-					return fmt.Errorf("say what changes: --role, --on, --tasks, --vault or --no-access")
+				access := role != "" || len(on) > 0 || len(tasks) > 0 || remove || vault != nil
+				if !access && who == (store.Profile{}) {
+					return fmt.Errorf("say what changes: --full-name, --email, --role, --on, --tasks, --vault or --no-access")
+				}
+				if who != (store.Profile{}) {
+					if err := c.api.EditProfile(ctx, args[0], who); err != nil {
+						return err
+					}
+				}
+				if !access {
+					o.say().done("User "+args[0]+" changed", "")
+					return o.result(outcome{Kind: "user", Name: args[0], Result: "changed", Detail: who})
 				}
 				in, err := where(ctx, c)
 				if err != nil {
@@ -119,16 +135,16 @@ func userCmd(o *options) *cobra.Command {
 				if i < 0 {
 					return fmt.Errorf("unknown user %q", args[0])
 				}
-				access := users[i].Access
+				given := users[i].Access
 				now := store.Access{Project: in}
-				access = slices.DeleteFunc(access, func(a store.Access) bool {
+				given = slices.DeleteFunc(given, func(a store.Access) bool {
 					if a.Project == in {
 						now = a
 					}
 					return a.Project == in
 				})
 				if remove {
-					if len(access) == 0 {
+					if len(given) == 0 {
 						return fmt.Errorf("that is all that %s has. To take them out: `cops user delete %s`", args[0], args[0])
 					}
 				} else {
@@ -149,15 +165,15 @@ func userCmd(o *options) *cobra.Command {
 					} else if app.Role(now.Role) == app.Admin {
 						now.Vault = nil
 					}
-					access = append(access, now)
+					given = append(given, now)
 				}
-				if err := c.api.EditUser(ctx, store.User{Name: args[0], Access: access}); err != nil {
+				if err := c.api.EditUser(ctx, store.User{Name: args[0], Access: given}); err != nil {
 					return err
 				}
 				o.say().done("User "+args[0]+" changed", "in "+in)
-				return o.result(outcome{Kind: "user", Name: args[0], Result: "changed", Detail: access})
+				return o.result(outcome{Kind: "user", Name: args[0], Result: "changed", Detail: given})
 			}),
-		}),
+		})),
 		&cobra.Command{
 			Use: "invite NAME", Short: "Invite a user again, who lost the password or the code", Args: takes("NAME"),
 			Long:              "Show another invitation for a user who lost the password, or the code of the first one. If they\nhad a password, it stops working now, with all of their keys and browsers.\n\nThe owner of the server gets a code only there: `sudo cops server setup`",
@@ -232,6 +248,30 @@ func looksAfter(a store.Access) string {
 	return "-"
 }
 
+// optional is a text that can also not be said, which is not the same as empty.
+type optional struct{ to **string }
+
+func (t optional) Type() string { return "string" }
+
+func (t optional) String() string {
+	if t.to == nil {
+		return ""
+	}
+	return said(*t.to)
+}
+
+func (t optional) Set(s string) error {
+	*t.to = &s
+	return nil
+}
+
+func said(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 // perhaps is a yes or no that can also not be said.
 type perhaps struct{ to **bool }
 
@@ -256,7 +296,7 @@ func (c *client) showCode(result, name string, x app.Invitation) error {
 	s.done(result, "")
 	s.text("\nSend this to %s, in a private way. They open the address, choose \"I have a code\", and choose a\npassword that only they know.\n", name)
 	s.value("The address:", c.at.Server)
-	s.value("The name:", name)
+	s.value("The username:", name)
 	s.value("The code, good only once and until "+x.Expires.Local().Format("2006-01-02 15:04")+":", x.Code)
 	return nil
 }

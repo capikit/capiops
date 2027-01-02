@@ -1,5 +1,6 @@
 import { test, expect } from 'bun:test';
 import { changeText, readWhich, toAsk, whoDid, writeWhich } from '../src/lib/audit.ts';
+import { now } from '../src/lib/i18n/text.ts';
 import type { Change } from '../src/lib/types.ts';
 
 const change = (more: Partial<Change>) =>
@@ -31,4 +32,28 @@ test('what a change says', () => {
 	expect(changeText(change({}))).toBe('');
 	expect(whoDid(change({}))).toBe('the owner');
 	expect(whoDid(change({ by: 'ana', agent: true }))).toBe('ana, with an AI agent');
+});
+
+test('what the server writes of a change is in the language of the person', () => {
+	const before = now.locale;
+	now.locale = () => 'pt-BR';
+	try {
+		for (const [en, pt] of [
+			['a code for another password', 'um código para trocar a senha'],
+			['hello on web1, web2, asked by ana', 'hello em web1, web2, pedido por ana'],
+			['the schedule night on web', 'o agendamento night em web'],
+			['10.0.0.4, in hosts.yaml', '10.0.0.4, em hosts.yaml'],
+			['new, ssh_key', 'nova, Chave SSH'],
+			['starts with cops_ab, read-only', 'começa com cops_ab, só leitura'],
+			[
+				'shop: operator on web, tasks: hello, looks after the vault; all: admin',
+				'shop: operador, em web, tarefas: hello, cuida do cofre; todos os projetos: admin'
+			],
+			['they came in with LDAP', 'entrou com LDAP'],
+			['something new that it says', 'something new that it says']
+		])
+			expect(changeText(change({ detail: en }))).toBe(pt);
+	} finally {
+		now.locale = before;
+	}
 });

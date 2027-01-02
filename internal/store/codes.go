@@ -115,7 +115,7 @@ func (s *Home) Owner(ctx context.Context) (string, error) { return ownerIn(ctx, 
 
 // AddOwner registers the owner, with the code of nobody. Until then the owner was
 // who had a link. That one ends, and the other keys without a user are now theirs.
-func (s *Home) AddOwner(ctx context.Context, name, password string, code []byte) error {
+func (s *Home) AddOwner(ctx context.Context, u User, password string, code []byte) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if now, err := ownerIn(ctx, tx); err != nil {
 			return err
@@ -125,7 +125,7 @@ func (s *Home) AddOwner(ctx context.Context, name, password string, code []byte)
 		if err := takeCode(ctx, tx, "", code); err != nil {
 			return err
 		}
-		r, err := tx.NewInsert().Model(&userRow{Name: name, Created: now(), Owner: true, PasswordHash: password}).On("CONFLICT (name) DO NOTHING").Exec(ctx)
+		r, err := tx.NewInsert().Model(&userRow{Name: u.Name, FullName: u.FullName, Email: u.Email, Created: now(), Owner: true, PasswordHash: password}).On("CONFLICT (name) DO NOTHING").Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -134,7 +134,29 @@ func (s *Home) AddOwner(ctx context.Context, name, password string, code []byte)
 		} else if n == 0 {
 			return ErrName
 		}
-		if err := ownKeys(ctx, tx, name); err != nil {
+		if err := ownKeys(ctx, tx, u.Name); err != nil {
+			return err
+		}
+		return noted(ctx, tx)
+	})
+}
+
+// InviteOwner makes the owner of a server that has no user at all. They choose the
+// password with the code.
+func (s *Home) InviteOwner(ctx context.Context, u User, code []byte, until time.Time) error {
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if now, err := ownerIn(ctx, tx); err != nil {
+			return err
+		} else if now != "" {
+			return ErrOwner
+		}
+		if _, err := tx.NewInsert().Model(&userRow{Name: u.Name, FullName: u.FullName, Email: u.Email, Created: now(), Owner: true}).Exec(ctx); err != nil {
+			return err
+		}
+		if err := ownKeys(ctx, tx, u.Name); err != nil {
+			return err
+		}
+		if err := setCode(ctx, tx, u.Name, code, until); err != nil {
 			return err
 		}
 		return noted(ctx, tx)
@@ -152,8 +174,8 @@ func ownKeys(ctx context.Context, tx bun.Tx, owner string) error {
 	return err
 }
 
-// SetPassword changes the password of a user with their code, and closes all
-// their browsers.
+// SetPassword changes the password of a user with their code. They start over: it
+// closes all their browsers, and takes out the other ways to come in.
 func (s *Home) SetPassword(ctx context.Context, name, password string, code []byte) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if err := takeCode(ctx, tx, name, code); err != nil {
@@ -162,11 +184,16 @@ func (s *Home) SetPassword(ctx context.Context, name, password string, code []by
 		if err := one(tx.NewUpdate().Model((*userRow)(nil)).Set("password_hash = ?", password).Where("name = ?", name).Exec(ctx)); err != nil {
 			return err
 		}
-		if err := endSessions(ctx, tx, name, nil); err != nil {
+		if err := startOver(ctx, tx, name); err != nil {
 			return err
 		}
 		return noted(ctx, tx)
 	})
+}
+
+// startOver takes out every way to come in in a browser, but the password.
+func startOver(ctx context.Context, tx bun.Tx, user string) error {
+	return errors.Join(endSessions(ctx, tx, user, nil), deletePasskeys(ctx, tx, user), deleteSecondStep(ctx, tx, user), deleteIdentities(ctx, tx, user))
 }
 
 // ChangePassword changes it from the one before, if that is still the one, and
@@ -187,16 +214,22 @@ func (s *Home) ChangePassword(ctx context.Context, name, before, password string
 }
 
 // Invite gives a user a code to choose a password. Who had one loses it, with all
-// their browsers and keys. Who never had only loses the key of the link that they
-// were given before there were passwords: their terminals go on.
+// their browsers, keys and all the other ways to come in, and so does who came in
+// with the company: without it, nothing would end their keys anymore. Who never had
+// any of them only loses the key of the link that they were given before there were
+// passwords: their terminals go on.
 func (s *Home) Invite(ctx context.Context, name string, code []byte, until time.Time) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		var u userRow
 		if err := tx.NewSelect().Model(&u).Where("name = ?", name).Where("NOT owner").Scan(ctx); err != nil {
 			return notFound(err)
 		}
+		company, err := tx.NewSelect().Model((*identityRow)(nil)).Where("? = ?", bun.Ident("user"), name).Count(ctx)
+		if err != nil {
+			return err
+		}
 		keys := tx.NewDelete().Model((*keyRow)(nil)).Where("? = ?", bun.Ident("user"), name)
-		if u.PasswordHash == "" {
+		if u.PasswordHash == "" && company == 0 {
 			keys = keys.Where("name = ?", firstKey)
 		}
 		if _, err := keys.Exec(ctx); err != nil {
@@ -205,7 +238,7 @@ func (s *Home) Invite(ctx context.Context, name string, code []byte, until time.
 		if _, err := tx.NewUpdate().Model((*userRow)(nil)).Set("password_hash = ''").Where("name = ?", name).Exec(ctx); err != nil {
 			return err
 		}
-		if err := endSessions(ctx, tx, name, nil); err != nil {
+		if err := startOver(ctx, tx, name); err != nil {
 			return err
 		}
 		if err := setCode(ctx, tx, name, code, until); err != nil {
@@ -216,10 +249,11 @@ func (s *Home) Invite(ctx context.Context, name string, code []byte, until time.
 }
 
 // ForgetWaysIn takes out of a copy what opens a door for a short time: no code or
-// browser of this home is worth anything in another one.
+// browser of this home is worth anything in another one. The name of a server stays
+// with it too: two of them would fight for it.
 func (s *Home) ForgetWaysIn(ctx context.Context) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		for _, model := range []any{(*codeRow)(nil), (*sessionRow)(nil)} {
+		for _, model := range []any{(*codeRow)(nil), (*sessionRow)(nil), (*httpsRow)(nil)} {
 			if _, err := tx.NewDelete().Model(model).Where("1 = 1").Exec(ctx); err != nil {
 				return err
 			}

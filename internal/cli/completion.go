@@ -256,11 +256,12 @@ var addresses = []string{item("0.0.0.0:7070", "also on the local network"), item
 func (o *options) settingNames(values bool) complete {
 	return o.offer(o.anywhere, func(ctx context.Context, c *client, args []string, _ string) (out []string) {
 		all, _ := c.settings(ctx)
-		for _, s := range all {
+		for _, s := range append(c.serverSettings(ctx), all...) {
 			switch {
 			case len(args) == 0:
 				out = append(out, item(s.Name, s.Help))
 			case !values || len(args) > 1 || s.Name != args[0]:
+			case s.Name == signIn: // it opens the editor
 			case s.Name == "listen":
 				out = addresses
 			case s.Values != nil:

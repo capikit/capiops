@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/text.js';
 	import CopyButton from './CopyButton.svelte';
 
 	// A command to type in a terminal: whole on any screen, with a button that
@@ -15,5 +16,5 @@
 				{word}
 			</span>{/each}
 	</code>
-	<CopyButton value={command} label="Copy the command" />
+	<CopyButton value={command} label={t('Copy the command')} />
 </div>

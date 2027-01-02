@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { names, troubles, until } from '../src/lib/overview.ts';
-import type { Host, HostSummary, Run } from '../src/lib/types.ts';
+import { lastTimes, names, troubles, until } from '../src/lib/overview.ts';
+import type { Approval, Host, HostSummary, Run, Task } from '../src/lib/types.ts';
 
 const now = Date.parse('2026-01-15T12:00:00Z');
 const host = (name: string, facts?: Record<string, string>) =>
@@ -45,6 +45,13 @@ test('a task that failed stays until it runs well there', () => {
 	expect(titles([web2], [run(1, { web2: bad }, { started: '2026-01-02T11:00:00Z' })])).toEqual([]);
 });
 
+test('a check that failed like its task is not said twice', () => {
+	const failed = run(1, { web1: bad });
+	const check = run(2, { web1: bad }, { check: true });
+	expect(titles([web1], [check, failed])).toEqual(['site failed on web1']);
+	expect(titles([web1], [check])).toEqual(['site failed on web1']);
+});
+
 test('what a person stopped is not a problem, and hides none', () => {
 	const halt = run(2, { web1: stopped });
 	expect(titles([web1], [halt])).toEqual([]);
@@ -77,4 +84,52 @@ test('when the next one is', () => {
 test('a first step that fails is not a host without connection', () => {
 	const first = { failed: true, error: 'ready: exited with code 1' };
 	expect(titles([web1], [run(1, { web1: first })])).toEqual(['site failed on web1']);
+});
+
+const in_ = (name: string, ...groups: string[]) => ({ name, groups }) as Host;
+const task = (name: string, ...hosts: string[]) => ({ name, hosts, file: '', line: 1 }) as Task;
+const states = (...x: Parameters<typeof lastTimes>) =>
+	lastTimes(...x).rows.map((r) => [r.task, ...r.cells.map((c) => c.state)].join(' '));
+
+test('each task has its last time in each group', () => {
+	const hosts = [in_('web1', 'web'), in_('web2', 'web'), in_('db1', 'db'), in_('old')];
+	const tasks = [task('disk', 'all'), task('site', 'web'), task('copy', 'db')];
+	const runs = [
+		run(4, { web1: bad, web2: ok }),
+		run(3, { web1: ok, web2: ok }, { check: true }),
+		run(2, { web1: ok, db1: mute, old: ok }, { task: 'disk' })
+	];
+	expect(lastTimes(tasks, hosts, runs).columns).toEqual(['db', 'web', 'Without a group']);
+	expect(states(tasks, hosts, runs)).toEqual([
+		'site none failed none',
+		'disk failed ok ok',
+		'copy never none none'
+	]);
+	const cells = lastTimes(tasks, hosts, runs).rows;
+	expect(cells[0].cells[1]).toMatchObject({ n: 1, of: 2, mute: false });
+	expect(cells[1].cells[0]).toMatchObject({ n: 1, of: 1, mute: true });
+});
+
+test('the last time is of each host, and what did not get there says nothing', () => {
+	const hosts = [in_('web1', 'web'), in_('web2', 'web')];
+	const first = run(1, { web1: bad, web2: ok });
+	expect(states([task('site', 'web')], hosts, [run(2, { web2: ok }), first])).toEqual([
+		'site failed'
+	]);
+	expect(states([task('site', 'web')], hosts, [run(2, { web1: ok }), first])).toEqual(['site ok']);
+	const halt = run(2, { web1: { not_run: true }, web2: stopped });
+	expect(states([task('site', 'web')], hosts, [halt, first])).toEqual(['site failed']);
+});
+
+test('what runs now, and what waits for approval', () => {
+	const hosts = [in_('web1')];
+	const waits = [{ id: 7, task: 'site', hosts: ['web1'] } as Approval];
+	const site = [task('site', 'all')];
+	expect(states(site, hosts, [], waits)).toEqual(['site waiting']);
+	const going = { ...run(1, { web1: ok }), state: 'running', summary: undefined } as Run;
+	expect(states(site, hosts, [going], waits)).toEqual(['site running']);
+	expect(lastTimes([task('backup', 'here')], hosts, []).columns).toEqual([
+		'All hosts',
+		'The server of capiops'
+	]);
 });

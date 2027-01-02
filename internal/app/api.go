@@ -23,6 +23,7 @@ import (
 // What goes wrong is always an *Error, with a code that is the same in both.
 type API interface {
 	Everything
+	Naming
 	Projects
 	Hosts
 	Files
@@ -45,6 +46,19 @@ type Everything interface {
 	// Who has the backup closes it.
 	Backup(ctx context.Context, password, only string) (*Backup, error)
 	Restore(ctx context.Context, r io.Reader, password, only string) (Restored, error)
+}
+
+// Naming is the name of a server, with a certificate that every browser trusts.
+type Naming interface {
+	HTTPS(ctx context.Context) (HTTPS, error)
+	// SetHTTPS points the name. The certificate takes a minute or two more: HTTPS
+	// says when it is there.
+	SetHTTPS(ctx context.Context, n NewHTTPS) (HTTPS, error)
+	DeleteHTTPS(ctx context.Context) error
+	// Company is how the people of a company come in, without the secrets.
+	Company(ctx context.Context) (Company, error)
+	// SetCompany tries it before it is kept. An empty one takes it out.
+	SetCompany(ctx context.Context, n NewCompany) (Company, error)
 }
 
 type Projects interface {
@@ -148,6 +162,10 @@ type People interface {
 	Users(ctx context.Context) ([]store.User, error)
 	AddUser(ctx context.Context, u store.User) (Invitation, error)
 	EditUser(ctx context.Context, u store.User) error
+	// EditProfile is also for who it is about.
+	EditProfile(ctx context.Context, name string, p store.Profile) error
+	// Names are the full ones, by the name of each user.
+	Names(ctx context.Context) (map[string]string, error)
 	Invite(ctx context.Context, name string) (Invitation, error)
 	DeleteUser(ctx context.Context, name string) error
 	Keys(ctx context.Context) ([]store.Key, error)
@@ -160,6 +178,12 @@ type Me struct {
 	Who
 	// Zone is the one of the clock of this capiops, like -03:00.
 	Zone string `json:"zone"`
+	// HasPassword is false for who comes in only with the login of the company, and
+	// Connected is for who can use it.
+	FullName    string `json:"full_name,omitempty"`
+	Email       string `json:"email,omitempty"`
+	HasPassword bool   `json:"has_password"`
+	Connected   bool   `json:"connected"`
 }
 
 // Invitation is what an admin gives to who was invited.

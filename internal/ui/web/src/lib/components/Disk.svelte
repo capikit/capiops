@@ -1,5 +1,6 @@
 <script lang="ts">
-	let { use, of = 'disk' }: { use?: number; of?: string } = $props();
+	import { t } from '#lib/i18n/text.js';
+	let { use, of }: { use?: number; of?: string } = $props();
 </script>
 
 {#if use !== undefined}
@@ -10,6 +11,6 @@
 				style:width="{use}%"
 			></span>
 		</span>
-		<span class={use >= 90 ? 'text-destructive' : ''}>{use}% {of}</span>
+		<span class={use >= 90 ? 'text-destructive' : ''}>{use}% {of ?? t('disk')}</span>
 	</span>
 {/if}

@@ -5,17 +5,19 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Users from '@lucide/svelte/icons/users';
 	import { toast } from 'svelte-sonner';
-	import { api, ApiError, get, message } from '#lib/api.js';
+	import { api, get, message } from '#lib/api.js';
+	import { t } from '#lib/i18n/text.js';
 	import { ago } from '#lib/format.js';
+	import { readMe } from '#lib/me.js';
 	import { names } from '#lib/overview.js';
 	import { hereIn } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
+	import { wrongIn } from '#lib/signin.js';
 	import type { Access, Host, Project, Role, Task, User } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
@@ -24,13 +26,15 @@
 	import Confirm from '#lib/components/Confirm.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import HostPicker from '#lib/components/HostPicker.svelte';
-	import ListBox, { cell, first, row, small } from '#lib/components/ListBox.svelte';
+	import ListBox, { cell, first, last, row, small, title } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Page from '#lib/components/Page.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import ProfileFields from '#lib/components/ProfileFields.svelte';
 	import RowActions from '#lib/components/RowActions.svelte';
 	import TaskPicker from '#lib/components/TaskPicker.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
 
 	const roles: [Role, string][] = [
 		['viewer', 'Sees the hosts, the tasks and what has run, with the outputs.'],
@@ -47,22 +51,33 @@
 	type Invitation = { code: string; expires: string };
 
 	let users = $state<User[]>();
+	let search = $state('');
+	const shown = $derived(
+		(users ?? []).filter((u) =>
+			`${u.full_name ?? ''} ${u.name} ${u.email ?? ''}`
+				.toLowerCase()
+				.includes(search.trim().toLowerCase())
+		)
+	);
 	let error = $state('');
 	let editing = $state(false);
 	let old = $state<User>();
 	let name = $state('');
+	let full = $state('');
+	let email = $state('');
 	let access = $state<Access[]>([]);
 	let projects = $state<string[]>([]);
 	/** Of each project, to choose where an operator runs. */
 	let hosts = $state<Record<string, Host[]>>({});
 	let tasks = $state<Record<string, string[]>>({});
 	let formError = $state('');
-	let nameError = $state('');
+	let wrong = $state<Record<string, string>>({});
 	/** Saved once, so what is missing is said beside it. */
 	let tried = $state(false);
 	let busy = $state(false);
 	/** The one that a window is about. */
 	let who = $state('');
+	const whom = $derived(users?.find((u) => u.name === who)?.full_name || who);
 	/** The invitation, shown only once. */
 	let given = $state<Invitation>();
 	let deleting = $state(false);
@@ -88,6 +103,8 @@
 	function edit(u?: User) {
 		old = u;
 		name = u?.name ?? '';
+		full = u?.full_name ?? '';
+		email = u?.email ?? '';
 		access = u
 			? $state.snapshot(u.access).map((a) => ({
 					...a,
@@ -97,7 +114,8 @@
 			: [];
 		if (!u) more();
 		for (const a of access) read(a.project);
-		formError = nameError = '';
+		formError = '';
+		wrong = {};
 		tried = false;
 		editing = true;
 	}
@@ -105,7 +123,7 @@
 	/** Only the owner comes in. */
 	const alone = $derived(!users?.some((u) => !u.owner));
 	const free = $derived(['all', ...projects].filter((p) => !access.some((a) => a.project === p)));
-	const called = (p: string) => (p === 'all' ? 'All projects' : p);
+	const called = (p: string) => (p === 'all' ? t('All projects') : p);
 
 	/** Another project where they can do something. */
 	function more() {
@@ -127,7 +145,8 @@
 	const nowhere = (a: Access) => a.role === 'operator' && a.project !== 'all' && !a.on?.length;
 
 	async function save() {
-		formError = nameError = '';
+		formError = '';
+		wrong = {};
 		tried = true;
 		if (access.some(nowhere)) return;
 		busy = true;
@@ -143,19 +162,26 @@
 		};
 		try {
 			if (old) {
-				await api('PUT', '/users/' + encodeURIComponent(old.name), body);
-				toast.success(`Saved ${old.name}`);
+				if (full !== (old.full_name ?? '') || email !== (old.email ?? ''))
+					await api('PUT', at(old.name) + '/profile', { full_name: full, email });
+				await api('PUT', at(old.name), body);
+				toast.success(t('Saved {name}', { name: full || old.name }));
 			} else {
-				const invitation = await api<Invitation>('POST', '/users', { name, ...body });
+				const invitation = await api<Invitation>('POST', '/users', {
+					name,
+					full_name: full,
+					email,
+					...body
+				});
 				who = name;
 				given = invitation;
 			}
 			editing = false;
 			await load();
+			readMe().catch(() => {}); // the names that the other pages show
 		} catch (e) {
-			if (e instanceof ApiError && (e.code === 'exists' || e.field === 'name'))
-				nameError = message(e);
-			else formError = message(e);
+			wrong = wrongIn(e, ['name', 'full_name', 'email']);
+			formError = wrong.form ?? '';
 		} finally {
 			busy = false;
 		}
@@ -164,7 +190,7 @@
 	const at = (name: string) => '/users/' + encodeURIComponent(name);
 	async function remove() {
 		await api('DELETE', at(who));
-		toast.success(`Deleted ${who}`);
+		toast.success(t('Deleted {name}', { name: whom }));
 		await load();
 	}
 	async function invite() {
@@ -178,131 +204,157 @@
 		a.role !== 'operator' || a.project === 'all'
 			? ''
 			: [
-					a.on?.includes('all') ? 'on all hosts' : `on ${names(a.on ?? [])}`,
-					a.tasks?.includes('all') ? 'all tasks' : `only ${names(a.tasks ?? []) || 'no task'}`
+					a.on?.includes('all') ? t('on all hosts') : t('on {names}', { names: names(a.on ?? []) }),
+					a.tasks?.includes('all')
+						? t('all tasks')
+						: a.tasks?.length
+							? t('only {names}', { names: names(a.tasks) })
+							: t('only no task')
 				].join(', ');
 </script>
 
-{#snippet tools()}
-	<Button onclick={() => edit()}><Plus data-icon="inline-start" /> New user</Button>
+{#snippet create()}
+	<Button onclick={() => edit()}>{t('New user')}</Button>
 {/snippet}
 
-<Page
-	title="Users"
+{#snippet tools()}
+	<SearchBox
+		bind:value={search}
+		placeholder={t('Name, username or e-mail')}
+		label={t('Search users')}
+	/>
+	{@render create()}
+{/snippet}
+
+<ListPage
+	title={t('Users')}
 	count={users?.length}
-	about="Who comes in, and what each one can do. They choose their own password, with a code that you give them."
-	tools={isAdmin() && !alone ? tools : undefined}
+	tools={isAdmin() && users && !alone ? tools : undefined}
 >
 	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if !isAdmin()}
-		<Nothing title="Only an admin of all projects sees the users" />
+		<Nothing title={t('Only an admin of all projects sees the users')} />
 	{:else if users && alone}
 		<Nothing
-			title="Only you come in"
-			text="Create a user for each person, with what they can do in each project. You give them a code, and they choose their own password."
+			title={t('Only you come in')}
+			text={t(
+				'Create a user for each person, with what they can do in each project. You give them a code, and they choose their own password.'
+			)}
 		>
-			{@render tools()}
+			{@render create()}
 		</Nothing>
 	{:else if users}
-		<ListBox label="Users" heads={['User', 'What they can do', 'Last used', '.Actions']}>
-			{#each users as u (u.name)}
-				<Table.Row class={row}>
-					<Table.Cell class="{first} text-sm font-medium wrap-anywhere md:w-60">
-						{u.name}
-						{#if !u.owner && !u.has_password}
-							<Badge variant="outline" class="ml-1.5">
-								{u.invited ? 'Invited' : 'No password'}
-							</Badge>
-						{/if}
-					</Table.Cell>
-					<Table.Cell class="{cell} md:py-2.5">
-						{#if u.owner}
-							<span class="font-medium">Owner</span>
-							<span class="text-muted-foreground">of this server, does everything</span>
-						{/if}
-						<ul class="flex flex-col gap-0.5">
-							{#each u.access as a (a.project)}
-								<li class="wrap-anywhere">
-									<span class="font-medium">{capital(a.role)}</span>
-									<span class="text-muted-foreground">
-										{a.project === 'all' ? 'of all projects' : `of ${a.project}`}{limits(a)
-											? `, ${limits(a)}`
-											: ''}{a.vault ? ', looks after the vault' : ''}
-									</span>
-								</li>
-							{/each}
-						</ul>
-					</Table.Cell>
-					<Table.Cell class="{small} md:w-36">
-						{#if u.used}<span class="md:hidden">Last used</span>
-							{ago(u.used)}{:else}Not used yet{/if}
-					</Table.Cell>
-					<Table.Cell class="{first} max-md:-mr-2 md:w-32">
-						{#if !u.owner}
-							<RowActions
-								of={u.name}
-								actions={[
-									{ label: 'Edit', icon: Pencil, run: () => edit(u) },
-									{
-										label: 'Invite again',
-										icon: KeyRound,
-										tip: 'Invite again: another code to choose a password',
-										run: () => ((who = u.name), (had = u.has_password), (inviting = true))
-									},
-									{
-										label: 'Delete',
-										icon: Trash2,
-										danger: true,
-										run: () => ((who = u.name), (deleting = true))
-									}
-								]}
-							/>
-						{/if}
-					</Table.Cell>
-				</Table.Row>
-			{/each}
-		</ListBox>
+		{#if shown.length}
+			<ListBox
+				label={t('Users')}
+				heads={[
+					t('Name'),
+					t('Username and e-mail'),
+					t('What they can do'),
+					t('Last used'),
+					'.' + t('Actions')
+				]}
+			>
+				{#each shown as u (u.name)}
+					<Table.Row class={row}>
+						<Table.Cell class={[first, 'md:w-1/4']}>
+							<span class={title}>{u.full_name || u.name}</span>
+							{#if u.company && !u.has_password}
+								<Badge variant="outline" class="ml-1.5">{t('Company')}</Badge>
+							{:else if !u.owner && !u.has_password}
+								<Badge variant="outline" class="ml-1.5">
+									{u.invited ? t('Invited') : t('No password')}
+								</Badge>
+							{/if}
+						</Table.Cell>
+						<Table.Cell
+							class={[small, 'wrap-anywhere', !u.full_name && !u.email && 'max-md:hidden']}
+						>
+							{[u.name, u.email].filter(Boolean).join(', ')}
+						</Table.Cell>
+						<Table.Cell class={cell}>
+							{#if u.owner}
+								<span class="font-medium">{t('Owner')}</span>
+								<span class="text-muted-foreground">{t('of this server, does everything')}</span>
+							{/if}
+							<ul class="flex flex-col gap-0.5">
+								{#each u.access as a (a.project)}
+									<li class="wrap-anywhere">
+										<span class="font-medium">{capital(t(a.role))}</span>
+										<span class="text-muted-foreground">
+											{[
+												a.project === 'all'
+													? t('of all projects')
+													: t('of {project}', { project: a.project }),
+												limits(a),
+												a.vault && t('looks after the vault')
+											]
+												.filter(Boolean)
+												.join(', ')}
+										</span>
+									</li>
+								{/each}
+							</ul>
+						</Table.Cell>
+						<Table.Cell class={[small, 'md:w-40']}>
+							{#if u.used}<span class="md:hidden">{t('Last used')}</span>
+								{ago(u.used)}{:else}{t('Not used yet')}{/if}
+						</Table.Cell>
+						<Table.Cell class={last}>
+							{#if !u.owner}
+								<RowActions
+									of={u.full_name || u.name}
+									actions={[
+										{ label: t('Edit'), icon: Pencil, run: () => edit(u) },
+										{
+											label: t('Invite again'),
+											icon: KeyRound,
+											tip: t('Invite again: another code to choose a password'),
+											run: () => ((who = u.name), (had = u.has_password), (inviting = true))
+										},
+										{
+											label: t('Delete'),
+											icon: Trash2,
+											danger: true,
+											run: () => ((who = u.name), (deleting = true))
+										}
+									]}
+								/>
+							{/if}
+						</Table.Cell>
+					</Table.Row>
+				{/each}
+			</ListBox>
+		{:else}
+			<Nothing title={t('No user like this')}>
+				<Button variant="outline" onclick={() => (search = '')}>{t('Take the filters out')}</Button>
+			</Nothing>
+		{/if}
 	{:else if !error}
 		<ListWaiting />
 	{/if}
-</Page>
+</ListPage>
 
 <Panel
 	bind:open={editing}
-	title={old ? `Edit ${old.name}` : 'New user'}
-	about={old ? 'What changes here is worth at once.' : 'You get a code for them, shown only once.'}
+	title={old ? t('Edit {name}', { name: old.full_name || old.name }) : t('New user')}
+	about={old
+		? t('What changes here is worth at once.')
+		: t('You get a code for them, shown only once.')}
 	error={formError}
 	typed
 	onsubmit={save}
 >
-	{#if !old}
-		<FormField
-			id="user-name"
-			label="Name"
-			help="Lowercase letters, numbers and _"
-			error={nameError}
-		>
-			{#snippet children(p)}
-				<Input
-					{...p}
-					bind:value={name}
-					oninput={() => (nameError = '')}
-					placeholder="maria"
-					pattern="[a-z_][a-z0-9_]*"
-					title="Lowercase letters, numbers and _"
-					autocapitalize="off"
-					autocomplete="off"
-					spellcheck={false}
-					required
-				/>
-			{/snippet}
-		</FormField>
+	{#if old}
+		<ProfileFields bind:full bind:email {wrong} typed={() => (wrong = {})} />
+	{:else}
+		<ProfileFields bind:full bind:name bind:email {wrong} typed={() => (wrong = {})} />
 	{/if}
 	{#each access as a, i (a.project)}
 		<Field.Set class="gap-4 rounded-lg border p-4">
 			<Field.Legend class="sr-only">{called(a.project)}</Field.Legend>
 			<div class="flex items-end gap-2">
-				<FormField id="in-{i}" label="Where">
+				<FormField id="in-{i}" label={t('Where')}>
 					{#snippet children(p)}
 						<Select.Root
 							type="single"
@@ -325,18 +377,20 @@
 						</Select.Root>
 					{/snippet}
 				</FormField>
-				<FormField id="role-{i}" label="Role">
+				<FormField id="role-{i}" label={t('Role')}>
 					{#snippet children(p)}
 						<Select.Root
 							type="single"
 							value={a.role}
 							onValueChange={(v) => (access[i].role = v as Role)}
 						>
-							<Select.Trigger {...p} class="h-10 w-full min-w-0">{capital(a.role)}</Select.Trigger>
+							<Select.Trigger {...p} class="h-10 w-full min-w-0">
+								{capital(t(a.role))}
+							</Select.Trigger>
 							<Select.Content>
 								<Select.Group>
 									{#each roles as [value] (value)}
-										<Select.Item {value} class="min-h-10">{capital(value)}</Select.Item>
+										<Select.Item {value} class="min-h-10">{capital(t(value))}</Select.Item>
 									{/each}
 								</Select.Group>
 							</Select.Content>
@@ -347,7 +401,7 @@
 					<Button
 						variant="ghost"
 						size="icon-lg"
-						aria-label="Remove {called(a.project)}"
+						aria-label={t('Remove {name}', { name: called(a.project) })}
 						onclick={() => access.splice(i, 1)}
 					>
 						<Trash2 />
@@ -356,22 +410,22 @@
 			</div>
 			<Field.Description>
 				{a.project === 'all' && a.role === 'admin'
-					? 'Does everything, like you: also creates projects and users, and makes backups.'
-					: roles.find(([r]) => r === a.role)?.[1]}
+					? t('Does everything, like you: also creates projects and users, and makes backups.')
+					: t(roles.find(([r]) => r === a.role)?.[1] ?? '')}
 			</Field.Description>
 			{#if a.role === 'operator' && a.project !== 'all'}
 				<Field.Set class="gap-3">
-					<Field.Legend variant="label" class="mb-2">Where they can run</Field.Legend>
+					<Field.Legend variant="label" class="mb-2">{t('Where they can run')}</Field.Legend>
 					<HostPicker
 						hosts={hosts[a.project] ?? []}
 						bind:value={() => a.on ?? [], (v) => (access[i].on = v)}
 					/>
 					{#if tried && nowhere(a)}
-						<Field.Error>Choose where they can run: a host, a group or all.</Field.Error>
+						<Field.Error>{t('Choose where they can run: a host, a group or all.')}</Field.Error>
 					{/if}
 				</Field.Set>
 				<Field.Set class="gap-3">
-					<Field.Legend variant="label" class="mb-2">Tasks they can run</Field.Legend>
+					<Field.Legend variant="label" class="mb-2">{t('Tasks they can run')}</Field.Legend>
 					{#if tasks[a.project]}
 						<TaskPicker
 							tasks={tasks[a.project]}
@@ -384,9 +438,9 @@
 				<Field.Field orientation="horizontal">
 					<Checkbox id="vault-{i}" bind:checked={() => !!a.vault, (on) => (access[i].vault = on)} />
 					<Field.Content>
-						<Field.Label for="vault-{i}">Can look after the vault</Field.Label>
+						<Field.Label for="vault-{i}">{t('Can look after the vault')}</Field.Label>
 						<Field.Description>
-							Creates and replaces credentials, and never sees a value.
+							{t('Creates and replaces credentials, and never sees a value.')}
 						</Field.Description>
 					</Field.Content>
 				</Field.Field>
@@ -395,14 +449,15 @@
 	{/each}
 	{#if free.length}
 		<Button variant="outline" onclick={more}>
-			<Plus data-icon="inline-start" /> Another project
+			<Plus data-icon="inline-start" />
+			{t('Another project')}
 		</Button>
 	{/if}
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (editing = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (editing = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
 			{#if busy}<Spinner data-icon="inline-start" />{/if}
-			{old ? 'Save' : 'Create'}
+			{old ? t('Save') : t('Create')}
 		</Button>
 	{/snippet}
 </Panel>
@@ -411,18 +466,25 @@
 
 <Confirm
 	bind:open={inviting}
-	title="Invite {who} again?"
-	action="Make a new code"
+	title={t('Invite {name} again?', { name: whom })}
+	action={t('Make a new code')}
 	danger={had}
 	run={invite}
 >
 	{#if had}
-		For who lost the password. The current password stops working at once, with all their keys and
-		browsers, and they choose another with the new code.
+		{t(
+			'For who lost the password. The current password stops working at once, with all their keys and browsers, and they choose another with the new code.'
+		)}
 	{:else}
-		They get another code to choose a password. The code before stops working.
+		{t('They get another code to choose a password. The code before stops working.')}
 	{/if}
 </Confirm>
-<Confirm bind:open={deleting} title="Delete {who}?" action="Delete" danger run={remove}>
-	Their password and their keys stop working at once. What they ran stays in the executions.
+<Confirm
+	bind:open={deleting}
+	title={t('Delete {name}?', { name: whom })}
+	action={t('Delete')}
+	danger
+	run={remove}
+>
+	{t('Their password and their keys stop working at once. What they ran stays in the executions.')}
 </Confirm>

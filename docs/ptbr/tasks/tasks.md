@@ -174,7 +174,7 @@ São os servidores em que ela falhou, os que alguém parou (`stopped`) e os que 
 - Se ela chegou ao fim em todos os servidores, nada roda. O capiops avisa, e isso não é um erro. Com `-o json`, a resposta é `null`.
 - Se um dos servidores não está mais no `hosts.yaml`, ou se a última execução parou sem avisar, nada roda e aparece um erro. Diga onde rodar com `--on`.
 
-No painel web, abra a execução e clique em **Run again where it failed** (rodar de novo onde falhou) ou **where it stopped** (onde parou). Vale a execução que você abriu, mesmo que a tarefa já tenha rodado outra vez depois. Você vê a lista de servidores, e pode mudá-la, antes de qualquer coisa rodar.
+No painel web, abra a execução e clique em **De novo onde falhou** ou **onde parou**. Vale a execução que você abriu, mesmo que a tarefa já tenha rodado outra vez depois. Você vê a lista de servidores, e pode mudá-la, antes de qualquer coisa rodar.
 
 Para encontrar as execuções que falharam, use este comando. Sem o nome da tarefa, ele mostra as de todas:
 

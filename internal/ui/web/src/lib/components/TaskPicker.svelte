@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/text.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 
@@ -34,25 +35,31 @@
 		<Input
 			bind:value={search}
 			type="search"
-			placeholder="Search tasks"
-			aria-label="Search tasks"
+			placeholder={t('Search tasks')}
+			aria-label={t('Search tasks')}
 			class="rounded-none border-0 border-b shadow-none focus-visible:ring-0 dark:bg-transparent"
 			onkeydown={(e) => e.key === 'Enter' && e.preventDefault()}
 		/>
 	{/if}
 	<ul class="max-h-60 divide-y overflow-y-auto overscroll-contain">
-		{#if !search.trim()}{@render row('all', 'All tasks', 'also the new ones', all, false)}{/if}
+		{#if !search.trim()}{@render row(
+				'all',
+				t('All tasks'),
+				t('also the new ones'),
+				all,
+				false
+			)}{/if}
 		{#each shown as n (n)}
 			{@render row(
 				n,
 				n,
-				all ? 'in all tasks' : tasks.includes(n) ? '' : 'not there now',
+				all ? t('in all tasks') : tasks.includes(n) ? '' : t('not there now'),
 				all || value.includes(n),
 				all
 			)}
 		{:else}
 			{#if search.trim()}
-				<li class="px-3 py-3 text-sm text-muted-foreground">No task like this.</li>
+				<li class="px-3 py-3 text-sm text-muted-foreground">{t('No task like this.')}</li>
 			{/if}
 		{/each}
 	</ul>

@@ -7,10 +7,10 @@ Cuando capiops está [en un servidor](server.md), crea un usuario para cada pers
 Este comando permite que Maria ejecute las tareas del proyecto `shop` en los servidores del grupo `web`:
 
 ```bash
-cops user create maria --project shop --role operator --on web
+cops user create maria --full-name "Maria Silva" --email maria@example.com --project shop --role operator --on web
 ```
 
-La respuesta trae la dirección del servidor y un código. Envíaselos de forma privada. Ella abre la dirección en el navegador, elige **I have a code** (tengo un código) y escribe su nombre, el código y una contraseña que elige ella. **Nunca sabes la contraseña de otra persona.** El código vale 3 días y una sola vez, y no se vuelve a mostrar.
+La respuesta trae la dirección del servidor y un código. Envíaselos de forma privada. Ella abre la dirección en el navegador, elige **Tengo un código** y escribe su nombre de usuario, el código y una contraseña que elige ella. **Nunca sabes la contraseña de otra persona.** El código vale 3 días y una sola vez, y no se vuelve a mostrar.
 
 Una vez dentro, también puede conectar su terminal, con [`cops login`](server.md#úsalo-desde-tu-ordenador).
 
@@ -20,7 +20,24 @@ Tú no necesitas un usuario nuevo: quien [registró el servidor](server.md#inst�
 cops user create joao --role admin --all-projects
 ```
 
-En el panel web, todo esto está en **Users** (usuarios). Los comandos de esta página son para el servidor en uso, que es el que muestra `cops use`.
+En el panel web, todo esto está en **Usuarios**. Los comandos de esta página son para el servidor en uso, que es el que muestra `cops use`.
+
+## El nombre, el nombre de usuario y el correo
+
+| | Para qué sirve | ¿Se puede cambiar? |
+|---|---|---|
+| **Nombre completo** | Es como aparece la persona en las pantallas, como en Maria Silva. Sin él, aparece el nombre de usuario | Sí |
+| **Nombre de usuario** | Para iniciar sesión, y para decir quién es la persona en los comandos y en la auditoría. Solo letras minúsculas, números y `_`, sin espacios ni acentos, hasta 40 | No |
+| **Correo** | Opcional. Para iniciar sesión también con él, en lugar del nombre de usuario. Dos usuarios nunca tienen el mismo | Sí |
+
+Cada persona cambia su propio nombre completo y su correo en **Configuración**, en **Editar tus datos**. Un admin de todos los proyectos cambia los de las demás personas en **Usuarios**, o en la terminal. Un correo vacío quita el que había:
+
+```bash
+cops user edit maria --full-name "Maria Souza" --email maria@example.com
+cops user edit maria --email ""
+```
+
+capiops no envía mensajes al correo, ni comprueba que sea de la persona. Por eso nadie entra solo con él: siempre hace falta la contraseña.
 
 ## Qué puede hacer cada rol
 
@@ -62,7 +79,7 @@ cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
 cops user edit maria --project shop --tasks all
 ```
 
-El último comando vuelve a permitir todas las tareas. Separa los nombres con comas y usa Tab para completarlos. En el panel web, elige las tareas en **Users**, que también es el único lugar donde se puede elegir una tarea con una coma en el nombre.
+El último comando vuelve a permitir todas las tareas. Separa los nombres con comas y usa Tab para completarlos. En el panel web, elige las tareas en **Usuarios**, que también es el único lugar donde se puede elegir una tarea con una coma en el nombre.
 
 La persona sigue viendo las demás tareas, pero no puede ejecutarlas de ninguna forma: ni en la terminal, ni en el navegador, ni por la API, ni con un agente de IA.
 
@@ -112,6 +129,7 @@ Una tarea puede usar lo que hay en la caja fuerte sin que el operator lo vea.
 | Quiero | Comando |
 |---|---|
 | Ver quién tiene acceso y cuándo entró por última vez | `cops user list` |
+| Cambiar el nombre completo o el correo | `cops user edit maria --full-name "Maria Souza"` |
 | Cambiar dónde puede ejecutar tareas alguien | `cops user edit maria --project shop --on web,db` |
 | Cambiar qué tareas puede ejecutar alguien | `cops user edit maria --project shop --tasks check-disk` |
 | Dejar que alguien [cuide de la caja fuerte](#cuidar-de-la-caja-fuerte) | `cops user edit maria --project shop --vault` |
@@ -128,7 +146,7 @@ Estos usuarios son solo de capiops. Para crear un usuario de Linux dentro de los
 
 ## Contraseñas
 
-Cada persona cambia su propia contraseña en **Settings** (ajustes), en el panel web, con **Change password** (cambiar la contraseña). Pide la actual, y en los demás navegadores de esa persona hay que entrar de nuevo. Las claves de las terminales y de los programas siguen funcionando.
+Cada persona cambia su propia contraseña en **Configuración**, en el panel web, con **Cambiar contraseña**. Pide la actual, y en los demás navegadores de esa persona hay que entrar de nuevo. Las claves de las terminales y de los programas siguen funcionando.
 
 Una contraseña tiene al menos 10 caracteres. Después de muchos intentos fallidos, la página pide esperar un poco. Eso no frena a quien ya había entrado antes en el mismo navegador.
 
@@ -140,7 +158,7 @@ Envía otra invitación:
 cops user invite maria
 ```
 
-La contraseña que tenía deja de funcionar al momento, con todos sus navegadores y claves, y ella elige otra con el código nuevo. Usa el mismo comando si se perdió el código o si ya pasaron los 3 días.
+La contraseña que tenía deja de funcionar al momento, con todos sus navegadores, claves y passkeys y el segundo paso, y ella elige otra con el código nuevo. Usa el mismo comando si se perdió el código o si ya pasaron los 3 días.
 
 No puedes invitarte a ti mismo. Si perdiste tu contraseña, lo hace otro admin. [El propietario](server.md#si-el-propietario-pierde-la-contraseña) pide un código en el propio servidor.
 
@@ -164,7 +182,7 @@ Con `--read-only`, la clave ve todo lo que ves tú y no cambia nada. Sin esa opc
 | Ver mis claves y cuándo se usó cada una por última vez | `cops key list` |
 | Anular una clave | `cops key delete capiflow` |
 
-Puedes hacer lo mismo en **Settings** (ajustes), en el panel web. Cada persona ve solo sus propias claves, y una clave nunca puede más que su usuario.
+Puedes hacer lo mismo en **Configuración**, en el panel web. Cada persona ve solo sus propias claves, y una clave nunca puede más que su usuario.
 
 El programa envía la clave en cada petición, en la cabecera `Authorization: Bearer cops_...`. Todas empiezan por `cops_`, para que una clave olvidada en un archivo o en un registro sea fácil de reconocer.
 

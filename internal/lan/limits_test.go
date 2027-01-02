@@ -1,6 +1,8 @@
 package lan
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"net"
@@ -67,7 +69,7 @@ func TestBodyHasATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := make(chan error, 1)
-	s, err := Serve("127.0.0.1:0", ca, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s, err := Serve("127.0.0.1:0", ca, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, err := io.ReadAll(r.Body)
 		if r.URL.Path == "/slow" {
 			read <- err
@@ -84,7 +86,10 @@ func TestBodyHasATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	c, err := net.Dial("tcp", s.Addr.String())
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.Cert)
+	known := &tls.Config{RootCAs: pool}
+	c, err := tls.Dial("tcp", s.Addr.String(), known)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +103,7 @@ func TestBodyHasATime(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("it waits forever")
 	}
-	res, err := http.Post("http://"+s.Addr.String()+"/", "text/plain", strings.NewReader("0123456789"))
+	res, err := (&http.Client{Transport: &http.Transport{TLSClientConfig: known}}).Post("https://"+s.Addr.String()+"/", "text/plain", strings.NewReader("0123456789"))
 	if err != nil {
 		t.Fatal(err)
 	}

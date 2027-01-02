@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fold } from '#lib/execution.js';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import CopyButton from './CopyButton.svelte';
 
@@ -15,7 +16,7 @@
 {#snippet more()}
 	{#if part.hidden}
 		<Button variant="ghost" size="sm" class="text-xs" onclick={() => (whole = !whole)}>
-			{whole ? 'Show less' : `Show ${part.hidden} more lines`}
+			{whole ? t('Show less') : t('Show {n} more lines', { n: part.hidden })}
 		</Button>
 	{/if}
 {/snippet}
@@ -27,7 +28,7 @@
 	{#if !failed && part.hidden}<div class="px-1 pb-1">{@render more()}</div>{/if}
 	<CopyButton
 		value={text}
-		label="Copy the output"
+		label={t('Copy the output')}
 		class="absolute top-1 right-1 pointer-coarse:top-0 pointer-coarse:right-0"
 	/>
 </div>

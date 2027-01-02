@@ -20,6 +20,11 @@ func (s *server) routes() {
 	on("PUT /settings/{name}", body(func(r *http.Request, x Value) (any, error) {
 		return nil, as(r).SetHomeSetting(r.Context(), param(r, "name"), x.Value)
 	}))
+	on("GET /domain", func(r *http.Request) (any, error) { return as(r).HTTPS(r.Context()) })
+	on("PUT /domain", body(func(r *http.Request, x app.NewHTTPS) (any, error) { return as(r).SetHTTPS(r.Context(), x) }))
+	on("DELETE /domain", func(r *http.Request) (any, error) { return nil, as(r).DeleteHTTPS(r.Context()) })
+	on("GET /sign-in", func(r *http.Request) (any, error) { return as(r).Company(r.Context()) })
+	on("PUT /sign-in", body(func(r *http.Request, x app.NewCompany) (any, error) { return as(r).SetCompany(r.Context(), x) }))
 	on("GET /audit", func(r *http.Request) (any, error) {
 		return as(r).Changes(r.Context(), app.AuditAsk{Project: r.FormValue("project"), User: r.FormValue("user"), Since: r.FormValue("since"), Until: r.FormValue("until"), Limit: limit(r)})
 	})
@@ -170,14 +175,14 @@ func (s *server) routes() {
 	// Users and keys
 	on("GET /users", func(r *http.Request) (any, error) { return as(r).Users(r.Context()) })
 	on("POST /users", body(func(r *http.Request, x User) (any, error) {
-		return as(r).AddUser(r.Context(), store.User{Name: x.Name, Access: x.Access})
+		return as(r).AddUser(r.Context(), store.User{Name: x.Name, FullName: x.FullName, Email: x.Email, Access: x.Access})
 	}))
-	on("PUT /users/{name}", body(func(r *http.Request, x User) (any, error) {
-		name := param(r, "name")
-		if x.Name != "" && x.Name != name {
-			return nil, app.Invalid(errors.New("the name of a user does not change"))
-		}
-		return nil, as(r).EditUser(r.Context(), store.User{Name: name, Access: x.Access})
+	on("PUT /users/{name}", body(func(r *http.Request, x UserAccess) (any, error) {
+		return nil, as(r).EditUser(r.Context(), store.User{Name: param(r, "name"), Access: x.Access})
+	}))
+	on("GET /users/names", func(r *http.Request) (any, error) { return as(r).Names(r.Context()) })
+	on("PUT /users/{name}/profile", body(func(r *http.Request, x store.Profile) (any, error) {
+		return nil, as(r).EditProfile(r.Context(), param(r, "name"), x)
 	}))
 	on("POST /users/{name}/invitation", func(r *http.Request) (any, error) { return as(r).Invite(r.Context(), param(r, "name")) })
 	on("DELETE /users/{name}", func(r *http.Request) (any, error) { return nil, as(r).DeleteUser(r.Context(), param(r, "name")) })

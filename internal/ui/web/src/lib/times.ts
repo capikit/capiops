@@ -1,4 +1,6 @@
-// The sentences of a schedule, as internal/when reads them.
+// The sentences of a schedule, as internal/when reads them. They are always in
+// English: only what is shown is in the language of the person.
+import { list, many, now, t } from './i18n/text';
 
 export type Kind = 'day' | 'weekday' | 'week' | 'month' | 'often' | 'hand';
 export type Times = {
@@ -15,6 +17,7 @@ export type Times = {
 	hand: string;
 };
 
+/** Each one in English: t() is for where it is shown. */
 export const kinds: [Kind, string][] = [
 	['day', 'Every day'],
 	['weekday', 'From Monday to Friday'],
@@ -82,6 +85,41 @@ export function read(text: string): Times {
 			return { ...t, kind: 'week', days: some, at };
 	}
 	return { ...t, kind: 'hand', hand: text };
+}
+
+/** Mon, or Monday, in the language of the person. */
+export const dayName = (day: string, weekday: 'short' | 'long') =>
+	new Intl.DateTimeFormat(now.locale(), { weekday, timeZone: 'UTC' })
+		// The first of January of 2024 was a monday.
+		.format(Date.UTC(2024, 0, 1 + days.indexOf(day as (typeof days)[number])))
+		.replace('.', '');
+
+/** Every 15 minutes, every hour: one of the waits, as it is shown. */
+export function everyText(often: string) {
+	const [, n = '1', unit] = /^(?:(\d+) )?(minute|hour)s?$/.exec(often) ?? [];
+	if (n === '1') return unit === 'hour' ? t('Every hour') : t('Every minute');
+	return t('Every {time}', {
+		time: unit === 'hour' ? many(Number(n), 'hour') : many(Number(n), 'minute')
+	});
+}
+
+/** A sentence as it is shown. One that the form does not have stays as it is. */
+export function timesText(text: string): string {
+	if (now.locale() === 'en') return text;
+	const { kind, at, day, days: some, often } = read(text);
+	switch (kind) {
+		case 'day':
+			return t('every day at {at}', { at });
+		case 'weekday':
+			return t('every weekday at {at}', { at });
+		case 'week':
+			return t('every {days} at {at}', { days: list(some.map((d) => dayName(d, 'long'))), at });
+		case 'month':
+			return t('every month on day {day} at {at}', { day, at });
+		case 'often':
+			return everyText(often);
+	}
+	return text;
 }
 
 /** The name that a schedule of this task could have. */

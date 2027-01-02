@@ -1,4 +1,20 @@
 // The answers of the API (internal/api).
+/** The name of the server on its network, and how its certificate is. */
+export type Https = {
+	enabled: boolean;
+	provider?: 'duckdns' | 'desec';
+	domain?: string;
+	url?: string;
+	ip?: string;
+	auto_ip?: boolean;
+	state: 'off' | 'pending' | 'issued' | 'error';
+	error?: string;
+	next_try?: string;
+	not_after?: string;
+	issuer?: string;
+	resolves?: boolean;
+	places: { ip: string; network: string; usual?: boolean }[];
+};
 export type Status = 'ok' | 'changed' | 'ran' | 'skipped' | 'failed' | 'unknown';
 
 export type Host = {
@@ -256,11 +272,33 @@ export type Access = {
 };
 /** Who signed in. The owner does everything. */
 export type Me = {
+	/** The username, that never changes. */
 	name: string;
+	full_name?: string;
+	email?: string;
 	owner: boolean;
 	access: Access[];
 	/** Of the clock of capiops, like -03:00. */
 	zone: string;
+	/** False for who comes in only with the login of the company. */
+	has_password: boolean;
+	/** They can come in with the login of the company. */
+	connected: boolean;
+};
+/** What the people of a group of the company can do. */
+export type CompanyGroup = {
+	group: string;
+	role: Role;
+	projects?: string[];
+	hosts?: string[];
+	tasks?: string[];
+	vault?: boolean;
+};
+/** How the people of a company sign in. The secrets never come. */
+export type Company = {
+	oidc?: { title: string; issuer: string; client: string; groups_claim?: string; ca?: string };
+	ldap?: { address: string; account: string; base: string; login?: string; ca?: string };
+	groups?: CompanyGroup[];
 };
 export type Project = {
 	name: string;
@@ -305,6 +343,16 @@ export type NewHost = {
 	sudo_password?: string;
 	trust?: string;
 };
+/** A code of an app in the phone, after the password. */
+export type SecondStep = { on: boolean; since?: string; codes: number };
+/** It opens the door with a device, only in the address of its domain. */
+export type Passkey = {
+	id: string;
+	name: string;
+	domain: string;
+	created: string;
+	used?: string;
+};
 export type Key = {
 	id: number;
 	name: string;
@@ -316,7 +364,10 @@ export type Key = {
 	used?: string;
 };
 export type User = {
+	/** The username, that never changes. */
 	name: string;
+	full_name?: string;
+	email?: string;
 	access: Access[];
 	created: string;
 	used?: string;
@@ -324,6 +375,8 @@ export type User = {
 	owner?: boolean;
 	/** They already chose one. */
 	has_password: boolean;
+	/** They come in with the login of the company. */
+	company?: boolean;
 	/** Until when their invitation is good, if there is one. */
 	invited?: string;
 };

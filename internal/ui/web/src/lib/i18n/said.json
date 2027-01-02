@@ -1,0 +1,2756 @@
+{
+	"no groups": ["nenhum grupo", "ningún grupo"],
+	"in another directory": ["em outra pasta", "en otra carpeta"],
+	"by setup.yaml, with a code to choose the password": [
+		"pelo setup.yaml, com um código para escolher a senha",
+		"por setup.yaml, con un código para elegir la contraseña"
+	],
+	"by the groups of the company": ["pelos grupos da empresa", "por los grupos de la empresa"],
+	"a code to register the administrator": [
+		"um código para cadastrar o administrador",
+		"un código para registrar al administrador"
+	],
+	"a code for another password": [
+		"um código para trocar a senha",
+		"un código para cambiar la contraseña"
+	],
+	"\"{1}\": use true or false": ["\"{1}\": use true ou false", "\"{1}\": usa true o false"],
+	"${1} is of the shell: for the variable of capiops, write ${{ {2} }}": [
+		"${1} é do shell: para a variável do capiops, escreva ${{ {2} }}",
+		"${1} es del shell: para la variable de capiops, escribe ${{ {2} }}"
+	],
+	"${{ {1} }} has a password, which can only be used as it is, without functions": [
+		"${{ {1} }} tem uma senha, que só pode ser usada como está, sem funções",
+		"${{ {1} }} tiene una contraseña, que solo se puede usar como está, sin funciones"
+	],
+	"${{ {1} }} is only known during the run": [
+		"${{ {1} }} só é conhecido durante a execução",
+		"${{ {1} }} solo se conoce durante la ejecución"
+	],
+	", and not {1}": [", e não {1}", ", y no {1}"],
+	"`content` is only for `state: present`": [
+		"`content` é só para `state: present`",
+		"`content` es solo para `state: present`"
+	],
+	"`exec` is the name of what `cops exec` runs: choose another one": [
+		"`exec` é o nome do que o `cops exec` executa: escolha outro",
+		"`exec` es el nombre de lo que ejecuta `cops exec`: elige otro"
+	],
+	"`for` needs a list, like `for: {1} in [a, b]`": [
+		"`for` precisa de uma lista, como `for: {1} in [a, b]`",
+		"`for` necesita una lista, como `for: {1} in [a, b]`"
+	],
+	"`hosts: here` is off in this server, because the task would run on the server of capiops itself. Who looks after it can allow that with `cops config edit run_here true`": [
+		"`hosts: here` está desligado neste servidor, porque a tarefa executaria no próprio servidor do capiops. Quem cuida dele pode liberar com `cops config edit run_here true`",
+		"`hosts: here` está desactivado en este servidor, porque la tarea se ejecutaría en el propio servidor de capiops. Quien lo cuida puede permitirlo con `cops config edit run_here true`"
+	],
+	"`run` must be a command in a single line; for more, send a script with copy": [
+		"`run` precisa ser um comando em uma só linha; para mais, envie um script com copy",
+		"`run` tiene que ser un comando en una sola línea; para más, envía un script con copy"
+	],
+	"`to` must be the full path of the file, starting with /": [
+		"`to` precisa ser o caminho completo do arquivo, começando com /",
+		"`to` tiene que ser la ruta completa del archivo, que empiece con /"
+	],
+	"`url` must start with http:// or https://": [
+		"`url` precisa começar com http:// ou https://",
+		"`url` tiene que empezar con http:// o https://"
+	],
+	"`{1}` must be a full path, starting with /": [
+		"`{1}` precisa ser um caminho completo, começando com /",
+		"`{1}` tiene que ser una ruta completa, que empiece con /"
+	],
+	"A branch, a tag or a commit. Default: the main branch.": [
+		"Um branch, uma tag ou um commit. Padrão: o branch principal.",
+		"Una rama, una etiqueta o un commit. Por defecto: la rama principal."
+	],
+	"A certificate for HTTPS, with its key.": [
+		"Um certificado para HTTPS, com a chave dele.",
+		"Un certificado para HTTPS, con su clave."
+	],
+	"A file from files/.": ["Um arquivo de files/.", "Un archivo de files/."],
+	"a file is a list of tasks, so each one starts with `- name:`, and the rest of it goes two spaces in": [
+		"um arquivo é uma lista de tarefas, então cada uma começa com `- name:`, e o resto dela vai dois espaços para dentro",
+		"un archivo es una lista de tareas, así que cada una empieza con `- name:`, y el resto va dos espacios hacia dentro"
+	],
+	"a group of names and values": ["um grupo de nomes e valores", "un grupo de nombres y valores"],
+	"a host has {1}": ["um host tem {1}", "un host tiene {1}"],
+	"a key that capiops generates has no password: the vault encrypts it, and nobody else has it": [
+		"uma chave que o capiops gera não tem senha: o cofre a criptografa, e ninguém mais a tem",
+		"una clave que genera capiops no tiene contraseña: la caja fuerte la cifra, y nadie más la tiene"
+	],
+	"a key with a password in this format (PKCS#8) cannot be read. This changes the file to the usual one: ssh-keygen -p -f FILE": [
+		"não dá para ler uma chave com senha neste formato (PKCS#8). Isto muda o arquivo para o formato comum: ssh-keygen -p -f FILE",
+		"no se puede leer una clave con contraseña en este formato (PKCS#8). Esto cambia el archivo al formato habitual: ssh-keygen -p -f FILE"
+	],
+	"a list": ["uma lista", "una lista"],
+	"A module of this project.": ["Um módulo deste projeto.", "Un módulo de este proyecto."],
+	"a name of DuckDNS is like my-home.duckdns.org": [
+		"um nome do DuckDNS é como my-home.duckdns.org",
+		"un nombre de DuckDNS es como my-home.duckdns.org"
+	],
+	"A network for virtual machines, that goes to the internet through this computer": [
+		"Uma rede para máquinas virtuais, que vai à internet por este computador",
+		"Una red para máquinas virtuales, que sale a internet por este ordenador"
+	],
+	"a number": ["um número", "un número"],
+	"a passkey needs the server to have a name, like my-home.duckdns.org: it does not work in an address of numbers": [
+		"uma passkey precisa que o servidor tenha um nome, como my-home.duckdns.org: ela não funciona em um endereço de números",
+		"una passkey necesita que el servidor tenga un nombre, como my-home.duckdns.org: no funciona en una dirección de números"
+	],
+	"a password only goes through an encrypted connection: open this page with https://": [
+		"uma senha só passa por uma conexão criptografada: abra esta página com https://",
+		"una contraseña solo pasa por una conexión cifrada: abre esta página con https://"
+	],
+	"A port, a range like 8000-8010, or a list of them.": [
+		"Uma porta, um intervalo como 8000-8010, ou uma lista deles.",
+		"Un puerto, un rango como 8000-8010, o una lista de ellos."
+	],
+	"A private SSH key, to get in the hosts.": [
+		"Uma chave SSH privada, para entrar nos hosts.",
+		"Una clave SSH privada, para entrar en los hosts."
+	],
+	"a protected host": ["um host protegido", "un host protegido"],
+	"a read-only key approves nothing": [
+		"uma chave só de leitura não aprova nada",
+		"una clave de solo lectura no aprueba nada"
+	],
+	"A regular expression: the line that matches is replaced by content, or removed with absent.": [
+		"Uma expressão regular: a linha que combina é trocada por content, ou removida com absent.",
+		"Una expresión regular: la línea que coincide se cambia por content, o se quita con absent."
+	],
+	"A shell test: the step only runs if it succeeds.": [
+		"Um teste do shell: o passo só executa se ele der certo.",
+		"Una prueba del shell: el paso solo se ejecuta si sale bien."
+	],
+	"a size with its unit, like 512MB or 4GB": [
+		"um tamanho com a unidade, como 512MB ou 4GB",
+		"un tamaño con su unidad, como 512MB o 4GB"
+	],
+	"A user and a password.": ["Um usuário e uma senha.", "Un usuario y una contraseña."],
+	"a variable cannot have the name {1}, which is a word of the conditions and loops: choose another one": [
+		"uma variável não pode se chamar {1}, que é uma palavra das condições e repetições: escolha outro nome",
+		"una variable no se puede llamar {1}, que es una palabra de las condiciones y repeticiones: elige otro nombre"
+	],
+	"a variable cannot have the name {1}, which is for {2}: choose another one": [
+		"uma variável não pode se chamar {1}, que é para {2}: escolha outro nome",
+		"una variable no se puede llamar {1}, que es para {2}: elige otro nombre"
+	],
+	"A virtual machine from a cloud image, with its disk": [
+		"Uma máquina virtual de uma imagem de nuvem, com o disco dela",
+		"Una máquina virtual de una imagen de nube, con su disco"
+	],
+	"a {1} cannot be generated": ["não dá para gerar um {1}", "no se puede generar un {1}"],
+	"a {1} cannot run anything": [
+		"quem tem o papel {1} não pode executar nada",
+		"quien tiene el rol {1} no puede ejecutar nada"
+	],
+	"a {1} has no field {2} to give. It has: {3}": [
+		"o tipo {1} não tem o campo {2} para informar. Ele tem: {3}",
+		"el tipo {1} no tiene el campo {2} para dar. Tiene: {3}"
+	],
+	"a {1} needs the field {2}": [
+		"o tipo {1} precisa do campo {2}",
+		"el tipo {1} necesita el campo {2}"
+	],
+	"absent removes it with everything inside.": [
+		"absent remove com tudo o que está dentro.",
+		"absent la quita con todo lo que hay dentro."
+	],
+	"absent removes only the link.": ["absent remove só o link.", "absent quita solo el enlace."],
+	"access: {1} is not the name of a credential of the vault": [
+		"access: {1} não é o nome de uma credencial do cofre",
+		"access: {1} no es el nombre de una credencial de la caja fuerte"
+	],
+	"account is who can search in the directory, as in cn=reader,dc=example,dc=com, and base is where the people are, as in dc=example,dc=com": [
+		"account é quem pode procurar no diretório, como em cn=reader,dc=example,dc=com, e base é onde estão as pessoas, como em dc=example,dc=com",
+		"account es quien puede buscar en el directorio, como en cn=reader,dc=example,dc=com, y base es donde están las personas, como en dc=example,dc=com"
+	],
+	"add the SSH key": ["adicionar a chave SSH", "añadir la clave SSH"],
+	"added the SSH key": ["adicionou a chave SSH", "añadió la clave SSH"],
+	"address is the one of the directory, as in ldaps://ldap.example.com": [
+		"address é o endereço do diretório, como em ldaps://ldap.example.com",
+		"address es la dirección del directorio, como en ldaps://ldap.example.com"
+	],
+	"address not found": ["endereço não encontrado", "dirección no encontrada"],
+	"Address of the repository.": ["Endereço do repositório.", "Dirección del repositorio."],
+	"Address, with http or https.": ["Endereço, com http ou https.", "Dirección, con http o https."],
+	"all is every task, so it goes alone. To give only a task that has this name, change its name first": [
+		"all quer dizer todas as tarefas, então vai sozinho. Para dar só uma tarefa que tem este nome, mude o nome dela antes",
+		"all quiere decir todas las tareas, así que va solo. Para dar solo una tarea que tiene este nombre, cambia antes su nombre"
+	],
+	"an admin already looks after the vault: this is for a viewer or an operator": [
+		"um admin já cuida do cofre: isto é para um leitor ou um operador",
+		"un admin ya cuida de la caja fuerte: esto es para un lector o un operador"
+	],
+	"an AI agent does not allow tasks on the server itself: a person does it, in the browser or in the terminal": [
+		"um agente de IA não libera tarefas no próprio servidor: uma pessoa faz isso, no navegador ou no terminal",
+		"un agente de IA no permite tareas en el propio servidor: lo hace una persona, en el navegador o en el terminal"
+	],
+	"an AI agent does not approve or refuse anything: a person does it, in the browser or in the terminal": [
+		"um agente de IA não aprova nem recusa nada: uma pessoa faz isso, no navegador ou no terminal",
+		"un agente de IA no aprueba ni rechaza nada: lo hace una persona, en el navegador o en el terminal"
+	],
+	"an AI agent does not change which hosts are protected: a person does it, in the browser or in the terminal": [
+		"um agente de IA não muda quais hosts são protegidos: uma pessoa faz isso, no navegador ou no terminal",
+		"un agente de IA no cambia qué hosts están protegidos: lo hace una persona, en el navegador o en el terminal"
+	],
+	"an AI agent does not invite anybody: a person does it, in the browser or in the terminal": [
+		"um agente de IA não convida ninguém: uma pessoa faz isso, no navegador ou no terminal",
+		"un agente de IA no invita a nadie: lo hace una persona, en el navegador o en el terminal"
+	],
+	"An archive from files/.": [
+		"Um arquivo compactado de files/.",
+		"Un archivo comprimido de files/."
+	],
+	"an item of `for` is empty": ["um item do `for` está vazio", "un elemento de `for` está vacío"],
+	"an operator gives only the variables without a value, and {1} has one, or is not of the task": [
+		"um operador só preenche as variáveis sem valor, e {1} já tem um, ou não é da tarefa",
+		"un operador solo rellena las variables sin valor, y {1} ya tiene uno, o no es de la tarea"
+	],
+	"an operator of all projects runs all the tasks: to choose some, give one project at a time": [
+		"um operador de todos os projetos executa todas as tarefas: para escolher algumas, dê um projeto de cada vez",
+		"un operador de todos los proyectos ejecuta todas las tareas: para elegir algunas, da un proyecto cada vez"
+	],
+	"an operator of all projects runs on all hosts: to choose some, give one project at a time": [
+		"um operador de todos os projetos executa em todos os hosts: para escolher alguns, dê um projeto de cada vez",
+		"un operador de todos los proyectos ejecuta en todos los hosts: para elegir algunos, da un proyecto cada vez"
+	],
+	"an operator runs only the tasks of the project": [
+		"um operador só executa as tarefas do projeto",
+		"un operador solo ejecuta las tareas del proyecto"
+	],
+	"and {1} more": ["e mais {1}", "y {1} más"],
+	"another capiops did the same just now": [
+		"outro capiops acabou de fazer o mesmo",
+		"otro capiops acaba de hacer lo mismo"
+	],
+	"another capiops is changing the files of this project: {1}": [
+		"outro capiops está mudando os arquivos deste projeto: {1}",
+		"otro capiops está cambiando los archivos de este proyecto: {1}"
+	],
+	"Another file instead of ~/.ssh/config": [
+		"Outro arquivo em vez de ~/.ssh/config",
+		"Otro archivo en vez de ~/.ssh/config"
+	],
+	"any user of this computer can write in {1}, and so change what your tasks do. Use another directory, or run: chmod o-w {2}": [
+		"qualquer usuário deste computador pode escrever em {1}, e assim mudar o que as suas tarefas fazem. Use outra pasta, ou execute: chmod o-w {2}",
+		"cualquier usuario de este ordenador puede escribir en {1}, y así cambiar lo que hacen tus tareas. Usa otra carpeta, o ejecuta: chmod o-w {2}"
+	],
+	"approval is only for a capiops on a server, where another person can say yes. On your computer there is only you": [
+		"approval é só para um capiops em um servidor, onde outra pessoa pode dizer sim. No seu computador só há você",
+		"approval es solo para un capiops en un servidor, donde otra persona puede decir que sí. En tu ordenador solo estás tú"
+	],
+	"approvals are only in a capiops that is installed on a server, where another person can say yes": [
+		"as aprovações só existem em um capiops instalado em um servidor, onde outra pessoa pode dizer sim",
+		"las aprobaciones solo existen en un capiops instalado en un servidor, donde otra persona puede decir que sí"
+	],
+	"batches: {1} is not a number of hosts. Write how many at a time, like 2, or a list like [1, 5, all], with all only at the end": [
+		"batches: {1} não é um número de hosts. Escreva quantos de cada vez, como 2, ou uma lista como [1, 5, all], com all só no fim",
+		"batches: {1} no es un número de hosts. Escribe cuántos cada vez, como 2, o una lista como [1, 5, all], con all solo al final"
+	],
+	"built in": ["já vem no capiops", "viene con capiops"],
+	"By name.": ["Por nome.", "Por nombre."],
+	"ca is a certificate in PEM, that begins with -----BEGIN CERTIFICATE-----": [
+		"ca é um certificado em PEM, que começa com -----BEGIN CERTIFICATE-----",
+		"ca es un certificado en PEM, que empieza con -----BEGIN CERTIFICATE-----"
+	],
+	"cannot be deleted": ["não pode ser excluído", "no se puede eliminar"],
+	"cannot be known before the steps above are applied": [
+		"não dá para saber antes de aplicar os passos acima",
+		"no se puede saber antes de aplicar los pasos de arriba"
+	],
+	"capiops was closed before the end": [
+		"o capiops foi fechado antes do fim",
+		"capiops se cerró antes del final"
+	],
+	"change the owner": ["mudar o dono", "cambiar el propietario"],
+	"changed after it was approved: {1}": [
+		"mudou depois da aprovação: {1}",
+		"cambió después de la aprobación: {1}"
+	],
+	"changed after the request: {1}": [
+		"mudou depois do pedido: {1}",
+		"cambió después de la petición: {1}"
+	],
+	"changed the owner": ["mudou o dono", "cambió el propietario"],
+	"changing the firewall needs root: use sudo: true": [
+		"mudar o firewall precisa de root: use sudo: true",
+		"cambiar el firewall necesita root: usa sudo: true"
+	],
+	"client is the name that the provider gave to capiops (client ID)": [
+		"client é o nome que o provedor deu ao capiops (client ID)",
+		"client es el nombre que el proveedor le dio a capiops (client ID)"
+	],
+	"closed, because nothing was typed for a long time": [
+		"fechado, porque nada foi digitado por muito tempo",
+		"cerrado, porque no se escribió nada durante mucho tiempo"
+	],
+	"connection closed": ["conexão fechada", "conexión cerrada"],
+	"could not add the host by itself: add it in the text of {1}": [
+		"não foi possível adicionar o host sozinho: adicione no texto de {1}",
+		"no se pudo añadir el host automáticamente: añádelo en el texto de {1}"
+	],
+	"could not change {1} in {2}: edit the file": [
+		"não foi possível mudar {1} em {2}: edite o arquivo",
+		"no se pudo cambiar {1} en {2}: edita el archivo"
+	],
+	"could not connect": ["não foi possível conectar", "no se pudo conectar"],
+	"could not connect: {1}": ["não foi possível conectar: {1}", "no se pudo conectar: {1}"],
+	"could not read the settings of ssh: {1}": [
+		"não foi possível ler as configurações do ssh: {1}",
+		"no se pudo leer la configuración de ssh: {1}"
+	],
+	"could not read who is asking": [
+		"não foi possível saber quem está pedindo",
+		"no se pudo saber quién lo pide"
+	],
+	"could not search the groups: {1}": [
+		"não foi possível procurar os grupos: {1}",
+		"no se pudieron buscar los grupos: {1}"
+	],
+	"could not search: {1}": ["não foi possível procurar: {1}", "no se pudo buscar: {1}"],
+	"could not write in the audit": [
+		"não foi possível escrever na auditoria",
+		"no se pudo escribir en la auditoría"
+	],
+	"create it": ["criar", "crearlo"],
+	"created it": ["criou", "lo creó"],
+	"Creates a person that signs in with an SSH key": [
+		"Cria uma pessoa que entra com uma chave SSH",
+		"Crea una persona que entra con una clave SSH"
+	],
+	"Creates or removes a directory, and sets its owner and permissions.": [
+		"Cria ou remove uma pasta, e define o dono e as permissões dela.",
+		"Crea o quita una carpeta, y define su propietario y sus permisos."
+	],
+	"Creates or removes a group of users.": [
+		"Cria ou remove um grupo de usuários.",
+		"Crea o quita un grupo de usuarios."
+	],
+	"Creates or removes a symbolic link.": [
+		"Cria ou remove um link simbólico.",
+		"Crea o quita un enlace simbólico."
+	],
+	"Creates or removes a user, with its groups and SSH keys.": [
+		"Cria ou remove um usuário, com os grupos e as chaves SSH dele.",
+		"Crea o quita un usuario, con sus grupos y sus claves SSH."
+	],
+	"Creates, changes and deletes virtual machines and their networks, with libvirt": [
+		"Cria, muda e exclui máquinas virtuais e as redes delas, com libvirt",
+		"Crea, cambia y elimina máquinas virtuales y sus redes, con libvirt"
+	],
+	"Default: /bin/bash.": ["Padrão: /bin/bash.", "Por defecto: /bin/bash."],
+	"Default: GET, or POST when something is sent.": [
+		"Padrão: GET, ou POST quando algo é enviado.",
+		"Por defecto: GET, o POST cuando se envía algo."
+	],
+	"Default: the one that the host chooses, like /home/ana.": [
+		"Padrão: a que o host escolhe, como /home/ana.",
+		"Por defecto: la que elige el host, como /home/ana."
+	],
+	"deSEC has no domain {1} on this account": [
+		"o deSEC não tem o domínio {1} nesta conta",
+		"deSEC no tiene el dominio {1} en esta cuenta"
+	],
+	"deSEC is limiting requests for this domain; try again in a few minutes": [
+		"o deSEC está limitando os pedidos deste domínio; tente de novo em alguns minutos",
+		"deSEC está limitando las peticiones de este dominio; inténtalo de nuevo en unos minutos"
+	],
+	"deSEC is not working right now (status {1}); try again later": [
+		"o deSEC não está funcionando agora (status {1}); tente de novo mais tarde",
+		"deSEC no funciona ahora (estado {1}); inténtalo de nuevo más tarde"
+	],
+	"deSEC refused the change (status {1}): {2}": [
+		"o deSEC recusou a mudança (status {1}): {2}",
+		"deSEC rechazó el cambio (estado {1}): {2}"
+	],
+	"deSEC refused the token: create one on desec.io and paste it again": [
+		"o deSEC recusou o token: crie um em desec.io e cole de novo",
+		"deSEC rechazó el token: crea uno en desec.io y pégalo de nuevo"
+	],
+	"Directory of the copy on the host.": [
+		"Pasta da cópia no host.",
+		"Carpeta de la copia en el host."
+	],
+	"Directory where it is unpacked.": [
+		"Pasta onde é descompactado.",
+		"Carpeta donde se descomprime."
+	],
+	"Does all the steps of another task, on this same host.": [
+		"Faz todos os passos de outra tarefa, neste mesmo host.",
+		"Hace todos los pasos de otra tarea, en este mismo host."
+	],
+	"does everything, so there is nothing to change": [
+		"faz tudo, então não há o que mudar",
+		"hace todo, así que no hay nada que cambiar"
+	],
+	"Does not run if this path already exists on the host.": [
+		"Não executa se este caminho já existe no host.",
+		"No se ejecuta si esta ruta ya existe en el host."
+	],
+	"Does nothing if this path already exists on the host.": [
+		"Não faz nada se este caminho já existe no host.",
+		"No hace nada si esta ruta ya existe en el host."
+	],
+	"Does this step on the computer where capiops is running, and not on the host. true: for each host. once: one time only.": [
+		"Faz este passo no computador onde o capiops está, e não no host. true: para cada host. once: uma vez só.",
+		"Hace este paso en el ordenador donde está capiops, y no en el host. true: para cada host. once: una sola vez."
+	],
+	"domain does not go in this file, because it needs a token: use `cops config edit domain NAME`": [
+		"domain não vai neste arquivo, porque precisa de um token: use `cops config edit domain NAME`",
+		"domain no va en este archivo, porque necesita un token: usa `cops config edit domain NAME`"
+	],
+	"download it": ["baixar", "descargarlo"],
+	"downloaded it": ["baixou", "lo descargó"],
+	"DuckDNS is not working right now (status {1}); try again later": [
+		"o DuckDNS não está funcionando agora (status {1}); tente de novo mais tarde",
+		"DuckDNS no funciona ahora (estado {1}); inténtalo de nuevo más tarde"
+	],
+	"DuckDNS refused the change: check the name and the token of your account": [
+		"o DuckDNS recusou a mudança: confira o nome e o token da sua conta",
+		"DuckDNS rechazó el cambio: comprueba el nombre y el token de tu cuenta"
+	],
+	"each line is written as `name: value`": [
+		"cada linha é escrita como `name: value`",
+		"cada línea se escribe como `name: value`"
+	],
+	"every host": ["todos os hosts", "todos los hosts"],
+	"every {1} {2}s does not fit in {3}: use a number that divides it, such as 2, 3, 4, 6 or 12": [
+		"every {1} {2}s não cabe em {3}: use um número que o divida, como 2, 3, 4, 6 ou 12",
+		"every {1} {2}s no cabe en {3}: usa un número que lo divida, como 2, 3, 4, 6 o 12"
+	],
+	"Everything that the file has. Without it, the content stays as it is.": [
+		"Tudo o que o arquivo tem. Sem isto, o conteúdo fica como está.",
+		"Todo lo que tiene el archivo. Sin esto, el contenido se queda como está."
+	],
+	"execution {1} of {2} has to be repeated on {3}, which is not a host of {4} anymore. Say where to run it with --on": [
+		"a execução {1} de {2} precisa ser repetida em {3}, que não é mais um host de {4}. Diga onde executar com --on",
+		"la ejecución {1} de {2} se tiene que repetir en {3}, que ya no es un host de {4}. Di dónde ejecutarla con --on"
+	],
+	"execution {1}, the last one of {2}, stopped without notice, so nobody knows where it failed. Say where to run it with --on": [
+		"a execução {1}, a última de {2}, parou sem aviso, então ninguém sabe onde falhou. Diga onde executar com --on",
+		"la ejecución {1}, la última de {2}, se paró sin aviso, así que nadie sabe dónde falló. Di dónde ejecutarla con --on"
+	],
+	"exited with code {1}": ["terminou com o código {1}", "terminó con el código {1}"],
+	"expired on {1}": ["venceu em {1}", "caducó el {1}"],
+	"expires on {1}": ["vence em {1}", "caduca el {1}"],
+	"false accepts any certificate. Only for an address that you trust. Default: true.": [
+		"false aceita qualquer certificado. Só para um endereço em que você confia. Padrão: true.",
+		"false acepta cualquier certificado. Solo para una dirección en la que confías. Por defecto: true."
+	],
+	"file {1} changed just now: run it again": [
+		"o arquivo {1} acabou de mudar: execute de novo",
+		"el archivo {1} acaba de cambiar: ejecuta de nuevo"
+	],
+	"file {1} not found in files/": [
+		"arquivo {1} não encontrado em files/",
+		"archivo {1} no encontrado en files/"
+	],
+	"file {1}: only an admin takes a file from outside of files/": [
+		"arquivo {1}: só um admin usa um arquivo de fora de files/",
+		"archivo {1}: solo un admin usa un archivo de fuera de files/"
+	],
+	"For a program, not for a person.": [
+		"Para um programa, não para uma pessoa.",
+		"Para un programa, no para una persona."
+	],
+	"For a program, not for people.": [
+		"Para um programa, não para pessoas.",
+		"Para un programa, no para personas."
+	],
+	"from the vault, and not secret": ["do cofre, e não secreto", "de la caja fuerte, y no secreto"],
+	"Full path of the file, which has to exist.": [
+		"Caminho completo do arquivo, que precisa existir.",
+		"Ruta completa del archivo, que tiene que existir."
+	],
+	"Full path of the link.": ["Caminho completo do link.", "Ruta completa del enlace."],
+	"Full path on the host.": ["Caminho completo no host.", "Ruta completa en el host."],
+	"gets a code only in the server itself: `sudo cops server setup` or, with Docker, `docker exec capiops cops server setup`": [
+		"só recebe um código no próprio servidor: `sudo cops server setup` ou, com Docker, `docker exec capiops cops server setup`",
+		"solo recibe un código en el propio servidor: `sudo cops server setup` o, con Docker, `docker exec capiops cops server setup`"
+	],
+	"give `access` or `key`, and not both": [
+		"informe `access` ou `key`, e não os dois",
+		"da `access` o `key`, y no los dos"
+	],
+	"give a credential of the vault or a password, but not both": [
+		"informe uma credencial do cofre ou uma senha, mas não as duas",
+		"da una credencial de la caja fuerte o una contraseña, pero no las dos"
+	],
+	"give a task or a command": ["informe uma tarefa ou um comando", "da una tarea o un comando"],
+	"give from 1 to {1} fields, each with a name": [
+		"informe de 1 a {1} campos, cada um com um nome",
+		"da de 1 a {1} campos, cada uno con un nombre"
+	],
+	"give the hosts, or ask for the ones that failed, but not both": [
+		"informe os hosts, ou peça os que falharam, mas não os dois",
+		"da los hosts, o pide los que fallaron, pero no las dos cosas"
+	],
+	"give the value only once": ["informe o valor uma vez só", "da el valor una sola vez"],
+	"give the {1} or generate it, but not both": [
+		"informe o campo {1} ou gere-o, mas não os dois",
+		"da el campo {1} o genéralo, pero no las dos cosas"
+	],
+	"Group of what it unpacks.": ["Grupo do que é descompactado.", "Grupo de lo que se descomprime."],
+	"group {1} does not exist on the host": [
+		"o grupo {1} não existe no host",
+		"el grupo {1} no existe en el host"
+	],
+	"Group, by name or number.": ["Grupo, por nome ou número.", "Grupo, por nombre o número."],
+	"Groups that it belongs to.": ["Grupos a que pertence.", "Grupos a los que pertenece."],
+	"Groups that it must be in. It is not taken out of the others.": [
+		"Grupos em que precisa estar. Não é tirado dos outros.",
+		"Grupos en los que tiene que estar. No se quita de los otros."
+	],
+	"Headers, like Authorization.": [
+		"Cabeçalhos, como Authorization.",
+		"Cabeceras, como Authorization."
+	],
+	"host {1}: {2}": ["host {1}: {2}", "host {1}: {2}"],
+	"hosts: is written with { } in {1}: add the host in the text": [
+		"hosts: está escrito com { } em {1}: adicione o host no texto",
+		"hosts: está escrito con { } en {1}: añade el host en el texto"
+	],
+	"How it must be now. restarted and reloaded always act.": [
+		"Como deve ficar agora. restarted e reloaded sempre agem.",
+		"Cómo tiene que quedar ahora. restarted y reloaded siempre actúan."
+	],
+	"How it must be. latest also updates it.": [
+		"Como deve ficar. latest também atualiza.",
+		"Cómo tiene que quedar. latest también lo actualiza."
+	],
+	"How long the step can take, like 30s, 10m or 2h. When the time ends, all that it started is stopped, and it fails. For everything that the step does: all the items of for, and all the steps of a task.": [
+		"Quanto tempo o passo pode levar, como 30s, 10m ou 2h. Quando o tempo acaba, tudo o que ele iniciou é parado, e ele falha. Vale para tudo o que o passo faz: todos os itens do for, e todos os passos de uma tarefa.",
+		"Cuánto puede tardar el paso, como 30s, 10m o 2h. Cuando el tiempo se acaba, todo lo que inició se para, y falla. Vale para todo lo que hace el paso: todos los elementos de for, y todos los pasos de una tarea."
+	],
+	"How many days the audit keeps who changed what, from 30 on": [
+		"Por quantos dias a auditoria guarda quem mudou o quê, de 30 em diante",
+		"Cuántos días guarda la auditoría quién cambió qué, de 30 en adelante"
+	],
+	"How many directories to drop from the start of each name.": [
+		"Quantas pastas tirar do começo de cada nome.",
+		"Cuántas carpetas quitar del principio de cada nombre."
+	],
+	"How many executions stay in the history": [
+		"Quantas execuções ficam no histórico",
+		"Cuántas ejecuciones se quedan en el historial"
+	],
+	"How many hosts at a time, like 2, or [1, all] for one before the others. If a host fails, the next batches do not start.": [
+		"Quantos hosts de cada vez, como 2, ou [1, all] para um antes dos outros. Se um host falhar, os próximos grupos não começam.",
+		"Cuántos hosts cada vez, como 2, o [1, all] para uno antes que los demás. Si un host falla, los siguientes grupos no empiezan."
+	],
+	"How many hosts at the same time": ["Quantos hosts ao mesmo tempo", "Cuántos hosts a la vez"],
+	"How many minutes the terminal remembers the open vault, since its last use. 0 always asks for the master password": [
+		"Por quantos minutos o terminal lembra do cofre aberto, desde o último uso. 0 sempre pede a senha mestra",
+		"Cuántos minutos recuerda el terminal la caja fuerte abierta, desde su último uso. 0 siempre pide la contraseña maestra"
+	],
+	"How many processors. Without it, a new one has 2.": [
+		"Quantos processadores. Sem isto, uma nova tem 2.",
+		"Cuántos procesadores. Sin esto, una nueva tiene 2."
+	],
+	"How many seconds the connection to a host stays open for the next command, since its last use. 0 always closes it": [
+		"Por quantos segundos a conexão com um host fica aberta para o próximo comando, desde o último uso. 0 sempre a fecha",
+		"Cuántos segundos se queda abierta la conexión con un host para el siguiente comando, desde su último uso. 0 siempre la cierra"
+	],
+	"How much memory, like 4GB. Without it, a new one has 2GB.": [
+		"Quanta memória, como 4GB. Sem isto, uma nova tem 2GB.",
+		"Cuánta memoria, como 4GB. Sin esto, una nueva tiene 2GB."
+	],
+	"How much the web interface tells in its terminal, or a server in its log: debug, info, warn or error. With debug, also each request": [
+		"Quanto a interface web conta no terminal dela, ou um servidor no log: debug, info, warn ou error. Com debug, também cada pedido",
+		"Cuánto cuenta la interfaz web en su terminal, o un servidor en su log: debug, info, warn o error. Con debug, también cada petición"
+	],
+	"how you sign in only changes in the web interface, by who is signed in there": [
+		"o jeito de entrar só muda na interface web, por quem entrou nela",
+		"la forma de iniciar sesión solo cambia en la interfaz web, por quien inició sesión en ella"
+	],
+	"if {1} fails, the step still counts as right, because only the last command of a | is looked at. Start the script with `set -o pipefail`": [
+		"se {1} falhar, o passo ainda conta como certo, porque só o último comando de um | é olhado. Comece o script com `set -o pipefail`",
+		"si {1} falla, el paso igual cuenta como correcto, porque solo se mira el último comando de un |. Empieza el script con `set -o pipefail`"
+	],
+	"if: something is missing at the end of the condition": [
+		"if: falta algo no fim da condição",
+		"if: falta algo al final de la condición"
+	],
+	"if: something is missing beside `and`, `or` or `not`": [
+		"if: falta algo ao lado de `and`, `or` ou `not`",
+		"if: falta algo al lado de `and`, `or` o `not`"
+	],
+	"if: {1} compares numbers, and one of the two is not a number": [
+		"if: {1} compara números, e um dos dois não é um número",
+		"if: {1} compara números, y uno de los dos no es un número"
+	],
+	"if_changed: there is no step before this one with `name: {1}`": [
+		"if_changed: não há um passo antes deste com `name: {1}`",
+		"if_changed: no hay un paso antes de este con `name: {1}`"
+	],
+	"in a script, ${{ }} is a value: it cannot be the name of something of the shell": [
+		"em um script, ${{ }} é um valor: não pode ser o nome de algo do shell",
+		"en un script, ${{ }} es un valor: no puede ser el nombre de algo del shell"
+	],
+	"In a server, the hosts and groups that are protected, separated by commas: what runs on them waits until another person, an admin, approves it": [
+		"Em um servidor, os hosts e grupos que são protegidos, separados por vírgulas: o que executa neles espera até que outra pessoa, um admin, aprove",
+		"En un servidor, los hosts y grupos que están protegidos, separados por comas: lo que se ejecuta en ellos espera hasta que otra persona, un admin, lo apruebe"
+	],
+	"In a server, the most that an AI agent can do through /api/v1/mcp: admin, operator or viewer. It never does more than the person who let it in. With off, none comes in": [
+		"Em um servidor, o máximo que um agente de IA pode fazer por /api/v1/mcp: admin, operator ou viewer. Ele nunca faz mais do que a pessoa que o deixou entrar. Com off, nenhum entra",
+		"En un servidor, lo máximo que un agente de IA puede hacer por /api/v1/mcp: admin, operator o viewer. Nunca hace más que la persona que lo dejó entrar. Con off, no entra ninguno"
+	],
+	"In a server, whether a task with `hosts: here` can run, on the server itself": [
+		"Em um servidor, se uma tarefa com `hosts: here` pode executar, no próprio servidor",
+		"En un servidor, si una tarea con `hosts: here` se puede ejecutar, en el propio servidor"
+	],
+	"Installs Docker and Docker Compose, from the repository of Docker": [
+		"Instala o Docker e o Docker Compose, do repositório do Docker",
+		"Instala Docker y Docker Compose, del repositorio de Docker"
+	],
+	"Installs nginx and puts a site on it": [
+		"Instala o nginx e coloca um site nele",
+		"Instala nginx y pone un sitio en él"
+	],
+	"Installs, updates or removes packages, with the host's own package manager.": [
+		"Instala, atualiza ou remove pacotes, com o gerenciador de pacotes do próprio host.",
+		"Instala, actualiza o quita paquetes, con el gestor de paquetes del propio host."
+	],
+	"invalid `port`: {1}": ["`port` inválido: {1}", "`port` no válido: {1}"],
+	"invalid `schedule` {1}: use five fields, like \"0 3 * * *\", or a name, like @daily": [
+		"`schedule` inválido {1}: use cinco campos, como \"0 3 * * *\", ou um nome, como @daily",
+		"`schedule` no válido {1}: usa cinco campos, como \"0 3 * * *\", o un nombre, como @daily"
+	],
+	"invalid `timeout`: {1}": ["`timeout` inválido: {1}", "`timeout` no válido: {1}"],
+	"invalid group name: {1}": ["nome de grupo inválido: {1}", "nombre de grupo no válido: {1}"],
+	"invalid host name: {1}": ["nome de host inválido: {1}", "nombre de host no válido: {1}"],
+	"invalid mode {1}: use something like 0644": [
+		"mode inválido {1}: use algo como 0644",
+		"mode no válido {1}: usa algo como 0644"
+	],
+	"invalid options": ["opções inválidas", "opciones no válidas"],
+	"invalid package name: {1}": ["nome de pacote inválido: {1}", "nombre de paquete no válido: {1}"],
+	"invalid request: {1}": ["pedido inválido: {1}", "petición no válida: {1}"],
+	"invalid service name: {1}": [
+		"nome de serviço inválido: {1}",
+		"nombre de servicio no válido: {1}"
+	],
+	"invalid setting": ["configuração inválida", "ajuste no válido"],
+	"invalid token": ["token inválido", "token no válido"],
+	"invalid user name: {1}": ["nome de usuário inválido: {1}", "nombre de usuario no válido: {1}"],
+	"invalid YAML near here: check the indentation, the colons and the quotes": [
+		"YAML inválido perto daqui: confira os espaços do começo, os dois-pontos e as aspas",
+		"YAML no válido cerca de aquí: comprueba los espacios del principio, los dos puntos y las comillas"
+	],
+	"IP or domain. Without it, the name is used.": [
+		"IP ou domínio. Sem isto, o nome é usado.",
+		"IP o dominio. Sin esto, se usa el nombre."
+	],
+	"issuer is the address of the provider, with https://, as in https://keycloak.example.com/realms/company": [
+		"issuer é o endereço do provedor, com https://, como em https://keycloak.example.com/realms/company",
+		"issuer es la dirección del proveedor, con https://, como en https://keycloak.example.com/realms/company"
+	],
+	"it": ["isso", "eso"],
+	"it cannot be opened: who runs capiops can see why": [
+		"não pode ser aberto: quem cuida do capiops pode ver por quê",
+		"no se puede abrir: quien cuida de capiops puede ver por qué"
+	],
+	"it cannot run as it is now, so it was not approved: {1}": [
+		"não pode executar como está agora, então não foi aprovado: {1}",
+		"no se puede ejecutar como está ahora, así que no se aprobó: {1}"
+	],
+	"It changes nothing, so --check does it too. Default: true for GET and HEAD.": [
+		"Não muda nada, então --check também faz. Padrão: true para GET e HEAD.",
+		"No cambia nada, así que --check también lo hace. Por defecto: true para GET y HEAD."
+	],
+	"it did not end in {1}, the time_limit of {2}": [
+		"não terminou em {1}, o time_limit de {2}",
+		"no terminó en {1}, el time_limit de {2}"
+	],
+	"the account cannot see what never changes of a person, and capiops needs one of these attributes: entryUUID, objectGUID, nsUniqueId, ipaUniqueID": [
+		"a conta não consegue ver o que nunca muda em uma pessoa, e o capiops precisa de um destes atributos: entryUUID, objectGUID, nsUniqueId, ipaUniqueID",
+		"la cuenta no puede ver lo que nunca cambia en una persona, y capiops necesita uno de estos atributos: entryUUID, objectGUID, nsUniqueId, ipaUniqueID"
+	],
+	"it did not find the base {1}: {2}": [
+		"ele não encontrou a base {1}: {2}",
+		"no encontró la base {1}: {2}"
+	],
+	"it did not run, because there was no time left: {1} is the time_limit of {2}": [
+		"não executou, porque não havia mais tempo: {1} é o time_limit de {2}",
+		"no se ejecutó, porque no quedaba tiempo: {1} es el time_limit de {2}"
+	],
+	"it did not take the account {1} with its password: {2}": [
+		"ele não aceitou a conta {1} com a senha dela: {2}",
+		"no aceptó la cuenta {1} con su contraseña: {2}"
+	],
+	"it does not have {1}, the program of its module.yaml": [
+		"não tem {1}, o programa do module.yaml dele",
+		"no tiene {1}, el programa de su module.yaml"
+	],
+	"it does not wait for approval anymore": ["não espera mais aprovação", "ya no espera aprobación"],
+	"it does not work anymore, but that could not be saved, as with a full disk: after a restart of the server it works again. Make room on the disk, and do this once more": [
+		"ela não funciona mais, mas não deu para salvar isso, como com o disco cheio: depois que o servidor reiniciar, ela volta a funcionar. Libere espaço no disco e faça isto mais uma vez",
+		"ya no funciona, pero eso no se pudo guardar, como con el disco lleno: cuando el servidor se reinicie, vuelve a funcionar. Libera espacio en el disco y haz esto una vez más"
+	],
+	"it gives an address without https://": [
+		"ele dá um endereço sem https://",
+		"da una dirección sin https://"
+	],
+	"it has more than {1} files": ["tem mais de {1} arquivos", "tiene más de {1} archivos"],
+	"it has more than {1} MB inside": ["tem mais de {1} MB dentro", "tiene más de {1} MB dentro"],
+	"it has no database": ["ele não tem banco de dados", "no tiene base de datos"],
+	"it has no module.yaml, at its start or in its only directory": [
+		"não tem module.yaml, no começo ou na única pasta dele",
+		"no tiene module.yaml, al principio o en su única carpeta"
+	],
+	"it has to be a .tar.gz or a .zip": [
+		"precisa ser um .tar.gz ou um .zip",
+		"tiene que ser un .tar.gz o un .zip"
+	],
+	"it has to be asked again": ["precisa ser pedido de novo", "hay que pedirlo de nuevo"],
+	"it is damaged": ["está danificado", "está dañado"],
+	"it is larger than {1} MB": ["tem mais de {1} MB", "tiene más de {1} MB"],
+	"it is not in PEM: it starts with -----BEGIN CERTIFICATE-----": [
+		"não está em PEM: ele começa com -----BEGIN CERTIFICATE-----",
+		"no está en PEM: empieza con -----BEGIN CERTIFICATE-----"
+	],
+	"it is not official, so it has to come from its file: cops module install FILE": [
+		"não é oficial, então precisa vir do arquivo dele: cops module install FILE",
+		"no es oficial, así que tiene que venir de su archivo: cops module install FILE"
+	],
+	"It is one of capiops, whose signature was checked.": [
+		"É um do capiops, com a assinatura conferida.",
+		"Es uno de capiops, con la firma comprobada."
+	],
+	"It only looks and changes nothing, so --check runs it too.": [
+		"Só olha e não muda nada, então --check também executa.",
+		"Solo mira y no cambia nada, así que --check también lo ejecuta."
+	],
+	"it only waits when applying": ["só espera ao aplicar", "solo espera al aplicar"],
+	"it reaches protected hosts, and nobody approved it": [
+		"alcança hosts protegidos, e ninguém aprovou",
+		"alcanza hosts protegidos, y nadie lo aprobó"
+	],
+	"it refused the code: {1} {2}": ["ele recusou o código: {1} {2}", "rechazó el código: {1} {2}"],
+	"it still waits for approval, as the request {1}": [
+		"ainda espera aprovação, como o pedido {1}",
+		"todavía espera aprobación, como la petición {1}"
+	],
+	"it, with its files": ["isso, com os arquivos", "eso, con sus archivos"],
+	"Its address, always the same. Without it, the network gives one, when it can.": [
+		"O endereço dela, sempre o mesmo. Sem isto, a rede dá um, quando pode.",
+		"Su dirección, siempre la misma. Sin esto, la red da una, cuando puede."
+	],
+	"Its address. Empty when it is stopped and the network gives it.": [
+		"O endereço dela. Vazio quando está parada e é a rede que o dá.",
+		"Su dirección. Vacía cuando está parada y es la red la que la da."
+	],
+	"Its addresses, like 192.168.150.0/24. The first one is of this computer. Required to create it.": [
+		"Os endereços dela, como 192.168.150.0/24. O primeiro é deste computador. Obrigatório para criar.",
+		"Sus direcciones, como 192.168.150.0/24. La primera es de este ordenador. Obligatorio para crearla."
+	],
+	"Its addresses.": ["Os endereços dela.", "Sus direcciones."],
+	"its variables could not be saved": [
+		"as variáveis dele não puderam ser salvas",
+		"sus variables no se pudieron guardar"
+	],
+	"Its version, like 1.0.0. An official one needs it.": [
+		"A versão dele, como 1.0.0. Um oficial precisa dela.",
+		"Su versión, como 1.0.0. Uno oficial la necesita."
+	],
+	"Keeps a compressed copy of some directories, every night": [
+		"Guarda uma cópia compactada de algumas pastas, toda noite",
+		"Guarda una copia comprimida de algunas carpetas, cada noche"
+	],
+	"Keeps a copy of a Git repository on the host.": [
+		"Mantém uma cópia de um repositório Git no host.",
+		"Mantiene una copia de un repositorio Git en el host."
+	],
+	"Keeps one line or more inside a file that has other things.": [
+		"Mantém uma linha ou mais dentro de um arquivo que tem outras coisas.",
+		"Mantiene una línea o más dentro de un archivo que tiene otras cosas."
+	],
+	"Keeps the lines together, between two comments with this name, so that content can change later.": [
+		"Mantém as linhas juntas, entre dois comentários com este nome, para que content possa mudar depois.",
+		"Mantiene las líneas juntas, entre dos comentarios con este nombre, para que content pueda cambiar después."
+	],
+	"Like \"0 3 * * *\" (minute, hour, day, month, day of the week), or a name.": [
+		"Como \"0 3 * * *\" (minuto, hora, dia, mês, dia da semana), ou um nome.",
+		"Como \"0 3 * * *\" (minuto, hora, día, mes, día de la semana), o un nombre."
+	],
+	"line {1} ({2}): {3}": ["linha {1} ({2}): {3}", "línea {1} ({2}): {3}"],
+	"line {1}: `access` takes only the name of a credential of the vault, as in access: production": [
+		"linha {1}: `access` só aceita o nome de uma credencial do cofre, como em access: production",
+		"línea {1}: `access` solo acepta el nombre de una credencial de la caja fuerte, como en access: production"
+	],
+	"line {1}: a step is written as `module: options`": [
+		"linha {1}: um passo é escrito como `module: options`",
+		"línea {1}: un paso se escribe como `module: options`"
+	],
+	"line {1}: a step uses a single module, and here there are {2} and {3}": [
+		"linha {1}: um passo usa um só módulo, e aqui há {2} e {3}",
+		"línea {1}: un paso usa un solo módulo, y aquí hay {2} y {3}"
+	],
+	"line {1}: do not write the password here: save it with `cops vault set NAME` and use ${{ vault.NAME }}": [
+		"linha {1}: não escreva a senha aqui: salve com `cops vault set NAME` e use ${{ vault.NAME }}",
+		"línea {1}: no escribas la contraseña aquí: guárdala con `cops vault set NAME` y usa ${{ vault.NAME }}"
+	],
+	"line {1}: here is only for {2}": [
+		"linha {1}: here é só para {2}",
+		"línea {1}: here es solo para {2}"
+	],
+	"line {1}: save_as and for cannot be together: only the last output would stay": [
+		"linha {1}: save_as e for não podem ficar juntos: só a última saída ficaria",
+		"línea {1}: save_as y for no pueden ir juntos: solo quedaría la última salida"
+	],
+	"line {1}: save_as is only for {2} and the modules of the project that return something": [
+		"linha {1}: save_as é só para {2} e os módulos do projeto que devolvem algo",
+		"línea {1}: save_as es solo para {2} y los módulos del proyecto que devuelven algo"
+	],
+	"line {1}: the step does not say what to do": [
+		"linha {1}: o passo não diz o que fazer",
+		"línea {1}: el paso no dice qué hacer"
+	],
+	"line {1}: variables are a list of name: value": [
+		"linha {1}: as variáveis são uma lista de name: value",
+		"línea {1}: las variables son una lista de name: value"
+	],
+	"line {1}: {2}": ["linha {1}: {2}", "línea {1}: {2}"],
+	"login is the attribute with the name that people type, as uid or sAMAccountName": [
+		"login é o atributo com o nome que as pessoas digitam, como uid ou sAMAccountName",
+		"login es el atributo con el nombre que las personas escriben, como uid o sAMAccountName"
+	],
+	"Makes an HTTP request, or downloads a file.": [
+		"Faz um pedido HTTP, ou baixa um arquivo.",
+		"Hace una petición HTTP, o descarga un archivo."
+	],
+	"many people are signing in now: try again in a moment": [
+		"muita gente está entrando agora: tente de novo daqui a pouco",
+		"mucha gente está iniciando sesión ahora: inténtalo de nuevo en un momento"
+	],
+	"missing `content`": ["falta `content`", "falta `content`"],
+	"missing `from`: the name of a file in files/": [
+		"falta `from`: o nome de um arquivo de files/",
+		"falta `from`: el nombre de un archivo de files/"
+	],
+	"missing `state`: use {1}": ["falta `state`: use {1}", "falta `state`: usa {1}"],
+	"missing option {1}": ["falta a opção {1}", "falta la opción {1}"],
+	"missing the `name` of the group": ["falta o `name` do grupo", "falta el `name` del grupo"],
+	"missing the `name` of the package": ["falta o `name` do pacote", "falta el `name` del paquete"],
+	"missing the `name` of the service": [
+		"falta o `name` do serviço",
+		"falta el `name` del servicio"
+	],
+	"missing the `name` of the user": ["falta o `name` do usuário", "falta el `name` del usuario"],
+	"missing the script": ["falta o script", "falta el script"],
+	"missing the X-Requested-With header": [
+		"falta o cabeçalho X-Requested-With",
+		"falta la cabecera X-Requested-With"
+	],
+	"missing variable {1}: the task needs it, as in --var {2}=value": [
+		"falta a variável {1}: a tarefa precisa dela, como em --var {2}=value",
+		"falta la variable {1}: la tarea la necesita, como en --var {2}=value"
+	],
+	"missing variable {1}: the task {2} needs it in the `vars` of this step": [
+		"falta a variável {1}: a tarefa {2} precisa dela no `vars` deste passo",
+		"falta la variable {1}: la tarea {2} la necesita en el `vars` de este paso"
+	],
+	"mode {1} → {2}": ["permissões {1} → {2}", "permisos {1} → {2}"],
+	"mode {1}: every user of the host can change it. Take the 2 out of the last number, as in {2}": [
+		"mode {1}: qualquer usuário do host pode mudar. Tire o 2 do último número, como em {2}",
+		"mode {1}: cualquier usuario del host lo puede cambiar. Quita el 2 del último número, como en {2}"
+	],
+	"modules/{1} is already in this project, and is not the official one. Nothing was changed. To have the official one, first give yours another name, or delete it with `cops module delete {2}`": [
+		"modules/{1} já está neste projeto, e não é o oficial. Nada mudou. Para ter o oficial, antes dê outro nome ao seu, ou exclua com `cops module delete {2}`",
+		"modules/{1} ya está en este proyecto, y no es el oficial. No cambió nada. Para tener el oficial, antes dale otro nombre al tuyo, o elimínalo con `cops module delete {2}`"
+	],
+	"modules/{1} is already in this project, and nothing takes its place. To put this one there, delete it first: `cops module delete {2}`": [
+		"modules/{1} já está neste projeto, e nada toma o lugar dele. Para colocar este, exclua-o antes: `cops module delete {2}`",
+		"modules/{1} ya está en este proyecto, y nada ocupa su lugar. Para poner este, elimínalo antes: `cops module delete {2}`"
+	],
+	"modules/{1} was changed in this project, and the version {2} would lose that, so it was left as it is. To keep your change, rename the directory to modules/my-{3}, write that name in its module.yaml and in your tasks, and install the official one again. To lose it: `cops module delete {4}`, and then `cops module install {5}`": [
+		"modules/{1} foi mudado neste projeto, e a versão {2} perderia isso, então ficou como está. Para manter a sua mudança, renomeie a pasta para modules/my-{3}, escreva esse nome no module.yaml e nas suas tarefas, e instale o oficial de novo. Para perdê-la: `cops module delete {4}`, e depois `cops module install {5}`",
+		"modules/{1} se cambió en este proyecto, y la versión {2} perdería eso, así que se dejó como está. Para conservar tu cambio, cambia el nombre de la carpeta a modules/my-{3}, escribe ese nombre en su module.yaml y en tus tareas, e instala de nuevo el oficial. Para perderlo: `cops module delete {4}`, y después `cops module install {5}`"
+	],
+	"More directories with files of hosts, besides `hosts/`, separated by commas: ~/shared/hosts, /srv/hosts": [
+		"Mais pastas com arquivos de hosts, além de `hosts/`, separadas por vírgulas: ~/shared/hosts, /srv/hosts",
+		"Más carpetas con archivos de hosts, además de `hosts/`, separadas por comas: ~/shared/hosts, /srv/hosts"
+	],
+	"More directories with modules, besides `modules/`, separated by commas: ~/shared/modules, /srv/modules": [
+		"Mais pastas com módulos, além de `modules/`, separadas por vírgulas: ~/shared/modules, /srv/modules",
+		"Más carpetas con módulos, además de `modules/`, separadas por comas: ~/shared/modules, /srv/modules"
+	],
+	"More directories with tasks, besides `tasks/`, separated by commas: ~/shared/tasks, /srv/tasks": [
+		"Mais pastas com tarefas, além de `tasks/`, separadas por vírgulas: ~/shared/tasks, /srv/tasks",
+		"Más carpetas con tareas, además de `tasks/`, separadas por comas: ~/shared/tasks, /srv/tasks"
+	],
+	"More hosts, as in hosts.yaml. The defaults, vars and groups are only there.": [
+		"Mais hosts, como em hosts.yaml. defaults, vars e groups só ficam lá.",
+		"Más hosts, como en hosts.yaml. defaults, vars y groups solo van allí."
+	],
+	"must be a number greater than zero": [
+		"precisa ser um número maior que zero",
+		"tiene que ser un número mayor que cero"
+	],
+	"must be a number of days, from 30 to 36500": [
+		"precisa ser um número de dias, de 30 a 36500",
+		"tiene que ser un número de días, de 30 a 36500"
+	],
+	"must be a number of minutes, up to 10080 (a week)": [
+		"precisa ser um número de minutos, até 10080 (uma semana)",
+		"tiene que ser un número de minutos, hasta 10080 (una semana)"
+	],
+	"must be a number of seconds, up to 3600 (an hour)": [
+		"precisa ser um número de segundos, até 3600 (uma hora)",
+		"tiene que ser un número de segundos, hasta 3600 (una hora)"
+	],
+	"must be true or false": ["precisa ser true ou false", "tiene que ser true o false"],
+	"must be {1}": ["precisa ser {1}", "tiene que ser {1}"],
+	"Name of the group.": ["Nome do grupo.", "Nombre del grupo."],
+	"Name of the job: letters, numbers, - and _.": [
+		"Nome do agendamento: letras, números, - e _.",
+		"Nombre de la programación: letras, números, - y _."
+	],
+	"Name of the systemd service.": [
+		"Nome do serviço do systemd.",
+		"Nombre del servicio de systemd."
+	],
+	"Name of the user.": ["Nome do usuário.", "Nombre del usuario."],
+	"no answer in time": ["sem resposta a tempo", "sin respuesta a tiempo"],
+	"no host was given to {1}": ["{1} não recebeu nenhum host", "{1} no recibió ningún host"],
+	"no hosts in {1}": ["nenhum host em {1}", "ningún host en {1}"],
+	"no known package manager found": [
+		"nenhum gerenciador de pacotes conhecido foi encontrado",
+		"no se encontró ningún gestor de paquetes conocido"
+	],
+	"no step before this one has `save_as: {1}`": [
+		"nenhum passo antes deste tem `save_as: {1}`",
+		"ningún paso antes de este tiene `save_as: {1}`"
+	],
+	"No task can use it.": ["Nenhuma tarefa pode usá-lo.", "Ninguna tarea puede usarlo."],
+	"no task was given to {1}": ["{1} não recebeu nenhuma tarefa", "{1} no recibió ninguna tarea"],
+	"nobody confirmed the identity of this server yet. It shows {1}: check it, and send it in trust": [
+		"ninguém confirmou a identidade deste servidor ainda. Ele mostra {1}: confira, e envie em trust",
+		"nadie confirmó todavía la identidad de este servidor. Muestra {1}: compruébala, y envíala en trust"
+	],
+	"nobody confirmed the identity of {1} yet, or it is not the same anymore: check it in the page of the host": [
+		"ninguém confirmou a identidade de {1} ainda, ou ela não é mais a mesma: confira na página do host",
+		"nadie confirmó todavía la identidad de {1}, o ya no es la misma: compruébala en la página del host"
+	],
+	"not allowed": ["não permitido", "no permitido"],
+	"not found": ["não encontrado", "no encontrado"],
+	"not ready after {1}: {2}": [
+		"não ficou pronto depois de {1}: {2}",
+		"no estuvo listo después de {1}: {2}"
+	],
+	"nothing in this task uses the variable {1}": [
+		"nada nesta tarefa usa a variável {1}",
+		"nada en esta tarea usa la variable {1}"
+	],
+	"nothing ran, and {1}: {2}": ["nada foi executado, e {1}: {2}", "no se ejecutó nada, y {1}: {2}"],
+	"nothing to repeat": ["nada para repetir", "nada que repetir"],
+	"nothing was changed": ["nada mudou", "no cambió nada"],
+	"nothing was changed, because it could not be written in the audit: {1}": [
+		"nada mudou, porque não deu para escrever na auditoria: {1}",
+		"no cambió nada, porque no se pudo escribir en la auditoría: {1}"
+	],
+	"Of its files, to know if one changed.": [
+		"Dos arquivos dele, para saber se um mudou.",
+		"De sus archivos, para saber si uno cambió."
+	],
+	"of this project": ["deste projeto", "de este proyecto"],
+	"One line or more.": ["Uma linha ou mais.", "Una línea o más."],
+	"one of these: {1}": ["um destes: {1}", "uno de estos: {1}"],
+	"One package or a list.": ["Um pacote ou uma lista.", "Un paquete o una lista."],
+	"One secret text, like the password of a database. It can be a whole file.": [
+		"Um texto secreto, como a senha de um banco de dados. Pode ser um arquivo inteiro.",
+		"Un texto secreto, como la contraseña de una base de datos. Puede ser un archivo entero."
+	],
+	"only a server has a name: `cops server --help`": [
+		"só um servidor tem um nome: `cops server --help`",
+		"solo un servidor tiene un nombre: `cops server --help`"
+	],
+	"only a task can be repeated where it failed, and not a command": [
+		"só uma tarefa pode ser repetida onde falhou, e não um comando",
+		"solo una tarea se puede repetir donde falló, y no un comando"
+	],
+	"only an admin chooses the ssh_config": [
+		"só um admin escolhe o ssh_config",
+		"solo un admin elige el ssh_config"
+	],
+	"only an admin of the project approves": [
+		"só um admin do projeto aprova",
+		"solo un admin del proyecto aprueba"
+	],
+	"only an admin of the project looks at what the request of somebody would change": [
+		"só um admin do projeto vê o que o pedido de alguém mudaria",
+		"solo un admin del proyecto ve lo que cambiaría la petición de alguien"
+	],
+	"only an admin of the project, or who asked, refuses it": [
+		"só um admin do projeto, ou quem pediu, recusa",
+		"solo un admin del proyecto, o quien lo pidió, lo rechaza"
+	],
+	"only an admin of {1} sees its audit": [
+		"só um admin de {1} vê a auditoria dele",
+		"solo un admin de {1} ve su auditoría"
+	],
+	"only an admin puts hosts in the project, or takes them out": [
+		"só um admin coloca hosts no projeto, ou os tira",
+		"solo un admin pone hosts en el proyecto, o los quita"
+	],
+	"only an admin sees the audit": ["só um admin vê a auditoria", "solo un admin ve la auditoría"],
+	"only an admin, and not an AI agent, lets the tasks use a private key that they did not bring themselves": [
+		"só um admin, e não um agente de IA, libera para as tarefas uma chave privada que outra pessoa trouxe",
+		"solo un admin, y no un agente de IA, permite que las tareas usen una clave privada que trajo otra persona"
+	],
+	"only an operator has hosts of their own: a viewer runs nothing, and an admin runs everywhere": [
+		"só um operador tem os seus próprios hosts: um leitor não executa nada, e um admin executa em todos",
+		"solo un operador tiene sus propios hosts: un lector no ejecuta nada, y un admin ejecuta en todos"
+	],
+	"only an operator has tasks of their own: a viewer runs nothing, and an admin runs everything": [
+		"só um operador tem as suas próprias tarefas: um leitor não executa nada, e um admin executa tudo",
+		"solo un operador tiene sus propias tareas: un lector no ejecuta nada, y un admin ejecuta todo"
+	],
+	"only an ssh_key is closed to the tasks: they can already use the others": [
+		"só uma ssh_key fica fechada para as tarefas: elas já podem usar os outros",
+		"solo una ssh_key está cerrada para las tareas: ya pueden usar los demás"
+	],
+	"only certificates go here, and this has a {1}": [
+		"aqui só vão certificados, e isto tem um {1}",
+		"aquí solo van certificados, y esto tiene un {1}"
+	],
+	"Only from this address, like 10.0.0.5, or network, like 10.0.0.0/8. Without it, from anywhere.": [
+		"Só deste endereço, como 10.0.0.5, ou rede, como 10.0.0.0/8. Sem isto, de qualquer lugar.",
+		"Solo desde esta dirección, como 10.0.0.5, o red, como 10.0.0.0/8. Sin esto, desde cualquier lugar."
+	],
+	"only if {1} changes something": ["só se {1} mudar algo", "solo si {1} cambia algo"],
+	"Only runs if the step with this name changed something. It can be a list.": [
+		"Só executa se o passo com este nome mudou algo. Pode ser uma lista.",
+		"Solo se ejecuta si el paso con este nombre cambió algo. Puede ser una lista."
+	],
+	"Only the parts of a task, to start from nothing": [
+		"Só as partes de uma tarefa, para começar do zero",
+		"Solo las partes de una tarea, para empezar de cero"
+	],
+	"only the server opens this vault, with a key of its own that is not here: use it with `cops login`, or in the browser": [
+		"só o servidor abre este cofre, com uma chave dele que não está aqui: use com `cops login`, ou no navegador",
+		"solo el servidor abre esta caja fuerte, con una clave suya que no está aquí: úsala con `cops login`, o en el navegador"
+	],
+	"only this computer reaches this address. Change the setting listen to the one of a network first": [
+		"só este computador alcança este endereço. Mude antes a configuração listen para um endereço da rede",
+		"solo este ordenador llega a esta dirección. Cambia antes el ajuste listen por una dirección de la red"
+	],
+	"only who started it, or an admin, can stop it": [
+		"só quem iniciou, ou um admin, pode parar",
+		"solo quien la inició, o un admin, puede pararla"
+	],
+	"open or closed. Required with port.": [
+		"open ou closed. Obrigatório com port.",
+		"open o closed. Obligatorio con port."
+	],
+	"open this page with https://": [
+		"abra esta página com https://",
+		"abre esta página con https://"
+	],
+	"Opens and closes ports, with ufw or firewalld, and never the one of SSH": [
+		"Abre e fecha portas, com ufw ou firewalld, e nunca a do SSH",
+		"Abre y cierra puertos, con ufw o firewalld, y nunca el de SSH"
+	],
+	"Options and variables for a whole group.": [
+		"Opções e variáveis para um grupo inteiro.",
+		"Opciones y variables para un grupo entero."
+	],
+	"Or an archive that is already on the host.": [
+		"Ou um arquivo compactado que já está no host.",
+		"O un archivo comprimido que ya está en el host."
+	],
+	"Owner of what it unpacks.": [
+		"Dono do que é descompactado.",
+		"Propietario de lo que se descomprime."
+	],
+	"Owner, by name or number.": ["Dono, por nome ou número.", "Propietario, por nombre o número."],
+	"Password of the SSH key, always from the vault.": [
+		"Senha da chave SSH, sempre do cofre.",
+		"Contraseña de la clave SSH, siempre de la caja fuerte."
+	],
+	"Password, for basic authentication.": [
+		"Senha, para a autenticação básica.",
+		"Contraseña, para la autenticación básica."
+	],
+	"Permissions.": ["Permissões.", "Permisos."],
+	"present creates it if it does not exist.": [
+		"present cria se não existe.",
+		"present lo crea si no existe."
+	],
+	"processor {1} is not supported (only amd64 and arm64)": [
+		"o processador {1} não é suportado (só amd64 e arm64)",
+		"el procesador {1} no es compatible (solo amd64 y arm64)"
+	],
+	"protected hosts": ["hosts protegidos", "hosts protegidos"],
+	"Public keys that can sign in: the text, or a file from files/.": [
+		"Chaves públicas que podem entrar: o texto, ou um arquivo de files/.",
+		"Claves públicas que pueden entrar: el texto, o un archivo de files/."
+	],
+	"Puts a host in the project, in a file of its own in hosts/, or takes it out. For the ones that a task creates.": [
+		"Coloca um host no projeto, em um arquivo só dele em hosts/, ou o tira. Para os que uma tarefa cria.",
+		"Pone un host en el proyecto, en un archivo propio en hosts/, o lo quita. Para los que crea una tarea."
+	],
+	"ready after {1}": ["pronto depois de {1}", "listo después de {1}"],
+	"reload it": ["recarregar", "recargarlo"],
+	"reloaded it": ["recarregou", "lo recargó"],
+	"remove {1}": ["remover {1}", "quitar {1}"],
+	"removed {1}": ["removeu {1}", "quitó {1}"],
+	"Repeats the step for each item: person in people. The list is a variable, or is right there: [ana, bia].": [
+		"Repete o passo para cada item: person in people. A lista é uma variável, ou está ali mesmo: [ana, bia].",
+		"Repite el paso para cada elemento: person in people. La lista es una variable, o está ahí mismo: [ana, bia]."
+	],
+	"replace the content": ["trocar o conteúdo", "cambiar el contenido"],
+	"replaced the content": ["trocou o conteúdo", "cambió el contenido"],
+	"Replaces each ${{ name }} inside the file.": [
+		"Troca cada ${{ name }} dentro do arquivo.",
+		"Cambia cada ${{ name }} dentro del archivo."
+	],
+	"restart it": ["reiniciar", "reiniciarlo"],
+	"restarted it": ["reiniciou", "lo reinició"],
+	"Run as root.": ["Executar como root.", "Ejecutar como root."],
+	"running, stopped, or absent, which deletes it with its disk.": [
+		"running, stopped, ou absent, que a exclui com o disco.",
+		"running, stopped, o absent, que la elimina con su disco."
+	],
+	"Runs a script with bash. A value goes in as `${{ port }}`, and `$port` is of the shell.": [
+		"Executa um script com bash. Um valor entra como `${{ port }}`, e `$port` é do shell.",
+		"Ejecuta un script con bash. Un valor entra como `${{ port }}`, y `$port` es del shell."
+	],
+	"Runs even when a step before it failed, to put something back or to tell somebody. The task still counts as failed.": [
+		"Executa mesmo quando um passo antes falhou, para desfazer algo ou avisar alguém. A tarefa ainda conta como falha.",
+		"Se ejecuta aunque un paso anterior haya fallado, para deshacer algo o avisar a alguien. La tarea sigue contando como fallida."
+	],
+	"Saved by a step.": ["Salvo por um passo.", "Guardado por un paso."],
+	"saved in {1}": ["salvo em {1}", "guardado en {1}"],
+	"saved in {1}, empty": ["salvo em {1}, vazio", "guardado en {1}, vacío"],
+	"Saves the answer in this file, full path.": [
+		"Salva a resposta neste arquivo, caminho completo.",
+		"Guarda la respuesta en este archivo, ruta completa."
+	],
+	"Saves the output of run or http, or what a task or a module returns, in a variable for the next steps.": [
+		"Salva a saída de run ou http, ou o que uma tarefa ou um módulo devolve, em uma variável para os próximos passos.",
+		"Guarda la salida de run o http, o lo que devuelve una tarea o un módulo, en una variable para los pasos siguientes."
+	],
+	"say how it must be, like `{1}`": [
+		"diga como deve ficar, como `{1}`",
+		"di cómo tiene que quedar, como `{1}`"
+	],
+	"say in which project, and with which role": [
+		"diga em qual projeto, e com qual papel",
+		"di en qué proyecto, y con qué rol"
+	],
+	"say the name of the group": ["diga o nome do grupo", "di el nombre del grupo"],
+	"say what {1} can do: role: viewer, operator or admin": [
+		"diga o que {1} pode fazer: role: viewer, operator ou admin",
+		"di lo que {1} puede hacer: role: viewer, operator o admin"
+	],
+	"say where the operator can run: hosts, groups or all": [
+		"diga onde o operador pode executar: hosts, grupos ou all",
+		"di dónde puede ejecutar el operador: hosts, grupos o all"
+	],
+	"say where the people of the company are: oidc, ldap, or both": [
+		"diga onde estão as pessoas da empresa: oidc, ldap ou os dois",
+		"di dónde están las personas de la empresa: oidc, ldap o los dos"
+	],
+	"say which one, like ${{ saved.version }}": [
+		"diga qual, como ${{ saved.version }}",
+		"di cuál, como ${{ saved.version }}"
+	],
+	"say which task it runs": ["diga qual tarefa ele executa", "di qué tarea ejecuta"],
+	"say which task, like `task: install nginx`": [
+		"diga qual tarefa, como `task: install nginx`",
+		"di qué tarea, como `task: install nginx`"
+	],
+	"say which tasks the operator can run: their names, or all": [
+		"diga quais tarefas o operador pode executar: os nomes delas, ou all",
+		"di qué tareas puede ejecutar el operador: sus nombres, o all"
+	],
+	"Schedules a command.": ["Agenda um comando.", "Programa un comando."],
+	"schedules are only in a capiops that is installed on a server, because it is always on. On this computer, cron can call `cops run`": [
+		"os agendamentos só existem em um capiops instalado em um servidor, porque ele fica sempre ligado. Neste computador, o cron pode chamar `cops run`",
+		"las programaciones solo existen en un capiops instalado en un servidor, porque siempre está encendido. En este ordenador, cron puede llamar a `cops run`"
+	],
+	"Seconds to wait before giving up. Default: 30, or no limit for a download.": [
+		"Segundos de espera antes de desistir. Padrão: 30, ou sem limite para baixar um arquivo.",
+		"Segundos de espera antes de rendirse. Por defecto: 30, o sin límite para una descarga."
+	],
+	"Seconds to wait before giving up. Default: 60.": [
+		"Segundos de espera antes de desistir. Padrão: 60.",
+		"Segundos de espera antes de rendirse. Por defecto: 60."
+	],
+	"secret from the vault": ["segredo do cofre", "secreto de la caja fuerte"],
+	"Secret from the vault. The value is not shown here.": [
+		"Segredo do cofre. O valor não é mostrado aqui.",
+		"Secreto de la caja fuerte. El valor no se muestra aquí."
+	],
+	"Sends a file from files/. Writes only if the content, the mode or the owner changed.": [
+		"Envia um arquivo de files/. Escreve só se o conteúdo, as permissões ou o dono mudaram.",
+		"Envía un archivo de files/. Escribe solo si cambiaron el contenido, los permisos o el propietario."
+	],
+	"Sends this as a form.": ["Envia isto como um formulário.", "Envía esto como un formulario."],
+	"Sends this as JSON.": ["Envia isto como JSON.", "Envía esto como JSON."],
+	"Sends this text.": ["Envia este texto.", "Envía este texto."],
+	"set it not to start at boot": [
+		"configurou para não iniciar com o host",
+		"lo configuró para no iniciarse con el host"
+	],
+	"set it to start at boot": [
+		"configurou para iniciar com o host",
+		"lo configuró para iniciarse con el host"
+	],
+	"Sets the name of the host.": ["Define o nome do host.", "Define el nombre del host."],
+	"Several secrets together, with the names that you choose.": [
+		"Vários segredos juntos, com os nomes que você escolher.",
+		"Varios secretos juntos, con los nombres que elijas."
+	],
+	"somebody else changed this secret just now: look at it again, and try once more": [
+		"outra pessoa acabou de mudar este segredo: olhe de novo, e tente mais uma vez",
+		"otra persona acaba de cambiar este secreto: míralo otra vez, e inténtalo de nuevo"
+	],
+	"something was not closed or separated; if there is a ${{ ... }} inside { }, put quotes around it": [
+		"algo não foi fechado ou separado; se há um ${{ ... }} dentro de { }, coloque entre aspas",
+		"algo no se cerró o no se separó; si hay un ${{ ... }} dentro de { }, ponlo entre comillas"
+	],
+	"something went wrong": ["algo deu errado", "algo salió mal"],
+	"something went wrong: who runs capiops can see what in its log": [
+		"algo deu errado: quem cuida do capiops pode ver o quê no log",
+		"algo salió mal: quien cuida de capiops puede ver qué en el log"
+	],
+	"SSH key file, relative to the project or with ~/.": [
+		"Arquivo da chave SSH, relativo ao projeto ou com ~/.",
+		"Archivo de la clave SSH, relativo al proyecto o con ~/."
+	],
+	"SSH password, always from the vault.": [
+		"Senha do SSH, sempre do cofre.",
+		"Contraseña de SSH, siempre de la caja fuerte."
+	],
+	"SSH port, if it is not 22.": ["Porta do SSH, se não for 22.", "Puerto de SSH, si no es 22."],
+	"ssh said: {1}": ["o ssh disse: {1}", "ssh dijo: {1}"],
+	"SSH user.": ["Usuário do SSH.", "Usuario de SSH."],
+	"start it": ["iniciar", "iniciarlo"],
+	"started it": ["iniciou", "lo inició"],
+	"Starts, stops, restarts or reloads a systemd service.": [
+		"Inicia, para, reinicia ou recarrega um serviço do systemd.",
+		"Inicia, para, reinicia o recarga un servicio de systemd."
+	],
+	"state {1}: use {2}": ["state {1}: use {2}", "state {1}: usa {2}"],
+	"stop it": ["parar", "pararlo"],
+	"stopped it": ["parou", "lo paró"],
+	"sudo on this host asks for a password: run again with --ask-sudo": [
+		"o sudo deste host pede uma senha: execute de novo com --ask-sudo",
+		"sudo en este host pide una contraseña: ejecuta de nuevo con --ask-sudo"
+	],
+	"Sudo password, always from the vault.": [
+		"Senha do sudo, sempre do cofre.",
+		"Contraseña de sudo, siempre de la caja fuerte."
+	],
+	"take out the `---`: all the tasks go in the same list, each one with its `- name:`": [
+		"tire o `---`: todas as tarefas vão na mesma lista, cada uma com o seu `- name:`",
+		"quita el `---`: todas las tareas van en la misma lista, cada una con su `- name:`"
+	],
+	"task {1}: {2}": ["tarefa {1}: {2}", "tarea {1}: {2}"],
+	"tcp or udp.": ["tcp ou udp.", "tcp o udp."],
+	"that is not the master password of this vault": [
+		"essa não é a senha mestra deste cofre",
+		"esa no es la contraseña maestra de esta caja fuerte"
+	],
+	"that is not the password of this backup: it is the master password that you had on that day": [
+		"essa não é a senha deste backup: é a senha mestra que você tinha naquele dia",
+		"esa no es la contraseña de esta copia de seguridad: es la contraseña maestra que tenías aquel día"
+	],
+	"the access of {1} was taken back, and that is not saved yet. Do it once more, and then ask again": [
+		"o acesso de {1} foi retirado, e isso ainda não foi salvo. Faça mais uma vez, e depois peça de novo",
+		"se retiró el acceso de {1}, y eso todavía no se guardó. Hazlo una vez más, y después pide de nuevo"
+	],
+	"the account: {1}": ["a conta: {1}", "la cuenta: {1}"],
+	"the address is missing": ["falta o endereço", "falta la dirección"],
+	"The address of this computer in it.": [
+		"O endereço deste computador nela.",
+		"La dirección de este ordenador en ella."
+	],
+	"the agent was not let in: it could not be written in the audit": [
+		"o agente não entrou: não deu para escrever na auditoria",
+		"el agente no entró: no se pudo escribir en la auditoría"
+	],
+	"the answer was {1}": ["a resposta foi {1}", "la respuesta fue {1}"],
+	"the authority could not confirm the name: {1}": [
+		"a autoridade não conseguiu confirmar o nome: {1}",
+		"la autoridad no pudo confirmar el nombre: {1}"
+	],
+	"the authority does not take a proof by DNS for this name": [
+		"a autoridade não aceita uma prova por DNS para este nome",
+		"la autoridad no acepta una prueba por DNS para este nombre"
+	],
+	"the authorization: {1}": ["a autorização: {1}", "la autorización: {1}"],
+	"the backup has no project {1}. It has: {2}": [
+		"o backup não tem o projeto {1}. Ele tem: {2}",
+		"la copia de seguridad no tiene el proyecto {1}. Tiene: {2}"
+	],
+	"the backup was not given: it could not be written in the audit": [
+		"o backup não foi entregue: não deu para escrever na auditoria",
+		"la copia de seguridad no se entregó: no se pudo escribir en la auditoría"
+	],
+	"the certificate already says when it expires": [
+		"o certificado já diz quando vence",
+		"el certificado ya dice cuándo caduca"
+	],
+	"the certificate that came is not for {1}": [
+		"o certificado que chegou não é para {1}",
+		"el certificado que llegó no es para {1}"
+	],
+	"The certificate, in PEM.": ["O certificado, em PEM.", "El certificado, en PEM."],
+	"the certificate: {1}": ["o certificado: {1}", "el certificado: {1}"],
+	"The certificates between this one and the authority, in PEM.": [
+		"Os certificados entre este e a autoridade, em PEM.",
+		"Los certificados entre este y la autoridad, en PEM."
+	],
+	"the chain: {1}": ["a cadeia: {1}", "la cadena: {1}"],
+	"the change was made, but it could not be written in the audit: who runs capiops can see why in its log": [
+		"a mudança foi feita, mas não deu para escrever na auditoria: quem cuida do capiops pode ver por quê no log",
+		"el cambio se hizo, pero no se pudo escribir en la auditoría: quien cuida de capiops puede ver por qué en el log"
+	],
+	"The cloud image, as the name of a volume of the pool or a path. It is only read. Required to create it.": [
+		"A imagem de nuvem, como o nome de um volume do pool ou um caminho. Ela só é lida. Obrigatório para criar.",
+		"La imagen de nube, como el nombre de un volumen del pool o una ruta. Solo se lee. Obligatorio para crearla."
+	],
+	"The command, in a single line.": [
+		"O comando, em uma só linha.",
+		"El comando, en una sola línea."
+	],
+	"The commands. Stops at the first one that fails.": [
+		"Os comandos. Para no primeiro que falhar.",
+		"Los comandos. Se para en el primero que falle."
+	],
+	"the company has to say again that you are of it: sign in to this server with the browser, and your keys work for 7 more days": [
+		"a empresa precisa confirmar de novo que você é dela: entre neste servidor pelo navegador, e as suas chaves funcionam por mais 7 dias",
+		"la empresa tiene que confirmar otra vez que eres de ella: inicia sesión en este servidor con el navegador, y tus claves funcionan 7 días más"
+	],
+	"the computer of capiops does not have the ssh program": [
+		"o computador do capiops não tem o programa ssh",
+		"el ordenador de capiops no tiene el programa ssh"
+	],
+	"the condition could not be checked: {1}": [
+		"não foi possível conferir a condição: {1}",
+		"no se pudo comprobar la condición: {1}"
+	],
+	"the condition was not met": ["a condição não foi atendida", "la condición no se cumplió"],
+	"the condition was not met: {1}": [
+		"a condição não foi atendida: {1}",
+		"la condición no se cumplió: {1}"
+	],
+	"the connection dropped": ["a conexão caiu", "la conexión se cayó"],
+	"the connection dropped: {1}": ["a conexão caiu: {1}", "la conexión se cayó: {1}"],
+	"the connection ended badly: {1}": [
+		"a conexão terminou mal: {1}",
+		"la conexión terminó mal: {1}"
+	],
+	"The credential of the vault to get in with, by its name.": [
+		"A credencial do cofre para entrar, pelo nome.",
+		"La credencial de la caja fuerte para entrar, por su nombre."
+	],
+	"The credential of the vault to get in with: an ssh_key or a login, by its name.": [
+		"A credencial do cofre para entrar: uma ssh_key ou um login, pelo nome.",
+		"La credencial de la caja fuerte para entrar: una ssh_key o un login, por su nombre."
+	],
+	"the credential was not tried, because that could not be written in the audit: who runs capiops can see why in its log": [
+		"a credencial não foi testada, porque não deu para escrever isso na auditoria: quem cuida do capiops pode ver por quê no log",
+		"la credencial no se probó, porque eso no se pudo escribir en la auditoría: quien cuida de capiops puede ver por qué en el log"
+	],
+	"the credential {1}: {2}": ["a credencial {1}: {2}", "la credencial {1}: {2}"],
+	"the description has to be one line, of up to {1} characters": [
+		"a descrição precisa ser uma linha, de até {1} caracteres",
+		"la descripción tiene que ser una línea, de hasta {1} caracteres"
+	],
+	"the description is not secret, and this has a private key": [
+		"a descrição não é secreta, e esta tem uma chave privada",
+		"la descripción no es secreta, y esta tiene una clave privada"
+	],
+	"the device did not finish in time, or its answer is not good: try again": [
+		"o aparelho não terminou a tempo, ou a resposta dele não vale: tente de novo",
+		"el dispositivo no terminó a tiempo, o su respuesta no vale: inténtalo de nuevo"
+	],
+	"the directory did not take the name and the password": [
+		"o diretório não aceitou o nome e a senha",
+		"el directorio no aceptó el nombre y la contraseña"
+	],
+	"the directory has to use TLS, and it did not work: {1}": [
+		"o diretório precisa usar TLS, e não funcionou: {1}",
+		"el directorio tiene que usar TLS, y no funcionó: {1}"
+	],
+	"The exact one.": ["A exata.", "La exacta."],
+	"the execution before it had not ended": [
+		"a execução anterior não tinha terminado",
+		"la ejecución anterior no había terminado"
+	],
+	"the execution {1}: {2}": ["a execução {1}: {2}", "la ejecución {1}: {2}"],
+	"the field {1} is empty": ["o campo {1} está vazio", "el campo {1} está vacío"],
+	"the file did not come whole": ["o arquivo não chegou inteiro", "el archivo no llegó entero"],
+	"the file did not come whole: {1}": [
+		"o arquivo não chegou inteiro: {1}",
+		"el archivo no llegó entero: {1}"
+	],
+	"the file does not exist yet": ["o arquivo ainda não existe", "el archivo todavía no existe"],
+	"the file is missing: it is the last field of the form, called file": [
+		"falta o arquivo: ele é o último campo do formulário, chamado file",
+		"falta el archivo: es el último campo del formulario, llamado file"
+	],
+	"the files, the history and the passwords of {1} are only in the data of capiops, so this would delete them for good. If you want that, make a backup and then delete the directory projects/{2} there: `cops status` shows where it is": [
+		"os arquivos, o histórico e as senhas de {1} estão só nos dados do capiops, então isto os excluiria para sempre. Se é o que você quer, faça um backup e depois exclua a pasta projects/{2} de lá: `cops status` mostra onde ela está",
+		"los archivos, el historial y las contraseñas de {1} están solo en los datos de capiops, así que esto los eliminaría para siempre. Si es lo que quieres, haz una copia de seguridad y después elimina allí la carpeta projects/{2}: `cops status` muestra dónde está"
+	],
+	"The fingerprint of the key.": [
+		"A impressão digital da chave.",
+		"La huella digital de la clave."
+	],
+	"the group {1} gives much, so write all of its name, as in cn={2},ou=groups,{3}: another one in the directory can have the same short name": [
+		"o grupo {1} dá muito acesso, então escreva o nome completo dele, como em cn={2},ou=groups,{3}: outro no diretório pode ter o mesmo nome curto",
+		"el grupo {1} da mucho acceso, así que escribe su nombre completo, como en cn={2},ou=groups,{3}: otro del directorio puede tener el mismo nombre corto"
+	],
+	"the group {1}: {2}": ["o grupo {1}: {2}", "el grupo {1}: {2}"],
+	"the helper did not start": [
+		"o programa auxiliar não iniciou",
+		"el programa auxiliar no se inició"
+	],
+	"The helper, a program of capiops, stays in a temporary directory of each host, so only the first execution sends it. With false, it is deleted at the end": [
+		"O programa auxiliar do capiops fica em uma pasta temporária de cada host, então só a primeira execução o envia. Se não, ele é excluído no fim",
+		"El programa auxiliar de capiops se queda en una carpeta temporal de cada host, así que solo lo envía la primera ejecución. Si no, se elimina al final"
+	],
+	"the history has no execution of {1} that has ended, so there is nothing to repeat": [
+		"o histórico não tem uma execução de {1} que terminou, então não há o que repetir",
+		"el historial no tiene una ejecución de {1} que haya terminado, así que no hay nada que repetir"
+	],
+	"the host did not accept your SSH key or password": [
+		"o host não aceitou a sua chave SSH ou senha",
+		"el host no aceptó tu clave SSH o contraseña"
+	],
+	"the host did not answer in time": [
+		"o host não respondeu a tempo",
+		"el host no respondió a tiempo"
+	],
+	"the host let us in, but its shell did not answer in time": [
+		"o host deixou entrar, mas o shell dele não respondeu a tempo",
+		"el host dejó entrar, pero su shell no respondió a tiempo"
+	],
+	"the host refused the connection on this port": [
+		"o host recusou a conexão nesta porta",
+		"el host rechazó la conexión en este puerto"
+	],
+	"the host runs {1}, and capiops only manages Linux": [
+		"o host tem {1}, e o capiops só cuida de Linux",
+		"el host tiene {1}, y capiops solo cuida de Linux"
+	],
+	"the host wrote too much before answering": [
+		"o host escreveu demais antes de responder",
+		"el host escribió demasiado antes de responder"
+	],
+	"the host {1}: {2}": ["o host {1}: {2}", "el host {1}: {2}"],
+	"the hosts of {1} have to be reviewed: {2}": [
+		"os hosts de {1} precisam ser revistos: {2}",
+		"hay que revisar los hosts de {1}: {2}"
+	],
+	"The hosts. A name on its own uses what is in ~/.ssh/config.": [
+		"Os hosts. Um nome sozinho usa o que está em ~/.ssh/config.",
+		"Los hosts. Un nombre solo usa lo que hay en ~/.ssh/config."
+	],
+	"the identity of the server is not the one that you confirmed: look at it again": [
+		"a identidade do servidor não é a que você confirmou: olhe de novo",
+		"la identidad del servidor no es la que confirmaste: mírala otra vez"
+	],
+	"The key of an API.": ["A chave de uma API.", "La clave de una API."],
+	"the key of this server is not the one of its vault: bring a backup back in an empty server": [
+		"a chave deste servidor não é a do cofre dele: restaure um backup em um servidor vazio",
+		"la clave de este servidor no es la de su caja fuerte: restaura una copia de seguridad en un servidor vacío"
+	],
+	"The line for the authorized_keys of the hosts.": [
+		"A linha para o authorized_keys dos hosts.",
+		"La línea para el authorized_keys de los hosts."
+	],
+	"the list is empty": ["a lista está vazia", "la lista está vacía"],
+	"the list of official modules is not signed with the key of capiops": [
+		"a lista de módulos oficiais não está assinada com a chave do capiops",
+		"la lista de módulos oficiales no está firmada con la clave de capiops"
+	],
+	"the login of the company does not answer as it should now. Who runs capiops can see why in its log": [
+		"o login da empresa não responde como devia agora. Quem cuida do capiops pode ver por quê no log",
+		"el inicio de sesión de la empresa no responde como debería ahora. Quien cuida de capiops puede ver por qué en el log"
+	],
+	"the master password needs at least {1} characters": [
+		"a senha mestra precisa de pelo menos {1} caracteres",
+		"la contraseña maestra necesita al menos {1} caracteres"
+	],
+	"the module can only tell by running": [
+		"o módulo só pode dizer executando",
+		"el módulo solo puede decirlo ejecutándose"
+	],
+	"the module ended without an answer": [
+		"o módulo terminou sem uma resposta",
+		"el módulo terminó sin una respuesta"
+	],
+	"the module has no option {1}": [
+		"o módulo não tem a opção {1}",
+		"el módulo no tiene la opción {1}"
+	],
+	"the module has no program for {1} hosts": [
+		"o módulo não tem um programa para hosts {1}",
+		"el módulo no tiene un programa para hosts {1}"
+	],
+	"the module {1} is disabled in this project. To use it again: cops module enable {2}": [
+		"o módulo {1} está desativado neste projeto. Para usar de novo: cops module enable {2}",
+		"el módulo {1} está desactivado en este proyecto. Para usarlo de nuevo: cops module enable {2}"
+	],
+	"the module {1} is not installed: `cops module install {2}`": [
+		"o módulo {1} não está instalado: `cops module install {2}`",
+		"el módulo {1} no está instalado: `cops module install {2}`"
+	],
+	"the module {1} of this project is in {2}, by the setting {3}, and is only changed there": [
+		"o módulo {1} deste projeto está em {2}, pela configuração {3}, e só é mudado lá",
+		"el módulo {1} de este proyecto está en {2}, por el ajuste {3}, y solo se cambia allí"
+	],
+	"the module {1} of this project: {2}": [
+		"o módulo {1} deste projeto: {2}",
+		"el módulo {1} de este proyecto: {2}"
+	],
+	"the name has only letters, digits, hyphens and dots, like my-home.duckdns.org": [
+		"o nome só tem letras, números, hífens e pontos, como my-home.duckdns.org",
+		"el nombre solo tiene letras, números, guiones y puntos, como my-home.duckdns.org"
+	],
+	"the name is required": ["o nome é obrigatório", "el nombre es obligatorio"],
+	"the name is too long": ["o nome é longo demais", "el nombre es demasiado largo"],
+	"the name of a field, {1}: use only lowercase letters, numbers and _": [
+		"o nome de um campo, {1}: use só letras minúsculas, números e _",
+		"el nombre de un campo, {1}: usa solo letras minúsculas, números y _"
+	],
+	"the name of a key: {1}": ["o nome da chave: {1}", "el nombre de la clave: {1}"],
+	"the name of a passkey has from 1 to {1} letters": [
+		"o nome de uma passkey tem de 1 a {1} letras",
+		"el nombre de una passkey tiene de 1 a {1} letras"
+	],
+	"the name of a schedule does not change": [
+		"o nome de um agendamento não muda",
+		"el nombre de una programación no cambia"
+	],
+	"The name of a task of the project.": [
+		"O nome de uma tarefa do projeto.",
+		"El nombre de una tarea del proyecto."
+	],
+	"The name of the host in the project.": [
+		"O nome do host no projeto.",
+		"El nombre del host en el proyecto."
+	],
+	"the name of the host is ${{ host.name }}": [
+		"o nome do host é ${{ host.name }}",
+		"el nombre del host es ${{ host.name }}"
+	],
+	"The name of the host.": ["O nome do host.", "El nombre del host."],
+	"The name of the machine, which is also its hostname.": [
+		"O nome da máquina, que também é o hostname dela.",
+		"El nombre de la máquina, que también es su hostname."
+	],
+	"The name of the machine.": ["O nome da máquina.", "El nombre de la máquina."],
+	"The name of the network.": ["O nome da rede.", "El nombre de la red."],
+	"The name of the user.": ["O nome do usuário.", "El nombre del usuario."],
+	"The name shown when it runs.": [
+		"O nome mostrado quando executa.",
+		"El nombre que se muestra cuando se ejecuta."
+	],
+	"The name, the same as the directory.": [
+		"O nome, igual ao da pasta.",
+		"El nombre, igual que el de la carpeta."
+	],
+	"The name, to run it and to use it in others.": [
+		"O nome, para executar e para usar em outras.",
+		"El nombre, para ejecutarla y para usarla en otras."
+	],
+	"The network where it is. Without it, a new one is in default.": [
+		"A rede onde ela está. Sem isto, uma nova fica em default.",
+		"La red donde está. Sin esto, una nueva está en default."
+	],
+	"the official module {1} is in {2}, and its files are not here. To bring them: cops module install": [
+		"o módulo oficial {1} está em {2}, e os arquivos dele não estão aqui. Para trazê-los: cops module install",
+		"el módulo oficial {1} está en {2}, y sus archivos no están aquí. Para traerlos: cops module install"
+	],
+	"the official modules could not be reached": [
+		"não foi possível alcançar os módulos oficiais",
+		"no se pudo llegar a los módulos oficiales"
+	],
+	"The oldest capiops that it works with, like v0.2.0. Only for an official one.": [
+		"O capiops mais antigo com que funciona, como v0.2.0. Só para um oficial.",
+		"El capiops más antiguo con el que funciona, como v0.2.0. Solo para uno oficial."
+	],
+	"The only values that it takes.": [
+		"Os únicos valores que aceita.",
+		"Los únicos valores que acepta."
+	],
+	"The options that it takes. The ones of the module are also of all its parts.": [
+		"As opções que aceita. As do módulo também são de todas as partes dele.",
+		"Las opciones que acepta. Las del módulo también son de todas sus partes."
+	],
+	"the order: {1}": ["o pedido: {1}", "el pedido: {1}"],
+	"the output has more than {1} MB, the most that save_as keeps": [
+		"a saída tem mais de {1} MB, o máximo que save_as guarda",
+		"la salida tiene más de {1} MB, lo máximo que guarda save_as"
+	],
+	"the output is not text, so save_as cannot keep it": [
+		"a saída não é texto, então save_as não pode guardar",
+		"la salida no es texto, así que save_as no la puede guardar"
+	],
+	"the password cannot be the name": [
+		"a senha não pode ser igual ao nome",
+		"la contraseña no puede ser el nombre"
+	],
+	"the password of the account is missing": [
+		"falta a senha da conta",
+		"falta la contraseña de la cuenta"
+	],
+	"the password of the account of the directory is missing": [
+		"falta a senha da conta do diretório",
+		"falta la contraseña de la cuenta del directorio"
+	],
+	"the password of the key is not right": [
+		"a senha da chave não está certa",
+		"la contraseña de la clave no es correcta"
+	],
+	"The password of the key, if it has one.": [
+		"A senha da chave, se ela tem uma.",
+		"La contraseña de la clave, si tiene una."
+	],
+	"the password of this key asks for {1} rounds of work, and the most is {2}": [
+		"a senha desta chave pede {1} rodadas de trabalho, e o máximo é {2}",
+		"la contraseña de esta clave pide {1} rondas de trabajo, y el máximo es {2}"
+	],
+	"The password.": ["A senha.", "La contraseña."],
+	"The pool of libvirt where its disk is.": [
+		"O pool do libvirt onde está o disco dela.",
+		"El pool de libvirt donde está su disco."
+	],
+	"the port goes from 1 to 65535": ["a porta vai de 1 a 65535", "el puerto va de 1 a 65535"],
+	"the private key is not the one of this certificate, or it is damaged": [
+		"a chave privada não é a deste certificado, ou está danificada",
+		"la clave privada no es la de este certificado, o está dañada"
+	],
+	"the private key of the certificate has a password. Save it without one: the vault encrypts it already": [
+		"a chave privada do certificado tem uma senha. Salve sem senha: o cofre já a criptografa",
+		"la clave privada del certificado tiene una contraseña. Guárdala sin ella: la caja fuerte ya la cifra"
+	],
+	"the private key of the certificate is not in PEM: its first line says BEGIN PRIVATE KEY, or has RSA or EC in the middle": [
+		"a chave privada do certificado não está em PEM: a primeira linha diz BEGIN PRIVATE KEY, ou tem RSA ou EC no meio",
+		"la clave privada del certificado no está en PEM: la primera línea dice BEGIN PRIVATE KEY, o tiene RSA o EC en medio"
+	],
+	"The private key of the certificate, in PEM and without a password.": [
+		"A chave privada do certificado, em PEM e sem senha.",
+		"La clave privada del certificado, en PEM y sin contraseña."
+	],
+	"The program changes nothing when it gets check: true.": [
+		"O programa não muda nada quando recebe check: true.",
+		"El programa no cambia nada cuando recibe check: true."
+	],
+	"The program, from the module's directory.": [
+		"O programa, da pasta do módulo.",
+		"El programa, de la carpeta del módulo."
+	],
+	"the project {1} appears twice": [
+		"o projeto {1} aparece duas vezes",
+		"el proyecto {1} aparece dos veces"
+	],
+	"the project {1} is not in {2} anymore. If you moved it, run `cops init --name {3}` in its new place. To take it out of the list: `cops project delete {4}`": [
+		"o projeto {1} não está mais em {2}. Se você o moveu, execute `cops init --name {3}` no novo lugar. Para tirá-lo da lista: `cops project delete {4}`",
+		"el proyecto {1} ya no está en {2}. Si lo moviste, ejecuta `cops init --name {3}` en su nuevo lugar. Para quitarlo de la lista: `cops project delete {4}`"
+	],
+	"the project {1}: {2}": ["o projeto {1}: {2}", "el proyecto {1}: {2}"],
+	"the proof: {1}": ["a prova: {1}", "la prueba: {1}"],
+	"the provider did not answer as one of OpenID Connect: {1}": [
+		"o provedor não respondeu como um de OpenID Connect: {1}",
+		"el proveedor no respondió como uno de OpenID Connect: {1}"
+	],
+	"The public key that gets in, as a file or as its text. It can be a list. Required to create it.": [
+		"A chave pública que entra, como um arquivo ou como o texto. Pode ser uma lista. Obrigatório para criar.",
+		"La clave pública que entra, como un archivo o como su texto. Puede ser una lista. Obligatorio para crearla."
+	],
+	"the repository did not answer": ["o repositório não respondeu", "el repositorio no respondió"],
+	"the repository has no branch nor tag {1}": [
+		"o repositório não tem o branch nem a tag {1}",
+		"el repositorio no tiene la rama ni la etiqueta {1}"
+	],
+	"the request still waits, and nothing ran: {1}": [
+		"o pedido ainda espera, e nada foi executado: {1}",
+		"la petición todavía espera, y no se ejecutó nada: {1}"
+	],
+	"the request {1} to approve it was not approved ({2})": [
+		"o pedido {1} de aprovação não foi aprovado ({2})",
+		"la petición {1} de aprobación no se aprobó ({2})"
+	],
+	"the request {1}: {2}": ["o pedido {1}: {2}", "la petición {1}: {2}"],
+	"the role admin, or to look after the vault": [
+		"o papel admin, ou cuidar do cofre",
+		"el rol admin, o cuidar de la caja fuerte"
+	],
+	"the role {1}": ["o papel {1}", "el rol {1}"],
+	"the schedule changed, or was deleted": [
+		"o agendamento mudou, ou foi excluído",
+		"la programación cambió, o se eliminó"
+	],
+	"the schedule is not the same anymore": [
+		"o agendamento não é mais o mesmo",
+		"la programación ya no es la misma"
+	],
+	"the schedule {1}": ["o agendamento {1}", "la programación {1}"],
+	"the script has a mistake in its line {1}: {2}": [
+		"o script tem um erro na linha {1}: {2}",
+		"el script tiene un error en la línea {1}: {2}"
+	],
+	"the script has a mistake: {1}": ["o script tem um erro: {1}", "el script tiene un error: {1}"],
+	"the second step is missing": ["falta a segunda etapa", "falta el segundo paso"],
+	"the secret {1} has more than one field, so say which one: {2}": [
+		"o segredo {1} tem mais de um campo, então diga qual: {2}",
+		"el secreto {1} tiene más de un campo, así que di cuál: {2}"
+	],
+	"the secret {1} has no field {2}. It has: {3}": [
+		"o segredo {1} não tem o campo {2}. Ele tem: {3}",
+		"el secreto {1} no tiene el campo {2}. Tiene: {3}"
+	],
+	"the secret {1} is damaged": ["o segredo {1} está danificado", "el secreto {1} está dañado"],
+	"the secret {1} is not in the vault: save it with `cops vault set {2}`": [
+		"o segredo {1} não está no cofre: salve com `cops vault set {2}`",
+		"el secreto {1} no está en la caja fuerte: guárdalo con `cops vault set {2}`"
+	],
+	"the secret {1} is of the kind {2}, and `access` needs an ssh_key or a login": [
+		"o segredo {1} é do tipo {2}, e `access` precisa de uma ssh_key ou de um login",
+		"el secreto {1} es del tipo {2}, y `access` necesita una ssh_key o un login"
+	],
+	"the secret {1} is used, and what uses it would stop working: {2}": [
+		"o segredo {1} está em uso, e o que o usa pararia de funcionar: {2}",
+		"el secreto {1} está en uso, y lo que lo usa dejaría de funcionar: {2}"
+	],
+	"the secret {1}: {2}": ["o segredo {1}: {2}", "el secreto {1}: {2}"],
+	"the secrets of this project are of another vault: bring it with `cops backup` and `cops restore`, instead of copying the directory": [
+		"os segredos deste projeto são de outro cofre: traga-o com `cops backup` e `cops restore`, em vez de copiar a pasta",
+		"los secretos de este proyecto son de otra caja fuerte: tráelo con `cops backup` y `cops restore`, en vez de copiar la carpeta"
+	],
+	"the secrets, like ${{ vault.password }}": [
+		"os segredos, como ${{ vault.password }}",
+		"los secretos, como ${{ vault.password }}"
+	],
+	"the server could not save anything at that time: {1}": [
+		"o servidor não conseguiu salvar nada naquela hora: {1}",
+		"el servidor no pudo guardar nada a esa hora: {1}"
+	],
+	"the server was closed at that time": [
+		"o servidor estava fechado naquela hora",
+		"el servidor estaba cerrado a esa hora"
+	],
+	"The size of the disk, like 60GB. It can grow, and not shrink. Without it, a new one has 10GB.": [
+		"O tamanho do disco, como 60GB. Ele pode crescer, e não diminuir. Sem isto, uma nova tem 10GB.",
+		"El tamaño del disco, como 60GB. Puede crecer, y no encoger. Sin esto, una nueva tiene 10GB."
+	],
+	"The status codes that are right. Default: any from 200 to 299.": [
+		"Os códigos de status que são certos. Padrão: qualquer um de 200 a 299.",
+		"Los códigos de estado que son correctos. Por defecto: cualquiera de 200 a 299."
+	],
+	"the step {1}": ["o passo {1}", "el paso {1}"],
+	"the step {1} only looks (read_only), so it never changes anything": [
+		"o passo {1} só olha (read_only), então nunca muda nada",
+		"el paso {1} solo mira (read_only), así que nunca cambia nada"
+	],
+	"The steps, in order.": ["Os passos, em ordem.", "Los pasos, en orden."],
+	"the sudo password was not accepted": [
+		"a senha do sudo não foi aceita",
+		"no se aceptó la contraseña de sudo"
+	],
+	"the task does not say on which hosts it runs: use `hosts:` or --on": [
+		"a tarefa não diz em quais hosts executa: use `hosts:` ou --on",
+		"la tarea no dice en qué hosts se ejecuta: usa `hosts:` o --on"
+	],
+	"the task needs a name: start it with `- name:`": [
+		"a tarefa precisa de um nome: comece com `- name:`",
+		"la tarea necesita un nombre: empieza con `- name:`"
+	],
+	"the task {1}": ["a tarefa {1}", "la tarea {1}"],
+	"the task {1} calls itself": [
+		"a tarefa {1} chama a si mesma",
+		"la tarea {1} se llama a sí misma"
+	],
+	"the task {1} does not run as root": [
+		"a tarefa {1} não executa como root",
+		"la tarea {1} no se ejecuta como root"
+	],
+	"the task {1} gives nothing back: say what in its `returns`, like `returns: { version: ${{ version }} }`": [
+		"a tarefa {1} não devolve nada: diga o quê no `returns` dela, como `returns: { version: ${{ version }} }`",
+		"la tarea {1} no devuelve nada: di qué en su `returns`, como `returns: { version: ${{ version }} }`"
+	],
+	"the task {1} has no steps": ["a tarefa {1} não tem passos", "la tarea {1} no tiene pasos"],
+	"the task {1} needs root: write `sudo: true` in the task that you run": [
+		"a tarefa {1} precisa de root: escreva `sudo: true` na tarefa que você executa",
+		"la tarea {1} necesita root: escribe `sudo: true` en la tarea que ejecutas"
+	],
+	"the template has a mistake: {1}": [
+		"o modelo tem um erro: {1}",
+		"la plantilla tiene un error: {1}"
+	],
+	"the terminal was not opened, because that could not be written in the audit: who runs capiops can see why in its log": [
+		"o terminal não foi aberto, porque não deu para escrever isso na auditoria: quem cuida do capiops pode ver por quê no log",
+		"el terminal no se abrió, porque eso no se pudo escribir en la auditoría: quien cuida de capiops puede ver por qué en el log"
+	],
+	"The text.": ["O texto.", "El texto."],
+	"The things that it looks after, when there is more than one. A step writes module.NAME.PART.": [
+		"As coisas de que ele cuida, quando há mais de uma. Um passo escreve module.NAME.PART.",
+		"Las cosas de las que cuida, cuando hay más de una. Un paso escribe module.NAME.PART."
+	],
+	"the time is too long: {1}": [
+		"o horário é longo demais: {1}",
+		"el horario es demasiado largo: {1}"
+	],
+	"the token of your account in the DNS service is missing": [
+		"falta o token da sua conta no serviço de DNS",
+		"falta el token de tu cuenta en el servicio de DNS"
+	],
+	"The token.": ["O token.", "El token."],
+	"the user has to be one short line, without spaces around it": [
+		"o usuário precisa ser uma linha curta, sem espaços em volta",
+		"el usuario tiene que ser una línea corta, sin espacios alrededor"
+	],
+	"The UUID of this machine. Another one with the same name has another.": [
+		"O UUID desta máquina. Outra com o mesmo nome tem outro.",
+		"El UUID de esta máquina. Otra con el mismo nombre tiene otro."
+	],
+	"the value is empty": ["o valor está vazio", "el valor está vacío"],
+	"the value of {1} cannot have ${{ }}": [
+		"o valor de {1} não pode ter ${{ }}",
+		"el valor de {1} no puede tener ${{ }}"
+	],
+	"The value when none is given.": [
+		"O valor quando nenhum é informado.",
+		"El valor cuando no se da ninguno."
+	],
+	"the vault already has a password called {1}: choose another name for the host, or delete that one first": [
+		"o cofre já tem uma senha chamada {1}: escolha outro nome para o host, ou exclua essa antes",
+		"la caja fuerte ya tiene una contraseña llamada {1}: elige otro nombre para el host, o elimina esa antes"
+	],
+	"the vault already has a secret called {1}: choose another name": [
+		"o cofre já tem um segredo chamado {1}: escolha outro nome",
+		"la caja fuerte ya tiene un secreto llamado {1}: elige otro nombre"
+	],
+	"the vault cannot be used here": [
+		"o cofre não pode ser usado aqui",
+		"la caja fuerte no se puede usar aquí"
+	],
+	"the vault has no credential called {1}: make one with `cops vault set {2} --kind ssh_key --generate`": [
+		"o cofre não tem uma credencial chamada {1}: crie uma com `cops vault set {2} --kind ssh_key --generate`",
+		"la caja fuerte no tiene una credencial llamada {1}: crea una con `cops vault set {2} --kind ssh_key --generate`"
+	],
+	"the vault is closed: the master password is missing": [
+		"o cofre está fechado: falta a senha mestra",
+		"la caja fuerte está cerrada: falta la contraseña maestra"
+	],
+	"the vault of a server opens by itself, so it has no master password": [
+		"o cofre de um servidor abre sozinho, então não tem senha mestra",
+		"la caja fuerte de un servidor se abre sola, así que no tiene contraseña maestra"
+	],
+	"the vault of the backup: {1}": [
+		"o cofre do backup: {1}",
+		"la caja fuerte de la copia de seguridad: {1}"
+	],
+	"The whole file of the private key.": [
+		"O arquivo inteiro da chave privada.",
+		"El archivo entero de la clave privada."
+	],
+	"there are changes made by hand, and they would be lost": [
+		"há mudanças feitas à mão, e elas se perderiam",
+		"hay cambios hechos a mano, y se perderían"
+	],
+	"there are two tasks with the name {1}": [
+		"há duas tarefas com o nome {1}",
+		"hay dos tareas con el nombre {1}"
+	],
+	"there is a password in this file, and every user of the host can read it. Give it `mode: \"0600\"`": [
+		"há uma senha neste arquivo, e qualquer usuário do host pode ler. Dê a ele `mode: \"0600\"`",
+		"hay una contraseña en este archivo, y cualquier usuario del host la puede leer. Dale `mode: \"0600\"`"
+	],
+	"there is already a host {1}, in {2}": [
+		"já existe um host {1}, em {2}",
+		"ya hay un host {1}, en {2}"
+	],
+	"there is already a key with this name": [
+		"já existe uma chave com este nome",
+		"ya hay una clave con este nombre"
+	],
+	"there is already a project, or another directory, with this name": [
+		"já existe um projeto, ou outra pasta, com este nome",
+		"ya hay un proyecto, u otra carpeta, con este nombre"
+	],
+	"there is already a schedule with this name": [
+		"já existe um agendamento com este nome",
+		"ya hay una programación con este nombre"
+	],
+	"there is already a user with this name": [
+		"já existe um usuário com este nome",
+		"ya hay un usuario con este nombre"
+	],
+	"there is already a user with your name here. If it is you, sign in with your password and connect your account of the company in Settings. If not, ask an admin": [
+		"já existe um usuário com o seu nome aqui. Se é você, entre com a sua senha e conecte a sua conta da empresa em Configurações. Se não, fale com um admin",
+		"ya hay un usuario con tu nombre aquí. Si eres tú, inicia sesión con tu contraseña y conecta tu cuenta de la empresa en Configuración. Si no, habla con un admin"
+	],
+	"there is already a variable named {1}: choose another name": [
+		"já existe uma variável chamada {1}: escolha outro nome",
+		"ya hay una variable llamada {1}: elige otro nombre"
+	],
+	"there is already a vault": ["já existe um cofre", "ya hay una caja fuerte"],
+	"there is an administrator already": ["já existe um administrador", "ya hay un administrador"],
+	"there is an empty name ({1}) in the list of hosts: give hosts, groups or all": [
+		"há um nome vazio ({1}) na lista de hosts: informe hosts, grupos ou all",
+		"hay un nombre vacío ({1}) en la lista de hosts: da hosts, grupos o all"
+	],
+	"there is more than one task with the name {1}: in {2}. Change one of them": [
+		"há mais de uma tarefa com o nome {1}: em {2}. Mude uma delas",
+		"hay más de una tarea con el nombre {1}: en {2}. Cambia una de ellas"
+	],
+	"there is no day {1} in a month": [
+		"não existe o dia {1} em um mês",
+		"no existe el día {1} en un mes"
+	],
+	"there is no official module {1}. See them with `cops module list --available`": [
+		"não existe o módulo oficial {1}. Veja todos com `cops module list --available`",
+		"no existe el módulo oficial {1}. Míralos con `cops module list --available`"
+	],
+	"there is no project here": ["não há um projeto aqui", "no hay un proyecto aquí"],
+	"there is no project {1}": ["não existe o projeto {1}", "no existe el proyecto {1}"],
+	"there is no task {1} (known: {2})": [
+		"não existe a tarefa {1} (conhecidas: {2})",
+		"no existe la tarea {1} (conocidas: {2})"
+	],
+	"there is no task {1} in {2}": [
+		"não existe a tarefa {1} em {2}",
+		"no existe la tarea {1} en {2}"
+	],
+	"there is no task {1}: the project has none yet": [
+		"não existe a tarefa {1}: o projeto ainda não tem nenhuma",
+		"no existe la tarea {1}: el proyecto todavía no tiene ninguna"
+	],
+	"there is no template {1} (known: {2})": [
+		"não existe o modelo {1} (conhecidos: {2})",
+		"no existe la plantilla {1} (conocidas: {2})"
+	],
+	"there is no vault yet: create it with `cops vault init`": [
+		"ainda não há um cofre: crie com `cops vault init`",
+		"todavía no hay una caja fuerte: créala con `cops vault init`"
+	],
+	"there is no version {1} of {2}. The latest is {3}": [
+		"não existe a versão {1} de {2}. A mais nova é {3}",
+		"no existe la versión {1} de {2}. La más nueva es {3}"
+	],
+	"there is no {1}:{2}: the hours go from 00:00 to 23:59": [
+		"não existe {1}:{2}: as horas vão de 00:00 a 23:59",
+		"no existe {1}:{2}: las horas van de 00:00 a 23:59"
+	],
+	"this account of the company is already the one of the user {1} here": [
+		"esta conta da empresa já é a do usuário {1} aqui",
+		"esta cuenta de la empresa ya es la del usuario {1} aquí"
+	],
+	"this backup has something that is not a file: {1}": [
+		"este backup tem algo que não é um arquivo: {1}",
+		"esta copia de seguridad tiene algo que no es un archivo: {1}"
+	],
+	"this backup is damaged: {1}": [
+		"este backup está danificado: {1}",
+		"esta copia de seguridad está dañada: {1}"
+	],
+	"this code does not work. A code is good only once and for a limited time: ask for another one": [
+		"este código não funciona. Um código vale uma vez só e por tempo limitado: peça outro",
+		"este código no funciona. Un código vale una sola vez y por tiempo limitado: pide otro"
+	],
+	"this code is not good now. The one of the app changes each 30 seconds, and each code works only once": [
+		"este código não vale agora. O do aplicativo muda a cada 30 segundos, e cada código funciona uma vez só",
+		"este código no vale ahora. El de la aplicación cambia cada 30 segundos, y cada código funciona una sola vez"
+	],
+	"this did not come from a page of this capiops": [
+		"isto não veio de uma página deste capiops",
+		"esto no vino de una página de este capiops"
+	],
+	"this file changed somewhere else after you opened it": [
+		"este arquivo mudou em outro lugar depois que você o abriu",
+		"este archivo cambió en otro lugar después de que lo abrieras"
+	],
+	"this has to wait for the approval of a person, and a password is never kept with a request. Save it in the vault, with `cops vault set NAME`, write `sudo_password: ${{ vault.NAME }}` in the host, and ask again without the password": [
+		"isto precisa esperar a aprovação de uma pessoa, e uma senha nunca é guardada com um pedido. Salve no cofre, com `cops vault set NAME`, escreva `sudo_password: ${{ vault.NAME }}` no host, e peça de novo sem a senha",
+		"esto tiene que esperar la aprobación de una persona, y una contraseña nunca se guarda con una petición. Guárdala en la caja fuerte, con `cops vault set NAME`, escribe `sudo_password: ${{ vault.NAME }}` en el host, y pide de nuevo sin la contraseña"
+	],
+	"this host does not have git: install it with the module package": [
+		"este host não tem git: instale com o módulo package",
+		"este host no tiene git: instálalo con el módulo package"
+	],
+	"this host does not have {1}": ["este host não tem {1}", "este host no tiene {1}"],
+	"this host does not have {1} to open the archive: install it with the module package": [
+		"este host não tem {1} para abrir o arquivo: instale com o módulo package",
+		"este host no tiene {1} para abrir el archivo: instálalo con el módulo package"
+	],
+	"this host does not have {1}: install it with the module package": [
+		"este host não tem {1}: instale com o módulo package",
+		"este host no tiene {1}: instálalo con el módulo package"
+	],
+	"this host does not use systemd": ["este host não usa systemd", "este host no usa systemd"],
+	"this host is not known yet, or its identity changed: see it with `cops host trust NAME`": [
+		"este host ainda não é conhecido, ou a identidade dele mudou: veja com `cops host trust NAME`",
+		"este host todavía no se conoce, o su identidad cambió: mírala con `cops host trust NAME`"
+	],
+	"this is a .ppk file. Export the key in the format of OpenSSH, in the program that made it, and use that one": [
+		"este é um arquivo .ppk. Exporte a chave no formato do OpenSSH, no programa que a criou, e use essa",
+		"este es un archivo .ppk. Exporta la clave en el formato de OpenSSH, en el programa que la creó, y usa esa"
+	],
+	"this is a DSA key, which is not safe anymore and the servers refuse. Make another: capiops can generate one": [
+		"esta é uma chave DSA, que não é mais segura e os servidores recusam. Faça outra: o capiops pode gerar uma",
+		"esta es una clave DSA, que ya no es segura y los servidores rechazan. Haz otra: capiops puede generar una"
+	],
+	"this is an address like 192.0.2.10": [
+		"é um endereço como 192.0.2.10",
+		"es una dirección como 192.0.2.10"
+	],
+	"this is not a backup of capiops, or it is damaged: {1}": [
+		"isto não é um backup do capiops, ou está danificado: {1}",
+		"esto no es una copia de seguridad de capiops, o está dañada: {1}"
+	],
+	"this is not a private SSH key that can be used: it is damaged, or of a type that is not known. Use one of ssh-keygen: ed25519, ecdsa or rsa": [
+		"esta não é uma chave SSH privada que possa ser usada: está danificada, ou é de um tipo desconhecido. Use uma do ssh-keygen: ed25519, ecdsa ou rsa",
+		"esta no es una clave SSH privada que se pueda usar: está dañada, o es de un tipo desconocido. Usa una de ssh-keygen: ed25519, ecdsa o rsa"
+	],
+	"this is not a private SSH key: give the whole file, from the line -----BEGIN to the line -----END": [
+		"esta não é uma chave SSH privada: informe o arquivo inteiro, da linha -----BEGIN até a linha -----END",
+		"esta no es una clave SSH privada: da el archivo entero, desde la línea -----BEGIN hasta la línea -----END"
+	],
+	"this is not the archive of a module: {1}": [
+		"este não é o arquivo de um módulo: {1}",
+		"este no es el archivo de un módulo: {1}"
+	],
+	"this is not the code of now. See if the clock of the phone is right, and type the newest one": [
+		"este não é o código de agora. Veja se o relógio do celular está certo e digite o mais novo",
+		"este no es el código de ahora. Mira si el reloj del teléfono está bien y escribe el más nuevo"
+	],
+	"this is not the file that was shown before: its SHA-256 is another one. Nothing was changed": [
+		"este não é o arquivo mostrado antes: o SHA-256 dele é outro. Nada mudou",
+		"este no es el archivo que se mostró antes: su SHA-256 es otro. No cambió nada"
+	],
+	"this is not your current password": [
+		"esta não é a sua senha atual",
+		"esta no es tu contraseña actual"
+	],
+	"this is only in a server: `cops server --help`": [
+		"isto só existe em um servidor: `cops server --help`",
+		"esto solo existe en un servidor: `cops server --help`"
+	],
+	"this is the public key. The private one is in the file with the same name, without .pub, and starts with -----BEGIN": [
+		"esta é a chave pública. A privada está no arquivo com o mesmo nome, sem .pub, e começa com -----BEGIN",
+		"esta es la clave pública. La privada está en el archivo con el mismo nombre, sin .pub, y empieza con -----BEGIN"
+	],
+	"this is too big for the vault, that takes up to {1} KB": [
+		"isto é grande demais para o cofre, que aceita até {1} KB",
+		"esto es demasiado grande para la caja fuerte, que acepta hasta {1} KB"
+	],
+	"this is too long to be the token of an account": [
+		"isto é longo demais para ser o token de uma conta",
+		"esto es demasiado largo para ser el token de una cuenta"
+	],
+	"this is you: change your password in Settings, in the browser. If you lost it, another admin invites you again": [
+		"este é você: mude a sua senha em Configurações, no navegador. Se você a perdeu, outro admin convida você de novo",
+		"este eres tú: cambia tu contraseña en Configuración, en el navegador. Si la perdiste, otro admin te invita de nuevo"
+	],
+	"this key cannot be used for SSH. Use ed25519, ecdsa or rsa": [
+		"esta chave não pode ser usada para SSH. Use ed25519, ecdsa ou rsa",
+		"esta clave no se puede usar para SSH. Usa ed25519, ecdsa o rsa"
+	],
+	"this key has a password: give it too, in the field password": [
+		"esta chave tem uma senha: informe também, no campo password",
+		"esta clave tiene una contraseña: dala también, en el campo password"
+	],
+	"this key has no password, and one was given": [
+		"esta chave não tem senha, e uma foi informada",
+		"esta clave no tiene contraseña, y se dio una"
+	],
+	"this key is not good, and too many like that came from this address: wait a little before another one": [
+		"esta chave não vale, e muitas assim vieram deste endereço: espere um pouco antes de tentar outra",
+		"esta clave no vale, y llegaron muchas así desde esta dirección: espera un poco antes de probar otra"
+	],
+	"this key is read-only": ["esta chave é só de leitura", "esta clave es solo de lectura"],
+	"this needs the role {1}": ["isto exige o papel {1}", "esto exige el rol {1}"],
+	"this needs {1}, and {2}": ["isto exige {1}, e {2}", "esto exige {1}, y {2}"],
+	"this passkey does not open this server. Sign in with your password": [
+		"esta passkey não abre este servidor. Entre com a sua senha",
+		"esta passkey no abre este servidor. Inicia sesión con tu contraseña"
+	],
+	"this passkey is here already": ["esta passkey já está aqui", "esta passkey ya está aquí"],
+	"this project has no hosts yet: add them to {1}": [
+		"este projeto ainda não tem hosts: adicione em {1}",
+		"este proyecto todavía no tiene hosts: añádelos en {1}"
+	],
+	"this RSA key has {1} bits, and the most is {2}": [
+		"esta chave RSA tem {1} bits, e o máximo é {2}",
+		"esta clave RSA tiene {1} bits, y el máximo es {2}"
+	],
+	"this RSA key has {1} bits, which is not safe anymore: it needs at least {2}. Make another: capiops can generate one": [
+		"esta chave RSA tem {1} bits, o que não é mais seguro: precisa de pelo menos {2}. Faça outra: o capiops pode gerar uma",
+		"esta clave RSA tiene {1} bits, lo que ya no es seguro: necesita al menos {2}. Haz otra: capiops puede generar una"
+	],
+	"this RSA key is damaged": ["esta chave RSA está danificada", "esta clave RSA está dañada"],
+	"this server has another identity than the one that was known. If it was not installed again, find out why before connecting. If it was, forget the old one and try again:\n{1}": [
+		"este servidor tem uma identidade diferente da que era conhecida. Se ele não foi instalado de novo, descubra por quê antes de conectar. Se foi, esqueça a antiga e tente de novo:\n{1}",
+		"este servidor tiene una identidad distinta de la que se conocía. Si no se instaló de nuevo, averigua por qué antes de conectarte. Si se instaló, olvida la antigua e inténtalo de nuevo:\n{1}"
+	],
+	"this server has no address on a network right now": [
+		"este servidor não tem um endereço de rede agora",
+		"este servidor no tiene una dirección de red ahora"
+	],
+	"this server has no administrator yet: register one first": [
+		"este servidor ainda não tem administrador: cadastre um primeiro",
+		"este servidor todavía no tiene administrador: registra uno primero"
+	],
+	"this server has no login of a company": [
+		"este servidor não tem login de empresa",
+		"este servidor no tiene inicio de sesión de empresa"
+	],
+	"this server has no name yet": [
+		"este servidor ainda não tem um nome",
+		"este servidor todavía no tiene un nombre"
+	],
+	"this server is reached in a special way, by the settings of ssh: connect to it once in the terminal, with `cops ssh`": [
+		"este servidor é alcançado de um jeito especial, pelas configurações do ssh: conecte uma vez pelo terminal, com `cops ssh`",
+		"a este servidor se llega de una forma especial, por la configuración de ssh: conéctate una vez en el terminal, con `cops ssh`"
+	],
+	"this server takes no AI agent: its admin can change that in the setting agents": [
+		"este servidor não aceita agentes de IA: o admin dele pode mudar isso na configuração agents",
+		"este servidor no acepta agentes de IA: su admin puede cambiarlo en el ajuste agents"
+	],
+	"this step": ["este passo", "este paso"],
+	"this step with all its items": [
+		"este passo com todos os itens",
+		"este paso con todos sus elementos"
+	],
+	"this took too long, or began in another browser: begin again": [
+		"demorou demais, ou começou em outro navegador: comece de novo",
+		"tardó demasiado, o empezó en otro navegador: empieza de nuevo"
+	],
+	"this took too long: begin again": [
+		"demorou demais: comece de novo",
+		"tardó demasiado: empieza de nuevo"
+	],
+	"this type of key is not known. Use ed25519, ecdsa or rsa": [
+		"este tipo de chave não é conhecido. Use ed25519, ecdsa ou rsa",
+		"este tipo de clave no se conoce. Usa ed25519, ecdsa o rsa"
+	],
+	"title has at most 40 letters: it goes in a button": [
+		"title tem no máximo 40 letras: ele aparece em um botão",
+		"title tiene como máximo 40 letras: va en un botón"
+	],
+	"To install it: cops module install {1}": [
+		"Para instalar: cops module install {1}",
+		"Para instalarlo: cops module install {1}"
+	],
+	"too many agents asked to come in: try again tomorrow": [
+		"agentes demais pediram para entrar: tente de novo amanhã",
+		"demasiados agentes pidieron entrar: inténtalo de nuevo mañana"
+	],
+	"too many agents wait for an answer: try again in some minutes": [
+		"agentes demais esperam uma resposta: tente de novo em alguns minutos",
+		"demasiados agentes esperan una respuesta: inténtalo de nuevo en unos minutos"
+	],
+	"too many people are signing in at the same time: try again in a moment": [
+		"muita gente está entrando ao mesmo tempo: tente de novo daqui a pouco",
+		"demasiada gente está iniciando sesión a la vez: inténtalo de nuevo en un momento"
+	],
+	"too many requests: wait a minute": [
+		"pedidos demais: espere um minuto",
+		"demasiadas peticiones: espera un minuto"
+	],
+	"too many terminals are waiting for an answer: try again in some minutes": [
+		"terminais demais esperam uma resposta: tente de novo em alguns minutos",
+		"demasiados terminales esperan una respuesta: inténtalo de nuevo en unos minutos"
+	],
+	"too many tries: wait a minute before another one": [
+		"tentativas demais: espere um minuto antes da próxima",
+		"demasiados intentos: espera un minuto antes del siguiente"
+	],
+	"too many wrong codes: wait 5 minutes before another one": [
+		"códigos errados demais: espere 5 minutos antes do próximo",
+		"demasiados códigos incorrectos: espera 5 minutos antes del siguiente"
+	],
+	"too many wrong passwords: wait an hour, so that your account of the company does not close": [
+		"senhas erradas demais: espere uma hora, para que a sua conta da empresa não seja bloqueada",
+		"demasiadas contraseñas incorrectas: espera una hora, para que tu cuenta de la empresa no se bloquee"
+	],
+	"true or false": ["true ou false", "true o false"],
+	"Trusts the identity that it shows the first time, without a person looking at it. Only for a host that was created just now, in a network that is yours.": [
+		"Confia na identidade que ele mostra na primeira vez, sem uma pessoa olhar. Só para um host que acabou de ser criado, em uma rede que é sua.",
+		"Confía en la identidad que muestra la primera vez, sin que una persona la mire. Solo para un host que se acaba de crear, en una red que es tuya."
+	],
+	"type the code of the app in your phone, or a reserve code": [
+		"digite o código do aplicativo do celular, ou um código de reserva",
+		"escribe el código de la aplicación del teléfono, o un código de reserva"
+	],
+	"unexpected answer from the host": [
+		"resposta inesperada do host",
+		"respuesta inesperada del host"
+	],
+	"unknown host or group {1}": ["host ou grupo desconhecido {1}", "host o grupo desconocido {1}"],
+	"unknown host {1}: see `cops host list`": [
+		"host desconhecido {1}: veja `cops host list`",
+		"host desconocido {1}: mira `cops host list`"
+	],
+	"unknown kind {1}: use {2}": ["tipo desconhecido {1}: use {2}", "tipo desconocido {1}: usa {2}"],
+	"unknown module {1} (known: {2})": [
+		"módulo desconhecido {1} (conhecidos: {2})",
+		"módulo desconocido {1} (conocidos: {2})"
+	],
+	"unknown module {1}: it is not one of capiops (known: {2})": [
+		"módulo desconhecido {1}: não é um do capiops (conhecidos: {2})",
+		"módulo desconocido {1}: no es uno de capiops (conocidos: {2})"
+	],
+	"unknown module {1}: there is no modules/{2}/module.yaml in this project": [
+		"módulo desconhecido {1}: não existe modules/{2}/module.yaml neste projeto",
+		"módulo desconocido {1}: no existe modules/{2}/module.yaml en este proyecto"
+	],
+	"unknown option \"{1}\"": ["opção desconhecida \"{1}\"", "opción desconocida \"{1}\""],
+	"unknown option {1} (known: {2})": [
+		"opção desconhecida {1} (conhecidas: {2})",
+		"opción desconocida {1} (conocidas: {2})"
+	],
+	"unknown role {1}: use viewer, operator or admin": [
+		"papel desconhecido {1}: use viewer, operator ou admin",
+		"rol desconocido {1}: usa viewer, operator o admin"
+	],
+	"unknown task {1} (known: {2})": [
+		"tarefa desconhecida {1} (conhecidas: {2})",
+		"tarea desconocida {1} (conocidas: {2})"
+	],
+	"unknown user": ["usuário desconhecido", "usuario desconocido"],
+	"unknown variable ${{ {1} }}": [
+		"variável desconhecida ${{ {1} }}",
+		"variable desconocida ${{ {1} }}"
+	],
+	"unknown variable ${{ {1} }}: {2}": [
+		"variável desconhecida ${{ {1} }}: {2}",
+		"variable desconocida ${{ {1} }}: {2}"
+	],
+	"unknown variable {1}: the task {2} has no `vars`, so it takes none": [
+		"variável desconhecida {1}: a tarefa {2} não tem `vars`, então não recebe nenhuma",
+		"variable desconocida {1}: la tarea {2} no tiene `vars`, así que no recibe ninguna"
+	],
+	"unknown variable {1}: the task {2} takes {3}": [
+		"variável desconhecida {1}: a tarefa {2} recebe {3}",
+		"variable desconocida {1}: la tarea {2} recibe {3}"
+	],
+	"Unpacks a .tar, .tar.gz, .tar.xz, .tar.bz2, .tar.zst or .zip. Writes only what is different.": [
+		"Descompacta um .tar, .tar.gz, .tar.xz, .tar.bz2, .tar.zst ou .zip. Escreve só o que é diferente.",
+		"Descomprime un .tar, .tar.gz, .tar.xz, .tar.bz2, .tar.zst o .zip. Escribe solo lo que es diferente."
+	],
+	"Until something answers in this port.": [
+		"Até que algo responda nesta porta.",
+		"Hasta que algo responda en este puerto."
+	],
+	"Until this address answers without an error.": [
+		"Até que este endereço responda sem erro.",
+		"Hasta que esta dirección responda sin error."
+	],
+	"Until this path exists on the host.": [
+		"Até que este caminho exista no host.",
+		"Hasta que esta ruta exista en el host."
+	],
+	"Updates the packages and says if a reboot is needed": [
+		"Atualiza os pacotes e diz se é preciso reiniciar",
+		"Actualiza los paquetes y dice si hace falta reiniciar"
+	],
+	"updating the package list: {1}": [
+		"ao atualizar a lista de pacotes: {1}",
+		"al actualizar la lista de paquetes: {1}"
+	],
+	"use at least {1} characters": ["use pelo menos {1} caracteres", "usa al menos {1} caracteres"],
+	"use at most {1} characters": ["use no máximo {1} caracteres", "usa como máximo {1} caracteres"],
+	"use true or false": ["use true ou false", "usa true o false"],
+	"Used by every host that does not say otherwise.": [
+		"Usado por todo host que não diz outra coisa.",
+		"Lo usa todo host que no dice otra cosa."
+	],
+	"user {1} does not exist on the host": [
+		"o usuário {1} não existe no host",
+		"el usuario {1} no existe en el host"
+	],
+	"User, for basic authentication.": [
+		"Usuário, para a autenticação básica.",
+		"Usuario, para la autenticación básica."
+	],
+	"Usually the full name.": ["Normalmente o nome completo.", "Normalmente el nombre completo."],
+	"Values for the variables that it has in its own vars. It does not see any other of this task.": [
+		"Valores para as variáveis que ela tem no próprio vars. Ela não vê nenhuma outra desta tarefa.",
+		"Valores para las variables que tiene en su propio vars. No ve ninguna otra de esta tarea."
+	],
+	"variable name {1}: use only lowercase letters, numbers and _": [
+		"nome de variável {1}: use só letras minúsculas, números e _",
+		"nombre de variable {1}: usa solo letras minúsculas, números y _"
+	],
+	"Variables of every host.": ["Variáveis de todos os hosts.", "Variables de todos los hosts."],
+	"Variables of the hosts in the group.": [
+		"Variáveis dos hosts do grupo.",
+		"Variables de los hosts del grupo."
+	],
+	"Variables of this host only.": ["Variáveis só deste host.", "Variables solo de este host."],
+	"Variables of this task. They win over the ones of the host. One without a value must be given by who uses the task.": [
+		"Variáveis desta tarefa. Elas ganham das do host. Uma sem valor precisa ser informada por quem usa a tarefa.",
+		"Variables de esta tarea. Ganan a las del host. Una sin valor la tiene que dar quien usa la tarea."
+	],
+	"Waits until a port, a site or a file is ready.": [
+		"Espera até que uma porta, um site ou um arquivo esteja pronto.",
+		"Espera hasta que un puerto, un sitio o un archivo esté listo."
+	],
+	"What `cops lint` does not say in this project, separated by commas: {1}": [
+		"O que o `cops lint` não avisa neste projeto, separado por vírgulas: {1}",
+		"Lo que `cops lint` no avisa en este proyecto, separado por comas: {1}"
+	],
+	"What a step can keep with save_as: each name, and what it is.": [
+		"O que um passo pode guardar com save_as: cada nome, e o que é.",
+		"Lo que un paso puede guardar con save_as: cada nombre, y qué es."
+	],
+	"what a step saved is ${{ {1}{2} }}": [
+		"o que um passo salvou é ${{ {1}{2} }}",
+		"lo que guardó un paso es ${{ {1}{2} }}"
+	],
+	"what a step saved, like ${{ saved.version }}": [
+		"o que um passo salvou, como ${{ saved.version }}",
+		"lo que guardó un paso, como ${{ saved.version }}"
+	],
+	"What goes after the ? of the address.": [
+		"O que vai depois do ? do endereço.",
+		"Lo que va después del ? de la dirección."
+	],
+	"what is of the host, like ${{ host.name }}": [
+		"o que é do host, como ${{ host.name }}",
+		"lo que es del host, como ${{ host.name }}"
+	],
+	"What it does.": ["O que ele faz.", "Lo que hace."],
+	"What it gives back to the task that called it with save_as.": [
+		"O que devolve à tarefa que a chamou com save_as.",
+		"Lo que devuelve a la tarea que la llamó con save_as."
+	],
+	"What it is for.": ["Para que serve.", "Para qué sirve."],
+	"What it takes: text, which is the normal, number, bool (true or false), size (like 4GB), list or map. A wrong one is refused before anything runs.": [
+		"O que aceita: text, que é o normal, number, bool (true ou false), size (como 4GB), list ou map. Um errado é recusado antes de qualquer execução.",
+		"Lo que acepta: text, que es lo normal, number, bool (true o false), size (como 4GB), list o map. Uno incorrecto se rechaza antes de ejecutar nada."
+	],
+	"What the downloaded file must be. Without it, a file that is already there is never replaced.": [
+		"O que o arquivo baixado deve ser. Sem isto, um arquivo que já está lá nunca é trocado.",
+		"Lo que tiene que ser el archivo descargado. Sin esto, un archivo que ya está ahí nunca se cambia."
+	],
+	"What this task does.": ["O que esta tarefa faz.", "Lo que hace esta tarea."],
+	"Where it leads to.": ["Para onde ele leva.", "A dónde lleva."],
+	"Where it runs: hosts, groups or all, or here, which is the computer of capiops. With web+production, only the ones in both groups.": [
+		"Onde executa: hosts, grupos ou all, ou here, que é o computador do capiops. Com web+production, só os que estão nos dois grupos.",
+		"Dónde se ejecuta: hosts, grupos o all, o here, que es el ordenador de capiops. Con web+production, solo los que están en los dos grupos."
+	],
+	"Where the port is. Default: the host itself.": [
+		"Onde a porta está. Padrão: o próprio host.",
+		"Dónde está el puerto. Por defecto: el propio host."
+	],
+	"Where the web interface opens: 127.0.0.1:7070 is only this computer, 0.0.0.0:7070 is also the network": [
+		"Onde a interface web abre: 127.0.0.1:7070 é só este computador, 0.0.0.0:7070 é também a rede",
+		"Dónde se abre la interfaz web: 127.0.0.1:7070 es solo este ordenador, 0.0.0.0:7070 es también la red"
+	],
+	"Whether it exists.": ["Se existe.", "Si existe."],
+	"Whether it is scheduled.": ["Se está agendado.", "Si está programado."],
+	"Whether it starts with the host. Without it, that stays as it is.": [
+		"Se inicia junto com o host. Sem isto, fica como está.",
+		"Si se inicia con el host. Sin esto, se queda como está."
+	],
+	"Whether it starts with this computer. Without it, a new one does not.": [
+		"Se ela inicia com este computador. Sem isto, uma nova não inicia.",
+		"Si se inicia con este ordenador. Sin esto, una nueva no lo hace."
+	],
+	"Whether the file has the lines.": [
+		"Se o arquivo tem as linhas.",
+		"Si el archivo tiene las líneas."
+	],
+	"Whether the project has it.": ["Se o projeto o tem.", "Si el proyecto lo tiene."],
+	"Which libvirt to use.": ["Qual libvirt usar.", "Qué libvirt usar."],
+	"who asked cannot have the rest": [
+		"quem pediu não pode receber o resto",
+		"quien lo pidió no puede recibir el resto"
+	],
+	"who asked does not approve it: another admin of the project has to": [
+		"quem pediu não aprova: outro admin do projeto precisa aprovar",
+		"quien lo pidió no lo aprueba: tiene que hacerlo otro admin del proyecto"
+	],
+	"Who gets in with it, for the hosts that do not say a user.": [
+		"Quem entra com ela, para os hosts que não dizem um usuário.",
+		"Quién entra con ella, para los hosts que no dicen un usuario."
+	],
+	"Who runs it. Default: root.": [
+		"Quem executa. Padrão: root.",
+		"Quién lo ejecuta. Por defecto: root."
+	],
+	"Whoever uses the module must give it.": [
+		"Quem usa o módulo precisa informar.",
+		"Quien usa el módulo tiene que darlo."
+	],
+	"With absent, also removes its files.": [
+		"Com absent, também remove os arquivos dele.",
+		"Con absent, también quita sus archivos."
+	],
+	"With name: what starts a comment in this file. Default: #.": [
+		"Com name: o que começa um comentário neste arquivo. Padrão: #.",
+		"Con name: lo que empieza un comentario en este archivo. Por defecto: #."
+	],
+	"With nat, the machines reach the internet. With isolated, only each other and this computer. Without it, a new one is nat.": [
+		"Com nat, as máquinas alcançam a internet. Com isolated, só umas às outras e este computador. Sem isto, uma nova é nat.",
+		"Con nat, las máquinas llegan a internet. Con isolated, solo entre ellas y a este ordenador. Sin esto, una nueva es nat."
+	],
+	"With true, a change that needs a new disk deletes the machine and creates it again. All that is in it is lost.": [
+		"Com true, uma mudança que precisa de um disco novo exclui a máquina e a cria de novo. Tudo o que está nela se perde.",
+		"Con true, un cambio que necesita un disco nuevo elimina la máquina y la crea de nuevo. Todo lo que hay en ella se pierde."
+	],
+	"With true, turns the firewall on, now and when the host starts. The SSH port is opened first.": [
+		"Com true, liga o firewall, agora e quando o host iniciar. A porta do SSH é aberta antes.",
+		"Con true, activa el firewall, ahora y cuando el host se inicie. El puerto de SSH se abre antes."
+	],
+	"would clone it": ["vai clonar", "va a clonarlo"],
+	"would unpack it": ["vai descompactar", "va a descomprimirlo"],
+	"would {1}": ["vai {1}", "va a {1}"],
+	"write a time with its unit, like 30s, 10m, 2h or 1h30m": [
+		"escreva um tempo com a unidade, como 30s, 10m, 2h ou 1h30m",
+		"escribe un tiempo con su unidad, como 30s, 10m, 2h o 1h30m"
+	],
+	"write IP:port, like 127.0.0.1:7070 or 0.0.0.0:7070": [
+		"escreva IP:porta, como 127.0.0.1:7070 ou 0.0.0.0:7070",
+		"escribe IP:puerto, como 127.0.0.1:7070 o 0.0.0.0:7070"
+	],
+	"write it like \"every day at 03:00\", \"every monday, friday at 08:30\", \"every month on day 1 at 04:00\", \"every 15 minutes\", \"every 2 hours\", or as cron does: \"0 3 * * *\"": [
+		"escreva como \"every day at 03:00\", \"every monday, friday at 08:30\", \"every month on day 1 at 04:00\", \"every 15 minutes\", \"every 2 hours\", ou como no cron: \"0 3 * * *\"",
+		"escríbelo como \"every day at 03:00\", \"every monday, friday at 08:30\", \"every month on day 1 at 04:00\", \"every 15 minutes\", \"every 2 hours\", o como en cron: \"0 3 * * *\""
+	],
+	"write the whole path of the directory, like ~/work/servers or /srv/servers, and not {1}": [
+		"escreva o caminho completo da pasta, como ~/work/servers ou /srv/servers, e não {1}",
+		"escribe la ruta completa de la carpeta, como ~/work/servers o /srv/servers, y no {1}"
+	],
+	"Writes a whole file, sets its owner and permissions, or removes it.": [
+		"Escreve um arquivo inteiro, define o dono e as permissões dele, ou o remove.",
+		"Escribe un archivo entero, define su propietario y sus permisos, o lo quita."
+	],
+	"you have no password here, so this is how you come in": [
+		"você não tem senha aqui, então é assim que você entra",
+		"no tienes contraseña aquí, así que es así como entras"
+	],
+	"you have none here": ["você não tem nenhum aqui", "no tienes ninguno aquí"],
+	"you have {1} passkeys already: delete one that you do not use": [
+		"você já tem {1} passkeys: exclua uma que não usa",
+		"ya tienes {1} passkeys: elimina una que no uses"
+	],
+	"your account of the company came in, and none of its groups can do anything here. Ask an admin of this capiops": [
+		"a sua conta da empresa foi aceita, mas nenhum grupo dela pode fazer nada aqui. Fale com um admin deste capiops",
+		"tu cuenta de la empresa fue aceptada, pero ninguno de sus grupos puede hacer nada aquí. Habla con un admin de este capiops"
+	],
+	"your account of the company has no name that is good here: it has letters and numbers, and at most {1} of them": [
+		"a sua conta da empresa não tem um nome que sirva aqui: ele tem letras e números, no máximo {1}",
+		"tu cuenta de la empresa no tiene un nombre que sirva aquí: tiene letras y números, como máximo {1}"
+	],
+	"your password changed meanwhile: begin again": [
+		"a sua senha mudou enquanto isso: comece de novo",
+		"tu contraseña cambió mientras tanto: empieza de nuevo"
+	],
+	"yours is {1}": ["o seu é {1}", "el tuyo es {1}"],
+	"{1} already exists": ["{1} já existe", "{1} ya existe"],
+	"{1} already has other files": ["{1} já tem outros arquivos", "{1} ya tiene otros archivos"],
+	"{1} answered, but not as an SSH server that this computer understands: {2}": [
+		"{1} respondeu, mas não como um servidor SSH que este computador entende: {2}",
+		"{1} respondió, pero no como un servidor SSH que este ordenador entiende: {2}"
+	],
+	"{1} appears twice": ["{1} aparece duas vezes", "{1} aparece dos veces"],
+	"{1} cannot be edited here: only {2}, {3} and the files of hosts/ and tasks/ that end in .yaml": [
+		"{1} não pode ser editado aqui: só {2}, {3} e os arquivos de hosts/ e tasks/ que terminam em .yaml",
+		"{1} no se puede editar aquí: solo {2}, {3} y los archivos de hosts/ y tasks/ que terminan en .yaml"
+	],
+	"{1} cannot be the name of a project: use lowercase letters, numbers, - and _, as in web-shop": [
+		"{1} não pode ser o nome de um projeto: use letras minúsculas, números, - e _, como em web-shop",
+		"{1} no puede ser el nombre de un proyecto: usa letras minúsculas, números, - y _, como en web-shop"
+	],
+	"{1} cannot be the name of a schedule: use lowercase letters, numbers, - and _, as in nightly-backup": [
+		"{1} não pode ser o nome de um agendamento: use letras minúsculas, números, - e _, como em nightly-backup",
+		"{1} no puede ser el nombre de una programación: usa letras minúsculas, números, - y _, como en nightly-backup"
+	],
+	"{1} cannot be the name of a task": [
+		"{1} não pode ser o nome de uma tarefa",
+		"{1} no puede ser el nombre de una tarea"
+	],
+	"{1} cannot run it anymore: {2}": [
+		"{1} não pode mais executar: {2}",
+		"{1} ya no puede ejecutarlo: {2}"
+	],
+	"{1} cannot run on {2}": ["{1} não pode executar em {2}", "{1} no puede ejecutar en {2}"],
+	"{1} cannot run the task {2}, only: {3}": [
+		"{1} não pode executar a tarefa {2}, só: {3}",
+		"{1} no puede ejecutar la tarea {2}, solo: {3}"
+	],
+	"{1} changed after it was approved: ask for it again": [
+		"{1} mudou depois da aprovação: peça de novo",
+		"{1} cambió después de la aprobación: pídelo de nuevo"
+	],
+	"{1} changed while it was copied: {2}": [
+		"{1} mudou enquanto era copiado: {2}",
+		"{1} cambió mientras se copiaba: {2}"
+	],
+	"{1} did not answer. Check the address, the port, and whether it is on": [
+		"{1} não respondeu. Confira o endereço, a porta, e se está ligado",
+		"{1} no respondió. Comprueba la dirección, el puerto, y si está encendido"
+	],
+	"{1} did not answer: {2}": ["{1} não respondeu: {2}", "{1} no respondió: {2}"],
+	"{1} did not change": ["{1} não mudou", "{1} no cambió"],
+	"{1} does not exist: create it first, with copy or file": [
+		"{1} não existe: crie antes, com copy ou file",
+		"{1} no existe: créalo antes, con copy o file"
+	],
+	"{1} exists and is not a link": ["{1} existe e não é um link", "{1} existe y no es un enlace"],
+	"{1} has a {2} that is not of a project of capiops. Use a directory only for the project, like {3}: {4}": [
+		"{1} tem um {2} que não é de um projeto do capiops. Use uma pasta só para o projeto, como {3}: {4}",
+		"{1} tiene un {2} que no es de un proyecto de capiops. Usa una carpeta solo para el proyecto, como {3}: {4}"
+	],
+	"{1} has comments inside the list: use `cops config edit`, without a name, to keep them": [
+		"{1} tem comentários dentro da lista: use `cops config edit`, sem um nome, para mantê-los",
+		"{1} tiene comentarios dentro de la lista: usa `cops config edit`, sin un nombre, para conservarlos"
+	],
+	"{1} has much more than a project. Use a directory only for it, like {2}": [
+		"{1} tem muito mais do que um projeto. Use uma pasta só para ele, como {2}",
+		"{1} tiene mucho más que un proyecto. Usa una carpeta solo para él, como {2}"
+	],
+	"{1} has no tasks": ["{1} não tem tarefas", "{1} no tiene tareas"],
+	"{1} has to be a day, like 2026-12-01, or a time, like 2026-12-01T14:00:00Z": [
+		"{1} precisa ser um dia, como 2026-12-01, ou uma hora, como 2026-12-01T14:00:00Z",
+		"{1} tiene que ser un día, como 2026-12-01, o una hora, como 2026-12-01T14:00:00Z"
+	],
+	"{1} has to be {2}{3}": ["{1} precisa ser {2}{3}", "{1} tiene que ser {2}{3}"],
+	"{1} is a directory, and copy takes one file at a time": [
+		"{1} é uma pasta, e copy aceita um arquivo de cada vez",
+		"{1} es una carpeta, y copy acepta un archivo cada vez"
+	],
+	"{1} is a directory: to remove it, use the module directory": [
+		"{1} é uma pasta: para remover, use o módulo directory",
+		"{1} es una carpeta: para quitarla, usa el módulo directory"
+	],
+	"{1} is a group: choose one host": [
+		"{1} é um grupo: escolha um host",
+		"{1} es un grupo: elige un host"
+	],
+	"{1} is a list, like [one, two]": [
+		"{1} é uma lista, como [one, two]",
+		"{1} es una lista, como [one, two]"
+	],
+	"{1} is already in the past": ["{1} já passou", "{1} ya pasó"],
+	"{1} is already the project {2}": ["{1} já é o projeto {2}", "{1} ya es el proyecto {2}"],
+	"{1} is an official module that is not in this project. {2}": [
+		"{1} é um módulo oficial que não está neste projeto. {2}",
+		"{1} es un módulo oficial que no está en este proyecto. {2}"
+	],
+	"{1} is built in: only the modules of modules/ can be disabled or deleted": [
+		"{1} já vem no capiops: só os módulos de modules/ podem ser desativados ou excluídos",
+		"{1} viene con capiops: solo los módulos de modules/ se pueden desactivar o eliminar"
+	],
+	"{1} is for all projects: it goes in another {2}, that `cops status` tells, or use `cops config edit {3} VALUE`": [
+		"{1} é para todos os projetos: vai em outro {2}, que `cops status` mostra, ou use `cops config edit {3} VALUE`",
+		"{1} es para todos los proyectos: va en otro {2}, que `cops status` muestra, o usa `cops config edit {3} VALUE`"
+	],
+	"{1} is larger than 100 MB": ["{1} tem mais de 100 MB", "{1} tiene más de 100 MB"],
+	"{1} is not a day of the week: {2}": [
+		"{1} não é um dia da semana: {2}",
+		"{1} no es un día de la semana: {2}"
+	],
+	"{1} is not a day: write it like 2030-01-31": [
+		"{1} não é um dia: escreva como 2030-01-31",
+		"{1} no es un día: escríbelo como 2030-01-31"
+	],
+	"{1} is not a directory": ["{1} não é uma pasta", "{1} no es una carpeta"],
+	"{1} is not a file of this project that capiops reads": [
+		"{1} não é um arquivo deste projeto que o capiops lê",
+		"{1} no es un archivo de este proyecto que capiops lea"
+	],
+	"{1} is not a list, like [a, b]": [
+		"{1} não é uma lista, como [a, b]",
+		"{1} no es una lista, como [a, b]"
+	],
+	"{1} is not a regular file": ["{1} não é um arquivo comum", "{1} no es un archivo normal"],
+	"{1} is not a rule. There is: {2}": [
+		"{1} não é uma regra. Existem: {2}",
+		"{1} no es una regla. Hay: {2}"
+	],
+	"{1} is not a time that is understood ({2}): {3}": [
+		"{1} não é um horário conhecido ({2}): {3}",
+		"{1} no es un horario conocido ({2}): {3}"
+	],
+	"{1} is not a time that is understood: {2}": [
+		"{1} não é um horário conhecido: {2}",
+		"{1} no es un horario conocido: {2}"
+	],
+	"{1} is not a user anymore": ["{1} não é mais um usuário", "{1} ya no es un usuario"],
+	"{1} is not a valid host name: use letters, numbers, - and _, like web1": [
+		"{1} não é um nome de host válido: use letras, números, - e _, como web1",
+		"{1} no es un nombre de host válido: usa letras, números, - y _, como web1"
+	],
+	"{1} is not a valid name of a group": [
+		"{1} não é um nome válido de grupo",
+		"{1} no es un nombre válido de grupo"
+	],
+	"{1} is not an address: use a name or an IP, like 192.0.2.10": [
+		"{1} não é um endereço: use um nome ou um IP, como 192.0.2.10",
+		"{1} no es una dirección: usa un nombre o una IP, como 192.0.2.10"
+	],
+	"{1} is not an admin of the project anymore": [
+		"{1} não é mais admin do projeto",
+		"{1} ya no es admin del proyecto"
+	],
+	"{1} is not the name of a user": [
+		"{1} não é o nome de um usuário",
+		"{1} no es el nombre de un usuario"
+	],
+	"{1} is of each project: it goes in the {2} of the project": [
+		"{1} é de cada projeto: vai no {2} do projeto",
+		"{1} es de cada proyecto: va en el {2} del proyecto"
+	],
+	"{1} is protected, and nobody can approve what is typed in a terminal. Run a command or a task there, which waits for the approval": [
+		"{1} é protegido, e ninguém pode aprovar o que é digitado em um terminal. Execute um comando ou uma tarefa lá, que espera a aprovação",
+		"{1} está protegido, y nadie puede aprobar lo que se escribe en un terminal. Ejecuta allí un comando o una tarea, que espera la aprobación"
+	],
+	"{1} is the owner, who {2}": ["{1} é o dono, que {2}", "{1} es el propietario, que {2}"],
+	"{1} is too long": ["{1} é longo demais", "{1} es demasiado largo"],
+	"{1} is where capiops keeps its data. Choose another directory, or give the project a name here: `cops init NAME`": [
+		"{1} é onde o capiops guarda os dados dele. Escolha outra pasta, ou dê um nome ao projeto aqui: `cops init NAME`",
+		"{1} es donde capiops guarda sus datos. Elige otra carpeta, o dale un nombre al proyecto aquí: `cops init NAME`"
+	],
+	"{1} is written in more than one line: change it with `cops config edit`, without a name": [
+		"{1} está escrito em mais de uma linha: mude com `cops config edit`, sem um nome",
+		"{1} está escrito en más de una línea: cámbialo con `cops config edit`, sin un nombre"
+	],
+	"{1} is written with { }: put one option per line to change it here": [
+		"{1} está escrito com { }: coloque uma opção por linha para mudar aqui",
+		"{1} está escrito con { }: pon una opción por línea para cambiarlo aquí"
+	],
+	"{1} more": ["mais {1}", "{1} más"],
+	"{1} must be a simple value": [
+		"{1} precisa ser um valor simples",
+		"{1} tiene que ser un valor simple"
+	],
+	"{1} needs a name on each side of the +, as in web+production": [
+		"{1} precisa de um nome de cada lado do +, como em web+production",
+		"{1} necesita un nombre a cada lado del +, como en web+production"
+	],
+	"{1} never happens": ["{1} nunca acontece", "{1} nunca ocurre"],
+	"{1} not found": ["{1} não encontrado", "{1} no encontrado"],
+	"{1} of the secret {2} is not for tasks: this key only gets in the hosts, with `access: {3}`. Who saves a key can allow it, with --allow-tasks": [
+		"{1} do segredo {2} não é para tarefas: esta chave só entra nos hosts, com `access: {3}`. Quem salva uma chave pode liberar, com --allow-tasks",
+		"{1} del secreto {2} no es para tareas: esta clave solo entra en los hosts, con `access: {3}`. Quien guarda una clave puede permitirlo, con --allow-tasks"
+	],
+	"{1} of {2} did not meet the condition": [
+		"{1} de {2} não atenderam à condição",
+		"{1} de {2} no cumplieron la condición"
+	],
+	"{1} opens hosts, that only know the key of now, and capiops would be locked out of all of them at once: {2}. The safe way: make another one with another name, put it on the hosts, change `access` to it, and then delete this one": [
+		"{1} abre hosts que só conhecem a chave atual, e o capiops perderia o acesso a todos de uma vez: {2}. O jeito seguro: crie outra com outro nome, coloque nos hosts, mude o `access` para ela, e depois exclua esta",
+		"{1} abre hosts que solo conocen la clave actual, y capiops perdería el acceso a todos a la vez: {2}. La forma segura: crea otra con otro nombre, ponla en los hosts, cambia `access` a ella, y después elimina esta"
+	],
+	"{1} requests of yours wait for approval already. Take back the ones that do not matter anymore": [
+		"{1} pedidos seus já esperam aprovação. Retire os que não importam mais",
+		"{1} peticiones tuyas ya esperan aprobación. Retira las que ya no importan"
+	],
+	"{1} waits for approval, as the request {2}, because it reaches {3}: {4}": [
+		"{1} espera aprovação, como o pedido {2}, porque alcança {3}: {4}",
+		"{1} espera aprobación, como la petición {2}, porque alcanza {3}: {4}"
+	],
+	"{1} {2} has a serious defect, and is not installed: {3}": [
+		"{1} {2} tem um defeito grave, e não é instalado: {3}",
+		"{1} {2} tiene un defecto grave, y no se instala: {3}"
+	],
+	"{1} {2} needs capiops {3}, and this one is {4}: run `cops update` first": [
+		"{1} {2} precisa do capiops {3}, e este é o {4}: execute `cops update` antes",
+		"{1} {2} necesita capiops {3}, y este es el {4}: ejecuta `cops update` antes"
+	],
+	"{1}, host {2}: {3}": ["{1}, host {2}: {3}", "{1}, host {2}: {3}"],
+	"{1}: execution {2}, the last one of {3}, ended well on all its hosts": [
+		"{1}: a execução {2}, a última de {3}, terminou bem em todos os hosts",
+		"{1}: la ejecución {2}, la última de {3}, terminó bien en todos sus hosts"
+	],
+	"{1}: invalid address in {2}": [
+		"{1}: endereço inválido em {2}",
+		"{1}: dirección no válida en {2}"
+	],
+	"{1}: invalid user in {2}": ["{1}: usuário inválido em {2}", "{1}: usuario no válido en {2}"],
+	"{1}: invalid YAML: {2}": ["{1}: YAML inválido: {2}", "{1}: YAML no válido: {2}"],
+	"{1}: it changed just now": ["{1}: mudou agora mesmo", "{1}: acaba de cambiar"],
+	"{1}: only `hosts:` goes here. What is for many of them, like defaults, vars and groups, goes in {2}": [
+		"{1}: aqui só vai `hosts:`. O que é para muitos deles, como defaults, vars e groups, vai em {2}",
+		"{1}: aquí solo va `hosts:`. Lo que es para muchos de ellos, como defaults, vars y groups, va en {2}"
+	],
+	"{1}: the host {2} is also in {3}: leave it in only one of them": [
+		"{1}: o host {2} também está em {3}: deixe em só um deles",
+		"{1}: el host {2} también está en {3}: déjalo solo en uno de ellos"
+	],
+	"{1}: the request {2} is outdated, and {3}": [
+		"{1}: o pedido {2} está desatualizado, e {3}",
+		"{1}: la petición {2} está desactualizada, y {3}"
+	],
+	"{1}: the request {2} waited for a day, and {3}": [
+		"{1}: o pedido {2} esperou um dia, e {3}",
+		"{1}: la petición {2} esperó un día, y {3}"
+	],
+	"{1}: the request {2} was {3} by {4}": [
+		"{1}: o pedido {2} já teve resposta ({3}) de {4}",
+		"{1}: la petición {2} ya tuvo respuesta ({3}) de {4}"
+	],
+	"{1}: there is no directory {2}": [
+		"{1}: não existe a pasta {2}",
+		"{1}: no existe la carpeta {2}"
+	],
+	"{1}: {2} has `access` together with `key`, `password` or `key_password`: leave only `access`, which has all of that in the vault, or take it out": [
+		"{1}: {2} tem `access` junto com `key`, `password` ou `key_password`: deixe só `access`, que tem tudo isso no cofre, ou tire-o",
+		"{1}: {2} tiene `access` junto con `key`, `password` o `key_password`: deja solo `access`, que tiene todo eso en la caja fuerte, o quítalo"
+	],
+	"{1}: {2} is not a valid host name": [
+		"{1}: {2} não é um nome de host válido",
+		"{1}: {2} no es un nombre de host válido"
+	],
+	"{1}: {2} is the name of both a group and a host": [
+		"{1}: {2} é o nome de um grupo e de um host ao mesmo tempo",
+		"{1}: {2} es el nombre de un grupo y de un host a la vez"
+	],
+	"{1}{2} has parts: write {3}": [
+		"{1}{2} tem partes: escreva {3}",
+		"{1}{2} tiene partes: escribe {3}"
+	],
+	"Creates a small text file, to see how capiops works": [
+		"Cria um pequeno arquivo de texto, para ver como o capiops funciona",
+		"Crea un pequeño archivo de texto, para ver cómo funciona capiops"
+	],
+	"wrong username or password": ["usuário ou senha incorretos", "usuario o contraseña incorrectos"],
+	"the username has only lowercase letters, numbers and _, without spaces or accents, and does not begin with a number": [
+		"o nome de usuário só tem letras minúsculas, números e _, sem espaços nem acentos, e não começa com número",
+		"el nombre de usuario solo tiene letras minúsculas, números y _, sin espacios ni acentos, y no empieza con un número"
+	],
+	"the username has at most {1} letters": [
+		"o nome de usuário tem no máximo {1} letras",
+		"el nombre de usuario tiene como máximo {1} letras"
+	],
+	"the full name has at most {1} letters": [
+		"o nome completo tem no máximo {1} letras",
+		"el nombre completo tiene como máximo {1} letras"
+	],
+	"the full name has a letter that nobody can see": [
+		"o nome completo tem uma letra que ninguém vê",
+		"el nombre completo tiene una letra que nadie ve"
+	],
+	"this is not an e-mail, like maria@example.com": [
+		"isto não é um e-mail, como maria@example.com",
+		"esto no es un correo, como maria@example.com"
+	],
+	"the e-mail has at most {1} letters": [
+		"o e-mail tem no máximo {1} letras",
+		"el correo tiene como máximo {1} letras"
+	],
+	"there is already a user with this e-mail": [
+		"já existe um usuário com este e-mail",
+		"ya hay un usuario con este correo"
+	],
+	"only who it is about, or an admin of all projects, changes this": [
+		"só a própria pessoa, ou um admin de todos os projetos, muda isto",
+		"solo la propia persona, o un admin de todos los proyectos, cambia esto"
+	],
+	"changes this by themself": ["muda isto por conta própria", "cambia esto por su cuenta"]
+}

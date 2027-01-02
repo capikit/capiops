@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ShieldQuestion from '@lucide/svelte/icons/shield-question-mark';
+	import { t } from '#lib/i18n/text.js';
 	import type { Identity } from '#lib/types.js';
 	import CommandLine from './CommandLine.svelte';
 	import Problem from './Problem.svelte';
@@ -10,11 +11,14 @@
 
 {#if identity.changed}
 	<Problem
-		text="This server has another identity than the one that was known. It can have been installed again, or somebody can be in the middle. Nothing was sent to it."
+		text={t(
+			'This server has another identity than the one that was known. It can have been installed again, or somebody can be in the middle. Nothing was sent to it.'
+		)}
 	/>
 	<p class="text-sm text-muted-foreground">
-		If you installed it again, forget the old identity in the terminal of the capiops server, and
-		try once more:
+		{t(
+			'If you installed it again, forget the old identity in the terminal of the capiops server, and try once more:'
+		)}
 	</p>
 	{#each identity.forget ?? [] as command (command)}
 		<CommandLine {command} />
@@ -23,11 +27,12 @@
 	<div class="flex gap-3">
 		<ShieldQuestion class="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 		<div class="space-y-1">
-			<h2 class="text-[15px] font-semibold">Is this your server?</h2>
+			<h2 class="text-[15px] font-semibold">{t('Is this your server?')}</h2>
 			<p class="text-sm text-muted-foreground">
-				It is the first time that the capiops server talks to
-				{name}. Every server has a number of its own, like a fingerprint. If you confirm it, capiops
-				warns you when another one answers in its place.
+				{t(
+					'It is the first time that the capiops server talks to {name}. Every server has a number of its own, like a fingerprint. If you confirm it, capiops warns you when another one answers in its place.',
+					{ name }
+				)}
 			</p>
 		</div>
 	</div>
@@ -36,11 +41,11 @@
 		<p class="font-mono wrap-anywhere select-all">{identity.fingerprint}</p>
 	</div>
 	<details class="text-sm text-muted-foreground">
-		<summary class="cursor-pointer py-2.5 md:py-1">How do I check it?</summary>
+		<summary class="cursor-pointer py-2.5 md:py-1">{t('How do I check it?')}</summary>
 		<p class="pt-1">
-			In your house or on a rented server that you have just created, it is common to only confirm.
-			To be sure, open the console of the server in the page of who rents it, and see if this shows
-			the same one:
+			{t(
+				'In your house or on a rented server that you have just created, it is common to only confirm. To be sure, open the console of the server in the page of who rents it, and see if this shows the same one:'
+			)}
 		</p>
 		<div class="mt-2 text-foreground">
 			<CommandLine command="for k in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf $k; done" />

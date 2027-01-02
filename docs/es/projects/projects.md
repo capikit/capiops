@@ -20,7 +20,7 @@ Hay otras formas de empezar:
 | Usar la carpeta donde estás | `cops init` |
 | Dar al proyecto un nombre distinto del de la carpeta | `cops init ~/work/shop/servers --name shop` |
 | Usar un proyecto que vino de Git | `cops init`, dentro de su carpeta. Los archivos quedan como están, pero las contraseñas no vienen con Git, así que tienes que guardarlas otra vez |
-| Usar el navegador | **New project** (proyecto nuevo). Si no eliges una carpeta, el proyecto va a `~/.local/share/capiops/projects` |
+| Usar el navegador | **Nuevo proyecto**. Si no eliges una carpeta, el proyecto va a `~/.local/share/capiops/projects` |
 
 Deja en esa carpeta solo lo que forma parte del proyecto, porque la [copia de seguridad](backup.md) guarda todo lo que hay en ella.
 
@@ -38,7 +38,7 @@ Algunos comandos valen para todos los proyectos, así que funcionan en cualquier
 
 ## Dónde está cada cosa
 
-Para ver dónde están tus proyectos y los ajustes, usa `cops status` o abre **Settings** (ajustes) en el navegador. Esto es lo que hay en cada carpeta:
+Para ver dónde están tus proyectos y los ajustes, usa `cops status` o abre **Configuración** en el navegador. Esto es lo que hay en cada carpeta:
 
 ```
 shop/                             a project, where you want
@@ -74,7 +74,7 @@ capiops sugiere seis palabras, que son fáciles de teclear y difíciles de adivi
 
 **Guárdala en un gestor de contraseñas.** capiops no la escribe en ningún lugar, así que nadie puede recuperarla por ti. Sin ella, se pierden las contraseñas guardadas.
 
-Para cambiarla, usa `cops vault password`, o **Change password** (cambiar la contraseña) en la página de la caja fuerte. El cambio vale para todos los proyectos a la vez, y no tienes que guardar otra vez las demás contraseñas.
+Para cambiarla, usa `cops vault password`, o **Cambiar contraseña** en la página de la caja fuerte. El cambio vale para todos los proyectos a la vez, y no tienes que guardar otra vez las demás contraseñas.
 
 No hace falta teclearla en cada comando, porque la caja fuerte [queda abierta durante un tiempo](vault.md#cuánto-tiempo-queda-abierta).
 

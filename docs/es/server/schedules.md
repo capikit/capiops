@@ -15,7 +15,7 @@ La respuesta muestra la próxima vez, para que compruebes que se entendió la ho
 It runs backup every day at 03:00. The next time: 2026-12-31 03:00
 ```
 
-En el navegador, es la página **Schedules** (programación). La tarea en sí no cambia, y puede tener todas las programaciones que quieras.
+En el navegador, es la página **Programaciones**. La tarea en sí no cambia, y puede tener todas las programaciones que quieras.
 
 Si la tarea no existe, o necesita una variable que no indicaste, la programación se rechaza al momento. Si afecta a un servidor protegido, solo empieza a funcionar cuando alguien la [aprueba](approvals.md).
 

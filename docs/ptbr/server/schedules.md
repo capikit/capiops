@@ -15,7 +15,7 @@ A resposta mostra a próxima vez, para você conferir se o horário foi entendid
 It runs backup every day at 03:00. The next time: 2026-12-31 03:00
 ```
 
-No navegador, é a página **Schedules** (agendamentos). A tarefa em si não muda, e pode ter quantos agendamentos você quiser.
+No navegador, é a página **Agendamentos**. A tarefa em si não muda, e pode ter quantos agendamentos você quiser.
 
 Se a tarefa não existe, ou precisa de uma variável que você não informou, o agendamento é recusado na hora. Se ela mexe em um servidor protegido, o agendamento só começa a funcionar depois que alguém [aprovar](approvals.md).
 

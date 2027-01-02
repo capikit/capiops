@@ -174,7 +174,7 @@ Son los servidores donde falló, los que alguien detuvo (`stopped`) y los que no
 - Si llegó al final en todos los servidores, no se ejecuta nada. capiops lo dice, y no es un error. Con `-o json`, la respuesta es `null`.
 - Si uno de los servidores ya no está en `hosts.yaml`, o si la última ejecución se detuvo sin avisar, no se ejecuta nada y aparece un error. Di dónde ejecutarla con `--on`.
 
-En la interfaz web, abre la ejecución y haz clic en **Run again where it failed** (ejecutar otra vez donde falló) o **where it stopped** (donde se detuvo). Vale para la ejecución que abriste, aunque la tarea se haya ejecutado otra vez después. Ves la lista de servidores, y puedes cambiarla, antes de que se ejecute nada.
+En la interfaz web, abre la ejecución y haz clic en **De nuevo donde falló** o **donde se detuvo**. Vale para la ejecución que abriste, aunque la tarea se haya ejecutado otra vez después. Ves la lista de servidores, y puedes cambiarla, antes de que se ejecute nada.
 
 Para encontrar las ejecuciones que fallaron, usa este comando. Sin el nombre de la tarea, muestra las de todas:
 

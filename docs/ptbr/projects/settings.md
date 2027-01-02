@@ -10,7 +10,7 @@ No terminal, informe o nome da configuração e o valor novo:
 cops config edit forks 20
 ```
 
-No navegador, use **Settings** (configurações). As de um projeto ficam no menu do projeto. O valor novo vale **na hora**, inclusive em um painel que já está aberto, e mesmo quando você muda o endereço dele.
+No navegador, use **Configurações**. As de um projeto ficam no menu do projeto. O valor novo vale **na hora**, inclusive em um painel que já está aberto, e mesmo quando você muda o endereço dele.
 
 Os comandos são estes:
 
@@ -18,6 +18,8 @@ Os comandos são estes:
 |---|---|
 | `cops config list` | Mostra as configurações e os valores em uso |
 | `cops config edit NAME VALUE` | Muda uma configuração. O resto do arquivo e os comentários ficam como estão |
+| `cops config edit domain NAME` | Em um servidor do capiops, [o nome dele](../server/server.md#um-nome-sem-o-aviso) |
+| `cops config edit sign_in` | Em um servidor do capiops, [o login de uma empresa](../server/sign-in.md#o-login-de-uma-empresa) |
 | `cops config edit` | Abre o arquivo do projeto no seu editor e só salva se não houver erros |
 | `cops config reset NAME` | Volta uma configuração para o padrão |
 

@@ -3,27 +3,34 @@
 	import { page } from '$app/state';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
-	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
-	import { fleet, light, readProject, readRuns, type Light } from '#lib/fleet.svelte.js';
+	import {
+		fleet,
+		light,
+		readProject,
+		readRuns,
+		runsOfTask,
+		type Light
+	} from '#lib/fleet.svelte.js';
 	import { get, message } from '#lib/api.js';
 	import { here, link } from '#lib/here.js';
 	import { runName } from '#lib/format.js';
 	import { noneOf, readFilter, writeFilter, type Filter } from '#lib/history.js';
 	import { ask, commands, isAdmin } from '#lib/session.svelte.js';
 	import type { Run } from '#lib/types.js';
+	import { now, t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Nothing from '#lib/components/Nothing.svelte';
-	import Page from '#lib/components/Page.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
 	import RunList from '#lib/components/RunList.svelte';
-	import Section from '#lib/components/Section.svelte';
-	import Waiting from '#lib/components/Waiting.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
+	import SideList, { type Part } from '#lib/components/SideList.svelte';
 
 	let search = $state('');
 	let only = $state<Light | ''>('');
+	// In English: t() is for where they are shown.
 	const results: [Light | '', string][] = [
 		['', 'Any result'],
 		['failed', 'Failed'],
@@ -72,7 +79,16 @@
 		only = value === 'failed' ? '' : value;
 		if (filter.failed !== (value === 'failed')) choose({ failed: value === 'failed' });
 	}
-	const called = (task: string) => (task === 'exec' ? 'Commands' : task || 'All tasks');
+	const called = (task: string) => (task === 'exec' ? t('Commands') : task || t('All executions'));
+	/** Without how many: the history can have more than what is here. */
+	const side = $derived<Part[]>([
+		{ id: '', label: called(''), plain: true },
+		{ id: 'exec', label: called('exec'), plain: true },
+		...tasks.map((id) => {
+			const last = runsOfTask(id)[0];
+			return { id, label: id, bad: !!last && light(last) === 'failed' };
+		})
+	]);
 
 	function choose(change: Partial<Filter>) {
 		const to = writeFilter({ ...filter, ...change });
@@ -96,7 +112,10 @@
 		)
 	);
 
-	const day = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' });
+	const day = $derived(
+		new Intl.DateTimeFormat(now.locale(), { weekday: 'long', month: 'long', day: 'numeric' })
+	);
+	const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 	function dayOf(iso: string) {
 		const at = new Date(iso);
 		const back = (n: number) => {
@@ -104,8 +123,8 @@
 			d.setDate(d.getDate() - n);
 			return d.toDateString();
 		};
-		if (at.toDateString() === back(0)) return 'Today';
-		return at.toDateString() === back(1) ? 'Yesterday' : day.format(at);
+		if (at.toDateString() === back(0)) return t('Today');
+		return at.toDateString() === back(1) ? t('Yesterday') : capital(day.format(at));
 	}
 	const days = $derived.by(() => {
 		const out: { name: string; runs: Run[] }[] = [];
@@ -118,95 +137,84 @@
 	});
 </script>
 
-{#snippet tools()}
-	<Button onclick={() => ask({})}>
-		<SquareTerminal data-icon="inline-start" /> Run a command
-	</Button>
+{#snippet parted()}
+	<SideList
+		bind:value={() => filter.task, (task) => choose({ task })}
+		parts={side}
+		label={t('Tasks')}
+	/>
 {/snippet}
 
-<Page title="Executions" tools={isAdmin() && fleet.hosts?.length ? tools : undefined}>
+{#snippet tools()}
+	<SearchBox
+		bind:value={search}
+		placeholder={t('Name, host or number')}
+		label={t('Search executions')}
+	/>
+	<Select.Root type="single" value={result} onValueChange={(v) => chooseResult(v as Light | '')}>
+		<Select.Trigger class="h-10! max-md:flex-1 md:w-36 xl:w-44" aria-label={t('Result')}>
+			<span class="truncate">{t(results.find(([v]) => v === result)?.[1] ?? '')}</span>
+		</Select.Trigger>
+		<Select.Content>
+			{#each results as [value, label] (value)}
+				<Select.Item {value} class="min-h-10">{t(label)}</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+	{#if isAdmin() && fleet.hosts?.length}
+		<Button onclick={() => ask({})}>{t('Run a command')}</Button>
+	{/if}
+{/snippet}
+
+<ListPage
+	title={t('Executions')}
+	heading={fleet.runs?.length ? called(filter.task) : t('Executions')}
+	side={fleet.runs?.length ? parted : undefined}
+	tools={fleet.runs?.length ? tools : undefined}
+>
 	<LoadFailed
 		text={fleet.error || error}
 		retry={() => (readProject(), readRuns(), tries++)}
 		class="mb-6"
 	/>
-	<Waiting />
 	{#if fleet.runs?.length === 0}
 		<Nothing
 			pose="waving"
-			title="Nothing has run yet"
+			title={t('Nothing has run yet')}
 			text={isAdmin()
-				? 'Start with a command that only looks: it also reads the system, the memory and the disk of each host.'
-				: 'What runs on the hosts of this project stays here, with what each one answered.'}
+				? t(
+						'Start with a command that only looks: it also reads the system, the memory and the disk of each host.'
+					)
+				: t('What runs on the hosts of this project stays here, with what each one answered.')}
 		>
 			{#if isAdmin() && fleet.hosts?.length}
 				<Button variant="outline" onclick={() => ask({ command: 'uptime', hosts: ['all'] })}>
-					<Play data-icon="inline-start" /> Try with uptime
+					<Play data-icon="inline-start" />
+					{t('Try with {command}', { command: 'uptime' })}
 				</Button>
 			{:else if isAdmin() && fleet.hosts}
 				<Button variant="outline" href={link('/hosts/new')}>
-					<Plus data-icon="inline-start" /> Add a host first
+					<Plus data-icon="inline-start" />
+					{t('Add a host first')}
 				</Button>
 			{/if}
 		</Nothing>
 	{:else if fleet.runs}
-		<div class="mb-6 grid grid-cols-2 gap-2 md:flex">
-			<Input
-				bind:value={search}
-				type="search"
-				placeholder="Name, host or number"
-				aria-label="Search executions"
-				class="max-md:col-span-2 md:w-64"
-			/>
-			<Select.Root type="single" value={filter.task} onValueChange={(task) => choose({ task })}>
-				<Select.Trigger class="w-full md:w-44" aria-label="Task">
-					<span class="truncate">{called(filter.task)}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each ['', ...tasks, 'exec'] as t (t)}
-						<Select.Item value={t} class="min-h-10">{called(t)}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<Select.Root
-				type="single"
-				value={result}
-				onValueChange={(v) => chooseResult(v as Light | '')}
-			>
-				<Select.Trigger class="w-full md:w-44" aria-label="Result">
-					<span class="truncate">{results.find(([v]) => v === result)?.[1]}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each results as [value, label] (value)}
-						<Select.Item {value} class="min-h-10">{label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-		<div class="flex flex-col gap-7">
-			{#each days as d (d.name + d.runs[0].id)}
-				<Section title={d.name}><RunList runs={d.runs} /></Section>
-			{:else}
-				{#if runs}
-					<Nothing title={search.trim() || only ? 'No execution like this' : noneOf(filter)}>
-						<Button variant="outline" onclick={clear}>Take the filters out</Button>
-					</Nothing>
-				{:else if !error}
-					{@render loading()}
-				{/if}
-			{/each}
-		</div>
+		{#if days.length}
+			<RunList {days} />
+		{:else if runs}
+			<Nothing title={search.trim() || only ? t('No execution like this') : noneOf(filter)}>
+				<Button variant="outline" onclick={clear}>{t('Take the filters out')}</Button>
+			</Nothing>
+		{:else if !error}
+			<ListWaiting rows={8} />
+		{/if}
 		{#if (runs?.length ?? 0) >= 200}
 			<p class="mt-6 text-center text-xs text-muted-foreground">
-				Only the newest 200 are here. Choose a task to look further back.
+				{t('Only the newest 200 are here. Choose a task to look further back.')}
 			</p>
 		{/if}
 	{:else if !fleet.error}
-		{@render loading()}
+		<ListWaiting rows={8} />
 	{/if}
-</Page>
-
-{#snippet loading()}
-	<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
-	<p class="sr-only" role="status">Loading</p>
-{/snippet}
+</ListPage>

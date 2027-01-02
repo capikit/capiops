@@ -44,6 +44,11 @@ func (h *Home) WhoHas(ctx context.Context, hash []byte) (Who, error) {
 	}
 	w := Owner
 	if u != nil {
+		if stale, err := h.isStale(ctx, *u); err != nil {
+			return Who{}, err
+		} else if stale {
+			return Who{}, ErrStale
+		}
 		w = whoIs(*u)
 	}
 	w.ReadOnly, w.Agent = k.ReadOnly, k.Agent

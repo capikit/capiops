@@ -20,20 +20,29 @@ type Server struct {
 	plain, safe *http.Server
 }
 
-// Serve starts to answer and returns. On the same port, who comes from this
-// computer can use plain HTTP; anybody else is sent to HTTPS.
-func Serve(addr string, ca *CA, h http.Handler) (*Server, error) {
+// Serve starts to answer and returns. It only answers over TLS, also to this
+// computer: on the same port, who comes without it is sent to HTTPS. named gives the
+// certificate of a name, when there is one, and can be nil.
+func Serve(addr string, ca *CA, named func(*tls.ClientHelloInfo) *tls.Certificate, h http.Handler) (*Server, error) {
 	l, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}
+	certificate := func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		if named != nil {
+			if c := named(hello); c != nil {
+				return c, nil
+			}
+		}
+		return ca.certificate(hello)
+	}
 	quiet := log.New(io.Discard, "", 0) // a phone that does not trust the certificate yet complains at every try
 	s := &Server{
 		Addr: l.Addr().(*net.TCPAddr), listener: l,
-		plain: &http.Server{Handler: onlyHere(patient(h)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, ErrorLog: quiet},
+		plain: &http.Server{Handler: http.HandlerFunc(toSafe), MaxHeaderBytes: 64 << 10, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, ErrorLog: quiet},
 		safe: &http.Server{
-			Handler: patient(h), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, ErrorLog: quiet,
-			TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, GetCertificate: ca.certificate},
+			Handler: patient(h), MaxHeaderBytes: 64 << 10, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, ErrorLog: quiet,
+			TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, GetCertificate: certificate},
 		},
 	}
 	plain, safe := newQueue(l.Addr()), newQueue(l.Addr())
@@ -101,18 +110,12 @@ func (b *body) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func onlyHere(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && net.ParseIP(host).IsLoopback() {
-			h.ServeHTTP(w, r)
-			return
-		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			http.Error(w, "use https", http.StatusForbidden)
-			return
-		}
-		http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusTemporaryRedirect)
-	})
+func toSafe(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "use https", http.StatusForbidden)
+		return
+	}
+	http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusTemporaryRedirect)
 }
 
 // split looks at the first byte of each connection: TLS always starts with 22.
