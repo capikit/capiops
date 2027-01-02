@@ -1,49 +1,75 @@
 <script lang="ts">
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { askedBy, stateOf, whatOf } from '#lib/approval.js';
 	import { ago } from '#lib/format.js';
 	import { link } from '#lib/here.js';
+	import { called } from '#lib/people.js';
 	import { names, until } from '#lib/overview.js';
 	import type { Approval } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
+	import ListBox, { cell, first, row, small, title } from './ListBox.svelte';
+	import ListPart from './ListPart.svelte';
+	import * as Table from '#lib/components/ui/table/index.js';
 
-	let { all }: { all: Approval[] } = $props();
+	// What waits for a person, and then what had its answer.
+	let { parts }: { parts: { title: string; all: Approval[] }[] } = $props();
 
 	const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 	const answer = (a: Approval) =>
-		capital(stateOf(a)) +
-		(['approved', 'refused'].includes(a.state) ? ` by ${a.decided_by || 'the owner'}` : '');
+		a.state === 'approved'
+			? a.decided_by
+				? t('Approved by {name}', { name: called(a.decided_by) })
+				: t('Approved by the owner')
+			: a.state === 'refused'
+				? a.decided_by
+					? t('Refused by {name}', { name: called(a.decided_by) })
+					: t('Refused by the owner')
+				: capital(stateOf(a));
 </script>
 
-<ul class="divide-y overflow-hidden rounded-xl border bg-card">
-	{#each all as a (a.id)}
-		{const waits = $derived(a.state === 'waiting')}
-		<li>
-			<a
-				href={link(`/approvals/${a.id}`)}
-				class="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-muted/60"
-			>
-				<ShieldCheck
-					class={['size-4 shrink-0', waits ? 'text-warning' : 'text-muted-foreground']}
-					aria-hidden="true"
-				/>
-				<span class="min-w-0 flex-1">
-					<span class="line-clamp-2 text-sm font-medium wrap-anywhere">{whatOf(a)}</span>
-					<span class="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">
-						{askedBy(a)}
-						{waits ? 'wants to run it' : 'asked'} on {names(a.hosts)}{a.reason
-							? `: ${a.reason}`
-							: ''}
-					</span>
-				</span>
-				<span class="max-w-[35%] shrink-0 text-right text-xs">
-					<span class="block font-medium wrap-anywhere">
-						{waits ? `Ends ${until(a.until)}` : answer(a)}
-					</span>
-					<span class="block text-muted-foreground">{ago(a.decided ?? a.asked)}</span>
-				</span>
-				<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-			</a>
-		</li>
+<ListBox
+	label={t('Approvals')}
+	heads={[
+		t('What was asked'),
+		t('Who and where'),
+		[t('Why'), 'max-lg:hidden'],
+		t('State'),
+		t('When')
+	]}
+>
+	{#each parts as part (part.title)}
+		<ListPart title={part.title} columns={5} />
+		{#each part.all as a (a.id)}
+			{const waits = $derived(a.state === 'waiting')}
+			<Table.Row class={row}>
+				<Table.Cell class={[first, 'md:w-1/4']}>
+					<a
+						href={link(`/approvals/${a.id}`)}
+						class={[
+							title,
+							'line-clamp-2 after:absolute after:inset-0 hover:underline',
+							a.task === 'exec' && 'font-mono text-[13.5px]'
+						]}
+					>
+						{whatOf(a)}
+					</a>
+				</Table.Cell>
+				<Table.Cell class={[small, 'wrap-anywhere']}>
+					{waits
+						? t('{who} wants to run it on {hosts}', { who: askedBy(a), hosts: names(a.hosts) })
+						: t('{who} asked on {hosts}', { who: askedBy(a), hosts: names(a.hosts) })}
+				</Table.Cell>
+				<Table.Cell class={[small, 'max-lg:hidden']}>
+					<span class="line-clamp-2 wrap-anywhere">{a.reason ?? ''}</span>
+				</Table.Cell>
+				<Table.Cell
+					class={[cell, 'whitespace-nowrap max-md:col-span-1', waits && 'font-medium text-warning']}
+				>
+					{waits ? t('Ends {when}', { when: until(a.until) }) : answer(a)}
+				</Table.Cell>
+				<Table.Cell class={[small, 'whitespace-nowrap max-md:col-span-1 max-md:text-right']}>
+					{ago(a.decided ?? a.asked)}
+				</Table.Cell>
+			</Table.Row>
+		{/each}
 	{/each}
-</ul>
+</ListBox>

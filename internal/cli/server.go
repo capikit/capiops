@@ -20,19 +20,32 @@ import (
 )
 
 func serverCmd() *cobra.Command {
-	var listen string
+	var listen, begin string
 	install := &cobra.Command{
 		Use: "install", Short: "Install or update the server in this computer, and leave it always open", Args: takes(),
 		Long: "Install a server in this computer, that keeps the projects, the passwords, the SSH key and the\nhistory. It is a service of systemd, with a user of its own, and its data is in\n" + service.Dir + ".\n\n" +
 			"At the end it shows the address, and a code to register its administrator there. For another code:\n`sudo cops server setup`.\n\n" +
 			"Run it again after changing the program, to update the server.\n\n" +
 			"The server opens all the hosts that it looks after. Leave it on a private network or a VPN, never\nopen to the internet.",
-		Example: "  sudo cops server install\n  sudo cops server install --listen 192.0.2.10:7070",
+		Example: "  sudo cops server install\n  sudo cops server install --listen 192.0.2.10:7070\n  sudo cops server install --setup setup.yaml",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return installServer(cmd.Context(), listen)
+			return installServer(cmd.Context(), listen, begin)
 		},
 	}
 	install.Flags().StringVar(&listen, "listen", "", "the `address` where the others reach it, as 192.0.2.10:7070")
+	install.Flags().StringVar(&begin, "setup", "", setupHelp)
+	run := &cobra.Command{
+		Use: "run", Short: "Open the server in this terminal, for a container or to try it", Args: takes(),
+		Long:    "Open the server in this terminal, for a container or to try it. What --setup says is done only the\nfirst time, while the server is empty.",
+		Example: "  cops server run\n  cops server run --setup setup.yaml",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := remote.MakeKey("capiops@" + hostname()); err != nil {
+				aside().warn("could not make an SSH key, so the hosts need a password: %v", err)
+			}
+			return (&server{setup: begin}).open(cmd.Context())
+		},
+	}
+	run.Flags().StringVar(&begin, "setup", "", setupHelp)
 	installed := func(do func(ctx context.Context) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, _ []string) error {
 			if !service.Installed() {
@@ -109,15 +122,8 @@ func serverCmd() *cobra.Command {
 		&cobra.Command{Use: "restart", Short: "Close the server and open it again. What is running there stops", Args: takes(), RunE: installed(func(ctx context.Context) error {
 			return service.Show(ctx, "systemctl", "restart", service.Name)
 		})},
-		&cobra.Command{
-			Use: "run", Short: "Open the server in this terminal, for a container or to try it", Args: takes(),
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				if err := remote.MakeKey("capiops@" + hostname()); err != nil {
-					aside().warn("could not make an SSH key, so the hosts need a password: %v", err)
-				}
-				return (&server{}).open(cmd.Context())
-			},
-		},
+		run,
+		beginCmd(),
 		&cobra.Command{
 			Use: "uninstall", Short: "Take the service out. The data stays", Args: takes(),
 			RunE: installed(func(ctx context.Context) error {
@@ -146,7 +152,7 @@ func hostname() string {
 	return name
 }
 
-func installServer(ctx context.Context, listen string) error {
+func installServer(ctx context.Context, listen, begin string) error {
 	if err := service.Ready(); err != nil {
 		return err
 	}
@@ -155,6 +161,13 @@ func installServer(ctx context.Context, listen string) error {
 		return err
 	}
 	first := !app.IsHome(service.Dir)
+	var start *beginning
+	if begin != "" {
+		if start, err = readBeginning(begin, ""); err != nil {
+			return err
+		}
+		defer start.Close()
+	}
 	if listen != "" {
 		if err := config.Check(config.Home, []byte(config.Listen+": \""+listen+"\"\n")); err != nil {
 			return err
@@ -175,14 +188,23 @@ func installServer(ctx context.Context, listen string) error {
 			return err
 		}
 	}
+	if start != nil {
+		if err := start.send(ctx); err != nil {
+			return err
+		}
+		out().print("\n")
+	}
 	if err := during("Opening the server", "Opened the server", func() error { return service.Start(ctx) }); err != nil {
 		return fmt.Errorf("the server did not open. To see why: `sudo cops server logs`\n%w", err)
 	}
-	if !first {
+	if !first && start == nil {
 		out().done("The server is updated and open", "")
 		return service.Do(ctx, os.Stdout, "server", "setup", "--missing")
 	}
 	out().done("The server is open, and comes back with this computer", "")
+	if start != nil { // who gets in was said already
+		return service.Do(ctx, os.Stdout, "server", "setup", "--missing")
+	}
 	out().print("\n")
 	return service.Do(ctx, os.Stdout, "server", "setup")
 }
@@ -232,7 +254,7 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 		}
 		tell.print("\n")
 	}
-	where, print, err := whereItIs(h.Dir, h.Conf)
+	where, print, err := whereItIs(ctx, h)
 	if err != nil {
 		return err
 	}
@@ -249,7 +271,7 @@ func setupServer(ctx context.Context, missing bool) (err error) {
 func firstEntry(tell *say, owner, code, where, print string) {
 	second := "2. Type this code there, and choose your name and your password:"
 	if owner != "" {
-		tell.text("The administrator here is %s. To choose another password:\n", owner)
+		tell.text("The administrator here is %s. To choose a password:\n", owner)
 		second = "2. Choose \"I have a code\", and type your name and this code:"
 	}
 	tell.value("1. Open this address in your browser:", where)
@@ -271,9 +293,12 @@ func statusCommand() string {
 
 // whereItIs gives the address to open, and the fingerprint of its certificate
 // when there is one.
-func whereItIs(dir, conf string) (where, print string, err error) {
-	s := &server{conf: conf}
-	if s.ca, err = lan.OpenCA(dir); err != nil {
+func whereItIs(ctx context.Context, h *app.Home) (where, print string, err error) {
+	if x, err := h.HTTPS(ctx); err == nil && x.State == app.HTTPSIssued {
+		return x.URL, "", nil // browsers know this one
+	}
+	s := &server{conf: h.Conf}
+	if s.ca, err = lan.OpenCA(h.Dir); err != nil {
 		return "", "", err
 	}
 	addr, err := s.address()
@@ -288,8 +313,8 @@ func whereItIs(dir, conf string) (where, print string, err error) {
 	if ip == nil || ip.IsUnspecified() {
 		ip = lan.Address()
 	}
-	if ip == nil || ip.IsLoopback() {
-		return "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(at.Port)) + "/", "", nil
+	if ip == nil {
+		ip = net.IPv4(127, 0, 0, 1)
 	}
 	print, err = s.ca.Fingerprint(ip)
 	return "https://" + net.JoinHostPort(ip.String(), strconv.Itoa(at.Port)) + "/", print, err
@@ -302,13 +327,16 @@ func tellWhere() (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, h.Close()) }()
-	where, print, err := whereItIs(h.Dir, h.Conf)
+	where, print, err := whereItIs(context.Background(), h)
 	if err != nil {
 		return err
 	}
 	out().value("The address:", where)
 	if print != "" {
 		out().value("The fingerprint (SHA-256) of its certificate:", print)
+	}
+	if x, err := h.HTTPS(context.Background()); err == nil && domainState(x) != "" {
+		out().text("%s", domainState(x))
 	}
 	return nil
 }

@@ -39,6 +39,9 @@ func TestTree(t *testing.T) {
 		}
 		names := []string{}
 		for _, v := range c.Commands() {
+			if v.Hidden { // of another command, and nobody types it
+				continue
+			}
 			names = append(names, v.Name())
 			if !slices.Contains(verbs, v.Name()) || v.Short == "" {
 				t.Errorf("%s: use one of the verbs, with an explanation", v.CommandPath())

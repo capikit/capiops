@@ -52,7 +52,14 @@ type Home struct {
 
 	backups chan struct{} // one at a time
 	hashes  chan struct{} // the passwords that are checked now
-	out     out           // who was taken out and could not be saved
+	names   *naming       // of a server: its name on the network
+	// Who was asked for something and did not answer yet: who is in, who wants to come
+	// in with a passkey, and with a company. Each has its own place, so that who is
+	// outside never takes the one of who is in.
+	devices, strangers, trips devices
+	wrongs                    wrongs // of a directory
+	seconds                   wrongs // of the second step, in the browsers where that person came in before
+	out                       out    // who was taken out and could not be saved
 }
 
 // All is every project, in what a user can do.
@@ -94,7 +101,7 @@ func OpenHome(dir, conf string) (*Home, error) {
 		return nil, errors.Join(err, s.Close())
 	}
 	ctx, stop := context.WithCancelCause(context.Background())
-	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: func() { stop(core.ErrClosed) }, open: map[string]*App{}, backups: make(chan struct{}, 1), hashes: make(chan struct{}, mostHashing)}, nil
+	return &Home{Dir: dir, Conf: conf, Store: s, Vault: v, Log: slog.New(slog.DiscardHandler), ctx: ctx, stop: func() { stop(core.ErrClosed) }, open: map[string]*App{}, backups: make(chan struct{}, 1), hashes: make(chan struct{}, mostHashing), names: newNaming()}, nil
 }
 
 // hide keeps keys and history out of Git, whatever is done with the directory.
@@ -256,12 +263,19 @@ func (h *Home) Project(name string) (*App, error) {
 
 var projectName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
+func checkProjectName(name string) error {
+	if !projectName.MatchString(name) || name == All {
+		return Invalid(fmt.Errorf("%q cannot be the name of a project: use lowercase letters, numbers, - and _, as in web-shop", name))
+	}
+	return nil
+}
+
 // Create makes a project, with its files ready to be changed. Without dir it
 // stays with the others; dir is another place, that a person chose. What is
 // already there is kept, so this is also how one that exists comes in.
 func (h *Home) Create(name, dir string) error {
-	if !projectName.MatchString(name) || name == All {
-		return Invalid(fmt.Errorf("%q cannot be the name of a project: use lowercase letters, numbers, - and _, as in web-shop", name))
+	if err := checkProjectName(name); err != nil {
+		return err
 	}
 	at := h.at(name)
 	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {

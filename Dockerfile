@@ -30,8 +30,9 @@ LABEL org.opencontainers.image.title="capiops" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/capikit/capiops" \
       org.opencontainers.image.description="Manage many Linux servers over SSH"
-# ssh is what connects to the hosts, and it needs a name for who runs it.
-RUN apk add --no-cache ca-certificates openssh-client tzdata \
+# ssh is what connects to the hosts, and it needs a name for who runs it. git brings
+# the projects of a setup.yaml.
+RUN apk add --no-cache ca-certificates git openssh-client tzdata \
     && adduser -D -u 1000 -h /data capiops \
     && install -d -m 0700 -o capiops -g capiops /data
 ARG TARGETARCH

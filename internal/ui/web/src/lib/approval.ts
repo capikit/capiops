@@ -1,6 +1,9 @@
 import { many } from './format';
+import { t } from './i18n/text';
+import { called } from './people';
 import type { Approval, HostSummary, Me, Run } from './types';
 
+/** Each one in English: stateOf is what is shown. */
 export const states: [Approval['state'], string][] = [
 	['waiting', 'waiting'],
 	['approved', 'approved'],
@@ -9,13 +12,19 @@ export const states: [Approval['state'], string][] = [
 	['expired', 'expired'],
 	['outdated', 'outdated']
 ];
-export const stateOf = (a: Approval) => states.find(([s]) => s === a.state)?.[1] ?? a.state;
+export const stateOf = (a: Approval) => t(states.find(([s]) => s === a.state)?.[1] ?? a.state);
 
 export const askedBy = (a: Approval) =>
-	(a.by || 'the owner') + (a.agent ? ', with an AI agent' : '');
+	a.agent
+		? a.by
+			? t('{name}, with an AI agent', { name: called(a.by) })
+			: t('the owner, with an AI agent')
+		: called(a.by ?? '') || t('the owner');
 
 export const whatOf = (a: Approval) =>
-	a.schedule ? `Schedule ${a.schedule}: ${a.task}` : a.command || a.task;
+	a.schedule
+		? t('Schedule {name}: {task}', { name: a.schedule, task: a.task })
+		: a.command || a.task;
 
 /** Whether it is theirs, to take back. */
 export const isMine = (a: Approval, me?: Me) => !!me && (a.by ?? '') === me.name;
@@ -61,24 +70,40 @@ export const checkOf = (project: string, id: number) =>
 
 /** What a check says of a host. A command cannot be tried, so it only would run. */
 export function wouldDo(h: HostSummary): string {
-	if (h.failed) return 'the check failed';
-	if (h.not_run) return 'not checked';
-	if (h.changed && h.ran) return `would change ${many(h.changed, 'step')} and run ${h.ran}`;
-	if (h.changed) return `would change ${many(h.changed, 'step')}`;
-	return h.ran ? `would run ${many(h.ran, 'step')}` : 'already right';
+	if (h.failed) return t('the check failed');
+	if (h.not_run) return t('not checked');
+	if (h.changed && h.ran)
+		return t('would change {steps} and run {n}', { steps: many(h.changed, 'step'), n: h.ran });
+	if (h.changed) return t('would change {steps}', { steps: many(h.changed, 'step') });
+	return h.ran ? t('would run {steps}', { steps: many(h.ran, 'step') }) : t('already right');
 }
 
 /** The same, of all the hosts, in a sentence for who is about to approve. */
 export function wouldDoAll(hosts: HostSummary[]): string {
 	const well = hosts.filter((h) => !h.failed && !h.not_run);
-	const on = (n: number) =>
-		n < hosts.length ? `${n} of ${hosts.length}` : n === 1 ? 'this host' : 'all of them';
+	const all = hosts.length;
 	const changed = well.filter((h) => h.changed).length;
 	const ran = well.filter((h) => h.ran).length;
-	const all = [];
-	if (changed) all.push(`It would change ${on(changed)}.`);
+	const out = [];
+	if (changed)
+		out.push(
+			changed < all
+				? t('It would change {n} of {all}.', { n: changed, all })
+				: all === 1
+					? t('It would change this host.')
+					: t('It would change all of them.')
+		);
 	if (ran)
-		all.push(`It would run commands on ${on(ran)}, and nobody can know before what they change.`);
-	if (well.length < hosts.length) all.push('The check did not end well on all of them.');
-	return all.join(' ') || 'There is nothing to change now.';
+		out.push(
+			ran < all
+				? t('It would run commands on {n} of {all}, and nobody can know before what they change.', {
+						n: ran,
+						all
+					})
+				: all === 1
+					? t('It would run commands on this host, and nobody can know before what they change.')
+					: t('It would run commands on all of them, and nobody can know before what they change.')
+		);
+	if (well.length < all) out.push(t('The check did not end well on all of them.'));
+	return out.join(' ') || t('There is nothing to change now.');
 }

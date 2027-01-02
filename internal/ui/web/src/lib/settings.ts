@@ -1,3 +1,4 @@
+import { t } from './i18n/text';
 import type { Setting } from './types';
 
 /** What each one is called on the screen. The name of the file is beside it. */
@@ -21,4 +22,19 @@ const titles: Record<string, string> = {
 };
 
 /** One that is new and has no title yet shows its name. */
-export const titleOf = (s: Pick<Setting, 'name'>) => titles[s.name] ?? s.name.replaceAll('_', ' ');
+export const titleOf = (s: Pick<Setting, 'name'>) =>
+	s.name in titles ? t(titles[s.name]) : s.name.replaceAll('_', ' ');
+
+/** The parts of the settings of a project. One that is new is of how it runs. */
+export type PartOfSettings = 'runs' | 'protection' | 'files';
+const parts: Record<string, PartOfSettings> = {
+	approval: 'protection',
+	lint_ignore: 'files',
+	task_dirs: 'files',
+	host_dirs: 'files',
+	module_dirs: 'files'
+};
+export const partOf = (s: Pick<Setting, 'name'>): PartOfSettings => parts[s.name] ?? 'runs';
+
+/** How a value is shown where it is chosen. */
+export const valueText = (v: string) => (v === 'true' ? t('Yes') : v === 'false' ? t('No') : v);

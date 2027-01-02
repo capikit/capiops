@@ -20,7 +20,7 @@ Há outros jeitos de começar:
 | Usar a pasta em que está | `cops init` |
 | Dar ao projeto um nome diferente do nome da pasta | `cops init ~/work/shop/servers --name shop` |
 | Usar um projeto que veio do Git | `cops init`, dentro da pasta dele. Os arquivos ficam como estão, mas as senhas não vêm com o Git, então você precisa guardar de novo |
-| Usar o navegador | **New project** (novo projeto). Se você não escolher uma pasta, o projeto vai para `~/.local/share/capiops/projects` |
+| Usar o navegador | **Novo projeto**. Se você não escolher uma pasta, o projeto vai para `~/.local/share/capiops/projects` |
 
 Deixe nessa pasta só o que faz parte do projeto, porque o [backup](backup.md) salva tudo o que está nela.
 
@@ -38,7 +38,7 @@ Alguns comandos valem para todos os projetos, então funcionam em qualquer pasta
 
 ## Onde fica cada coisa
 
-Para ver onde estão os seus projetos e as configurações, use `cops status` ou abra **Settings** (configurações) no navegador. Cada pasta tem o seguinte:
+Para ver onde estão os seus projetos e as configurações, use `cops status` ou abra **Configurações** no navegador. Cada pasta tem o seguinte:
 
 ```
 shop/                             a project, where you want
@@ -74,7 +74,7 @@ O capiops sugere seis palavras, que são fáceis de digitar e difíceis de adivi
 
 **Guarde a senha mestra em um gerenciador de senhas.** O capiops não escreve essa senha em lugar nenhum, então ninguém consegue recuperar para você. Sem ela, as senhas guardadas se perdem.
 
-Para trocar, use `cops vault password`, ou **Change password** (trocar a senha) na página do cofre. A troca vale para todos os projetos de uma vez, e você não precisa guardar as outras senhas de novo.
+Para trocar, use `cops vault password`, ou **Trocar a senha** na página do cofre. A troca vale para todos os projetos de uma vez, e você não precisa guardar as outras senhas de novo.
 
 Você não precisa digitar a senha a cada comando, porque o cofre [fica aberto por um tempo](vault.md#por-quanto-tempo-ele-fica-aberto).
 

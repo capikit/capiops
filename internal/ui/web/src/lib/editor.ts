@@ -1,4 +1,5 @@
 import { here } from './here';
+import { said } from './i18n/said';
 import {
 	autocompletion,
 	completionStatus,
@@ -64,8 +65,8 @@ function source(file: () => string) {
 			options: found.map((s, i) => ({
 				label: s.filter || s.label,
 				displayLabel: s.label,
-				detail: s.source,
-				info: s.detail || undefined,
+				detail: s.source && said(s.source),
+				info: (s.detail && said(s.detail)) || undefined,
 				type: s.kind,
 				boost: -i / 100, // the order of the API, among equals
 				apply: apply(s)
@@ -126,7 +127,7 @@ export function assistance(file: () => string, onproblems: (p: Problem[]) => voi
 						from: line.from + /^ */.exec(line.text)![0].length,
 						to: line.to,
 						severity: p.warning ? 'warning' : 'error',
-						message: p.message
+						message: said(p.message)
 					};
 				});
 			},
@@ -164,7 +165,7 @@ export function assistance(file: () => string, onproblems: (p: Problem[]) => voi
 				pos: from + h.from,
 				end: from + h.to,
 				above: true,
-				create: () => ({ dom: help(h.text) })
+				create: () => ({ dom: help(said(h.text)) })
 			};
 		}),
 		// A new line or a space can be where something goes, and not only a letter.

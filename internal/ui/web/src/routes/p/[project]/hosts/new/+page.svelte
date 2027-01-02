@@ -2,14 +2,18 @@
 	import Check from '@lucide/svelte/icons/check';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { guides } from '#lib/guide.svelte.js';
 	import { onDestroy } from 'svelte';
 	import { api, follow, get, message, withVault } from '#lib/api.js';
 	import { fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
 	import { here, link } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
+	import { said as fromServer } from '#lib/i18n/said.js';
 	import { isAdmin, keepsVault } from '#lib/session.svelte.js';
 	import type { Identity, NewHost, Places, Secret } from '#lib/types.js';
 	import { refused } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import Rich from '#lib/i18n/Rich.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -110,10 +114,13 @@
 	function hint(text: string) {
 		if (refused(text))
 			return byPassword
-				? `The host answered, but did not take this password for the user ${user}. The name or the password is wrong, or the host only takes keys.`
-				: `The host answered, but does not have this key yet for the user ${user}.`;
-		if (/sudo/i.test(text)) return 'It got in, but could not run as root.';
-		return 'It did not work.';
+				? t(
+						'The host answered, but did not take this password for the user {user}. The name or the password is wrong, or the host only takes keys.',
+						{ user }
+					)
+				: t('The host answered, but does not have this key yet for the user {user}.', { user });
+		if (/sudo/i.test(text)) return t('It got in, but could not run as root.');
+		return t('It did not work.');
 	}
 
 	/** One thing at a time, with its mistake on the page. */
@@ -134,7 +141,7 @@
 		busily(async () => {
 			silent = false;
 			if (fleet.hosts?.some((h) => h.name === name)) {
-				nameError = 'There is already a host with this name.';
+				nameError = t('There is already a host with this name.');
 				return;
 			}
 			try {
@@ -169,8 +176,8 @@
 					trust: identity?.known ? undefined : identity?.fingerprint
 				})
 			);
-			if (!tried) return void (out = 'The vault is closed.');
-			if (!tried.ok) return void (out = tried.message || 'It did not work.');
+			if (!tried) return void (out = t('The vault is closed.'));
+			if (!tried.ok) return void (out = tried.message || t('It did not work.'));
 		}
 		await add();
 	}
@@ -237,11 +244,11 @@
 
 	/** Something was typed and the host was not added yet. */
 	const typed = $derived(!added && [name, address, sudo, groups].some((v) => v.trim()));
-	const steps: [Step, string][] = [
-		['form', 'How to reach it'],
-		['identity', 'Is it yours?'],
-		['test', 'Test']
-	];
+	const steps = $derived<[Step, string][]>([
+		['form', t('How to reach it')],
+		['identity', t('Is it yours?')],
+		['test', t('Test|the last step to add a host')]
+	]);
 	const at = $derived(steps.findIndex(([s]) => s === step));
 
 	function back() {
@@ -259,29 +266,30 @@
 </script>
 
 <Page
-	title={added ? name : 'Add a host'}
-	about={step === 'form' ? 'A machine that the server reaches. Nothing is installed on it.' : ''}
+	title={added ? name : t('Add a host')}
+	about={step === 'form' ? t('A machine that the server reaches. Nothing is installed on it.') : ''}
 	back={link('/hosts')}
+	narrow
 >
 	{#if !isAdmin()}
-		<Nothing title="Only an admin of this project adds hosts">
-			<Button variant="outline" href={link('/hosts')}>See the hosts</Button>
+		<Nothing title={t('Only an admin of this project adds hosts')}>
+			<Button variant="outline" href={link('/hosts')}>{t('See the hosts')}</Button>
 		</Nothing>
 	{:else}
-		<ol class="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Steps">
+		<ol class="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label={t('Steps')}>
 			{#each steps as [key, label], i (key)}
 				<li
 					class={['flex items-center gap-2', i === at ? 'font-medium' : 'text-muted-foreground']}
 					aria-current={i === at ? 'step' : undefined}
 				>
 					<span class="grid size-5 place-items-center rounded-full border text-xs tabular-nums">
-						{#if i < at}<Check class="size-3" aria-label="Done" />{:else}{i + 1}{/if}
+						{#if i < at}<Check class="size-3" aria-label={t('Done')} />{:else}{i + 1}{/if}
 					</span>
 					{label}
 				</li>
 			{/each}
 		</ol>
-		<div class="max-w-xl space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+		<div class="space-y-5 rounded-xl bg-card p-4 sm:p-6">
 			{#if step === 'form'}
 				<form
 					onsubmit={(e) => {
@@ -290,7 +298,12 @@
 					}}
 				>
 					<Field.Group class="gap-6">
-						<FormField id="host-name" label="Name" help="How you call it here." error={nameError}>
+						<FormField
+							id="host-name"
+							label={t('Name')}
+							help={t('How you call it here.')}
+							error={nameError}
+						>
 							{#snippet children(p)}
 								<Input
 									{...p}
@@ -298,7 +311,7 @@
 									oninput={() => (nameError = '')}
 									placeholder="web1"
 									pattern="[A-Za-z0-9_\-]+"
-									title="Letters, numbers, - and _"
+									title={t('Letters, numbers, - and _')}
 									autocapitalize="off"
 									autocomplete="off"
 									spellcheck={false}
@@ -307,7 +320,7 @@
 							{/snippet}
 						</FormField>
 						<div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-4">
-							<FormField id="host-address" label="Address">
+							<FormField id="host-address" label={t('Address')}>
 								{#snippet children(p)}
 									<Input
 										{...p}
@@ -320,14 +333,14 @@
 									/>
 								{/snippet}
 							</FormField>
-							<FormField id="host-port" label="SSH port">
+							<FormField id="host-port" label={t('SSH port')}>
 								{#snippet children(p)}
 									<Input
 										{...p}
 										bind:value={port}
 										inputmode="numeric"
 										pattern="[0-9]+"
-										title="A number"
+										title={t('A number')}
 										autocomplete="off"
 									/>
 								{/snippet}
@@ -348,10 +361,10 @@
 						{#if access !== undefined}
 							<FormField
 								id="host-user"
-								label="User on the host"
+								label={t('User on the host')}
 								help={credential?.fields.user
-									? 'It comes from the credential. Change it if this host has another.'
-									: 'Who capiops gets in as.'}
+									? t('It comes from the credential. Change it if this host has another.')
+									: t('Who capiops gets in as.')}
 							>
 								{#snippet children(p)}
 									<Input
@@ -369,8 +382,8 @@
 						{#if more}
 							<FormField
 								id="host-groups"
-								label="Groups (optional)"
-								help="Separated by spaces. A task can run on a whole group."
+								label={t('Groups (optional)')}
+								help={t('Separated by spaces. A task can run on a whole group.')}
 							>
 								{#snippet children(p)}
 									<Input
@@ -386,8 +399,10 @@
 							{#if user !== 'root'}
 								<FormField
 									id="host-sudo"
-									label="Password of sudo (optional)"
-									help="Only if sudo asks {user || 'the user'} for one. It goes to the vault."
+									label={t('Password of sudo (optional)')}
+									help={user
+										? t('Only if sudo asks {user} for one. It goes to the vault.', { user })
+										: t('Only if sudo asks the user for one. It goes to the vault.')}
 								>
 									{#snippet children(p)}
 										<Input {...p} type="password" bind:value={sudo} autocomplete="new-password" />
@@ -402,14 +417,16 @@
 								onclick={() => (more = true)}
 							>
 								<Plus data-icon="inline-start" />
-								{user === 'root' ? 'Groups' : 'Groups and password of sudo'}
+								{user === 'root' ? t('Groups') : t('Groups and password of sudo')}
 							</Button>
 						{/if}
 						<div>
 							<div class={error && 'mb-3'}><Problem text={error} /></div>
 							<div class="flex flex-wrap gap-2">
 								<Button type="submit" disabled={busy}>
-									{#if busy}<Spinner data-icon="inline-start" /> Looking for it{:else}Continue{/if}
+									{#if busy}<Spinner data-icon="inline-start" /> {t('Looking for it')}{:else}{t(
+											'Continue'
+										)}{/if}
 								</Button>
 								{#if silent}
 									<Button
@@ -417,7 +434,7 @@
 										disabled={busy}
 										onclick={() => ((identity = undefined), busily(add))}
 									>
-										Add it anyway
+										{t('Add it anyway')}
 									</Button>
 								{/if}
 							</div>
@@ -429,79 +446,98 @@
 				<Problem text={error} />
 				<div class="flex flex-wrap gap-2">
 					{#if !identity.changed}
-						<Button disabled={busy} onclick={() => busily(goTest)}>Yes, it is mine</Button>
+						<Button disabled={busy} onclick={() => busily(goTest)}>{t('Yes, it is mine')}</Button>
 					{/if}
-					<Button variant="outline" onclick={back}>Back</Button>
+					<Button variant="outline" onclick={back}>{t('Back')}</Button>
 				</div>
 			{:else}
 				{#if test?.ok}
 					<div class="flex gap-3">
 						<CircleCheck class="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
 						<div class="min-w-0 space-y-1">
-							<h2 class="text-[15px] font-semibold">It works, and {name} was added</h2>
+							<h2 class="text-[15px] font-semibold">
+								{t('It works, and {name} was added', { name })}
+							</h2>
 							<p class="text-sm text-muted-foreground">
-								Capiops got in as {user}{access ? `, with ${access}` : ''}. The host says:
+								{access
+									? t('Capiops got in as {user}, with {access}. The host says:', { user, access })
+									: t('Capiops got in as {user}. The host says:', { user })}
 							</p>
 						</div>
 					</div>
 				{:else if waits}
 					<p class="text-sm">
-						The host was added. It is protected, so nothing ran there yet: run a command, and
-						another person approves it.
+						{t(
+							'The host was added. It is protected, so nothing ran there yet: run a command, and another person approves it.'
+						)}
 					</p>
 				{:else if added && !identity && !test}
-					<p class="text-sm">The host was added. It did not answer yet: test it when it is on.</p>
+					<p class="text-sm">
+						{t('The host was added. It did not answer yet: test it when it is on.')}
+					</p>
 				{:else if waitsKey && !busy && !error}
 					<div class="space-y-1">
-						<h2 class="text-[15px] font-semibold">Let the new key into the host</h2>
-						<p class="text-sm text-muted-foreground">You do this once in each host.</p>
+						<h2 class="text-[15px] font-semibold">{t('Let the new key into the host')}</h2>
+						<p class="text-sm text-muted-foreground">{t('You do this once in each host.')}</p>
 					</div>
 				{:else if trouble && !busy}
 					<Problem text={hint(trouble)} />
 				{:else if !error}
 					<p class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
 						<Spinner />
-						{added ? `Running a first command on ${name}` : `Getting into ${address}`}
+						{added
+							? t('Running a first command on {name}', { name })
+							: t('Getting into {address}', { address })}
 					</p>
 				{/if}
 				{#if !busy && !test?.ok && ((waitsKey && !error) || (notIn && !byPassword))}
 					{#if publicKey}
-						<LetIn {publicKey} {user} next={waitsKey ? 'Test' : 'Test again'} />
+						<LetIn {publicKey} {user} next={waitsKey ? t('Test') : t('Test again')} />
 					{:else}
 						<p class="text-sm text-muted-foreground">
-							Ask an admin of the server to let capiops in. They find its key in Settings, and put
-							it in <code>~/.ssh/authorized_keys</code> of {user}, on the host.
+							{#snippet file()}<code>~/.ssh/authorized_keys</code>{/snippet}
+							<Rich
+								text={'Ask an admin of the server to let capiops in. They find its key in Settings, and put it in {file} of {user}, on the host.'}
+								vars={{ user }}
+								{file}
+							/>
 						</p>
 					{/if}
 				{/if}
 				{#if !busy && (test?.ok ? test.text : trouble && !notIn && trouble)}
 					<pre
-						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test?.text ??
-							trouble}</pre>
+						class="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">{test?.ok
+							? test.text
+							: fromServer(trouble)}</pre>
 				{/if}
 				<Problem text={error} />
 				{#if !added && !busy && (trouble || error)}
-					<p class="text-sm text-muted-foreground">The host was not added yet.</p>
+					<p class="text-sm text-muted-foreground">{t('The host was not added yet.')}</p>
 				{/if}
 				<div class="flex flex-wrap gap-2">
 					{#if test?.ok || waits}
-						<Button href={link(`/hosts/${encodeURIComponent(name)}`)}>See the host</Button>
-						<Button variant="outline" onclick={another}>Add another</Button>
+						<Button
+							variant={guides() ? 'outline' : 'default'}
+							href={link(`/hosts/${encodeURIComponent(name)}`)}
+						>
+							{t('See the host')}
+						</Button>
+						<Button variant="outline" onclick={another}>{t('Add another')}</Button>
 						{#if access}<AsDefault name={access} />{/if}
 					{:else if added && (test || error || !identity)}
-						<Button onclick={again}>Test again</Button>
+						<Button onclick={again}>{t('Test again')}</Button>
 						<Button variant="outline" href={link(`/hosts/edit?host=${encodeURIComponent(name)}`)}>
-							Edit the host
+							{t('Edit the host')}
 						</Button>
 					{:else if !added && !busy}
 						{const retype = $derived(notIn && byPassword && keepsVault())}
 						{#if retype}
-							<Button onclick={() => (replacing = true)}>Type the password again</Button>
+							<Button onclick={() => (replacing = true)}>{t('Type the password again')}</Button>
 						{/if}
 						<Button variant={retype ? 'outline' : 'default'} onclick={again}>
-							{waitsKey && !error ? 'Test' : 'Test again'}
+							{waitsKey && !error ? t('Test') : t('Test again')}
 						</Button>
-						<Button variant="outline" onclick={back}>Back</Button>
+						<Button variant="outline" onclick={back}>{t('Back')}</Button>
 					{/if}
 				</div>
 			{/if}
@@ -524,4 +560,4 @@
 	/>
 {/if}
 
-<LeaveGuard dirty={typed} about="The host was not added, and what you typed will be lost." />
+<LeaveGuard dirty={typed} about={t('The host was not added, and what you typed will be lost.')} />

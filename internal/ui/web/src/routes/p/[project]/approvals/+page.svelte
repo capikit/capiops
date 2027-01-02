@@ -4,13 +4,13 @@
 	import { here, link } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import type { Approval } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ApprovalList from '#lib/components/ApprovalList.svelte';
 	import Nothing from '#lib/components/Nothing.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Page from '#lib/components/Page.svelte';
-	import Section from '#lib/components/Section.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
 
 	let all = $state<Approval[]>();
 	let error = $state('');
@@ -30,44 +30,37 @@
 	let every = $state(false);
 </script>
 
-<Page
-	title="Approvals"
-	count={waiting.length}
-	about="What waits for another person before it runs on the protected hosts."
->
+<ListPage title={t('Approvals')} count={waiting.length}>
 	<LoadFailed text={error} retry={load} class="mb-6" />
 	{#if all?.length === 0}
 		<Nothing
-			title="Nothing was asked yet"
-			text="Say which hosts are important, like the ones of production. What runs on them waits here until an admin who did not ask for it says yes."
+			title={t('Nothing was asked yet')}
+			text={t(
+				'Say which hosts are important, like the ones of production. What runs on them waits here until an admin who did not ask for it says yes.'
+			)}
 		>
 			{#if isAdmin()}
-				<Button variant="outline" href={link('/settings')}>Choose the protected hosts</Button>
+				<Button variant="outline" href={link('/settings?part=protection')}>
+					{t('Choose the protected hosts')}
+				</Button>
 			{/if}
 		</Nothing>
 	{:else if all}
-		<div class="flex flex-col gap-7">
-			<Section title="Waiting">
-				{#if waiting.length}
-					<ApprovalList all={waiting} />
-				{:else}
-					<p class="rounded-xl border border-dashed px-4 py-4 text-sm text-muted-foreground">
-						Nothing waits now.
-					</p>
-				{/if}
-			</Section>
-			{#if rest.length}
-				<Section title="Answered">
-					<ApprovalList all={every ? rest : rest.slice(0, FEW)} />
-					{#if rest.length > FEW}
-						<Button variant="ghost" size="sm" class="mt-2" onclick={() => (every = !every)}>
-							{every ? 'Show fewer' : `Show ${rest.length - FEW} more`}
-						</Button>
-					{/if}
-				</Section>
-			{/if}
-		</div>
+		{#if !waiting.length}
+			<p class="mb-5 text-[14.5px] text-muted-foreground">{t('Nothing waits now.')}</p>
+		{/if}
+		<ApprovalList
+			parts={[
+				{ title: t('Waiting'), all: waiting },
+				{ title: t('Answered'), all: every ? rest : rest.slice(0, FEW) }
+			].filter((x) => x.all.length)}
+		/>
+		{#if rest.length > FEW}
+			<Button variant="ghost" class="mt-2" onclick={() => (every = !every)}>
+				{every ? t('Show fewer') : t('Show {n} more', { n: rest.length - FEW })}
+			</Button>
+		{/if}
 	{:else if !error}
-		<ListWaiting head={false} />
+		<ListWaiting />
 	{/if}
-</Page>
+</ListPage>

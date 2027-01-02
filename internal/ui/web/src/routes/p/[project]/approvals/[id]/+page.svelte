@@ -2,8 +2,6 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import Eye from '@lucide/svelte/icons/eye';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { api, ApiError, get, message, withVault } from '#lib/api.js';
 	import {
 		askedBy,
@@ -22,10 +20,15 @@
 	import { cut } from '#lib/audit.js';
 	import { fleet, readRuns } from '#lib/fleet.svelte.js';
 	import { ago, many, when } from '#lib/format.js';
+	import { called } from '#lib/people.js';
 	import { here, link, project } from '#lib/here.js';
 	import { names, until } from '#lib/overview.js';
 	import { isAdmin, isOperator, session } from '#lib/session.svelte.js';
+	import { timesText } from '#lib/times.js';
 	import type { Approval, File, HostSummary, Run, Schedule } from '#lib/types.js';
+	import Rich from '#lib/i18n/Rich.svelte';
+	import { t } from '#lib/i18n/text.js';
+	import { said as fromServer } from '#lib/i18n/said.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -33,9 +36,9 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import FormField from '#lib/components/FormField.svelte';
+	import { inWords } from '#lib/light.js';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Mascot from '#lib/components/Mascot.svelte';
-	import ModuleIcon from '#lib/components/ModuleIcon.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import Problem from '#lib/components/Problem.svelte';
@@ -74,10 +77,20 @@
 	const answers = $derived(waits && (isAdmin() || (mine && isOperator())));
 	const said = $derived.by(() => {
 		if (!a || a.state === 'waiting' || a.state === 'approved') return '';
-		if (a.state === 'expired') return 'Nobody answered in a day. It has to be asked again.';
-		if (a.state === 'outdated') return `Nothing ran, and it has to be asked again: ${a.note}.`;
-		return a.note || 'No reason was given.';
+		if (a.state === 'expired') return t('Nobody answered in a day. It has to be asked again.');
+		if (a.state === 'outdated')
+			return t('Nothing ran, and it has to be asked again: {reason}.', {
+				reason: fromServer(a.note ?? '')
+			});
+		return a.note || t('No reason was given.');
 	});
+
+	const answered = (a: Approval) => {
+		const name = called(a.decided_by ?? '');
+		if (a.state === 'refused')
+			return name ? t('Refused by {name}', { name }) : t('Refused by the owner');
+		return name ? t('Taken back by {name}', { name }) : t('Taken back by the owner');
+	};
 
 	// What would run is only known while it waits: later, the files are others.
 	const task = $derived(
@@ -140,7 +153,14 @@
 		>
 	);
 	const changes = (h?: HostSummary) =>
-		!check ? '' : checking ? 'checking' : h ? wouldDo(h) : 'the check failed';
+		!check ? '' : checking ? t('checking') : h ? wouldDo(h) : t('the check failed');
+	const colorOf = (h?: HostSummary) => {
+		if (!check || checking) return 'text-muted-foreground';
+		if (!h || h.failed) return 'text-destructive';
+		return !h.not_run && (h.changed || h.ran)
+			? 'font-medium text-changed'
+			: 'text-muted-foreground';
+	};
 	const FEW = 10;
 	let every = $state(false);
 	let everyFile = $state(false);
@@ -185,29 +205,25 @@
 
 {#snippet state()}
 	{#if a}
-		<span class="flex items-center gap-1.5 text-xs font-medium" aria-live="polite">
-			<ShieldCheck
-				class={['size-4', waits ? 'text-warning' : 'text-muted-foreground']}
-				aria-hidden="true"
-			/>
-			{waits ? 'Waits for approval' : stateOf(a)[0].toUpperCase() + stateOf(a).slice(1)}
-		</span>
+		<p class={['text-[15px]', waits ? inWords.busy : inWords.off]} aria-live="polite">
+			{waits ? t('Waits for approval') : stateOf(a)[0].toUpperCase() + stateOf(a).slice(1)}
+		</p>
 	{/if}
 {/snippet}
 
 <Page
-	title={a ? whatOf(a) : `Request ${id}`}
+	title={a ? whatOf(a) : t('Request {id}', { id })}
 	back={link('/approvals')}
 	actions={a ? state : undefined}
 >
 	{#if missing}
-		<div class="flex flex-col items-start gap-4">
-			<Mascot pose="oops" class="w-32" />
-			<p class="max-w-prose text-[15px] text-muted-foreground">
-				There is no request with this number. The oldest ones go away.
-			</p>
-			<Button href={link('/approvals')}>See the requests</Button>
-		</div>
+		<Nothing
+			pose="oops"
+			title={t('There is no request with this number')}
+			text={t('The oldest ones go away.')}
+		>
+			<Button variant="outline" href={link('/approvals')}>{t('See the requests')}</Button>
+		</Nothing>
 	{:else}
 		<div class="flex flex-col gap-7">
 			<LoadFailed text={failed} retry={load} />
@@ -215,9 +231,7 @@
 				{#if said}
 					<Alert.Root>
 						<Alert.Title>
-							{a.state === 'refused' || a.state === 'withdrawn'
-								? `${a.state === 'refused' ? 'Refused' : 'Taken back'} by ${a.decided_by || 'the owner'}`
-								: 'It did not run'}
+							{a.state === 'refused' || a.state === 'withdrawn' ? answered(a) : t('It did not run')}
 						</Alert.Title>
 						<Alert.Description class="wrap-anywhere">{said}</Alert.Description>
 					</Alert.Root>
@@ -226,13 +240,13 @@
 				<!-- Side by side, so that the answer is seen with all that it is about. -->
 				<div class={['grid items-start gap-7', (a.command || task) && 'lg:grid-cols-2']}>
 					{#if a.command || task}
-						<Section title="What {waits ? 'would run' : 'was asked'}">
+						<Section title={waits ? t('What would run') : t('What was asked')}>
 							{#if a.command}
 								<!-- Whole: who approves reads all of it. -->
 								<pre
-									class="rounded-lg border bg-card px-3 py-2.5 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">{a.command}</pre>
+									class="rounded-xl bg-card px-4 py-3 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">{a.command}</pre>
 								{#if a.sudo}<p class="mt-2 text-sm text-muted-foreground">
-										As root, with sudo.
+										{t('As root, with sudo.')}
 									</p>{/if}
 							{:else if task}
 								{@render steps(task.steps ?? [])}
@@ -250,79 +264,81 @@
 				<Skeleton class="h-32 rounded-xl" />
 				<div><Skeleton class="mb-2.5 h-5 w-28" /><Skeleton class="h-40 rounded-xl" /></div>
 				<div><Skeleton class="mb-2.5 h-5 w-20" /><Skeleton class="h-28 rounded-xl" /></div>
-				<p class="sr-only" role="status">Loading</p>
+				<p class="sr-only" role="status">{t('Loading')}</p>
 			{/if}
 		</div>
 	{/if}
 </Page>
 
 {#snippet facts(a: Approval)}
-	<div class="rounded-xl border bg-card">
+	<div class="rounded-xl bg-card">
 		<div class="border-b p-4">
-			<p class="text-xs text-muted-foreground">Why</p>
+			<p class="text-xs text-muted-foreground">{t('Why')}</p>
 			<p class={['wrap-anywhere', a.reason ? 'text-[15px]' : 'text-sm text-muted-foreground']}>
-				{a.reason || 'No reason was given.'}
+				{a.reason || t('No reason was given.')}
 			</p>
 		</div>
 		<dl
 			class="flex flex-wrap gap-x-8 gap-y-3 p-4 text-sm *:min-w-0 [&_dd]:wrap-anywhere [&_dt]:text-xs [&_dt]:text-muted-foreground"
 		>
 			<div>
-				<dt>Asked by</dt>
+				<dt>{t('Asked by')}</dt>
 				<dd>{askedBy(a)}</dd>
 			</div>
 			<div>
-				<dt>Asked</dt>
+				<dt>{t('Asked')}</dt>
 				<dd>{when(a.asked)} <span class="text-muted-foreground">{ago(a.asked)}</span></dd>
 			</div>
 			{#if waits}
 				<div>
-					<dt>Until</dt>
+					<dt>{t('Until')}</dt>
 					<dd>{when(a.until)} <span class="text-muted-foreground">{until(a.until)}</span></dd>
 				</div>
 			{:else if a.decided && a.state !== 'expired'}
 				<div>
-					<dt>Answered by</dt>
+					<dt>{t('Answered by')}</dt>
 					<dd>
-						{a.decided_by || 'the owner'}
+						{called(a.decided_by ?? '') || t('the owner')}
 						<span class="text-muted-foreground">{when(a.decided)}</span>
 					</dd>
 				</div>
 			{/if}
 			{#if a.schedule}
 				<div>
-					<dt>Runs by itself</dt>
+					<dt>{t('Runs by itself')}</dt>
 					<dd>
-						{#if schedule}{schedule.when},{/if}
-						<a href={link('/schedules')} class={under}>schedule {a.schedule}</a>
+						{#if schedule}{timesText(schedule.when)},{/if}
+						<a href={link('/schedules')} class={under}>
+							{t('schedule {name}', { name: a.schedule })}
+						</a>
 					</dd>
 				</div>
 			{/if}
 			{#if !a.command}
 				<div>
-					<dt>Task</dt>
+					<dt>{t('Task')}</dt>
 					<dd>
 						<a href={link(`/tasks/${encodeURIComponent(a.task)}`)} class={under}>{a.task}</a>{a.sudo
-							? ', as root'
+							? t(', as root')
 							: ''}
 					</dd>
 				</div>
 			{/if}
 			{#if a.vars?.length}
 				<div>
-					<dt>Variables given, only the names</dt>
+					<dt>{t('Variables given, only the names')}</dt>
 					<dd>{a.vars.join(', ')}</dd>
 				</div>
 			{/if}
 			{#if a.run}
 				<div>
-					<dt>Execution</dt>
+					<dt>{t('Execution')}</dt>
 					<dd><a href={link(`/executions/${a.run}`)} class={under}>#{a.run}</a></dd>
 				</div>
 			{/if}
 			{#if a.files?.length}
 				<div>
-					<dt>{waits ? 'Runs only with these versions' : 'Version of the files'}</dt>
+					<dt>{waits ? t('Runs only with these versions') : t('Version of the files')}</dt>
 					<dd>
 						{#each everyFile ? a.files : a.files.slice(0, 4) as f (f.file + f.mark)}
 							<span class="mr-3 inline-block">
@@ -336,7 +352,7 @@
 								class="{under} text-muted-foreground hover:text-foreground"
 								onclick={() => (everyFile = !everyFile)}
 							>
-								{everyFile ? 'Show fewer' : `and ${a.files.length - 4} more`}
+								{everyFile ? t('Show fewer') : t('and {n} more', { n: a.files.length - 4 })}
 							</button>
 						{/if}
 					</dd>
@@ -347,11 +363,10 @@
 {/snippet}
 
 {#snippet steps(all: NonNullable<NonNullable<typeof task>['steps']>)}
-	<ol class="divide-y overflow-hidden rounded-xl border bg-card">
+	<ol class="divide-y overflow-hidden rounded-xl bg-card">
 		{#each all as s, i (s.line)}
 			<li class="flex min-h-11 items-start gap-3 px-4 py-2.5 text-sm">
 				<span class="w-4 shrink-0 text-right text-muted-foreground tabular-nums">{i + 1}</span>
-				<ModuleIcon module={s.module} class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 				<span class="min-w-0 flex-1">
 					<span class="font-medium wrap-anywhere">{s.name || s.about || s.module}</span>
 					<span class="ml-1 text-xs text-muted-foreground">{s.module}</span>
@@ -360,11 +375,13 @@
 					{/if}
 					{#if s.if}
 						<span class="block text-xs wrap-anywhere text-muted-foreground">
-							only if <code>{s.if}</code>
+							<Rich text={'only if {test}'}>{#snippet test()}<code>{s.if}</code>{/snippet}</Rich>
 						</span>
 					{/if}
 					{#if s.here}
-						<span class="block text-xs text-warning">On this server, and not on the host</span>
+						<span class="block text-xs text-warning">
+							{t('On this server, and not on the host')}
+						</span>
 					{/if}
 				</span>
 			</li>
@@ -374,36 +391,22 @@
 
 {#snippet where(a: Approval)}
 	<Section title={many(a.hosts.length, 'host')}>
-		<div class="overflow-hidden rounded-xl border bg-card">
+		<div class="overflow-hidden rounded-xl bg-card">
 			<ul class="divide-y">
 				{#each every ? a.hosts : a.hosts.slice(0, FEW) as h (h)}
-					{const word = $derived(changes(ends[h]))}
 					<li class="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-2 text-sm">
 						<span class="min-w-0 font-medium wrap-anywhere">{h}</span>
 						{#if a.protected.includes(h)}
-							<span class="flex items-center gap-1 text-xs text-muted-foreground">
-								<ShieldCheck class="size-3.5" aria-hidden="true" /> protected
-							</span>
+							<span class="text-[13px] text-muted-foreground">{t('protected')}</span>
 						{/if}
-						<span
-							class={[
-								'ml-auto text-[13px]',
-								word.startsWith('would')
-									? 'font-medium text-changed'
-									: word.includes('failed')
-										? 'text-destructive'
-										: 'text-muted-foreground'
-							]}
-						>
-							{word}
-						</span>
+						<span class={['ml-auto text-[13px]', colorOf(ends[h])]}>{changes(ends[h])}</span>
 					</li>
 				{/each}
 			</ul>
 			{#if a.hosts.length > FEW}
 				<div class="border-t px-2 py-1.5">
 					<Button variant="ghost" size="sm" onclick={() => (every = !every)}>
-						{every ? 'Show fewer' : `Show ${a.hosts.length - FEW} more`}
+						{every ? t('Show fewer') : t('Show {n} more', { n: a.hosts.length - FEW })}
 					</Button>
 				</div>
 			{/if}
@@ -411,30 +414,30 @@
 				<div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-t bg-muted/50 px-4 py-3">
 					<p class="min-w-52 flex-1 text-sm" aria-live="polite">
 						{#if a.command}
-							A command cannot be tried before: read it above.
+							{t('A command cannot be tried before: read it above.')}
 						{:else if checking}
-							Looking at the hosts, without changing them.
+							{t('Looking at the hosts, without changing them.')}
 						{:else if check}
-							{check.summary ? wouldDoAll(check.summary.hosts) : 'The check did not end well.'}
-							<span class="text-muted-foreground">You looked {ago(check.started)}.</span>
+							{check.summary ? wouldDoAll(check.summary.hosts) : t('The check did not end well.')}
+							<span class="text-muted-foreground">
+								{t('You looked {ago}.', { ago: ago(check.started) })}
+							</span>
 						{:else if isAdmin()}
-							You have not looked yet at what it would change.
+							{t('You have not looked yet at what it would change.')}
 						{:else}
-							An admin can look at what it would change.
+							{t('An admin can look at what it would change.')}
 						{/if}
 					</p>
 					{#if isAdmin() && !a.command}
 						<div class="flex flex-wrap gap-2.5">
 							{#if check && !checking}
 								<Button variant="outline" href={link(`/executions/${check.id}?approval=${id}`)}>
-									See each step
+									{t('See each step')}
 								</Button>
 							{/if}
 							<Button variant="outline" disabled={busy} onclick={look}>
-								{#if checking}<Spinner data-icon="inline-start" />{:else if !check}<Eye
-										data-icon="inline-start"
-									/>{/if}
-								{check && !checking ? 'Look again' : 'See what would change'}
+								{#if checking}<Spinner data-icon="inline-start" />{/if}
+								{check && !checking ? t('Look again') : t('See what would change')}
 							</Button>
 						</div>
 					{/if}
@@ -448,23 +451,39 @@
 	{#if stale.length}
 		<Alert.Root>
 			<CircleAlert class="text-warning" />
-			<Alert.Title>It is not the same anymore</Alert.Title>
+			<Alert.Title>{t('It is not the same anymore')}</Alert.Title>
 			<Alert.Description class="wrap-anywhere">
-				{names(stale)} changed after it was asked, so approving it runs nothing: it has to be asked again.
+				{t(
+					'{files} changed after it was asked, so approving it runs nothing: it has to be asked again.',
+					{ files: names(stale) }
+				)}
 			</Alert.Description>
 		</Alert.Root>
 	{:else if before !== undefined}
-		<Section title="Since the last time">
-			<div class="rounded-xl border bg-card px-4 py-3 text-sm">
+		<Section title={t('Since the last time')}>
+			<div class="rounded-xl bg-card px-4 py-3 text-sm">
 				{#if !before}
-					This task has not run here yet.
+					{t('This task has not run here yet.')}
 				{:else}
 					<p class="wrap-anywhere">
-						{since.length
-							? `${names(since)} changed since`
-							: 'The task and its modules are the same as in'}
-						<a href={link(`/executions/${before.id}`)} class={under}>execution #{before.id}</a>,
-						{ago(before.started)}.
+						{#snippet execution()}
+							<a href={link(`/executions/${before!.id}`)} class={under}>
+								{t('execution #{id}', { id: before!.id })}
+							</a>
+						{/snippet}
+						{#if since.length}
+							<Rich
+								text={'{files} changed since {execution}, {ago}.'}
+								vars={{ files: names(since), ago: ago(before.started) }}
+								{execution}
+							/>
+						{:else}
+							<Rich
+								text={'The task and its modules are the same as in {execution}, {ago}.'}
+								vars={{ ago: ago(before.started) }}
+								{execution}
+							/>
+						{/if}
 					</p>
 				{/if}
 			</div>
@@ -474,20 +493,22 @@
 
 {#snippet answer(a: Approval)}
 	<section
-		class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border bg-card p-4"
-		aria-label="Your answer"
+		class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl bg-card p-4"
+		aria-label={t('Your answer')}
 	>
 		<p class="min-w-60 flex-1 text-sm text-pretty">
 			{#if can}
 				{a.schedule
-					? 'Approved, it runs at its times without asking, until something in it changes.'
-					: `Approved, it runs now, only once, on ${many(a.hosts.length, 'host')}.`}
+					? t('Approved, it runs at its times without asking, until something in it changes.')
+					: t('Approved, it runs now, only once, on {hosts}.', {
+							hosts: many(a.hosts.length, 'host')
+						})}
 			{:else if mine && isAdmin()}
-				You asked for it, so another admin of the project has to approve it.
+				{t('You asked for it, so another admin of the project has to approve it.')}
 			{:else if mine}
-				An admin of the project has to approve it.
+				{t('An admin of the project has to approve it.')}
 			{:else}
-				Only an admin of the project answers it.
+				{t('Only an admin of the project answers it.')}
 			{/if}
 		</p>
 		{#if answers}
@@ -497,9 +518,9 @@
 					disabled={busy}
 					onclick={() => ((reason = refuseError = ''), (refusing = true))}
 				>
-					{mine ? 'Take back' : 'Refuse'}
+					{mine ? t('Take back') : t('Refuse')}
 				</Button>
-				{#if can}<Button disabled={busy} onclick={() => (sure = true)}>Approve</Button>{/if}
+				{#if can}<Button disabled={busy} onclick={() => (sure = true)}>{t('Approve')}</Button>{/if}
 			</div>
 		{/if}
 	</section>
@@ -507,29 +528,31 @@
 
 <Confirm
 	bind:open={sure}
-	title="Approve {a ? whatOf(a) : ''}?"
-	action={a?.schedule ? 'Approve' : 'Approve and run'}
+	title={t('Approve {what}?', { what: a ? whatOf(a) : '' })}
+	action={a?.schedule ? t('Approve') : t('Approve and run')}
 	run={approve}
 >
-	{a?.schedule ? 'It runs at its times' : 'It runs now, once,'} on {names(a?.hosts ?? [], 6)}.
-	{#if !a?.command && !check}You have not looked at what it would change.{/if}
+	{a?.schedule
+		? t('It runs at its times on {hosts}.', { hosts: names(a.hosts, 6) })
+		: t('It runs now, once, on {hosts}.', { hosts: names(a?.hosts ?? [], 6) })}
+	{#if !a?.command && !check}{t('You have not looked at what it would change.')}{/if}
 </Confirm>
 
 <Panel
 	bind:open={refusing}
 	typed={!!reason}
-	title={mine ? 'Take back this request?' : 'Refuse this request?'}
-	about={mine ? 'Nothing runs. You can ask again.' : 'Nothing runs. Who asked can ask again.'}
+	title={mine ? t('Take back this request?') : t('Refuse this request?')}
+	about={mine ? t('Nothing runs. You can ask again.') : t('Nothing runs. Who asked can ask again.')}
 	error={refuseError}
 	onsubmit={refuse}
 >
-	<FormField id="refuse-reason" label="Why, if you want to say it">
+	<FormField id="refuse-reason" label={t('Why, if you want to say it')}>
 		{#snippet children(p)}
 			<Input {...p} bind:value={reason} maxlength={500} autocomplete="off" />
 		{/snippet}
 	</FormField>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (refusing = false)}>Cancel</Button>
-		<Button type="submit" disabled={busy}>{mine ? 'Take back' : 'Refuse'}</Button>
+		<Button variant="outline" onclick={() => (refusing = false)}>{t('Cancel')}</Button>
+		<Button type="submit" disabled={busy}>{mine ? t('Take back') : t('Refuse')}</Button>
 	{/snippet}
 </Panel>

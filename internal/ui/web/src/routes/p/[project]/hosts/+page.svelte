@@ -1,116 +1,136 @@
 <script lang="ts">
+	import FileText from '@lucide/svelte/icons/file-text';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
-	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 	import { condition, fleet, readProject, readRuns } from '#lib/fleet.svelte.js';
+	import { t } from '#lib/i18n/text.js';
 	import { link } from '#lib/here.js';
-	import { address } from '#lib/format.js';
+	import { address, os } from '#lib/format.js';
 	import { ask, isAdmin } from '#lib/session.svelte.js';
+	import type { Host } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import HostTable from '#lib/components/HostTable.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
+	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Nothing from '#lib/components/Nothing.svelte';
-	import Page from '#lib/components/Page.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
+	import SideList, { type Part } from '#lib/components/SideList.svelte';
 
 	let search = $state('');
-	let group = $state('');
+	/** All of them, "bad", or "in " and the name of a group. */
+	let view = $state('');
 	const all = $derived(fleet.hosts ?? []);
+	const isBad = (h: Host) => condition(h.name).light === 'failed';
+	const bad = $derived(all.filter(isBad));
 	const groups = $derived([...new Set(all.flatMap((h) => h.groups))].sort());
+	const group = $derived(view.startsWith('in ') ? view.slice(3) : '');
+	const inView = $derived(
+		view === 'bad' ? bad : group ? all.filter((h) => h.groups.includes(group)) : all
+	);
 	// The ones with a problem first; the others stay where they are.
 	const shown = $derived(
-		all
-			.filter(
-				(h) =>
-					(!group || h.groups.includes(group)) &&
-					`${h.name} ${address(h)} ${h.facts?.os ?? ''} ${h.facts?.os_version ?? ''}`
-						.toLowerCase()
-						.includes(search.trim().toLowerCase())
+		inView
+			.filter((h) =>
+				`${h.name} ${address(h)} ${os(h)}`.toLowerCase().includes(search.trim().toLowerCase())
 			)
-			.map((h) => ({ h, bad: condition(h.name).light === 'failed' ? 0 : 1 }))
-			.sort((a, b) => a.bad - b.bad)
-			.map((x) => x.h)
+			.sort((a, b) => Number(isBad(b)) - Number(isBad(a)))
 	);
+	/** All of them go by the first group that each one is in, so that none is there twice. */
+	const parts = $derived.by(() => {
+		if (view || !groups.length) return [{ hosts: shown }];
+		return [...groups, '']
+			.map((g) => ({
+				title: g || t('Without a group'),
+				hosts: shown.filter((h) => (h.groups[0] ?? '') === g)
+			}))
+			.filter((p) => p.hosts.length);
+	});
+	const side = $derived<Part[]>([
+		{ id: '', label: t('All hosts'), count: all.length, plain: true },
+		...(bad.length || view === 'bad'
+			? [{ id: 'bad', label: t('With a problem'), count: bad.length, plain: true }]
+			: []),
+		...groups.map((g) => {
+			const inside = all.filter((h) => h.groups.includes(g));
+			return { id: `in ${g}`, label: g, count: inside.length, bad: inside.some(isBad) };
+		})
+	]);
 	const ready = $derived(!!fleet.hosts && !!fleet.runs);
-	const clear = () => (search = group = '');
+	const run = () => ask({ hosts: view === 'bad' ? bad.map((h) => h.name) : [group || 'all'] });
 </script>
 
-{#snippet tools()}
-	<Button variant="outline" href={link('/hosts/edit')}>
-		<Pencil data-icon="inline-start" /> Edit
-	</Button>
-	<Button variant="outline" href={link('/hosts/new')}>
-		<Plus data-icon="inline-start" /> Add a host
-	</Button>
-	<Button onclick={() => ask({ hosts: [group || 'all'] })}>
-		<SquareTerminal data-icon="inline-start" /> Run on {group || 'all'}
-	</Button>
+{#snippet parted()}
+	<SideList bind:value={view} parts={side} label={t('Groups')}>
+		{#if isAdmin()}
+			<a
+				href={link('/hosts/edit')}
+				class="flex h-10 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] text-muted-foreground hover:text-foreground max-lg:bg-card lg:mt-auto"
+			>
+				<FileText class="size-4" />
+				{t('Edit hosts.yaml')}
+			</a>
+		{/if}
+	</SideList>
 {/snippet}
 
-<Page
-	title="Hosts"
-	count={all.length || undefined}
-	tools={all.length && isAdmin() ? tools : undefined}
+{#snippet tools()}
+	<SearchBox
+		bind:value={search}
+		placeholder={t('Name, address or system')}
+		label={t('Search hosts')}
+	/>
+	{#if isAdmin()}
+		<Button variant="outline" disabled={!inView.length} onclick={run}>
+			{view === 'bad'
+				? t('Run on these')
+				: group
+					? t('Run on {group}', { group })
+					: t('Run on all')}
+		</Button>
+		<Button href={link('/hosts/new')}>{t('Add a host')}</Button>
+	{/if}
+{/snippet}
+
+<ListPage
+	title={t('Hosts')}
+	heading={view === 'bad'
+		? t('With a problem')
+		: group || (all.length ? t('All hosts') : t('Hosts'))}
+	side={ready && all.length ? parted : undefined}
+	tools={ready && all.length ? tools : undefined}
 >
 	<LoadFailed text={fleet.error} retry={() => (readProject(), readRuns())} class="mb-6" />
 	{#if !ready}
 		{#if !fleet.error}
-			<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
-			<p class="sr-only" role="status">Loading</p>
+			<ListWaiting rows={6} />
 		{/if}
 	{:else if !all.length}
 		<Nothing
 			pose="waving"
-			title="No hosts yet"
+			title={t('No hosts yet')}
 			text={isAdmin()
-				? 'A host is a machine that capiops reaches by SSH. Nothing is installed on it.'
-				: 'Who is an admin of this project can add them.'}
+				? t('A host is a machine that capiops reaches by SSH. Nothing is installed on it.')
+				: t('Who is an admin of this project can add them.')}
 		>
 			{#if isAdmin()}
-				<Button href={link('/hosts/new')}><Plus data-icon="inline-start" /> Add a host</Button>
+				<Button href={link('/hosts/new')}>
+					<Plus data-icon="inline-start" />
+					{t('Add a host')}
+				</Button>
 				<Button variant="outline" href={link('/hosts/edit')}>
-					<Pencil data-icon="inline-start" /> Write hosts.yaml
+					<Pencil data-icon="inline-start" />
+					{t('Write hosts.yaml')}
 				</Button>
 			{/if}
 		</Nothing>
+	{:else if shown.length}
+		<HostTable {parts} />
 	{:else}
-		{#if all.length > 5 || groups.length > 1}
-			<div class="mb-4 flex flex-wrap gap-2">
-				{#if all.length > 5}
-					<Input
-						bind:value={search}
-						type="search"
-						placeholder="Name, address or system"
-						aria-label="Search hosts"
-						class="md:w-64"
-					/>
-				{/if}
-				{#if groups.length > 1}
-					<div class="flex flex-wrap gap-2" role="group" aria-label="Groups">
-						{#each groups as g (g)}
-							<Button
-								variant="outline"
-								class="max-w-full"
-								aria-pressed={group === g}
-								onclick={() => (group = group === g ? '' : g)}
-							>
-								<span class="truncate">{g}</span>
-								<span class="text-xs font-normal text-muted-foreground tabular-nums">
-									{all.filter((h) => h.groups.includes(g)).length}
-								</span>
-							</Button>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/if}
-		{#if shown.length}
-			<HostTable hosts={shown} full />
-		{:else}
-			<Nothing title="No host like this">
-				<Button variant="outline" onclick={clear}>Take the filters out</Button>
-			</Nothing>
-		{/if}
+		<Nothing title={t('No host like this')}>
+			<Button variant="outline" onclick={() => (search = view = '')}>
+				{t('Take the filters out')}
+			</Button>
+		</Nothing>
 	{/if}
-</Page>
+</ListPage>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, ApiError, message } from '#lib/api.js';
+	import { t } from '#lib/i18n/text.js';
 	import { session } from '#lib/session.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -35,12 +36,12 @@
 
 <Panel
 	bind:open={() => session.unlock !== null, (o) => !o && end(false)}
-	title="Open the vault"
-	about="It is the last time: from now on, this server opens it alone."
+	title={t('Open the vault')}
+	about={t('It is the last time: from now on, this server opens it alone.')}
 	{error}
 	onsubmit={unlock}
 >
-	<FormField id="master" label="Master password" error={wrong}>
+	<FormField id="master" label={t('Master password')} error={wrong}>
 		{#snippet children(p)}
 			<Input
 				{...p}
@@ -53,9 +54,10 @@
 		{/snippet}
 	</FormField>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => end(false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => end(false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if} Open
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{t('Open|the button that opens the vault')}
 		</Button>
 	{/snippet}
 </Panel>

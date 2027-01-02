@@ -2,27 +2,33 @@
 
 O painel web faz no navegador o que os comandos fazem no terminal. Funciona no computador e no celular, e vem com [um servidor do capiops](../server/server.md): a instalação mostra o endereço dele.
 
-Você entra com o seu nome e a sua senha. Se você só usa o capiops no seu próprio computador, tem [o terminal](terminal.md) e [o seu editor](editor.md), e não precisa de servidor.
+Você entra com o seu nome de usuário, ou o seu e-mail, e a sua senha, ou de [outra forma](../server/sign-in.md). Se você só usa o capiops no seu próprio computador, tem [o terminal](terminal.md) e [o seu editor](editor.md), e não precisa de servidor.
 
 ## A primeira vez
 
-1. **Cadastre o administrador.** A página pede um código, que [só o terminal do servidor mostra](../server/server.md), e o nome e a senha que você quer usar.
+1. **Cadastre o administrador.** A página pede um código, que [só o terminal do servidor mostra](../server/server.md), o seu nome completo, e o nome de usuário e a senha que você quer usar. O e-mail é opcional.
 2. **Crie um projeto**, que só precisa de um nome, como `shop` ou `home`.
 3. **Adicione um servidor.** Escolha como o capiops entra: com uma credencial do [cofre](../projects/vault.md), que você pode criar ali mesmo, ou com a chave do próprio servidor do capiops. Depois, ele mostra a identidade da máquina (um número que nenhum outro servidor tem) para você confirmar, e testa a conexão. Se algo estiver errado, você corrige ali mesmo.
+4. **Execute a primeira tarefa.** Uma pronta, chamada `hello`, cria um pequeno arquivo de texto em `/tmp`. Primeiro você vê o que mudaria, depois aplica.
+5. **Escolha um horário** para ela ser executada sozinha, se quiser.
 
-Se você já usa o capiops em outro computador, escolha **Restore a backup** (restaurar um backup) em vez de criar um projeto.
+Na primeira visita, um passeio curto mostra o que o capiops faz, e dá para pular. Para ver de novo, abra o menu da sua conta e escolha **Conhecer o capiops**.
+
+A página **Primeiros passos** leva você por tudo isso, e uma linha no alto de cada tela diz o que fazer ali. Ela aparece para o administrador do primeiro projeto sem servidor, e o navegador lembra dela. **Pular os primeiros passos** tira a página. Em um projeto sem servidores, **Ver os primeiros passos** traz de volta.
+
+Se você já usa o capiops em outro computador, escolha **Restaurar um backup** em vez de criar um projeto.
 
 ## Rodar uma tarefa
 
-1. Abra **Tasks** (tarefas), escolha uma e clique em **Run** (rodar).
-2. Escolha os servidores e clique em **See what would change** (ver o que mudaria). Nada é mudado ainda.
-3. Se for o que você quer, clique em **Apply** (aplicar).
+1. Abra **Tarefas**, escolha uma e clique em **Executar**.
+2. Escolha os servidores e clique em **Ver o que mudaria**. Nada é mudado ainda.
+3. Se for o que você quer, clique em **Aplicar**.
 
-O botão **Apply** só aparece quando há algo para mudar e nada falhou. Se você não precisa olhar antes, clique em **Run now** (rodar agora) no passo 2.
+O botão **Aplicar** só aparece quando há algo para mudar e nada falhou. Se você não precisa olhar antes, clique em **Executar agora** no passo 2.
 
-Você acompanha tudo ao vivo, também o que começou no terminal. Quando algo falha em alguns servidores, **Run again where it failed** (rodar de novo onde falhou) tenta [só neles](../tasks/tasks.md#só-onde-falhou).
+Você acompanha tudo ao vivo, também o que começou no terminal. Quando algo falha em alguns servidores, **De novo onde falhou** tenta [só neles](../tasks/tasks.md#só-onde-falhou).
 
-Para ver o que é feito por trás de cada passo, marque **Show each command that runs on the hosts** (mostrar cada comando que roda nos servidores) antes de rodar. É como o `-vv` no terminal, e não fica guardado no histórico.
+Para ver o que é feito por trás de cada passo, marque **Mostrar cada comando executado nos hosts** antes de rodar. É como o `-vv` no terminal, e não fica guardado no histórico.
 
 ### As cores dos passos
 
@@ -65,7 +71,9 @@ E estas valem para todos os projetos:
 | Users (usuários) | Escolher quem mais pode entrar, e [em quais projetos](../server/users.md#em-quais-projetos). Só em [um servidor](../server/server.md) |
 | Audit (auditoria) | Ver [quem mudou o quê](../server/audit.md), quando e de onde. Só para um admin |
 
-O menu da sua conta, no topo à direita, troca entre o tema escuro e o claro.
+O menu da sua conta, no topo à direita, troca entre o tema escuro e o claro, e escolhe o idioma: português, inglês ou espanhol. No começo, vale o do seu navegador. A página de entrar tem a mesma escolha embaixo.
+
+As outras cores ficam em **Configurações**, em **Sua conta**, **Aparência**: quatro temas, cada um com a versão escura e a clara. A escolha vale só naquele navegador.
 
 ### As barrinhas
 
@@ -77,14 +85,14 @@ O que você vê sobre um servidor é da última vez em que algo rodou nele. O ca
 
 O painel edita os mesmos arquivos YAML que estão na pasta do projeto.
 
-Se você não conhece YAML, comece com **Add a step** (adicionar um passo), dentro de uma tarefa. O painel pergunta o que o passo deve fazer, mostra um campo para cada opção e escreve o texto para você. Confira o resultado e salve. Para mudar um passo depois, clique nele, e o texto abre na linha certa.
+Se você não conhece YAML, comece com **Adicionar um passo**, dentro de uma tarefa. O painel pergunta o que o passo deve fazer, mostra um campo para cada opção e escreve o texto para você. Confira o resultado e salve. Para mudar um passo depois, clique nele, e o texto abre na linha certa.
 
 Quando você escreve o YAML por conta própria, a página ajuda do mesmo jeito que [o seu editor](editor.md):
 
 - **Sugestões** de módulos, opções, servidores, arquivos, variáveis e nomes de segredos. `Enter` aceita uma, `Esc` fecha a lista e `Ctrl+Space` abre.
 - **Os erros** aparecem sublinhados, com a explicação abaixo do texto. Clique em um para ir até a linha.
 - **A ajuda** sobre um nome aparece quando você para o mouse em cima.
-- **Comment lines** (comentar linhas) transforma as linhas selecionadas em comentários, ou desfaz isso. No computador, `Ctrl+/` faz a mesma coisa.
+- **Comentar linhas** transforma as linhas selecionadas em comentários, ou desfaz isso. No computador, `Ctrl+/` faz a mesma coisa.
 - **Um `-` novo** vai sozinho para o lugar certo do próximo passo.
 
 Você não perde o que digitou. Se o arquivo foi mudado em outro lugar enquanto isso, o capiops não escreve por cima: ele marca as diferenças, e você escolhe em cada parte. Se a sua sessão acabar, o texto continua lá quando você entrar de novo.
@@ -93,7 +101,7 @@ Algumas coisas ainda precisam do seu próprio editor: os arquivos em `files/` e 
 
 ## Um terminal no navegador
 
-Clique em **Open terminal** (abrir terminal) na lista de servidores ou na página de um deles. Você entra como com o `cops ssh`, com o usuário, a chave e a senha que o projeto já tem.
+Clique em **Abrir terminal** na lista de servidores ou na página de um deles. Você entra como com o `cops ssh`, com o usuário, a chave e a senha que o projeto já tem.
 
 **Fechar a janela encerra o que está rodando nela.** `Esc` e um clique fora não fecham a janela, mas 30 minutos sem digitar nada fecham.
 
@@ -113,6 +121,7 @@ Na rede, tudo passa com criptografia, por HTTPS. O certificado, que prova ao nav
 
 Primeiro, confira se você está falando com o seu servidor, e não com alguém no meio do caminho. No aviso, abra os detalhes do certificado e compare o SHA-256 com o que o `sudo cops server status` mostra no servidor. Isso é ainda mais importante em uma rede que não é sua. Se forem iguais, escolha um destes caminhos:
 
+- **Dar um nome ao servidor.** É de graça, e nenhum aparelho avisa mais: [como fazer](../server/server.md#um-nome-sem-o-aviso).
 - **Só continuar.** É rápido, mas o navegador pode perguntar de novo de vez em quando.
 - **Instalar o certificado no celular**, e o aviso não volta. Baixe de `https://IP:7070/ca.crt` e depois:
   - Android: Configurações → Segurança → Criptografia e credenciais → Instalar um certificado → Certificado de CA.
@@ -132,6 +141,6 @@ Se você está em uma rede de visitantes, use a principal. Redes de visitantes c
 
 ## A sua sessão
 
-O navegador continua conectado por 30 dias. Para sair antes disso, use **Sign out** (sair), no menu da sua conta. Para encerrar as sessões dos seus outros navegadores, troque a sua senha em **Settings** (configurações).
+O navegador continua conectado por 30 dias, ou por 12 horas com o login de uma empresa. Para sair antes disso, use **Sair**, no menu da sua conta. Para encerrar as sessões dos seus outros navegadores, troque a sua senha em **Configurações**.
 
 Depois que você entra, o navegador guarda um cookie, e não a senha, e nenhum script de uma página consegue ler esse cookie.

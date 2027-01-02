@@ -25,6 +25,7 @@ func configCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			all = append(c.serverSettings(ctx), all...)
 			rows := [][]string{{"NAME", "VALUE", "OF", "DESCRIPTION"}}
 			for _, s := range all {
 				value := s.Value
@@ -67,6 +68,18 @@ func configCmd(o *options) *cobra.Command {
 	// What is of all projects does not ask for one, not even for the first.
 	of := func(do action) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
+			if len(args) == 2 && args[0] == domain {
+				return o.atServer(o.setDomain)(cmd, args)
+			}
+			if len(args) == 1 && args[0] == domain {
+				return o.atServer(o.resetDomain)(cmd, args)
+			}
+			if len(args) == 1 && args[0] == signIn {
+				if cmd.Name() == "reset" {
+					return o.atServer(o.resetSignIn)(cmd, args)
+				}
+				return o.atServer(o.setSignIn)(cmd, args)
+			}
 			if len(args) > 0 && config.ScopeOf(args[0]) == config.Home {
 				return o.filled(do, func(do action) func(*cobra.Command, []string) error { return o.opening(true, do) })(cmd, args)
 			}
@@ -77,11 +90,17 @@ func configCmd(o *options) *cobra.Command {
 		list,
 		&cobra.Command{
 			Use: "edit [NAME VALUE]", Aliases: []string{"set"}, Short: "Change a setting, or open the ones of the project in your editor",
+			Long: "Change a setting, or open the ones of the project in your editor.\n\n" +
+				"domain is the name of a server on its network. Create a free account and the name in duckdns.org\nfirst. This asks for the token of that account, only once, and the rest is done by itself: the name\nleads to the server, and browsers trust its certificate. A name of desec.io is good too.\n\n" +
+				"sign_in is the login of a company, as Keycloak or Active Directory. It opens in your editor, with an\nexample, and then this asks for the secret.",
 			ValidArgsFunction: o.settingNames(true),
-			Example:           "  cops config edit listen 0.0.0.0:7070\n  cops config edit",
+			Example:           "  cops config edit listen 0.0.0.0:7070\n  cops config edit domain my-home.duckdns.org\n  cops config edit sign_in\n  cops config edit",
 			Args: func(c *cobra.Command, args []string) error {
 				if len(args) == 0 {
 					return nil
+				}
+				if args[0] == signIn {
+					return takes("NAME")(c, args)
 				}
 				return takes("NAME", "VALUE")(c, args)
 			},

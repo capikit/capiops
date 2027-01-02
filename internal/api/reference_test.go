@@ -15,8 +15,8 @@ import (
 
 func TestListOfRoutes(t *testing.T) {
 	a := openHome(t, newProject(t), "")
-	h := New(a)                                                                                                                                                                                                                     // a route that is not in the list stops it here
-	there := map[string]bool{"GET /health": true, "POST /auth/login": true, "GET /setup": true, "POST /setup": true, "POST /auth/invitation": true, "POST /auth/logout": true, "POST /cli-auth": true, "POST /cli-auth/poll": true} // of Serve
+	h := New(a)                                                                                                                                                                                                                                                                                                                                                 // a route that is not in the list stops it here
+	there := map[string]bool{"GET /health": true, "POST /auth/login": true, "POST /auth/passkey/begin": true, "POST /auth/passkey": true, "POST /auth/company/begin": true, "POST /auth/company": true, "GET /setup": true, "POST /setup": true, "POST /auth/invitation": true, "POST /auth/logout": true, "POST /cli-auth": true, "POST /cli-auth/poll": true} // of Serve
 	_ = chi.Walk(h.(chi.Router), func(method, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		there[method+" "+strings.TrimPrefix(path, root)] = true
 		return nil
@@ -34,9 +34,9 @@ func TestListOfRoutes(t *testing.T) {
 		// The fields are the ones that the program reads.
 		body := reflect.TypeOf(r.Body)
 		names := map[string]bool{}
-		for i := range body.NumField() {
-			name, _, _ := strings.Cut(body.Field(i).Tag.Get("json"), ",")
-			if name == "-" || !body.Field(i).IsExported() {
+		for _, field := range reflect.VisibleFields(body) {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			if name == "-" || !field.IsExported() || field.Anonymous {
 				continue
 			}
 			if names[name] = true; r.Fields[name] == "" && name != "warning" {

@@ -343,6 +343,9 @@ func ScopeOf(name string) Scope {
 }
 
 func find(s Scope, name string) (option, error) {
+	if name == "domain" {
+		return option{}, errors.New("domain does not go in this file, because it needs a token: use `cops config edit domain NAME`")
+	}
 	i := slices.IndexFunc(options, func(o option) bool { return o.name == name })
 	if i >= 0 && options[i].scope != s {
 		if s == Project {
@@ -620,7 +623,7 @@ func (o option) values() []string {
 		return levels
 	case LogLevel:
 		return Levels
-	case KeepHelper:
+	case KeepHelper, RunHere:
 		return []string{"true", "false"}
 	}
 	return nil

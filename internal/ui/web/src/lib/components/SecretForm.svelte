@@ -4,6 +4,8 @@
 	import { untrack } from 'svelte';
 	import { api, ApiError, get, message, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import type { KindInfo, Secret, SecretKind } from '#lib/types.js';
 	import { fieldName, inOrder, kindOf, NAME, wrongSecret } from '#lib/vault.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -124,7 +126,7 @@
 		wrong = {};
 		if (!info || !kind) return;
 		if (!old && taken.includes(name))
-			return void (wrong = { name: 'There is already one with this name in the vault.' });
+			return void (wrong = { name: t('There is already one with this name in the vault.') });
 		const sent: Record<string, string> = {};
 		if (info.free) {
 			for (const r of rows) {
@@ -133,11 +135,11 @@
 			}
 			const typed = rows.filter((r) => !r.gone).map((r) => r.name);
 			if (new Set(typed).size < typed.length)
-				return void (wrong = { form: 'Two fields have the same name.' });
-			if (!typed.length) return void (wrong = { form: 'Leave at least one field.' });
+				return void (wrong = { form: t('Two fields have the same name.') });
+			if (!typed.length) return void (wrong = { form: t('Leave at least one field.') });
 		} else for (const f of fields) if (values[f.name]) sent[f.name] = values[f.name];
 		if (old && !make && !Object.keys(sent).length)
-			return void (wrong = { form: 'Nothing was filled in yet.' });
+			return void (wrong = { form: t('Nothing was filled in yet.') });
 		const body = {
 			...(old ? {} : { kind, new: true }),
 			fields: sent,
@@ -177,31 +179,30 @@
 
 	const title = $derived(
 		made
-			? `${made.name} is saved`
+			? t('{name} is saved', { name: made.name })
 			: old
-				? `Replace ${old.name}`
+				? t('Replace {name}', { name: old.name })
 				: kind
-					? `New: ${what}`
+					? t('New: {kind}', { kind: what })
 					: forHost
-						? 'New credential'
-						: 'What do you want to save?'
+						? t('New credential')
+						: t('What do you want to save?')
 	);
 	const about = $derived.by(() => {
 		if (made)
 			return brandNew
-				? 'One thing is left: let the key into the hosts.'
-				: 'If the key is not on the hosts yet, let it in.';
-		if (!kind) return forHost ? 'What gets into the host. It stays in the vault.' : undefined;
-		const once = 'Once saved, nobody sees it again, not even you.';
-		if (!old) return once;
-		const left =
-			kind === 'fields' || kind === 'certificate' ? ' What you leave empty stays as it is.' : '';
-		return `What uses it takes the new one from now on.${left}`;
+				? t('One thing is left: let the key into the hosts.')
+				: t('If the key is not on the hosts yet, let it in.');
+		if (!kind) return forHost ? t('What gets into the host. It stays in the vault.') : undefined;
+		if (!old) return t('Once saved, nobody sees it again, not even you.');
+		return kind === 'fields' || kind === 'certificate'
+			? t('What uses it takes the new one from now on. What you leave empty stays as it is.')
+			: t('What uses it takes the new one from now on.');
 	});
-	const ways = [
-		[true, 'Make a new one'],
-		[false, 'Paste one that I have']
-	] as const;
+	const ways = $derived([
+		[true, t('Make a new one')],
+		[false, t('Paste one that I have')]
+	] as const);
 </script>
 
 <Panel
@@ -215,7 +216,9 @@
 	{#if made}
 		<LetIn publicKey={made.fields.public_key} user={made.fields.user} many />
 		<p class="text-sm text-muted-foreground">
-			This is only the public part, that can be shown. You find it again in the page of the key.
+			{t(
+				'This is only the public part, that can be shown. You find it again in the page of the key.'
+			)}
 		</p>
 	{:else if !kind}
 		{#if all}
@@ -231,7 +234,7 @@
 							<span class="min-w-0">
 								<span class="block text-sm font-medium">{kindOf(k.kind).label}</span>
 								<span class="block text-xs text-muted-foreground">
-									{kindOf(k.kind).about || k.help}
+									{kindOf(k.kind).about || said(k.help)}
 								</span>
 							</span>
 						</button>
@@ -240,23 +243,28 @@
 			</ul>
 		{:else if !wrong.form}
 			<Skeleton class="h-80 rounded-xl" aria-hidden="true" />
-			<p class="sr-only" role="status">Loading</p>
+			<p class="sr-only" role="status">{t('Loading')}</p>
 		{/if}
 	{:else if info}
 		<Field.Group class="gap-6">
 			{#if old && kind === 'ssh_key' && inside}
 				<Problem
 					warning
-					text="The current key stops working at once. Put the new one on {inside === 1
-						? 'the host that uses it'
-						: `the ${inside} hosts that use it`}, or capiops does not get in."
+					text={inside === 1
+						? t(
+								'The current key stops working at once. Put the new one on the host that uses it, or capiops does not get in.'
+							)
+						: t(
+								'The current key stops working at once. Put the new one on the {n} hosts that use it, or capiops does not get in.',
+								{ n: inside }
+							)}
 				/>
 			{/if}
 			{#if !old}
 				<FormField
 					id="secret-name"
-					label="Name"
-					help="Lowercase letters, numbers and _"
+					label={t('Name')}
+					help={t('Lowercase letters, numbers and _')}
 					error={wrong.name}
 				>
 					{#snippet children(p)}
@@ -266,7 +274,7 @@
 							oninput={() => (wrong.name = '')}
 							placeholder={info.access ? 'production' : 'db_password'}
 							pattern={NAME}
-							title="Lowercase letters, numbers and _"
+							title={t('Lowercase letters, numbers and _')}
 							autocapitalize="off"
 							autocomplete="off"
 							spellcheck={false}
@@ -277,7 +285,7 @@
 			{/if}
 			{#if kind === 'ssh_key'}
 				<fieldset>
-					<legend class="mb-2 text-sm font-medium">The key</legend>
+					<legend class="mb-2 text-sm font-medium">{t('The key')}</legend>
 					<div class="grid grid-cols-2 gap-2">
 						{#each ways as [mine, label] (label)}
 							<Button
@@ -296,15 +304,16 @@
 					</div>
 					{#if make}
 						<p class="mt-2 text-sm text-muted-foreground">
-							Capiops makes the key and keeps the private part. You get the public one, to put on
-							the hosts.
+							{t(
+								'Capiops makes the key and keeps the private part. You get the public one, to put on the hosts.'
+							)}
 						</p>
 					{/if}
 				</fieldset>
 			{/if}
 			{#if info.free}
 				<Field.Set class="gap-3">
-					<Field.Legend variant="label" class="mb-0">The fields</Field.Legend>
+					<Field.Legend variant="label" class="mb-0">{t('The fields')}</Field.Legend>
 					{#each rows as r, i (i)}
 						{#if !r.gone}
 							<div class="flex items-center gap-2">
@@ -314,10 +323,10 @@
 									<Input
 										bind:value={r.name}
 										class="flex-1"
-										aria-label="Name of the field {i + 1}"
-										placeholder="name"
+										aria-label={t('Name of the field {n}', { n: i + 1 })}
+										placeholder={t('name')}
 										pattern={NAME}
-										title="Lowercase letters, numbers and _"
+										title={t('Lowercase letters, numbers and _')}
 										autocapitalize="off"
 										autocomplete="off"
 										spellcheck={false}
@@ -328,8 +337,10 @@
 									type="password"
 									bind:value={r.value}
 									class="flex-1"
-									aria-label="Value of {r.name || `the field ${i + 1}`}"
-									placeholder={r.had ? 'stays as it is' : 'value'}
+									aria-label={r.name
+										? t('Value of {name}', { name: r.name })
+										: t('Value of the field {n}', { n: i + 1 })}
+									placeholder={r.had ? t('stays as it is') : t('value')}
 									autocomplete="new-password"
 									required={!r.had}
 								/>
@@ -337,7 +348,9 @@
 									variant="ghost"
 									size="icon"
 									class="text-muted-foreground"
-									aria-label="Take out {r.name || `the field ${i + 1}`}"
+									aria-label={r.name
+										? t('Take out {name}', { name: r.name })
+										: t('Take out the field {n}', { n: i + 1 })}
 									disabled={rows.filter((x) => !x.gone).length < 2}
 									onclick={() => (r.had ? (r.gone = true) : rows.splice(i, 1))}
 								>
@@ -352,7 +365,8 @@
 						class="-ml-2 w-fit self-start"
 						onclick={() => rows.push({ name: '', value: '' })}
 					>
-						<Plus data-icon="inline-start" /> Another field
+						<Plus data-icon="inline-start" />
+						{t('Another field')}
 					</Button>
 				</Field.Set>
 			{/if}
@@ -368,9 +382,9 @@
 							required={!!f.required && !(old && kind === 'certificate')}
 							placeholder={f.lines && kind !== 'text' ? '-----BEGIN …' : ''}
 							help={kind === 'ssh_key' && f.name === 'password'
-								? 'Only if the key asks for one.'
+								? t('Only if the key asks for one.')
 								: kind === 'certificate' && f.name === 'chain'
-									? 'Only if who gave you the certificate sent this too.'
+									? t('Only if who gave you the certificate sent this too.')
 									: ''}
 						/>
 						{#if kind === 'text'}
@@ -381,20 +395,22 @@
 								aria-pressed={lines}
 								onclick={() => (lines = !lines)}
 							>
-								{lines ? 'It is only one line' : 'It has several lines, or is a file'}
+								{lines ? t('It is only one line') : t('It has several lines, or is a file')}
 							</Button>
 						{/if}
 					</div>
 				{:else}
 					<FormField
 						id="secret-{f.name}"
-						label={fieldName(kind, f.name) + (f.required ? '' : ' (optional)')}
+						label={f.required
+							? fieldName(kind, f.name)
+							: t('{field} (optional)', { field: fieldName(kind, f.name) })}
 						error={wrong[f.name]}
 						help={f.name === 'user'
 							? kind === 'ssh_key'
-								? 'Who gets in with it, like root. A host can have another.'
-								: 'As it is written on the host, or in the program.'
-							: f.help}
+								? t('Who gets in with it, like root. A host can have another.')
+								: t('As it is written on the host, or in the program.')
+							: said(f.help)}
 					>
 						{#snippet children(p)}
 							<Input
@@ -417,9 +433,9 @@
 						bind:checked={() => make, (on) => ((make = on), (values[info.generates!] = ''))}
 					/>
 					<Field.Content>
-						<Field.Label for="secret-make">Make a strong one for me</Field.Label>
+						<Field.Label for="secret-make">{t('Make a strong one for me')}</Field.Label>
 						<Field.Description>
-							Nobody sees it, not even you. A task uses it by its name.
+							{t('Nobody sees it, not even you. A task uses it by its name.')}
 						</Field.Description>
 					</Field.Content>
 				</Field.Field>
@@ -428,7 +444,7 @@
 				{#if more}
 					<FormField
 						id="secret-description"
-						label="What it is for (optional)"
+						label={t('What it is for (optional)')}
 						error={wrong.description}
 					>
 						{#snippet children(p)}
@@ -444,8 +460,8 @@
 					{#if kind !== 'certificate'}
 						<FormField
 							id="secret-expires"
-							label="Last day that it is good (optional)"
-							help="The vault warns you 30 days before."
+							label={t('Last day that it is good (optional)')}
+							help={t('The vault warns you 30 days before.')}
 							error={wrong.expires}
 						>
 							{#snippet children(p)}
@@ -466,7 +482,7 @@
 						onclick={() => (more = true)}
 					>
 						<Plus data-icon="inline-start" />
-						{kind === 'certificate' ? 'Description' : 'Description and last day'}
+						{kind === 'certificate' ? t('Description') : t('Description and last day')}
 					</Button>
 				{/if}
 			{/if}
@@ -476,17 +492,19 @@
 	{/if}
 	{#snippet footer()}
 		{#if made}
-			<Button type="submit">Done</Button>
+			<Button type="submit">{t('Done')}</Button>
 		{:else}
 			{#if kind && !old}
-				<Button variant="outline" onclick={() => (first ? (open = false) : clear())}>Back</Button>
+				<Button variant="outline" onclick={() => (first ? (open = false) : clear())}>
+					{t('Back')}
+				</Button>
 			{:else}
-				<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+				<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 			{/if}
 			{#if kind}
 				<Button type="submit" disabled={busy || !info}>
 					{#if busy}<Spinner data-icon="inline-start" />{/if}
-					{kind === 'ssh_key' && make ? 'Make the key' : old ? 'Replace' : 'Save'}
+					{kind === 'ssh_key' && make ? t('Make the key') : old ? t('Replace') : t('Save')}
 				</Button>
 			{/if}
 		{/if}

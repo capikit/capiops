@@ -37,13 +37,69 @@ The code is good for one hour, and only once. The browser warns that it does not
 certificate: that is expected, because this server made it. To check it: `sudo cops server status`
 ```
 
-**3. Registra al administrador.** Abre la dirección en el navegador de tu ordenador, escribe el código y elige un nombre y una contraseña. A partir de ahí, entras con ellos. Eres el propietario (*owner*) de este servidor, que puede hacerlo todo. Mientras nadie se registre, quien abra la página no puede hacer nada sin el código.
+**3. Registra al administrador.** Abre la dirección en el navegador de tu ordenador, escribe el código y rellena tu nombre completo, un nombre de usuario, el correo si quieres, y una contraseña. A partir de ahí, entras con el nombre de usuario o con el correo. Eres el propietario (*owner*) de este servidor, que puede hacerlo todo. Mientras nadie se registre, quien abra la página no puede hacer nada sin el código.
 
-El navegador avisa de que no conoce el certificado, porque lo creó el propio servidor. Comprueba que la huella SHA-256 (*fingerprint*) es la que muestra `sudo cops server status` en el servidor y continúa. Para no volver a ver el aviso, [instala el certificado](../interfaces/web.md#el-aviso-de-la-primera-vez).
+El navegador avisa de que no conoce el certificado, porque lo creó el propio servidor. Comprueba que la huella SHA-256 (*fingerprint*) es la que muestra `sudo cops server status` en el servidor y continúa. Para no volver a ver el aviso, [ponle un nombre al servidor](#un-nombre-sin-el-aviso) o [instala el certificado](../interfaces/web.md#el-aviso-de-la-primera-vez).
 
 Si el código ya no funciona, pide otro con `sudo cops server setup`.
 
 El servidor está listo. Ya puedes hacerlo todo desde el navegador, o conectar también tu terminal.
+
+### Un nombre, sin el aviso
+
+Con un nombre, como `my-home.duckdns.org`, los navegadores dejan de avisar, y puedes usar [passkeys](sign-in.md#passkey). Es gratis, y el servidor sigue cerrado a internet: el nombre lleva a su dirección privada.
+
+**1.** Abre [duckdns.org](https://www.duckdns.org), entra y elige un nombre. El token está en la misma página.
+
+**2.** En el panel web, abre **Configuración**, elige **Acceso al servidor**, pulsa **Darle un nombre** y escribe el nombre y el token. O hazlo en la terminal, que pide el token:
+
+```bash
+cops config edit domain my-home.duckdns.org
+```
+
+En uno o dos minutos llega el certificado, y a partir de ahí el servidor lo renueva solo. Es de Let's Encrypt, una autoridad pública: al seguir, aceptas sus condiciones, y el nombre entra en la lista pública de certificados. También sirve un nombre de [desec.io](https://desec.io).
+
+Si el móvil o el ordenador no encuentra el nombre, el router está ocultando nombres que llevan a direcciones privadas. Permite este allí, en la protección contra DNS rebinding.
+
+### Empieza con todo listo
+
+Un archivo puede decir cómo empieza un servidor nuevo. Sirve para volver a hacer el mismo servidor, o para preparar uno para un equipo. Llámalo `setup.yaml`:
+
+```yaml
+domain: my-home.duckdns.org
+projects:
+  - {name: shop, from: "https://git.example.com/shop.git"}
+  - name: site
+users:
+  - {name: ana, role: admin}
+  - {name: maria, role: operator, projects: [shop], hosts: [web]}
+```
+
+```bash
+sudo ~/.local/bin/cops server install --setup setup.yaml
+```
+
+Al final aparece un código para cada persona. El primer admin sin `projects` es el propietario.
+
+| Campo | Qué hace |
+|---|---|
+| `domain` | [El nombre del servidor](#un-nombre-sin-el-aviso) |
+| `projects` | Los proyectos. Con `from`, vienen de un repositorio de Git |
+| `users` | Quién entra, con el [rol](users.md#qué-puede-hacer-cada-rol) y, si quieres, `full_name`, `email`, `projects`, `hosts`, `tasks` y `vault` |
+| `sign_in` | [La cuenta de una empresa](sign-in.md#la-cuenta-de-una-empresa) |
+| `restore` | La ruta de una [copia de seguridad](../projects/backup.md). Ya tiene los proyectos y los usuarios, así que el único otro campo que va con ella es `domain` |
+
+**Ninguna contraseña ni token va en el archivo.** La terminal los pide. Para instalar sin preguntas, ponlos en estas variables, o pon la ruta de un archivo en el mismo nombre con `_FILE` al final:
+
+| Variable | Qué es |
+|---|---|
+| `CAPIOPS_DNS_TOKEN` | El token del servicio de DNS, para `domain` |
+| `CAPIOPS_GIT_TOKEN` | El token de repositorios privados, para `from` |
+| `CAPIOPS_OIDC_SECRET` | El secreto del cliente, para `sign_in` |
+| `CAPIOPS_LDAP_PASSWORD` | La contraseña de la cuenta del directorio, para `sign_in` |
+| `CAPIOPS_MASTER_PASSWORD` | La contraseña de la copia, para `restore` |
+
+El archivo se lee una sola vez, mientras el servidor está vacío. Después, cambia las cosas como siempre. Los ajustes siguen en `config.yaml`.
 
 ## Úsalo desde tu ordenador
 
@@ -55,7 +111,7 @@ cops login 192.0.2.10:7070 --name office
 
 Muestra la huella del certificado. Compárala con la que muestra `sudo cops server status` en el servidor y confirma. Solo lo pregunta una vez: a partir de ahí, capiops rechaza un servidor que muestre otra.
 
-Después se abre el navegador. Entra con tu nombre y tu contraseña, si aún no lo has hecho, comprueba que el código es el mismo que en la terminal y pulsa **Allow** (permitir).
+Después se abre el navegador. Entra con tu nombre y tu contraseña, si aún no lo has hecho, comprueba que el código es el mismo que en la terminal y pulsa **Permitir**.
 
 **2. Crea un proyecto allí y elígelo:**
 
@@ -94,6 +150,7 @@ Para abrir el panel web del servidor, usa la misma dirección en el navegador.
 ## Qué hacer ahora
 
 - **Da acceso a otras personas.** Crea un [usuario](users.md) para cada una, en vez de compartir el tuyo, y elige qué pueden hacer.
+- **Haz la entrada más fácil, o más segura**, con una passkey, un código del móvil o la cuenta de tu empresa: [Formas de entrar](sign-in.md).
 - **Ejecuta una tarea cada noche**, o a cualquier otra hora, con una [programación](schedules.md).
 - **Pide que otra persona mire** antes de que algo se ejecute en producción, con las [aprobaciones](approvals.md).
 - **Deja entrar a un agente de IA**, con un límite que elige el admin: [Con un agente de IA](../interfaces/ai.md#con-un-servidor).
@@ -145,7 +202,7 @@ Solo quien puede usar `sudo` en el servidor consigue otra, y nunca por la red. E
 sudo cops server setup
 ```
 
-Después abre la dirección en el navegador, elige **I have a code** (tengo un código) y escribe tu nombre, el código y una contraseña nueva. El código vale una hora, y una sola vez. En tus navegadores tienes que entrar de nuevo, y las claves de tus terminales y programas siguen funcionando.
+Después abre la dirección en el navegador, elige **Tengo un código** y escribe tu nombre, el código y una contraseña nueva. El código vale una hora, y una sola vez. En tus navegadores tienes que entrar de nuevo, y tus passkeys, tu segundo paso y la conexión con una empresa dejan de valer: activa otra vez lo que quieras. Las claves de tus terminales y programas siguen funcionando.
 
 Cualquier otra persona que haya perdido la contraseña le pide [otra invitación](users.md#quien-perdió-la-contraseña) a un admin.
 
@@ -160,7 +217,7 @@ Los proyectos, el historial y los usuarios quedan como están. Las claves de tus
 capiops solo acepta una contraseña en una conexión cifrada. Tiene su propio certificado, así que sin proxy no hay nada que hacer. Con uno delante, como Nginx o Caddy:
 
 - **La dirección que abren las personas tiene que ser `https://`.**
-- **Del proxy a capiops, la conexión también tiene que estar cifrada**, o el proxy tiene que estar en el mismo ordenador. En ese caso, sirve `http://127.0.0.1:7070`.
+- **Del proxy a capiops también es `https://`**, incluso en el mismo ordenador: `https://127.0.0.1:7070`. Dale al proxy el certificado de capiops, que está en `https://IP:7070/ca.crt`, para que confíe en la conexión.
 
 No hay ningún ajuste para esto. Si falta algo, la página dice que la dirección no es segura y no muestra los campos.
 
@@ -199,7 +256,7 @@ Si le quitas el acceso a alguien con el disco lleno, lo pierde al momento, pero 
 
 ## La clave de la terminal
 
-Cada terminal que inicia sesión recibe una clave propia. **Si se pierde un portátil, borra su clave** en **Settings** (ajustes), en el panel web: el nombre empieza por `terminal_`. Para eso no basta con `cops logout`, que solo hace que este ordenador olvide la clave.
+Cada terminal que inicia sesión recibe una clave propia. **Si se pierde un portátil, borra su clave** en **Configuración**, en el panel web: el nombre empieza por `terminal_`. Para eso no basta con `cops logout`, que solo hace que este ordenador olvide la clave.
 
 La clave está en `~/.config/capiops/ctl.yaml`. Solo tú puedes leer ese archivo, y la clave solo se envía a la dirección donde iniciaste sesión, siempre cifrada.
 

@@ -2,6 +2,7 @@
 	// Chooses the master password. A strong one comes ready, and it is typed again
 	// to be sure that it was kept somewhere.
 	import { api, get, message } from '#lib/api.js';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -31,8 +32,8 @@
 		error = different = '';
 		if (again !== chosen) {
 			different = own
-				? 'The two passwords are different.'
-				: 'This is not the password above. Copy it, save it, and paste it here.';
+				? t('The two passwords are different.')
+				: t('This is not the password above. Copy it, save it, and paste it here.');
 			return;
 		}
 		busy = true;
@@ -50,12 +51,17 @@
 
 <form class="flex flex-col gap-6" onsubmit={create}>
 	<p class="mt-2 text-[15px] text-pretty text-muted-foreground">
-		It closes the passwords of your servers, in all projects. Nobody can recover it, not even
-		capiops, so save it in a password manager or on paper, in a safe place.
+		{t(
+			'It closes the passwords of your servers, in all projects. Nobody can recover it, not even capiops, so save it in a password manager or on paper, in a safe place.'
+		)}
 	</p>
 	<Field.Group class="gap-6">
 		{#if own}
-			<FormField id="master-own" label="Your master password" help="With at least 10 characters">
+			<FormField
+				id="master-own"
+				label={t('Your master password')}
+				help={t('With at least 10 characters')}
+			>
 				{#snippet children(p)}
 					<Input
 						{...p}
@@ -69,18 +75,18 @@
 			</FormField>
 		{:else}
 			<div class="flex flex-col gap-2">
-				<p class="text-sm font-medium">A strong one, made now for you</p>
+				<p class="text-sm font-medium">{t('A strong one, made now for you')}</p>
 				<div class="flex items-center gap-2 rounded-lg border bg-background py-1 pr-1 pl-3">
 					<code class="min-w-0 flex-1 py-1.5 text-[15px] wrap-anywhere select-all">
 						{good || '…'}
 					</code>
-					<CopyButton value={good} label="Copy the password" />
+					<CopyButton value={good} label={t('Copy the password')} />
 				</div>
 			</div>
 		{/if}
 		<FormField
 			id="master-again"
-			label={own ? 'Again' : 'Type or paste it here, after you saved it'}
+			label={own ? t('Again') : t('Type or paste it here, after you saved it')}
 			error={different}
 		>
 			{#snippet children(p)}
@@ -98,14 +104,15 @@
 	{#if error}<Problem text={error} />{/if}
 	<div class="flex flex-wrap gap-2.5">
 		<Button type="submit" disabled={busy || !chosen}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if} I saved it, continue
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{t('I saved it, continue')}
 		</Button>
 		<Button
 			variant="ghost"
 			onclick={() => ((own = !own), (again = error = different = ''))}
 			disabled={!good}
 		>
-			{own ? 'Use the one made for me' : 'Choose my own'}
+			{own ? t('Use the one made for me') : t('Choose my own')}
 		</Button>
 	</div>
 </form>

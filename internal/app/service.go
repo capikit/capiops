@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -165,7 +166,24 @@ func (s *Service) told(ctx context.Context, method, name string, err error) erro
 // What is of all projects
 
 func (s *Service) Me(ctx context.Context) (Me, error) {
-	return above(ctx, s, "Me", func(context.Context) (Me, error) { return Me{s.by.Who, time.Now().Format("-07:00")}, nil })
+	return above(ctx, s, "Me", func(ctx context.Context) (Me, error) {
+		out := Me{Who: s.by.Who, Zone: time.Now().Format("-07:00")}
+		if s.by.Name == "" {
+			return out, nil
+		}
+		u, err := s.home.Store.User(ctx, s.by.Name)
+		if err != nil {
+			return out, err
+		}
+		ids, err := s.home.Store.Identities(ctx, s.by.Name)
+		if err != nil {
+			return out, err
+		}
+		c, _, err := s.home.company(ctx)
+		out.FullName, out.Email, out.HasPassword = u.FullName, u.Email, u.HasPassword
+		out.Connected = slices.ContainsFunc(ids, func(i store.Identity) bool { return c.has(i.Provider) })
+		return out, err
+	})
 }
 
 func (s *Service) Status(ctx context.Context) (Status, error) {
@@ -191,6 +209,37 @@ func (s *Service) HomeSettings(ctx context.Context) ([]config.Setting, error) {
 func (s *Service) SetHomeSetting(ctx context.Context, name, value string) error {
 	_, err := above(ctx, s, "SetHomeSetting", func(ctx context.Context) (none, error) { return none{}, s.home.SetSetting(ctx, name, value) })
 	return err
+}
+
+func (s *Service) HTTPS(ctx context.Context) (HTTPS, error) {
+	return above(ctx, s, "HTTPS", s.home.HTTPS)
+}
+
+func (s *Service) SetHTTPS(ctx context.Context, n NewHTTPS) (HTTPS, error) {
+	return above(ctx, s, "SetHTTPS", func(ctx context.Context) (HTTPS, error) {
+		if err := s.home.SetHTTPS(ctx, n); err != nil {
+			return HTTPS{}, err
+		}
+		return s.home.HTTPS(ctx)
+	})
+}
+
+func (s *Service) DeleteHTTPS(ctx context.Context) error {
+	_, err := above(ctx, s, "DeleteHTTPS", func(ctx context.Context) (none, error) { return none{}, s.home.DeleteHTTPS(ctx) })
+	return err
+}
+
+func (s *Service) Company(ctx context.Context) (Company, error) {
+	return above(ctx, s, "Company", s.home.Company)
+}
+
+func (s *Service) SetCompany(ctx context.Context, n NewCompany) (Company, error) {
+	return above(ctx, s, "SetCompany", func(ctx context.Context) (Company, error) {
+		if err := s.home.SetCompany(ctx, n); err != nil {
+			return Company{}, err
+		}
+		return s.home.Company(ctx)
+	})
 }
 
 func (s *Service) Changes(ctx context.Context, ask AuditAsk) ([]store.Change, error) {
@@ -386,6 +435,15 @@ func (s *Service) AddUser(ctx context.Context, u store.User) (Invitation, error)
 func (s *Service) EditUser(ctx context.Context, u store.User) error {
 	_, err := above(ctx, s, "EditUser", func(ctx context.Context) (none, error) { return none{}, s.home.EditUser(ctx, u) })
 	return err
+}
+
+func (s *Service) EditProfile(ctx context.Context, name string, p store.Profile) error {
+	_, err := above(ctx, s, "EditProfile", func(ctx context.Context) (none, error) { return none{}, s.home.EditProfile(ctx, s.by.Who, name, p) })
+	return err
+}
+
+func (s *Service) Names(ctx context.Context) (map[string]string, error) {
+	return above(ctx, s, "Names", func(ctx context.Context) (map[string]string, error) { return s.home.Names(ctx, s.by.Who) })
 }
 
 func (s *Service) Invite(ctx context.Context, name string) (Invitation, error) {

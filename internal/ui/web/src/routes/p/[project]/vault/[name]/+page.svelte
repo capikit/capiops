@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError, get, message, withVault } from '#lib/api.js';
 	import { fleet, readProject } from '#lib/fleet.svelte.js';
 	import { ago, many, when } from '#lib/format.js';
 	import { here, link, project } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
 	import { isAdmin, keepsVault } from '#lib/session.svelte.js';
 	import type { Secret } from '#lib/types.js';
 	import { asAccess, hostsOf, kindOf, placesOf, usage, written, type UsedIn } from '#lib/vault.js';
@@ -91,7 +89,7 @@
 			)
 		];
 		const rest = all.length - 8;
-		return rest > 1 ? [...all.slice(0, 8), `and ${rest} more`] : all;
+		return rest > 1 ? [...all.slice(0, 8), t('and {n} more', { n: rest })] : all;
 	}
 
 	function replace() {
@@ -115,7 +113,7 @@
 			if (e instanceof ApiError && e.code === 'used') await load();
 			throw e;
 		}
-		toast.success(`Deleted ${name}`);
+		toast.success(t('Deleted {name}', { name }));
 		readProject();
 		await goto(link('/vault'));
 	}
@@ -123,19 +121,24 @@
 		const s = await withVault(() => api<Secret>('PUT', route, { tasks: !secret?.tasks }));
 		if (s) secret = s;
 	}
-	const by = (who?: string) => (who ? ` by ${who}` : '');
-	const box = 'rounded-xl border bg-card';
+	const by = (at: string, who?: string) =>
+		who ? t('{when} by {who}', { when: when(at), who }) : when(at);
+	const box = 'rounded-xl bg-card';
 </script>
 
 {#snippet tools()}
 	<Button variant="outline" onclick={() => (editing = true)}>
-		<Pencil data-icon="inline-start" /> Edit
+		{t('Edit')}
 	</Button>
 	<Button variant="outline" onclick={replace}>
-		<RefreshCw data-icon="inline-start" /> Replace
+		{t('Replace')}
 	</Button>
-	<Button variant="destructive" onclick={() => (used ? (sure = true) : (deleting = true))}>
-		<Trash2 data-icon="inline-start" /> Delete
+	<Button
+		variant="ghost"
+		class="text-destructive hover:text-destructive"
+		onclick={() => (used ? (sure = true) : (deleting = true))}
+	>
+		{t('Delete')}
 	</Button>
 {/snippet}
 
@@ -146,11 +149,19 @@
 {/snippet}
 
 {#snippet fact(label: string, text: string, copy = false)}
-	<dt class="text-muted-foreground">{label}</dt>
-	<dd class="flex min-w-0 items-start gap-2 max-sm:mb-2">
-		<span class={['min-w-0 wrap-anywhere', copy && 'font-mono text-xs leading-5']}>{text}</span>
-		{#if copy}<CopyButton value={text} label="Copy: {label}" class="-my-1.5" />{/if}
-	</dd>
+	<div class="py-2.5">
+		<dt class="text-[13px] text-muted-foreground">{label}</dt>
+		<dd class="mt-0.5 flex min-w-0 items-start gap-2">
+			<span class={['min-w-0 flex-1 wrap-anywhere', copy && 'font-mono text-xs leading-5']}>
+				{text}
+			</span>
+			{#if copy}<CopyButton
+					value={text}
+					label={t('Copy: {name}', { name: label })}
+					class="-my-1.5"
+				/>{/if}
+		</dd>
+	</div>
 {/snippet}
 
 <Page
@@ -161,156 +172,160 @@
 >
 	<LoadFailed text={failed} retry={load} class="mb-6" />
 	{#if !keepsVault()}
-		<Nothing title="Only an admin, or who looks after the vault, comes in here" />
+		<Nothing title={t('Only an admin, or who looks after the vault, comes in here')} />
 	{:else if missing}
 		<Nothing
 			pose="oops"
-			title="The vault has nothing called {name}"
-			text="It can have been deleted."
+			title={t('The vault has nothing called {name}', { name })}
+			text={t('It can have been deleted.')}
 		>
-			<Button variant="outline" href={link('/vault')}>See the vault</Button>
+			<Button variant="outline" href={link('/vault')}>{t('See the vault')}</Button>
 		</Nothing>
 	{:else if secret && fleet.hosts}
-		<div class="flex flex-col gap-8">
-			<Section title="What is known">
-				<dl
-					class="{box} grid gap-x-6 gap-y-3 p-4 text-sm max-sm:gap-y-0.5 sm:grid-cols-[minmax(9rem,auto)_1fr]"
-				>
-					{@render fact('Kind', kindOf(secret.kind).label)}
-					{#if secret.fields.user}{@render fact('User', secret.fields.user)}{/if}
-					{#if secret.fields.public_key}
-						{@render fact('Public key', secret.fields.public_key, true)}
-					{/if}
-					{#if secret.fields.fingerprint}
-						{@render fact('Fingerprint', secret.fields.fingerprint)}
-					{/if}
-					{#if secret.kind === 'fields'}
-						{@render fact('Fields', secret.hidden.join(', '))}
-					{/if}
-					<dt class="text-muted-foreground">Good until</dt>
-					<dd class="max-sm:mb-2"><Ending {secret} none="It has no end" /></dd>
-					{#if secret.created}
-						{@render fact('Created', when(secret.created) + by(secret.created_by))}
-					{/if}
-					{#if secret.updated !== secret.created}
-						{@render fact('Last change', when(secret.updated) + by(secret.updated_by))}
-					{/if}
-					{@render fact('Last used', secret.used ? ago(secret.used) : 'Not yet')}
-				</dl>
-			</Section>
-
-			<Section title="Where it is used">
-				{#if used}
-					<div class="{box} divide-y">
-						{#if hosts.length}
-							<div class="p-4 text-sm">
-								<h3 class="mb-2 text-xs text-muted-foreground">
-									{many(hosts.length, 'host')}{usual ? ', as the one of all hosts' : ''}
-								</h3>
-								<ul class="flex flex-wrap gap-x-4 gap-y-2">
-									{#each every ? hosts : hosts.slice(0, FEW) as h (h)}
-										<li>
-											<a
-												href={link(`/hosts/${encodeURIComponent(h)}`)}
-												class="touch-area relative font-medium wrap-anywhere underline-offset-4 hover:underline"
-											>
-												{h}
-											</a>
+		<div class="grid items-start gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_21rem]">
+			<div class="flex min-w-0 flex-col gap-7">
+				<Section title={t('Where it is used')}>
+					{#if used}
+						<div class="{box} divide-y">
+							{#if hosts.length}
+								<div class="p-4 text-sm">
+									<h3 class="mb-2 text-xs text-muted-foreground">
+										{usual
+											? t('{hosts}, as the one of all hosts', { hosts: many(hosts.length, 'host') })
+											: many(hosts.length, 'host')}
+									</h3>
+									<ul class="flex flex-wrap gap-x-4 gap-y-2">
+										{#each every ? hosts : hosts.slice(0, FEW) as h (h)}
+											<li>
+												<a
+													href={link(`/hosts/${encodeURIComponent(h)}`)}
+													class="touch-area relative font-medium wrap-anywhere underline-offset-4 hover:underline"
+												>
+													{h}
+												</a>
+											</li>
+										{/each}
+									</ul>
+									{#if hosts.length > FEW}
+										<Button
+											variant="ghost"
+											size="sm"
+											class="mt-2 -ml-2"
+											onclick={() => (every = !every)}
+										>
+											{every ? t('Show fewer') : t('Show {n} more', { n: hosts.length - FEW })}
+										</Button>
+									{/if}
+								</div>
+							{/if}
+							{#if places.length}
+								<ul class="divide-y">
+									{#each places as p (p.about + p.label)}
+										<li class="relative flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
+											<span class="min-w-0 flex-1 wrap-anywhere">
+												{#if p.href}
+													<a
+														href={p.href}
+														class="font-medium underline-offset-4 after:absolute after:inset-0 hover:underline"
+													>
+														{p.label}
+													</a>
+												{:else}<span class="font-medium">{p.label}</span>{/if}
+											</span>
+											<span class="shrink-0 text-xs text-muted-foreground">{p.about}</span>
 										</li>
 									{/each}
 								</ul>
-								{#if hosts.length > FEW}
-									<Button
-										variant="ghost"
-										size="sm"
-										class="mt-2 -ml-2"
-										onclick={() => (every = !every)}
-									>
-										{every ? 'Show fewer' : `Show ${hosts.length - FEW} more`}
-									</Button>
-								{/if}
-							</div>
-						{/if}
-						{#if places.length}
-							<ul class="divide-y">
-								{#each places as p (p.about + p.label)}
-									<li class="relative flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
-										<span class="min-w-0 flex-1 wrap-anywhere">
-											{#if p.href}
-												<a
-													href={p.href}
-													class="font-medium underline-offset-4 after:absolute after:inset-0 hover:underline"
-												>
-													{p.label}
-												</a>
-											{:else}<span class="font-medium">{p.label}</span>{/if}
-										</span>
-										<span class="shrink-0 text-xs text-muted-foreground">{p.about}</span>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</div>
-				{:else}
-					<p class="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-						Nothing uses it yet.
-					</p>
-				{/if}
-				{#if inFiles?.access && !usual}
-					<div class="mt-3"><AsDefault {name} done={load} /></div>
-				{/if}
-			</Section>
-
-			{#if secret.fields.public_key}
-				<Section title="Let it into a host">
-					<div class="{box} p-4">
-						<LetIn publicKey={secret.fields.public_key} user={secret.fields.user} />
-					</div>
-				</Section>
-			{/if}
-
-			<Section title="How to use it">
-				<div class="{box} space-y-5 p-4 text-sm">
-					{#if inFiles?.access}
-						<div>
-							<p class="mb-2">
-								To get into a host, choose it in “Add a host”, or write in hosts.yaml:
-							</p>
-							<CommandLine command={inFiles.access} />
-						</div>
-					{/if}
-					{#if inFiles?.task.length}
-						<div>
-							<p class="mb-2">In a task, write this where the value goes:</p>
-							<div class="space-y-2">
-								{#each inFiles.task as t (t)}<CommandLine command={t} />{/each}
-							</div>
-						</div>
-					{/if}
-				</div>
-			</Section>
-
-			{#if secret.kind === 'ssh_key' && (isAdmin() || secret.tasks)}
-				<Section title="The tasks and this key">
-					<div class="{box} flex flex-wrap items-center justify-between gap-4 p-4 text-sm">
-						<p class="max-w-prose text-pretty">
-							{#if secret.tasks}
-								<b>The tasks can read the private key.</b> Who writes a task can copy it.
-							{:else}
-								<b>No task can read the private key.</b> It only gets into the hosts, and most keys should
-								stay like this.
 							{/if}
+						</div>
+					{:else}
+						<p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">
+							{t('Nothing uses it yet.')}
 						</p>
-						<Button variant="outline" onclick={() => (allowing = true)}>
-							{secret.tasks ? 'Close it to the tasks' : 'Let tasks read it'}
-						</Button>
+					{/if}
+					{#if inFiles?.access && !usual}
+						<div class="mt-3"><AsDefault {name} done={load} /></div>
+					{/if}
+				</Section>
+
+				{#if secret.fields.public_key}
+					<Section title={t('Let it into a host')}>
+						<div class="{box} p-4">
+							<LetIn publicKey={secret.fields.public_key} user={secret.fields.user} />
+						</div>
+					</Section>
+				{/if}
+
+				<Section title={t('How to use it')}>
+					<div class="{box} space-y-5 p-4 text-sm">
+						{#if inFiles?.access}
+							<div>
+								<p class="mb-2">
+									{t('To get into a host, choose it in “Add a host”, or write in hosts.yaml:')}
+								</p>
+								<CommandLine command={inFiles.access} />
+							</div>
+						{/if}
+						{#if inFiles?.task.length}
+							<div>
+								<p class="mb-2">{t('In a task, write this where the value goes:')}</p>
+								<div class="space-y-2">
+									{#each inFiles.task as command (command)}<CommandLine {command} />{/each}
+								</div>
+							</div>
+						{/if}
 					</div>
 				</Section>
-			{/if}
+
+				{#if secret.kind === 'ssh_key' && (isAdmin() || secret.tasks)}
+					<Section title={t('The tasks and this key')}>
+						<div class="{box} flex flex-wrap items-center justify-between gap-4 p-4 text-sm">
+							<p class="max-w-prose text-pretty">
+								{#if secret.tasks}
+									<b>{t('The tasks can read the private key.')}</b>
+									{t('Who writes a task can copy it.')}
+								{:else}
+									<b>{t('No task can read the private key.')}</b>
+									{t('It only gets into the hosts, and most keys should stay like this.')}
+								{/if}
+							</p>
+							<Button variant="outline" onclick={() => (allowing = true)}>
+								{secret.tasks ? t('Close it to the tasks') : t('Let tasks read it')}
+							</Button>
+						</div>
+					</Section>
+				{/if}
+			</div>
+			<Section title={t('What is known')}>
+				<dl class="{box} divide-y px-4 py-1.5 text-sm">
+					{@render fact(t('Kind'), kindOf(secret.kind).label)}
+					{#if secret.fields.user}{@render fact(t('User'), secret.fields.user)}{/if}
+					{#if secret.fields.public_key}
+						{@render fact(t('Public key'), secret.fields.public_key, true)}
+					{/if}
+					{#if secret.fields.fingerprint}
+						{@render fact(t('Fingerprint'), secret.fields.fingerprint)}
+					{/if}
+					{#if secret.kind === 'fields'}
+						{@render fact(t('Fields'), secret.hidden.join(', '))}
+					{/if}
+					<div class="py-2.5">
+						<dt class="text-[13px] text-muted-foreground">{t('Good until')}</dt>
+						<dd class="mt-0.5"><Ending {secret} none={t('It has no end')} /></dd>
+					</div>
+					{#if secret.created}
+						{@render fact(t('Created'), by(secret.created, secret.created_by))}
+					{/if}
+					{#if secret.updated !== secret.created}
+						{@render fact(t('Last change'), by(secret.updated, secret.updated_by))}
+					{/if}
+					{@render fact(t('Last used'), secret.used ? ago(secret.used) : t('Not yet'))}
+				</dl>
+			</Section>
 		</div>
 	{:else if !failed && !fleet.error}
 		<Skeleton class="h-80 rounded-xl" aria-hidden="true" />
-		<p class="sr-only" role="status">Loading</p>
+		<p class="sr-only" role="status">{t('Loading')}</p>
 	{/if}
 </Page>
 
@@ -324,59 +339,62 @@
 		saved={(s) => {
 			secret = s;
 			// Of a key, the window itself says what comes next.
-			if (s.kind !== 'ssh_key') toast.success(`Replaced ${s.name}`);
+			if (s.kind !== 'ssh_key') toast.success(t('Replaced {name}', { name: s.name }));
 		}}
 	/>
 	<SecretForm bind:open={another} first="ssh_key" saved={(s) => (next = s.name)} />
 	<Confirm
 		bind:open={keeping}
-		title="{name} gets into hosts"
-		action="Make another key"
+		title={t('{name} gets into hosts', { name })}
+		action={t('Make another key')}
 		run={async () => void (another = true)}
-		other={{ action: 'Replace anyway', run: () => ((anyway = true), (replacing = true)) }}
+		other={{ action: t('Replace anyway'), run: () => ((anyway = true), (replacing = true)) }}
 	>
-		<p>Capiops will be locked out of these until they have the new key:</p>
+		<p>{t('Capiops will be locked out of these until they have the new key:')}</p>
 		{@render lines(opens)}
 		<p>
-			The safe way: make another key with another name, put it on the hosts, and then change them to
-			it.
+			{t(
+				'The safe way: make another key with another name, put it on the hosts, and then change them to it.'
+			)}
 		</p>
 	</Confirm>
 	<SecretEdit bind:open={editing} {secret} saved={(s) => (secret = s)} />
 
 	<Confirm
 		bind:open={sure}
-		title="{name} is in use"
-		action="Continue"
+		title={t('{name} is in use', { name })}
+		action={t('Continue')}
 		danger
 		run={async () => void (deleting = true)}
 	>
-		<p>Without it, these stop working:</p>
+		<p>{t('Without it, these stop working:')}</p>
 		{@render lines(stops)}
 	</Confirm>
 	<Confirm
 		bind:open={deleting}
-		title="Delete {name} for good?"
-		action="Delete"
+		title={t('Delete {name} for good?', { name })}
+		action={t('Delete')}
 		danger
 		run={() => remove(used)}
 	>
 		{used
-			? `Still in use: ${usage(secret, fleet.hosts ?? []).toLowerCase()}.`
-			: 'Nothing in this project uses it.'} It cannot come back, and nobody can read what it has.
+			? t('Still in use: {where}.', { where: usage(secret, fleet.hosts ?? []).toLowerCase() })
+			: t('Nothing in this project uses it.')}
+		{t('It cannot come back, and nobody can read what it has.')}
 	</Confirm>
 	<Confirm
 		bind:open={allowing}
-		title={secret.tasks ? 'Close this key to the tasks?' : 'Let the tasks read this key?'}
-		action={secret.tasks ? 'Close it' : 'Let them read it'}
+		title={secret.tasks ? t('Close this key to the tasks?') : t('Let the tasks read this key?')}
+		action={secret.tasks ? t('Close it') : t('Let them read it')}
 		danger={!secret.tasks}
 		run={allow}
 	>
 		{#if secret.tasks}
-			The tasks that read the private key stop working. The hosts go on as they are.
+			{t('The tasks that read the private key stop working. The hosts go on as they are.')}
 		{:else}
-			Who can change a task of this project will be able to copy the private key, and get into the
-			hosts without capiops. Only do it if a task really needs the key.
+			{t(
+				'Who can change a task of this project will be able to copy the private key, and get into the hosts without capiops. Only do it if a task really needs the key.'
+			)}
 		{/if}
 	</Confirm>
 {/if}

@@ -9,6 +9,7 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
+	import { t } from '#lib/i18n/text.js';
 	import { canRun, fleet } from '#lib/fleet.svelte.js';
 	import { get } from '#lib/api.js';
 	import { here, link, linkIn, project } from '#lib/here.js';
@@ -48,11 +49,15 @@
 	}}
 />
 
-<Command.Dialog bind:open={session.searching} title="Search" description="Hosts, tasks and pages">
-	<Command.Input placeholder="Search hosts, tasks and pages" />
+<Command.Dialog
+	bind:open={session.searching}
+	title={t('Search')}
+	description={t('Hosts, tasks and pages')}
+>
+	<Command.Input placeholder={t('Search hosts, tasks and pages')} />
 	<Command.List class="max-h-[60dvh]">
-		<Command.Empty>Nothing with this name.</Command.Empty>
-		<Command.Group heading="Hosts">
+		<Command.Empty>{t('Nothing with this name.')}</Command.Empty>
+		<Command.Group heading={t('Hosts')}>
 			{#each fleet.hosts ?? [] as h (h.name)}
 				<Command.Item
 					value="host {h.name} {h.groups.join(' ')}"
@@ -64,22 +69,22 @@
 				</Command.Item>
 			{/each}
 		</Command.Group>
-		<Command.Group heading="Tasks">
-			{#each (fleet.tasks ?? []).filter((t) => t.name) as t (t.file + t.line)}
+		<Command.Group heading={t('Tasks')}>
+			{#each (fleet.tasks ?? []).filter((x) => x.name) as x (x.file + x.line)}
 				<Command.Item
-					value="task {t.name}"
-					onSelect={() => then(() => goto(link(`/tasks/${encodeURIComponent(t.name)}`)))}
+					value="{t('task')} {x.name}"
+					onSelect={() => then(() => goto(link(`/tasks/${encodeURIComponent(x.name)}`)))}
 				>
 					<ListChecks />
-					{t.name}
+					{x.name}
 				</Command.Item>
 			{/each}
 		</Command.Group>
 		{#if secrets.length}
-			<Command.Group heading="Vault">
+			<Command.Group heading={t('Vault')}>
 				{#each secrets as s (s.name)}
 					<Command.Item
-						value="vault {s.name} {s.description ?? ''}"
+						value="{t('Vault')} {s.name} {s.description ?? ''}"
 						onSelect={() => then(() => goto(link(`/vault/${encodeURIComponent(s.name)}`)))}
 					>
 						<KeyRound />
@@ -89,41 +94,53 @@
 				{/each}
 			</Command.Group>
 		{/if}
-		<Command.Group heading="Run">
+		<Command.Group heading={t('Run')}>
 			{#if isAdmin()}
-				<Command.Item value="run a command" onSelect={() => then(() => ask({}))}>
-					<SquareTerminal /> Run a command
+				<Command.Item value={t('Run a command')} onSelect={() => then(() => ask({}))}>
+					<SquareTerminal />
+					{t('Run a command')}
 				</Command.Item>
 				{#each (fleet.hosts ?? []).filter((h) => !h.protected) as h (h.name)}
 					<Command.Item
-						value="open terminal ssh {h.name}"
+						value="{t('Open {name} in a terminal', { name: h.name })} ssh"
 						onSelect={() => then(() => (session.terminal = h.name))}
 					>
-						<Terminal /> Open {h.name} in a terminal
+						<Terminal />
+						{t('Open {name} in a terminal', { name: h.name })}
 					</Command.Item>
 				{/each}
 			{/if}
-			{#each (fleet.tasks ?? []).filter((t) => t.name && !t.error && canRun(t)) as t (t.file + t.line)}
-				<Command.Item value="run {t.name}" onSelect={() => then(() => ask({ task: t }))}>
-					<Play /> Run {t.name}
+			{#each (fleet.tasks ?? []).filter((x) => x.name && !x.error && canRun(x)) as x (x.file + x.line)}
+				<Command.Item
+					value={t('Run {name}', { name: x.name })}
+					onSelect={() => then(() => ask({ task: x }))}
+				>
+					<Play />
+					{t('Run {name}', { name: x.name })}
 				</Command.Item>
 			{/each}
 		</Command.Group>
-		<Command.Group heading="Projects">
+		<Command.Group heading={t('Projects')}>
 			{#each projects.filter((p) => p.name !== project()) as p (p.name)}
-				<Command.Item value="project {p.name}" onSelect={() => then(() => goto(linkIn(p.name)))}>
+				<Command.Item
+					value="{t('project')} {p.name}"
+					onSelect={() => then(() => goto(linkIn(p.name)))}
+				>
 					<FolderOpen />
 					{p.name}
 				</Command.Item>
 			{/each}
-			<Command.Item value="all projects" onSelect={() => then(() => goto('/'))}>
-				<LayoutGrid /> All projects
+			<Command.Item value={t('All projects')} onSelect={() => then(() => goto('/'))}>
+				<LayoutGrid />
+				{t('All projects')}
 			</Command.Item>
 		</Command.Group>
-		<Command.Group heading="Pages">
+		<Command.Group heading={t('Pages')}>
 			{#each places as p (p.href)}
 				<Command.Item
-					value="page {p.label}{p.label === 'Vault' ? ' credentials keys passwords' : ''}"
+					value="{t('page')} {p.label}{p.href.endsWith('/vault')
+						? ' ' + t('credentials keys passwords')
+						: ''}"
 					onSelect={() => then(() => goto(p.href))}
 				>
 					<CornerDownRight />

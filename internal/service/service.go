@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -233,6 +234,11 @@ func ids(u *user.User) (uid, gid uint32, err error) {
 // Do runs a command of capiops as the service, because root would leave files
 // there that the service could not write, or follow a link that it made.
 func Do(ctx context.Context, out io.Writer, args ...string) error {
+	return DoWith(ctx, os.Stdin, nil, out, args...)
+}
+
+// DoWith is Do for a command that reads something, or needs more variables.
+func DoWith(ctx context.Context, in io.Reader, env []string, out io.Writer, args ...string) error {
 	u, err := user.Lookup(Name)
 	if err != nil {
 		return err
@@ -243,14 +249,43 @@ func Do(ctx context.Context, out io.Writer, args ...string) error {
 	}
 	c := exec.CommandContext(ctx, Program, args...)
 	c.Dir = Dir
-	c.Env = []string{"CAPIOPS_HOME=" + Dir, "HOME=" + Dir, "PATH=" + os.Getenv("PATH"), "TERM=" + os.Getenv("TERM")}
+	c.Env = append(slices.Clone(env), "CAPIOPS_HOME="+Dir, "HOME="+Dir, "PATH="+os.Getenv("PATH"), "TERM="+os.Getenv("TERM"))
+	if opens, err := unsealed(ctx, int(uid), int(gid)); err != nil {
+		return err
+	} else if opens != "" {
+		defer os.RemoveAll(opens)
+		c.Env = append(c.Env, vault.EnvCredentials+"="+opens)
+	}
 	c.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid, Gid: gid}}
-	c.Stdout, c.Stderr = out, os.Stderr
+	c.Stdin, c.Stdout, c.Stderr = in, out, os.Stderr
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("the server could not do `cops %s`: %w", strings.Join(args, " "), err)
 	}
 	return nil
 }
+
+// unsealed gives the command the key of the vault, as systemd gives it to the
+// service: in a directory that is only in memory. Empty is when systemd does not
+// keep it.
+func unsealed(ctx context.Context, uid, gid int) (dir string, err error) {
+	if _, err := os.Lstat(key); errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	text, err := exec.CommandContext(ctx, "systemd-creds", "decrypt", "--name="+vault.Credential, key, "-").Output()
+	if err != nil {
+		return "", fmt.Errorf("the key of the vault, in %s, does not open: %w", key, err)
+	}
+	if dir, err = os.MkdirTemp(inMemory, "capiops-"); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, vault.Credential)
+	if err := errors.Join(os.WriteFile(path, text, 0o400), os.Lchown(path, uid, gid), os.Lchown(dir, uid, gid)); err != nil {
+		return "", errors.Join(err, os.RemoveAll(dir))
+	}
+	return dir, nil
+}
+
+const inMemory = "/run"
 
 // Opened tells systemd that the server answers now. Outside of it, nothing.
 func Opened() {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { t } from '#lib/i18n/text.js';
 	import { message } from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
@@ -58,7 +59,7 @@
 		</AlertDialog.Header>
 		<Problem text={error} />
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+			<AlertDialog.Cancel>{t('Cancel')}</AlertDialog.Cancel>
 			{#if other}
 				<Button variant="outline" disabled={busy} onclick={() => ((open = false), other.run())}>
 					{other.action}

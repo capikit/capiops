@@ -101,6 +101,16 @@ func ErrorOf(err error) *Error {
 	switch {
 	case errors.As(err, &known):
 		return known
+	case errors.Is(err, ErrCompany):
+		e.Code = "company_offline"
+	case errors.Is(err, ErrSecond):
+		e.Code = "second_step"
+	case errors.Is(err, ErrSecondWrong):
+		e.Code, e.Field = "wrong_code", "code"
+	case errors.Is(err, ErrSecondMany):
+		e.Code, e.Field = "rate_limited", "code"
+	case errors.Is(err, ErrPasskey):
+		e.Code = "wrong_passkey"
 	case errors.Is(err, ErrSignIn):
 		e.Code = "wrong_sign_in"
 	case errors.Is(err, ErrCode):
@@ -145,7 +155,7 @@ func ErrorOf(err error) *Error {
 		e.Code = CodeNothing
 	case errors.Is(err, ErrDenied):
 		e.Code = "forbidden"
-	case errors.Is(err, vault.ErrExists), errors.Is(err, ErrTaken), errors.Is(err, ErrKeyTaken), errors.Is(err, store.ErrScheduleTaken), errors.Is(err, ErrProjectTaken):
+	case errors.Is(err, vault.ErrExists), errors.Is(err, ErrTaken), errors.Is(err, store.ErrEmail), errors.Is(err, ErrKeyTaken), errors.Is(err, store.ErrScheduleTaken), errors.Is(err, ErrProjectTaken):
 		e.Code = "exists"
 	case errors.Is(err, store.ErrNotFound):
 		e.Code = CodeMissing

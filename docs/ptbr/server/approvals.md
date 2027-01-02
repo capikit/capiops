@@ -12,7 +12,7 @@ Diga quais servidores ou grupos do projeto são protegidos:
 cops config edit approval production
 ```
 
-Se for mais de um, separe com vírgulas: `production, db1`. No navegador, fica em **Settings** (configurações), no menu do projeto. Para desligar as aprovações, rode `cops config reset approval`.
+Se for mais de um, separe com vírgulas: `production, db1`. No navegador, fica em **Configurações**, no menu do projeto. Para desligar as aprovações, rode `cops config reset approval`.
 
 Se um desses nomes sair do `hosts.yaml` mais tarde, todos os servidores do projeto passam a ser protegidos, porque o capiops não tem como saber quais você queria. Corrija a configuração e tudo volta ao normal.
 
@@ -39,7 +39,7 @@ cops approval show 7 --check
 cops approval approve 7
 ```
 
-No navegador, tudo isso fica na página **Approvals** (aprovações). O menu mostra um número quando há algo esperando.
+No navegador, tudo isso fica na página **Aprovações**. O menu mostra um número quando há algo esperando.
 
 | Eu quero | Comando |
 |---|---|

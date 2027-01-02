@@ -17,6 +17,7 @@ import (
 	"github.com/capikit/capiops/internal/lan"
 	"github.com/capikit/capiops/internal/service"
 	"github.com/capikit/capiops/internal/ui"
+	"github.com/capikit/capiops/internal/vault"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -29,10 +30,17 @@ type server struct {
 	page    http.Handler // the web interface
 	home    *app.Home
 	log     *slog.Logger
+	setup   string // the file that says how it begins
 	level   slog.LevelVar
 }
 
 func (s *server) open(ctx context.Context) (err error) {
+	password := "" // of a backup
+	if s.setup != "" {
+		if password, err = vault.FromEnv(); err != nil {
+			return err
+		}
+	}
 	h, err := openHome(true)
 	if err != nil {
 		return err
@@ -46,6 +54,9 @@ func (s *server) open(ctx context.Context) (err error) {
 		if s.page, err = ui.Handler(); err != nil {
 			return err
 		}
+	}
+	if err := s.setUp(ctx, h, password); err != nil {
+		return err
 	}
 	if err := h.Vault.Serve(ctx); err != nil {
 		aside().warn("the passwords cannot be used: %v", err)
@@ -79,7 +90,7 @@ func (s *server) run(ctx context.Context) error {
 		return err
 	}
 	defer watch.Close()
-	now, err := lan.Serve(addr, s.ca, s.handler)
+	now, err := lan.Serve(addr, s.ca, s.home.Certificate, s.handler)
 	if err != nil {
 		return err
 	}
@@ -91,6 +102,7 @@ func (s *server) run(ctx context.Context) error {
 	until, stop := context.WithCancel(ctx)
 	var schedules sync.WaitGroup
 	schedules.Go(func() { s.home.RunSchedules(until, s.log) })
+	schedules.Go(func() { s.home.RunHTTPS(until) })
 	defer func() { stop(); schedules.Wait() }()
 	service.Opened()
 	for {
@@ -109,10 +121,10 @@ func (s *server) run(ctx context.Context) error {
 		}
 		// The port can be the same, so the old one has to leave first.
 		now.Release()
-		moved, err := lan.Serve(next, s.ca, s.handler)
+		moved, err := lan.Serve(next, s.ca, s.home.Certificate, s.handler)
 		if err != nil {
 			aside().warn("could not listen on %s, still on %s: %v", next, addr, err)
-			if moved, err = lan.Serve(addr, s.ca, s.handler); err != nil {
+			if moved, err = lan.Serve(addr, s.ca, s.home.Certificate, s.handler); err != nil {
 				return err
 			}
 		} else {
@@ -145,6 +157,9 @@ func (s *server) address() (string, error) {
 // noOwner says where the code is, and never the code: this goes to a log.
 const noOwner = "This server has no administrator yet. For the code that registers one, in a terminal of this\ncomputer: `sudo cops server setup` or, in a container, `docker exec capiops cops server setup`"
 
+// noPassword is the same, for who came in a setup.yaml.
+const noPassword = "The administrator, %s, did not choose a password yet. For the code, in a terminal of this\ncomputer: `sudo cops server setup` or, in a container, `docker exec capiops cops server setup`"
+
 // show says how to get in.
 func (s *server) show(at *net.TCPAddr) error {
 	tell := out()
@@ -152,7 +167,7 @@ func (s *server) show(at *net.TCPAddr) error {
 	needs = needs && err == nil
 	// The code is only for a person who is there, and never for a log.
 	if needs && interactive() {
-		where, print, err := whereItIs(s.home.Dir, s.conf)
+		where, print, err := whereItIs(context.Background(), s.home)
 		if err != nil {
 			return err
 		}
@@ -168,6 +183,8 @@ func (s *server) show(at *net.TCPAddr) error {
 	}
 	if needs {
 		tell.text("%s", noOwner)
+	} else if name, err := s.home.OwnerWaits(context.Background()); err == nil && name != "" {
+		tell.text(noPassword, name)
 	}
 	return nil
 }
@@ -176,10 +193,7 @@ func (s *server) show(at *net.TCPAddr) error {
 func (s *server) links(tell *say, at *net.TCPAddr) error {
 	port := strconv.Itoa(at.Port)
 	if at.IP.IsLoopback() || at.IP.IsUnspecified() {
-		tell.value("On this computer:", "http://"+net.JoinHostPort("127.0.0.1", port)+"/")
-	}
-	if at.IP.IsLoopback() {
-		return nil
+		tell.value("On this computer:", "https://"+net.JoinHostPort("127.0.0.1", port)+"/")
 	}
 	ip := at.IP
 	if ip.IsUnspecified() {
@@ -187,9 +201,14 @@ func (s *server) links(tell *say, at *net.TCPAddr) error {
 	}
 	if ip == nil {
 		tell.text("This computer has no network right now.\n")
-		return nil
+		ip = net.IPv4(127, 0, 0, 1)
 	}
-	tell.value("On the network, encrypted:", "https://"+net.JoinHostPort(ip.String(), port)+"/")
+	if x, err := s.home.HTTPS(context.Background()); err == nil && x.State == app.HTTPSIssued {
+		tell.value("By its name:", x.URL)
+	}
+	if !ip.IsLoopback() {
+		tell.value("On the network:", "https://"+net.JoinHostPort(ip.String(), port)+"/")
+	}
 	print, err := s.ca.Fingerprint(ip)
 	if err != nil {
 		return err

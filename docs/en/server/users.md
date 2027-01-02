@@ -7,10 +7,10 @@ When capiops is [on a server](server.md), create a user for each person who will
 This lets Maria run the tasks of the project `shop`, on the hosts of the group `web`:
 
 ```bash
-cops user create maria --project shop --role operator --on web
+cops user create maria --full-name "Maria Silva" --email maria@example.com --project shop --role operator --on web
 ```
 
-The answer has the address of the server and a code. Send them to her in a private way. She opens the address in the browser, chooses **I have a code**, and types her name, the code and a password that she chooses. **You never know the password of another person.** The code is good for 3 days and only once, and it is never shown again.
+The answer has the address of the server and a code. Send them to her in a private way. She opens the address in the browser, chooses **I have a code**, and types her username, the code and a password that she chooses. **You never know the password of another person.** The code is good for 3 days and only once, and it is never shown again.
 
 Once in, she can also connect her terminal, with [`cops login`](server.md#use-it-from-your-computer).
 
@@ -21,6 +21,23 @@ cops user create joao --role admin --all-projects
 ```
 
 In the web interface, all of this is in **Users**. The commands of this page are about the server in use, which is the one that `cops use` shows.
+
+## The name, the username and the e-mail
+
+| | What it is for | Can it change? |
+|---|---|---|
+| **Full name** | How the person shows up on the screens, as in Maria Silva. Without one, the username shows up | Yes |
+| **Username** | To sign in, and to say who the person is in the commands and in the audit. Only lowercase letters, numbers and `_`, without spaces or accents, up to 40 | No |
+| **E-mail** | Optional. To sign in with it too, instead of the username. Two users never have the same one | Yes |
+
+Each person changes their own full name and e-mail in **Settings**, with **Edit your data**. An admin of all projects changes the ones of the others in **Users**, or in the terminal. An empty e-mail takes it out:
+
+```bash
+cops user edit maria --full-name "Maria Souza" --email maria@example.com
+cops user edit maria --email ""
+```
+
+capiops sends no message to the e-mail, and does not check that it belongs to the person. That is why nobody gets in with it alone: it always takes the password.
 
 ## What each role can do
 
@@ -112,6 +129,7 @@ A task can use what is in the vault without the operator seeing it.
 | I want to | Command |
 |---|---|
 | See who there is, and when they last came in | `cops user list` |
+| Change the full name or the e-mail | `cops user edit maria --full-name "Maria Souza"` |
 | Change where somebody can run tasks | `cops user edit maria --project shop --on web,db` |
 | Change which tasks somebody can run | `cops user edit maria --project shop --tasks check-disk` |
 | Let somebody [look after the vault](#look-after-the-vault) | `cops user edit maria --project shop --vault` |
@@ -140,7 +158,7 @@ Send another invitation:
 cops user invite maria
 ```
 
-The password that she had stops working at once, with all her browsers and keys, and she chooses another one with the new code. Use the same command if the code was lost or its 3 days are over.
+The password that she had stops working at once, with all her browsers, keys, passkeys and the second step, and she chooses another one with the new code. Use the same command if the code was lost or its 3 days are over.
 
 You cannot invite yourself. If you lost your password, another admin does it. [The owner](server.md#if-the-owner-loses-the-password) gets a code in the server itself.
 

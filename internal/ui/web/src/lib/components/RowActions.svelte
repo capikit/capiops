@@ -13,6 +13,7 @@
 
 <script lang="ts">
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import { t } from '#lib/i18n/text.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Tip from './Tip.svelte';
@@ -23,10 +24,14 @@
 		of,
 		actions,
 		disabled = false
-	}: { /** Its name. */ of: string; actions: RowAction[]; disabled?: boolean } = $props();
+	}: {
+		/** Its name. */ of: string;
+		actions: RowAction[];
+		disabled?: boolean;
+	} = $props();
 </script>
 
-<div class="flex justify-end gap-0.5 max-md:hidden">
+<div class="flex justify-end gap-1.5 max-md:hidden">
 	{#each actions as a (a.label)}
 		<Tip text={a.tip ?? a.label}>
 			{#snippet trigger(tip)}
@@ -49,7 +54,7 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger
 			class={buttonVariants({ variant: 'ghost', size: 'icon-lg' })}
-			aria-label="Actions of {of}"
+			aria-label={t('Actions of {name}', { name: of })}
 			{disabled}
 		>
 			<Ellipsis />

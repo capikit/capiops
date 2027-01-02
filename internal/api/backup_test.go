@@ -12,12 +12,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/capikit/capiops/internal/app"
 	"github.com/capikit/capiops/internal/backup"
+	"github.com/capikit/capiops/internal/company"
+	"github.com/capikit/capiops/internal/companytest"
 	"github.com/capikit/capiops/internal/config"
 	"github.com/capikit/capiops/internal/files"
+	"github.com/capikit/capiops/internal/passkeytest"
 	"github.com/capikit/capiops/internal/store"
+	"github.com/pquerna/otp/totp"
 )
 
 // bring sends a backup as the form of the web interface does.
@@ -296,7 +301,121 @@ func TestRestoreOnNewServer(t *testing.T) {
 	if who, err := h.WhoHas(ctx, app.Hash(theirs)); err != nil || !who.Owner || who.Name != "ana" {
 		t.Error(who, err)
 	}
-	if _, _, err := h.SignIn(ctx, "ana", goodPassword); err != nil {
+	if _, _, _, err := h.SignIn(ctx, "ana", goodPassword, ""); err != nil {
 		t.Error(err)
+	}
+}
+
+// How each one comes in goes in a backup, and stays as safe as it was.
+func TestRestoreWaysIn(t *testing.T) {
+	const password = "a long password"
+	backup.Cost = 10
+	ctx := t.Context()
+	old := openHome(t, newProject(t), "")
+	if err := old.Vault.Create(ctx, password); err != nil {
+		t.Fatal(err)
+	}
+	registered(t, old)
+	browser := []byte("her browser")
+	x, err := old.BeginSecondStep(ctx, "ana", browser, goodPassword, "ops.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, err := totp.GenerateCode(x.Secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes, err := old.StartSecondStep(ctx, "ana", browser, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := passkeytest.New(t, namedOrigin, "ops.example.com")
+	made, err := old.BeginPasskey(ctx, "ana", browser, goodPassword, namedOrigin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.AddPasskey(ctx, "ana", browser, "phone", namedOrigin, d.Make(made)); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := Local(New(old)).save(ctx, NewBackup{Password: password}, &b); err != nil {
+		t.Fatal(err)
+	}
+	h, err := app.OpenHome(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if out, err := bring(t, h, b.Bytes(), password, ""); err != nil || !out.Whole {
+		t.Fatal(out, err)
+	}
+	if err := h.Vault.Open(ctx, password); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := h.SignIn(ctx, "ana", goodPassword, ""); !errors.Is(err, app.ErrSecond) {
+		t.Error("the second step was lost", err)
+	}
+	if _, _, _, err := h.SignIn(ctx, "ana", goodPassword, codes[1]); err != nil {
+		t.Error(err)
+	}
+	ask, err := h.AskPasskey(namedOrigin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := h.SignInPasskey(ctx, namedOrigin, d.Sign(ask)); err != nil {
+		t.Error(err)
+	}
+}
+
+// A backup brings another vault, and what the new server had closed still opens.
+func TestRestoreKeepsWhatIsHere(t *testing.T) {
+	const password = "a long password"
+	backup.Cost = 10
+	ctx := t.Context()
+	old := openHome(t, newProject(t), "")
+	if err := old.Vault.Create(ctx, password); err != nil {
+		t.Fatal(err)
+	}
+	registered(t, old)
+	var b bytes.Buffer
+	if err := Local(New(old)).save(ctx, NewBackup{Password: password}, &b); err != nil {
+		t.Fatal(err)
+	}
+	h, err := app.OpenHome(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if err := h.Vault.Serve(ctx); err != nil {
+		t.Fatal(err)
+	}
+	registered(t, h)
+	d := companytest.NewDirectory(t, companytest.Entry{DN: "uid=jo,dc=example,dc=com", Password: "password of jo", Has: map[string][]string{"uid": {"jo"}, "entryUUID": {"u-1"}}})
+	if err := h.SetCompany(ctx, app.NewCompany{Company: app.Company{LDAP: &company.LDAP{Address: d.Address, Account: companytest.Reader, Base: "dc=example,dc=com", CA: d.CA}}, LDAPPassword: companytest.Secret}); err != nil {
+		t.Fatal(err)
+	}
+	browser := []byte("her browser")
+	x, err := h.BeginSecondStep(ctx, "ana", browser, goodPassword, "ops.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := func(at time.Time) string {
+		c, err := totp.GenerateCode(x.Secret, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	if _, err := h.StartSecondStep(ctx, "ana", browser, code(time.Now().Add(-30*time.Second))); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := bring(t, h, b.Bytes(), password, ""); err != nil || !out.Whole {
+		t.Fatal(out, err)
+	}
+	if _, _, _, err := h.SignIn(ctx, "ana", goodPassword, code(time.Now())); err != nil {
+		t.Error("the owner stayed outside:", err)
+	}
+	if _, _, _, err := h.SignIn(ctx, "jo", "password of jo", ""); err != nil {
+		t.Error("the company stayed outside:", err)
 	}
 }

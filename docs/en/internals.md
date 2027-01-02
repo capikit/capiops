@@ -89,7 +89,7 @@ The terminal, the REST API and the AI agents all ask for things through one inte
 On the same port, this computer can use HTTP. Whoever comes from outside is only served over HTTPS.
 
 ```bash
-curl -H "Authorization: Bearer $CAPIOPS_TOKEN" "http://127.0.0.1:7070/api/v1/reference?format=markdown"
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" "https://infra.example.com/api/v1/reference?format=markdown"
 ```
 
 That one lists all the routes: what each one does and the role that it needs. Without `format=markdown` it is JSON, also with the fields that each route takes and an example of the body. `q=vault` shows only the ones about that. `GET /api/v1` is the same list.
@@ -107,8 +107,8 @@ A browser does not keep the key: it changes it for a cookie, and every request t
 Run a command and follow it, with the `id` that the first one answers:
 
 ```bash
-curl -H "Authorization: Bearer $CAPIOPS_TOKEN" -d '{"command": "uptime", "hosts": ["all"]}' http://127.0.0.1:7070/api/v1/projects/shop/runs
-curl -N -H "Authorization: Bearer $CAPIOPS_TOKEN" http://127.0.0.1:7070/api/v1/projects/shop/runs/12/events
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" -d '{"command": "uptime", "hosts": ["all"]}' https://infra.example.com/api/v1/projects/shop/runs
+curl -N -H "Authorization: Bearer $CAPIOPS_TOKEN" https://infra.example.com/api/v1/projects/shop/runs/12/events
 ```
 
 The ones of all projects:
@@ -124,6 +124,8 @@ The ones of all projects:
 | `GET /vault/kinds` | The [kinds](projects/vault.md#what-you-can-save) of secrets, with the fields of each one |
 | `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Who you are, and the session of a browser |
 | `GET` and `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | In a server, the passwords: registering the administrator, accepting an invitation and changing your own. Only for the page of capiops itself, never with a key |
+| `/auth/passkey`, `/auth/passkeys`, `/auth/second-step`, `/auth/company` | The [other ways to sign in](server/sign-in.md), with the same care |
+| `GET` and `PUT /sign-in`, `GET`, `PUT` and `DELETE /domain` | For an admin: the login of a company, and the name of the server. No answer has a secret |
 | `GET` and `POST /api-keys`, `DELETE /api-keys/{id}` | Your [keys](server/users.md#keys-for-programs) |
 | `GET /users`, `POST /users`, `PUT` and `DELETE /users/{name}`, `POST /users/{name}/invitation` | The [users](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | The settings of all projects |
@@ -163,7 +165,10 @@ Since everything is read from the same database, an execution shows up live ever
 | `internal/cli` | The terminal: reads options, calls `app.API` and shows the answer. Every new command goes inside one of the parts in `tree.go` |
 | `internal/cli/server.go`, `internal/service` | The [server](server/server.md): how it is installed, and the service of systemd |
 | `internal/cli/{contexts,dial,login}.go` | A server, used from another computer: the saved logins, the certificate that a person confirmed, and the sign-in by the browser (`internal/api/terminal.go`) |
-| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | How people come in to a server: the code of the administrator, the invitations, the passwords, the limits for who tries many, and in which connections a password is taken. `internal/store/{codes,sessions}.go` keeps only hashes. A session is of a user, and not of a password, so there can be other ways to sign in |
+| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | How people come in to a server: the code of the administrator, the invitations, the passwords, the limits for who tries many, and in which connections a password is taken. `internal/store/{codes,sessions}.go` keeps only hashes. A session is of a user, and not of a password, so there can be other ways to sign in: `internal/app/{passkeys,second,company,oidc}.go` |
+| `internal/company` | How to ask a company who somebody is, with OpenID Connect or LDAP. `internal/companytest` is a pretend one, for the tests |
+| `internal/dnscert`, `internal/app/https.go` | The name of a server: the certificate that comes by DNS, and when to renew it |
+| `internal/app/setup.go` | `setup.yaml`, and how a new server begins |
 | `internal/steps` | A work that takes a while: what it does now, a bar when the size is known, and a line of what ended. Every command that makes a person wait uses it, and in a pipe it is plain text |
 | `internal/cli/{style,ask,live}.go` | The colours, the questions and the live view, with the libraries of [Charm](https://charm.land): Lip Gloss, Huh and Bubble Tea. Only for a person in front of a terminal |
 | `internal/ui` | The web interface in Svelte, embedded in the program. It only uses the API |

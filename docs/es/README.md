@@ -31,6 +31,7 @@ Para empezar, sigue [los primeros cinco minutos](../../README.md#los-primeros-ci
 
 - [En un servidor](server/server.md): instalarlo, y usarlo desde cualquier terminal.
 - [Usuarios](server/users.md): quién más puede entrar, y qué puede hacer cada uno.
+- [Formas de entrar](server/sign-in.md): una passkey, un código del móvil o la cuenta de una empresa.
 - [Programación](server/schedules.md): tareas que ejecuta solo.
 - [Aprobaciones](server/approvals.md): otra persona mira antes de que se ejecute en producción.
 - [Auditoría](server/audit.md): quién cambió qué, cuándo y desde dónde.

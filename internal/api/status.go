@@ -7,6 +7,8 @@ var statuses = map[string]int{
 	"invalid":            http.StatusBadRequest,
 	"unauthorized":       http.StatusUnauthorized,
 	"wrong_sign_in":      http.StatusUnauthorized,
+	"second_step":        http.StatusUnauthorized,
+	"wrong_passkey":      http.StatusUnauthorized,
 	"csrf":               http.StatusForbidden,
 	"forbidden":          http.StatusForbidden,
 	"insecure":           http.StatusForbidden,
@@ -29,6 +31,7 @@ var statuses = map[string]int{
 	"waits_for_approval": http.StatusConflict,
 	"vault_locked":       http.StatusLocked,
 	"rate_limited":       http.StatusTooManyRequests,
+	"company_offline":    http.StatusBadGateway,
 	"modules_offline":    http.StatusBadGateway,
 	"busy":               http.StatusServiceUnavailable,
 }

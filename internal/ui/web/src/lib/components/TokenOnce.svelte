@@ -3,6 +3,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Copy from '@lucide/svelte/icons/copy';
 	import { copyText } from '#lib/copy.js';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 
@@ -44,7 +45,9 @@
 		</code>
 		{@render children?.()}
 		<Dialog.Footer>
-			<Button variant="outline" onclick={() => ((value = ''), (copied = false))}>Close</Button>
+			<Button variant="outline" onclick={() => ((value = ''), (copied = false))}>
+				{t('Close')}
+			</Button>
 			<Button onclick={take}>
 				{#if copied}<Check data-icon="inline-start" />{:else}<Copy data-icon="inline-start" />{/if}
 				{copy}

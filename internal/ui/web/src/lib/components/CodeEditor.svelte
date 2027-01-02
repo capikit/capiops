@@ -9,6 +9,7 @@
 	import { tags } from '@lezer/highlight';
 	import { onMount } from 'svelte';
 	import { assistance } from '#lib/editor.js';
+	import { t } from '#lib/i18n/text.js';
 	import type { Problem } from '#lib/types.js';
 
 	let {
@@ -189,7 +190,6 @@
 		}
 	});
 
-	const words = { accept: 'Keep mine', reject: 'Use the saved one' };
 	$effect(() => {
 		const against =
 			other === undefined
@@ -199,7 +199,7 @@
 						mergeControls: (type, action) => {
 							const b = document.createElement('button');
 							b.type = 'button';
-							b.textContent = words[type];
+							b.textContent = type === 'accept' ? t('Keep mine') : t('Use the saved one');
 							b.onmousedown = action;
 							b.onclick = (e) => e.detail || action(e); // from the keyboard
 							return b;

@@ -1,43 +1,38 @@
 <script lang="ts" module>
-	import type { Component } from 'svelte';
-	import type { Tone } from './StateDot.svelte';
+	import type { Snippet } from 'svelte';
 
 	export type Fact = {
-		icon: Component<{ class?: string }>;
 		label: string;
 		value: string;
 		/** Where the value leads. */
 		href?: string;
-		state?: { tone: Tone; label: string };
+		/** It needs a person. */
+		tone?: 'bad' | 'busy';
 	};
 </script>
 
 <script lang="ts">
-	import StateDot from './StateDot.svelte';
+	import { inWords } from '#lib/light.js';
 
-	// Whether something is well, one line for each part of it: capibox tells the
-	// path to a container in the same way.
-	let { facts }: { facts: Fact[] } = $props();
+	// What is known of something, one part below the other. Only what needs a
+	// person has a colour.
+	let { facts, children }: { facts: Fact[]; children?: Snippet } = $props();
 </script>
 
-<dl class="grid gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-sm">
-	{#each facts as f (f.label)}
-		<div class="flex min-h-8 items-start gap-3 py-1.5">
-			<dt class="flex w-28 shrink-0 items-center gap-3 text-muted-foreground sm:w-32">
-				<f.icon class="size-4 shrink-0" />{f.label}
-			</dt>
-			<dd class="flex min-w-0 flex-1 items-start justify-between gap-x-4">
-				{#if f.href}
-					<a href={f.href} class="touch-area relative min-w-0 wrap-anywhere hover:underline">
-						{f.value}
-					</a>
-				{:else}
-					<span class="min-w-0 wrap-anywhere">{f.value}</span>
-				{/if}
-				{#if f.state}<span class="flex h-5 shrink-0 items-center">
-						<StateDot {...f.state} />
-					</span>{/if}
-			</dd>
-		</div>
-	{/each}
-</dl>
+<div class="rounded-xl bg-card px-4 py-1.5 text-sm">
+	<dl class="divide-y">
+		{#each facts as f (f.label)}
+			<div class="py-2.5">
+				<dt class="text-[13px] text-muted-foreground">{f.label}</dt>
+				<dd class={['mt-0.5 wrap-anywhere', f.tone && inWords[f.tone]]}>
+					{#if f.href}
+						<a href={f.href} class="touch-area relative underline-offset-4 hover:underline">
+							{f.value}
+						</a>
+					{:else}{f.value}{/if}
+				</dd>
+			</div>
+		{/each}
+	</dl>
+	{#if children}<div class="border-t py-3">{@render children()}</div>{/if}
+</div>

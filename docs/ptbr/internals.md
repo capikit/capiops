@@ -89,7 +89,7 @@ O terminal, a API REST e os agentes de IA pedem tudo por uma só interface, `app
 Na mesma porta, este computador pode usar HTTP. Quem vem de fora só é atendido por HTTPS.
 
 ```bash
-curl -H "Authorization: Bearer $CAPIOPS_TOKEN" "http://127.0.0.1:7070/api/v1/reference?format=markdown"
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" "https://infra.example.com/api/v1/reference?format=markdown"
 ```
 
 Essa lista todas as rotas: o que cada uma faz e o papel de que ela precisa. Sem `format=markdown` a resposta é JSON, também com os campos que cada rota recebe e um exemplo do corpo. `q=vault` mostra só as que tratam disso. `GET /api/v1` é a mesma lista.
@@ -107,8 +107,8 @@ Um navegador não guarda a chave: ele a troca por um cookie, e cada pedido que m
 Execute um comando e acompanhe, com o `id` que o primeiro responde:
 
 ```bash
-curl -H "Authorization: Bearer $CAPIOPS_TOKEN" -d '{"command": "uptime", "hosts": ["all"]}' http://127.0.0.1:7070/api/v1/projects/shop/runs
-curl -N -H "Authorization: Bearer $CAPIOPS_TOKEN" http://127.0.0.1:7070/api/v1/projects/shop/runs/12/events
+curl -H "Authorization: Bearer $CAPIOPS_TOKEN" -d '{"command": "uptime", "hosts": ["all"]}' https://infra.example.com/api/v1/projects/shop/runs
+curl -N -H "Authorization: Bearer $CAPIOPS_TOKEN" https://infra.example.com/api/v1/projects/shop/runs/12/events
 ```
 
 As de todos os projetos:
@@ -124,6 +124,8 @@ As de todos os projetos:
 | `GET /vault/kinds` | Os [tipos](projects/vault.md#o-que-dá-para-guardar) de segredos, com os campos de cada um |
 | `GET /auth/me`, `POST /auth/login`, `POST /auth/logout` | Quem é você, e a sessão de um navegador |
 | `GET` e `POST /setup`, `POST /auth/invitation`, `PUT /auth/password` | Em um servidor, as senhas: cadastrar o administrador, aceitar um convite e mudar a sua. Só para a página do próprio capiops, nunca com uma chave |
+| `/auth/passkey`, `/auth/passkeys`, `/auth/second-step`, `/auth/company` | As [outras formas de entrar](server/sign-in.md), com o mesmo cuidado |
+| `GET` e `PUT /sign-in`, `GET`, `PUT` e `DELETE /domain` | Para um admin: o login de uma empresa, e o nome do servidor. Nenhuma resposta tem um segredo |
 | `GET` e `POST /api-keys`, `DELETE /api-keys/{id}` | As suas [chaves](server/users.md#chaves-para-programas) |
 | `GET /users`, `POST /users`, `PUT` e `DELETE /users/{name}`, `POST /users/{name}/invitation` | Os [usuários](server/users.md) |
 | `GET /settings`, `PUT /settings/{name}` | As configurações de todos os projetos |
@@ -163,7 +165,10 @@ Como tudo é lido do mesmo banco de dados, uma execução aparece ao vivo em tod
 | `internal/cli` | O terminal: lê as opções, chama a `app.API` e mostra a resposta. Todo comando novo entra em uma das partes de `tree.go` |
 | `internal/cli/server.go`, `internal/service` | O [servidor do capiops](server/server.md): como ele é instalado, e o serviço do systemd |
 | `internal/cli/{contexts,dial,login}.go` | Um servidor do capiops, usado de outro computador: os logins salvos, o certificado que uma pessoa confirmou, e a entrada pelo navegador (`internal/api/terminal.go`) |
-| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Como as pessoas entram em um servidor: o código do administrador, os convites, as senhas, os limites para quem tenta muitas vezes, e em que conexões uma senha é aceita. `internal/store/{codes,sessions}.go` guarda só hashes. Uma sessão é de um usuário, e não de uma senha, então pode haver outras formas de entrar |
+| `internal/api/signin.go`, `internal/app/{signin,passwords}.go` | Como as pessoas entram em um servidor: o código do administrador, os convites, as senhas, os limites para quem tenta muitas vezes, e em que conexões uma senha é aceita. `internal/store/{codes,sessions}.go` guarda só hashes. Uma sessão é de um usuário, e não de uma senha, então pode haver outras formas de entrar: `internal/app/{passkeys,second,company,oidc}.go` |
+| `internal/company` | Como perguntar a uma empresa quem é alguém, com OpenID Connect ou LDAP. `internal/companytest` é uma de mentira, para os testes |
+| `internal/dnscert`, `internal/app/https.go` | O nome de um servidor: o certificado que vem pelo DNS, e quando renovar |
+| `internal/app/setup.go` | O `setup.yaml`, e como um servidor novo começa |
 | `internal/steps` | Um trabalho que demora: o que ele faz agora, uma barra quando se sabe o tamanho, e uma linha do que terminou. Todo comando que faz uma pessoa esperar usa isso, e em um pipe é texto simples |
 | `internal/cli/{style,ask,live}.go` | As cores, as perguntas e a tela ao vivo, com as bibliotecas da [Charm](https://charm.land): Lip Gloss, Huh e Bubble Tea. Só para uma pessoa na frente de um terminal |
 | `internal/ui` | O painel web em Svelte, embutido no programa. Ele só usa a API |

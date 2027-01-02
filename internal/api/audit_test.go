@@ -20,11 +20,15 @@ import (
 	"time"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/company"
+	"github.com/capikit/capiops/internal/companytest"
 	"github.com/capikit/capiops/internal/files"
 	"github.com/capikit/capiops/internal/official/officialtest"
+	"github.com/capikit/capiops/internal/passkeytest"
 	"github.com/capikit/capiops/internal/project"
 	"github.com/capikit/capiops/internal/store"
 	"github.com/go-chi/chi/v5"
+	"github.com/pquerna/otp/totp"
 	"github.com/uptrace/bun/driver/sqliteshim"
 )
 
@@ -41,6 +45,11 @@ var unaudited = map[string]string{
 	"POST " + inProject + "/hosts/identity":       "only looks",
 	"POST /vault/open":                            "only who has the password does it, and nothing else changes",
 	"POST /vault/close":                           "nothing is lost: who has the password opens it again",
+	"POST /auth/second-step/begin":                "nothing changes until a code comes back",
+	"POST /auth/company/begin":                    "only asks: what counts is the answer of the company",
+	"POST /auth/company/connect":                  "only asks: what counts is the answer of the company",
+	"POST /auth/passkey/begin":                    "only asks: what counts is the answer of the device",
+	"POST /auth/passkeys/begin":                   "only asks: what counts is the answer of the device",
 	"POST /auth/logout":                           "only ends what was opened",
 	"POST /cli-auth":                              "only asks: what counts is the answer of a person",
 	"POST /cli-auth/poll":                         "takes what a person already allowed",
@@ -143,15 +152,19 @@ func TestEveryChangeIsAudited(t *testing.T) {
 	}
 	secret = append(secret, token.Code, strings.ReplaceAll(token.Code, "-", ""))
 	some := []store.Access{{Project: "p", Role: "operator", On: []string{"a"}, Tasks: []string{"lento", "senha"}}}
-	got = a.do(a.owner, "PUT /users/{name}", "/users/ana", User{Access: some}, nil, "user edit ana")
+	got = a.do(a.owner, "PUT /users/{name}", "/users/ana", UserAccess{Access: some}, nil, "user edit ana")
 	if c := got[0]; c.Before != "p: operator on a, tasks: all" || c.After != "p: operator on a, tasks: lento, senha" {
 		t.Errorf("%+v", c)
 	}
-	got = a.do(a.owner, "PUT /users/{name}", "/users/ana", User{Access: can(app.Operator, "all")}, nil, "user edit ana")
+	got = a.do(a.owner, "PUT /users/{name}", "/users/ana", UserAccess{Access: can(app.Operator, "all")}, nil, "user edit ana")
 	if c := got[0]; c.After != "p: operator on all, tasks: lento, senha" {
 		t.Errorf("%+v", c)
 	}
-	a.do(a.owner, "PUT /users/{name}", "/users/ana", User{Access: can(app.Admin)}, nil, "user edit ana")
+	got = a.do(a.owner, "PUT /users/{name}/profile", "/users/ana/profile", store.Profile{FullName: new("Ana Souza"), Email: new("ana@example.com")}, nil, "user edit ana")
+	if c := got[0]; c.After != "Ana Souza <ana@example.com>" {
+		t.Errorf("%+v", c)
+	}
+	a.do(a.owner, "PUT /users/{name}", "/users/ana", UserAccess{Access: can(app.Admin)}, nil, "user edit ana")
 	a.do(a.owner, "POST /users/{name}/invitation", "/users/ana/invitation", nil, &token, "user invite ana")
 	secret = append(secret, token.Code, strings.ReplaceAll(token.Code, "-", ""))
 
@@ -180,6 +193,62 @@ func TestEveryChangeIsAudited(t *testing.T) {
 			t.Errorf("%+v", c)
 		}
 	}
+	inName(root)
+	device := passkeytest.New(t, namedOrigin, "ops.example.com")
+	var options map[string]any
+	a.do(root, "POST /auth/passkeys/begin", "/auth/passkeys/begin", Password{another}, &options)
+	got = a.do(root, "POST /auth/passkeys", "/auth/passkeys", NewPasskey{Name: "phone", Answer: device.Make(options)}, nil, "passkey add phone")
+	if c := got[0]; c.By != "root" || c.Detail != "for ops.example.com" {
+		t.Errorf("%+v", c)
+	}
+	a.do(root, "POST /auth/passkey/begin", "/auth/passkey/begin", nil, &options)
+	got = a.do(root, "POST /auth/passkey", "/auth/passkey", PasskeyAnswer{device.Sign(options)}, nil, "sign in")
+	if c := got[0]; c.By != "root" || c.Detail != "with the passkey phone" {
+		t.Errorf("%+v", c)
+	}
+	var passkeys []app.Passkey
+	if err := root.Do(ctx, http.MethodGet, "/auth/passkeys", nil, &passkeys); err != nil || len(passkeys) != 1 {
+		t.Fatal(passkeys, err)
+	}
+	a.do(root, "DELETE /auth/passkeys/{id}", "/auth/passkeys/"+passkeys[0].ID, nil, nil, "passkey delete phone")
+	var step app.NewSecond
+	a.do(root, "POST /auth/second-step/begin", "/auth/second-step/begin", Password{another}, &step)
+	sixDigits, err := totp.GenerateCode(step.Secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reserve ReserveCodes
+	a.do(root, "POST /auth/second-step", "/auth/second-step", SecondCode{sixDigits}, &reserve, "second step on root")
+	secret = append(append(secret, step.Secret), reserve.Codes...)
+	got = a.do(root, "POST /auth/login", "/auth/login", SignIn{Name: "root", Password: another, Code: reserve.Codes[0]}, nil, "sign in")
+	if c := got[0]; c.Detail != "with a reserve code, 9 left" {
+		t.Errorf("%+v", c)
+	}
+	a.do(root, "POST /auth/second-step/codes", "/auth/second-step/codes", Password{another}, &reserve, "second step codes root")
+	secret = append(secret, reserve.Codes...)
+	a.do(root, "POST /auth/second-step/off", "/auth/second-step/off", Password{another}, nil, "second step off root")
+	provider := companytest.NewProvider(t)
+	provider.Who = map[string]any{"sub": "1", "preferred_username": "boss"}
+	firm := app.NewCompany{Company: app.Company{OIDC: &company.OIDC{Title: "Acme", Issuer: provider.URL, Client: companytest.Client, CA: provider.CA()}, Groups: []app.CompanyGroup{{Group: "infra", Role: "admin"}}}, OIDCSecret: companytest.Secret}
+	secret = append(secret, companytest.Secret)
+	got = a.do(a.owner, "PUT /sign-in", "/sign-in", firm, nil, "sign in login set")
+	if c := got[0]; c.After != "OpenID Connect, "+provider.URL || !strings.HasPrefix(c.Detail, "infra (all: admin") {
+		t.Errorf("%+v", c)
+	}
+	var away Away
+	a.do(root, "POST /auth/company/connect", "/auth/company/connect", Password{another}, &away)
+	state, brought, _ := provider.Visit(t, away.URL)
+	got = a.do(root, "POST /auth/company", "/auth/company", Back{state, brought}, nil, "company connect root")
+	if c := got[0]; c.By != "root" || c.Detail != "boss, with OpenID Connect" {
+		t.Errorf("%+v", c)
+	}
+	a.do(root, "POST /auth/company/begin", "/auth/company/begin", nil, &away)
+	state, brought, _ = provider.Visit(t, away.URL)
+	got = a.do(root, "POST /auth/company", "/auth/company", Back{state, brought}, nil, "sign in")
+	if c := got[0]; c.By != "root" || c.Detail != "with OpenID Connect" {
+		t.Errorf("%+v", c)
+	}
+	a.do(root, "DELETE /auth/company", "/auth/company", nil, nil, "company disconnect root")
 	page, _ := browser(t, a.owner.Base)
 	a.do(page, "POST /auth/invitation", "/auth/invitation", Accept{Name: "ana", Code: token.Code, Password: first}, nil, "invitation accept ana", "sign in")
 	a.do(page, "POST /auth/logout", "/auth/logout", nil, nil)
@@ -378,6 +447,16 @@ func TestEveryChangeIsAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.wrote("POST /restore", "restore other")
+	// The DNS service answers here, and nothing goes to the internet.
+	before := http.DefaultTransport
+	http.DefaultTransport = duckDNS{before}
+	defer func() { http.DefaultTransport = before }()
+	got = a.do(a.owner, "PUT /domain", "/domain", app.NewHTTPS{Domain: "home", Token: value, IP: "192.0.2.1"}, nil, "domain set home.duckdns.org")
+	if got[0].Detail != "by duckdns, to 192.0.2.1" {
+		t.Errorf("%+v", got[0])
+	}
+	a.do(a.owner, "DELETE /domain", "/domain", nil, nil, "domain delete home.duckdns.org")
+
 	a.do(a.owner, "DELETE /users/{name}", "/users/ana", nil, nil, "user delete ana")
 
 	all := changing(t, a.h)
@@ -672,4 +751,14 @@ func TestVersionOfARun(t *testing.T) {
 	if err := home(c).Do(t.Context(), http.MethodGet, "/audit", nil, &all); err != nil || len(all) != 1 || all[0].After != f.Mark || all[0].Before != "" {
 		t.Errorf("%+v %v", all, err)
 	}
+}
+
+// duckDNS says yes to everything that is for DuckDNS.
+type duckDNS struct{ http.RoundTripper }
+
+func (d duckDNS) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Host != "www.duckdns.org" {
+		return d.RoundTripper.RoundTrip(r)
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("OK")), Header: http.Header{}, Request: r}, nil
 }

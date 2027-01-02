@@ -1,9 +1,10 @@
 import { many } from './format';
 import { linkIn } from './here';
+import { t } from './i18n/text';
 import { wrongIn } from './signin';
 import type { Host, KindInfo, Secret, SecretKind, SecretUse } from './types';
 
-/** The kinds in the words of a person: what each one is, and what it is for. */
+/** The kinds in the words of a person: what each one is, and what it is for. kindOf translates them. */
 export const kinds: Record<SecretKind, { label: string; about: string }> = {
 	ssh_key: { label: 'SSH key', about: 'To get into the hosts, without a password' },
 	login: { label: 'Login', about: 'A user and a password, for a host or a program' },
@@ -14,19 +15,29 @@ export const kinds: Record<SecretKind, { label: string; about: string }> = {
 };
 const order = Object.keys(kinds);
 /** One that this page does not know yet still has a name. */
-export const kindOf = (k: string) => kinds[k as SecretKind] ?? { label: capital(k), about: '' };
+export const kindOf = (k: string) => {
+	const one = kinds[k as SecretKind];
+	return one ? { label: t(one.label), about: t(one.about) } : { label: capital(k), about: '' };
+};
 export const inOrder = (all: KindInfo[]) =>
 	[...all].sort((a, b) => place(a.kind) - place(b.kind) || 0);
 const place = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
 
 const capital = (s: string) => (s[0] ?? '').toUpperCase() + s.slice(1).replaceAll('_', ' ');
+const fields: Record<string, string> = {
+	user: 'User',
+	password: 'Password',
+	private_key: 'Private key',
+	certificate: 'Certificate',
+	value: 'Value'
+};
 /** The name of a field, to read. */
 export const fieldName = (kind: string, field: string) =>
 	kind === 'ssh_key' && field === 'password'
-		? 'Password of the key'
+		? t('Password of the key')
 		: field === 'chain'
-			? 'Chain of certificates'
-			: capital(field);
+			? t('Chain of certificates')
+			: t(fields[field] ?? capital(field));
 
 /** The hosts that get in with it, or that have its value in hosts.yaml. */
 export function hostsOf(s: Secret, hosts: Host[]): string[] {
@@ -58,20 +69,20 @@ function placeOf(u: SecretUse, project: string): Omit<UsedIn, 'kind'> {
 		case 'task':
 			return {
 				label: u.name || u.file || '',
-				about: 'Task',
+				about: t('Task'),
 				href: u.name ? linkIn(project, `/tasks/${name}`) : undefined
 			};
 		case 'schedule':
-			return { label: u.name ?? '', about: 'Schedule', href: linkIn(project, '/schedules') };
+			return { label: u.name ?? '', about: t('Schedule'), href: linkIn(project, '/schedules') };
 		case 'module':
-			return { label: u.name ?? '', about: 'Module', href: linkIn(project, '/modules') };
+			return { label: u.name ?? '', about: t('Module'), href: linkIn(project, '/modules') };
 		case 'file':
-			return { label: u.file ?? '', about: 'File' };
+			return { label: u.file ?? '', about: t('File') };
 	}
 	const href = linkIn(project, `/hosts/edit?file=${file}&line=${u.line ?? 0}`);
 	return u.kind === 'group'
-		? { label: u.name ?? '', about: 'Group of hosts', href }
-		: { label: others[u.kind] ?? u.kind, about: u.file ?? '', href };
+		? { label: u.name ?? '', about: t('Group of hosts'), href }
+		: { label: t(others[u.kind] ?? u.kind), about: u.file ?? '', href };
 }
 
 /** Where it is used, in a few words: 12 hosts, 2 tasks. */
@@ -89,7 +100,7 @@ export function usage(s: Secret, hosts: Host[]): string {
 	if (out.length) return out.join(', ');
 	const groups = n('group');
 	if (groups) return many(groups, 'group');
-	return s.uses.length ? 'In the file of the hosts' : 'Not used';
+	return s.uses.length ? t('In the file of the hosts') : t('Not used');
 }
 
 /** The day of a time, in the clock of capiops, like -03:00. */
@@ -105,12 +116,12 @@ export function ending(expires: string | undefined, zone?: string, now = Date.no
 	if (!expires) return;
 	const day = dayIn(expires, zone);
 	const left = (Date.parse(expires) - now) / 86_400_000;
-	if (left <= 0) return { state: 'ended' as const, text: `Ended on ${day}` };
-	if (left > SOON) return { state: 'good' as const, text: `Until ${day}` };
+	if (left <= 0) return { state: 'ended' as const, text: t('Ended on {day}', { day }) };
+	if (left > SOON) return { state: 'good' as const, text: t('Until {day}', { day }) };
 	const days = Math.floor(left);
 	return {
 		state: 'soon' as const,
-		text: days ? `Ends in ${many(days, 'day')}` : 'Ends today'
+		text: days ? t('Ends in {days}', { days: many(days, 'day') }) : t('Ends today')
 	};
 }
 

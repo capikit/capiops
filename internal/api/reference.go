@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/capikit/capiops/internal/app"
+	"github.com/capikit/capiops/internal/company"
 	"github.com/capikit/capiops/internal/secret"
 	"github.com/capikit/capiops/internal/store"
 )
@@ -87,8 +88,10 @@ var (
 		"reason": "Why, for who approves it, when it reaches protected hosts.",
 	}
 	userFields = map[string]string{
-		"name":   "Lowercase letters, numbers and _. It does not change.",
-		"access": "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; on: where an operator can run, as hosts, groups or all; and tasks: the ones that an operator can run, by their names, or all. Without tasks, an operator has all of them, or the ones that they already had. With vault: true, a viewer or an operator also looks after the secrets, without ever seeing a value. Without vault, it stays as it was.",
+		"name":      "The username, to sign in: lowercase letters, numbers and _. It does not change.",
+		"full_name": "How the pages call them. Without it, they go by the username.",
+		"email":     "To sign in with it too, instead of the username. It can be empty, and is of only one user.",
+		"access":    "What they can do, as a list. Each one has a project, or all; a role: viewer, operator or admin; on: where an operator can run, as hosts, groups or all; and tasks: the ones that an operator can run, by their names, or all. Without tasks, an operator has all of them, or the ones that they already had. With vault: true, a viewer or an operator also looks after the secrets, without ever seeing a value. Without vault, it stays as it was.",
 	}
 	hostFields = map[string]string{
 		"name":          "How you call it: letters, numbers, - and _.",
@@ -219,16 +222,40 @@ var endpoints = []Endpoint{
 	{Group: "Vault", Method: "POST", Path: inProject + "/hosts/try", Does: "TryAccess", Summary: "Tries a credential in an address, that does not have to be of a host yet: gets in and out. The identity of the server comes first, as in /hosts/identity. With ok false, message says why.",
 		Fields: tryFields, Body: app.Try{Address: "192.0.2.10", Access: "production", Trust: "SHA256:..."}},
 
-	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether the server still has no administrator (needed), and whether a password can come in this connection (secure)."},
+	{Group: "Access", Method: "GET", Path: "/setup", Access: public, Summary: "Whether the server still has no administrator (needed), whether a password can come in this connection (secure), whether anybody has a passkey (passkeys), the title of the login of the company (company), and whether its names and passwords are good here (directory)."},
 	{Group: "Access", Method: "POST", Path: "/setup", Access: public, Summary: "Registers the administrator of a new server, only once, and signs them in. The code is the one of cops server setup, in the terminal of the server. " + onlyPage,
-		Fields: map[string]string{"code": "Good for one hour, and only once.", "name": aName, "password": aNewOne}, Body: Setup{Code: "ABCD-EFGH-JKMN-PQRS", Name: "ana", Password: "A LONG PASSWORD"}},
+		Fields: map[string]string{"code": "Good for one hour, and only once.", "name": aName, "full_name": "How the pages call you.", "email": "To sign in with it too. It can be empty.", "password": aNewOne}, Body: Setup{Code: "ABCD-EFGH-JKMN-PQRS", Name: "ana", FullName: "Ana Souza", Email: "ana@example.com", Password: "A LONG PASSWORD"}},
 	{Group: "Access", Method: "GET", Path: "/auth/me", Does: "Me", Summary: "Who you are, what you can do, and the time zone of the clock of capiops."},
 	{Group: "Access", Method: "POST", Path: "/auth/login", Access: public, Summary: "Signs in, and answers with the cookie of a browser. " + onlyPage + " Programs use a key.",
-		Fields: map[string]string{"name": "The one that you chose, or that the admin gave you.", "password": "Yours."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
+		Fields: map[string]string{"name": "Your username or your e-mail.", "password": "Yours.", "code": "Only for who has a second step: the one of their phone, or a reserve one. Without it the error is second_step."}, Body: SignIn{Name: "ana", Password: "YOUR PASSWORD"}},
+	{Group: "Access", Method: "POST", Path: "/auth/passkey/begin", Access: public, Summary: "What the browser asks the device of somebody, to sign in with a passkey. It is good once, for 5 minutes, and only in an address with a name. " + onlyPage},
+	{Group: "Access", Method: "POST", Path: "/auth/passkey", Access: public, Summary: "Signs in with what the device answered, and answers with the cookie of a browser. " + onlyPage,
+		Fields: map[string]string{"answer": "The PublicKeyCredential of the browser, in JSON."}, Body: PasskeyAnswer{Answer: json.RawMessage("{}")}},
 	{Group: "Access", Method: "POST", Path: "/auth/invitation", Access: public, Summary: "Chooses the password of who has a code: an invitation or, for the owner, the one of cops server setup. Signs them in. " + onlyPage,
-		Fields: map[string]string{"name": "The one that the admin gave you.", "code": "Good only once.", "password": aNewOne}, Body: Accept{Name: "maria", Code: "ABCD-EFGH-JKMN-PQRS", Password: "A LONG PASSWORD"}},
+		Fields: map[string]string{"name": "The username that the admin gave you, or your e-mail.", "code": "Good only once.", "password": aNewOne}, Body: Accept{Name: "maria", Code: "ABCD-EFGH-JKMN-PQRS", Password: "A LONG PASSWORD"}},
 	{Group: "Access", Method: "PUT", Path: "/auth/password", Access: anyone, Summary: "Changes your password, and ends your other browsers. " + onlyPage + " No key does it.",
 		Fields: map[string]string{"current": "The current one.", "password": aNewOne}, Body: NewPassword{Current: "YOUR PASSWORD", Password: "A LONG PASSWORD"}},
+	{Group: "Access", Method: "GET", Path: "/auth/passkeys", Access: anyone, Summary: "Your passkeys: the name, in which address each one works, and when it was last used."},
+	{Group: "Access", Method: "POST", Path: "/auth/passkeys/begin", Access: anyone, Summary: "What the browser asks your device, to make a passkey. It is good once, for 5 minutes, and only in an address with a name. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"password": "The one that you sign in with."}, Body: aPassword},
+	{Group: "Access", Method: "POST", Path: "/auth/passkeys", Access: anyone, Summary: "Keeps the passkey that your device made. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"name": "To know it later, like the device.", "answer": "The PublicKeyCredential of the browser, in JSON."}, Body: NewPasskey{Name: "My phone", Answer: json.RawMessage("{}")}},
+	{Group: "Access", Method: "DELETE", Path: "/auth/passkeys/{id}", Access: anyone, Summary: "Deletes one of your passkeys. " + onlyPage + " No key does it."},
+	{Group: "Access", Method: "GET", Path: "/auth/second-step", Access: anyone, Summary: "Whether you type a code of your phone after the password (on), since when, and how many reserve codes you still have."},
+	{Group: "Access", Method: "POST", Path: "/auth/second-step/begin", Access: anyone, Summary: "What goes in the app of your phone, in text and in a QR code. Nothing changes until you send a code back, in 5 minutes. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"password": "The one that you sign in with."}, Body: aPassword},
+	{Group: "Access", Method: "POST", Path: "/auth/second-step", Access: anyone, Summary: "Turns the second step on, and answers with the reserve codes, only this time. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"code": "The one that the app shows now."}, Body: SecondCode{Code: "123456"}},
+	{Group: "Access", Method: "POST", Path: "/auth/second-step/codes", Access: anyone, Summary: "Gives other reserve codes, and ends the ones of before. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"password": "The one that you sign in with."}, Body: aPassword},
+	{Group: "Access", Method: "POST", Path: "/auth/second-step/off", Access: anyone, Summary: "Turns the second step off. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"password": "The one that you sign in with."}, Body: aPassword},
+	{Group: "Access", Method: "POST", Path: "/auth/company/begin", Access: public, Summary: "The address of the company where the browser goes to sign in. " + onlyPage},
+	{Group: "Access", Method: "POST", Path: "/auth/company", Access: public, Summary: "Signs in, or connects who is signed in, with what the browser brought back from the company. " + onlyPage,
+		Fields: map[string]string{"state": "As it came in the address.", "code": "As it came in the address."}, Body: Back{State: "...", Code: "..."}},
+	{Group: "Access", Method: "POST", Path: "/auth/company/connect", Access: anyone, Summary: "The same address, to connect your account of the company with your user here. " + onlyPage + " No key does it.",
+		Fields: map[string]string{"password": "The one that you sign in with."}, Body: aPassword},
+	{Group: "Access", Method: "DELETE", Path: "/auth/company", Access: anyone, Summary: "Disconnects your account of the company. " + onlyPage + " No key does it."},
 	{Group: "Access", Method: "POST", Path: "/auth/logout", Access: public, Summary: "Ends the session of the browser. Only for a page, with the header X-Requested-With: capiops."},
 	{Group: "Access", Method: "POST", Path: "/cli-auth", Access: public, Summary: "Starts to sign in a terminal: answers with a code, for a person to allow it in the web interface, and a secret, for /cli-auth/poll.",
 		Fields: map[string]string{"name": "Of the computer where the terminal is."}, Body: TerminalName{Name: "laptop"}},
@@ -245,9 +272,12 @@ var endpoints = []Endpoint{
 		Fields: map[string]string{"name": "Lowercase letters, numbers and _.", "read_only": "It sees what you see, and changes nothing."}, Body: NewKey{Name: "capiflow", ReadOnly: true}},
 	{Group: "Access", Method: "DELETE", Path: "/api-keys/{id}", Does: "DeleteKey", Summary: "Deletes a key of yours, which stops working at once."},
 	{Group: "Users", Method: "GET", Path: "/users", Does: "Users", Summary: "Who can come in: what they can do, when they last did, and whether they already chose a password."},
-	{Group: "Users", Method: "POST", Path: "/users", Does: "AddUser", Summary: "Creates a user, and answers with the code of their invitation, good once and for 3 days. It is never shown again. They choose their password in the web interface, with their name and this code.",
-		Fields: userFields, Body: User{Name: "maria", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}, Tasks: []string{"restart-nginx", "check-disk"}}}}},
-	{Group: "Users", Method: "PUT", Path: "/users/{name}", Does: "EditUser", Summary: "Changes what a user can do, all of it.", Fields: userFields, Body: User{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
+	{Group: "Users", Method: "POST", Path: "/users", Does: "AddUser", Summary: "Creates a user, and answers with the code of their invitation, good once and for 3 days. It is never shown again. They choose their password in the web interface, with their username and this code.",
+		Fields: userFields, Body: User{Name: "maria", FullName: "Maria Silva", Email: "maria@example.com", Access: []store.Access{{Project: "web-shop", Role: "operator", On: []string{"web"}, Tasks: []string{"restart-nginx", "check-disk"}}}}},
+	{Group: "Users", Method: "PUT", Path: "/users/{name}", Does: "EditUser", Summary: "Changes what a user can do, all of it.", Fields: map[string]string{"access": userFields["access"]}, Body: UserAccess{Access: []store.Access{{Project: "all", Role: "viewer"}}}},
+	{Group: "Users", Method: "GET", Path: "/users/names", Does: "Names", Summary: "The full names of the users of your projects, by their usernames, which are the ones in the executions."},
+	{Group: "Users", Method: "PUT", Path: "/users/{name}/profile", Does: "EditProfile", Summary: "Changes the full name and the e-mail of a user: your own, or the one of another if you are an admin of all projects. What is not said stays.",
+		Fields: map[string]string{"full_name": userFields["full_name"], "email": userFields["email"]}, Body: store.Profile{FullName: new("Maria Silva"), Email: new("maria@example.com")}},
 	{Group: "Users", Method: "POST", Path: "/users/{name}/invitation", Does: "Invite", Summary: "Another invitation, for who lost their password or the code. If they had a password, it stops working now, with their browsers and keys. Not for yourself or the owner."},
 	{Group: "Users", Method: "DELETE", Path: "/users/{name}", Does: "DeleteUser", Summary: "Deletes a user, whose keys stop working. Their executions stay in the history."},
 
@@ -258,6 +288,18 @@ var endpoints = []Endpoint{
 	{Group: "Project", Method: "PUT", Path: inProject + "/settings/{name}", Does: "SetSetting", Summary: "Changes a setting of the project.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "50"}},
 	{Group: "System", Method: "GET", Path: "/settings", Does: "HomeSettings", Summary: "The settings that are for all projects."},
 	{Group: "System", Method: "PUT", Path: "/settings/{name}", Does: "SetHomeSetting", Summary: "Changes one of them.", Fields: map[string]string{"value": "The new value."}, Body: Value{Value: "info"}},
+	{Group: "System", Method: "GET", Path: "/domain", Does: "HTTPS", Summary: "The name of the server on its private network, and how its certificate is: state is off, pending, issued or error. resolves is false when the DNS of the server does not give the address of the name, as with a router that hides private ones."},
+	{Group: "System", Method: "PUT", Path: "/domain", Does: "SetHTTPS", Summary: "Gives the server a name of a DNS service, points it to the server, and asks a public authority for its certificate, which takes a minute or two. Nothing has to be reachable from the internet. It accepts the terms of Let's Encrypt.",
+		Fields: map[string]string{"domain": "The whole name there, like my-home.duckdns.org.", "token": "The one of the account in that service. Without it, the one that is there stays.", "ip": "Where the name leads. Without it, to the server, also when its address changes."}, Body: app.NewHTTPS{Domain: "my-home.duckdns.org", Token: "..."}},
+	{Group: "System", Method: "DELETE", Path: "/domain", Does: "DeleteHTTPS", Summary: "Forgets the name, the token and the certificate. The server goes on with its address."},
+	{Group: "System", Method: "GET", Path: "/sign-in", Does: "Company", Summary: "How the people of a company sign in here: with OpenID Connect (oidc), with a directory (ldap), and what each group can do. Never the secrets."},
+	{Group: "System", Method: "PUT", Path: "/sign-in", Does: "SetCompany", Summary: "Changes all of it, after trying it. The address that the provider sends the browser back to is the one of this server, with /auth/callback. Without oidc and ldap, nobody signs in this way.",
+		Fields: map[string]string{
+			"oidc": "issuer, client, title, groups_claim and ca.", "ldap": "address, account, base, login and ca.",
+			"groups":      "What the people of each one can do: group, role, projects, hosts, tasks and vault. Of two about the same project, the first counts.",
+			"oidc_secret": "Of the client. Empty keeps the one that is there, for the same issuer and client.", "ldap_password": "Of the account. Empty keeps the one that is there, for the same address and account.",
+		},
+		Body: app.NewCompany{Company: app.Company{OIDC: &company.OIDC{Issuer: "https://keycloak.example.com/realms/company", Client: "capiops"}, Groups: []app.CompanyGroup{{Group: "infra", Role: "admin"}}}, OIDCSecret: "..."}},
 }
 
 // route is how it is registered.
@@ -312,7 +354,7 @@ func (ref Reference) markdown() string {
 }
 
 func intro(r *http.Request) string {
-	at, options := "http://127.0.0.1:7070", ""
+	at, options := "https://127.0.0.1:7070", ""
 	switch {
 	case r.TLS != nil:
 		at, options = "https://"+r.Host, "--cacert capiops.crt "

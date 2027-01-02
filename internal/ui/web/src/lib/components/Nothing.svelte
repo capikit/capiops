@@ -11,9 +11,7 @@
 	}: { title: string; text?: string; pose?: MascotPose; children?: Snippet } = $props();
 </script>
 
-<div
-	class="flex flex-col items-center rounded-xl border border-dashed px-5 py-10 text-center sm:py-14"
->
+<div class="flex flex-col items-center rounded-xl bg-card px-5 py-10 text-center sm:py-14">
 	{#if pose}<Mascot {pose} class="mb-5 w-28" />{/if}
 	<h2 class="max-w-prose text-[15px] font-semibold text-balance wrap-anywhere">{title}</h2>
 	{#if text}

@@ -7,6 +7,8 @@
 	import { draftOf, dropDraft, keepDraft } from '#lib/drafts.js';
 	import { here, project } from '#lib/here.js';
 	import { readProject } from '#lib/fleet.svelte.js';
+	import { t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import { isAdmin, session } from '#lib/session.svelte.js';
 	import type { File, Problem as Found } from '#lib/types.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -84,13 +86,13 @@
 		unread = '';
 		try {
 			const f = await read();
-			if (!f.mark && !template) throw new Error(`There is no file ${name}.`);
+			if (!f.mark && !template) throw new Error(t('There is no file {name}.', { name }));
 			const draft = draftOf(who, where, name);
 			saved = f.text;
 			mark = f.mark;
 			text = draft?.text ?? (f.mark ? f.text : template);
 			theirs = draft && draft.mark !== f.mark ? f.text : undefined;
-			if (draft) toast.info('What you had not saved is here again.');
+			if (draft) toast.info(t('What you had not saved is here again.'));
 		} catch (e) {
 			unread = message(e);
 			return;
@@ -139,15 +141,15 @@
 			mark = f.mark;
 			saved = sent;
 			theirs = undefined;
-			warning = f.warning ?? '';
-			if (!warning) toast.success('Saved');
+			warning = said(f.warning ?? '');
+			if (!warning) toast.success(t('Saved'));
 			onsaved?.();
 			readProject();
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'conflict') await compare(e);
 			else {
 				error = message(e);
-				const at = Number(/line (\d+)/.exec(error)?.[1] ?? 0);
+				const at = Number(/(?:line|linha|línea) (\d+)/.exec(error)?.[1] ?? 0);
 				if (at) editor?.goToLine(at);
 				await tick();
 				told?.scrollIntoView({ block: 'nearest' });
@@ -164,7 +166,7 @@
 			saved = f.text;
 			mark = f.mark;
 			theirs = text === f.text ? undefined : f.text;
-			if (theirs === undefined) toast.success('Somebody already saved the same text');
+			if (theirs === undefined) toast.success(t('Somebody already saved the same text'));
 			await tick();
 			told?.scrollIntoView({ block: 'nearest' });
 		} catch {
@@ -177,9 +179,9 @@
 		const other = theirs;
 		text = saved;
 		theirs = undefined;
-		toast('Your text was changed for the saved one', {
+		toast(t('Your text was changed for the saved one'), {
 			duration: 15_000,
-			action: { label: 'Undo', onClick: () => ((text = mine), (theirs = other)) }
+			action: { label: t('Undo'), onClick: () => ((text = mine), (theirs = other)) }
 		});
 	}
 </script>
@@ -192,7 +194,7 @@
 			disabled={busy || !loaded || !dirty}
 			variant={extra && !dirty ? 'outline' : 'default'}
 		>
-			{theirs === undefined ? 'Save' : 'Save this text'}
+			{theirs === undefined ? t('Save') : t('Save this text')}
 		</Button>
 	{/if}
 {/snippet}
@@ -204,18 +206,22 @@
 			class="mb-4 scroll-mt-20 space-y-3"
 		>
 			<Problem text={error} />
-			<Problem text={warning && 'Saved, but it does not run yet: ' + warning} warning />
+			<Problem
+				text={warning && t('Saved, but it does not run yet: {why}', { why: warning })}
+				warning
+			/>
 			{#if theirs !== undefined}
 				<Alert.Root>
 					<GitCompare />
-					<Alert.Title>Somebody else saved this file while you were writing</Alert.Title>
+					<Alert.Title>{t('Somebody else saved this file while you were writing')}</Alert.Title>
 					<Alert.Description>
 						<p>
-							Your text is below, as you left it. In red is what the saved file has in its place.
-							Choose in each part, then save.
+							{t(
+								'Your text is below, as you left it. In red is what the saved file has in its place. Choose in each part, then save.'
+							)}
 						</p>
 						<Button class="mt-2" size="sm" variant="outline" onclick={takeTheirs}>
-							Use all of the saved one
+							{t('Use all of the saved one')}
 						</Button>
 					</Alert.Description>
 				</Alert.Root>
@@ -225,13 +231,13 @@
 	{@render instead?.()}
 	{#if loaded}
 		<div class={['space-y-3', instead && 'hidden']}>
-			<div class="rounded-xl border bg-card">
+			<div class="rounded-xl bg-card">
 				<div
 					class="sticky top-14 z-10 flex min-h-11 items-center gap-3 rounded-t-xl border-b bg-card py-1 pr-1.5 pl-4 md:top-16"
 				>
 					<span class="min-w-0 truncate font-mono text-xs text-muted-foreground">{name}</span>
 					<span class="shrink-0 text-xs font-medium" role="status">
-						{!isAdmin() ? 'Only to read' : typed ? 'Not saved' : ''}
+						{!isAdmin() ? t('Only to read') : typed ? t('Not saved') : ''}
 					</span>
 					{#if isAdmin()}
 						<!-- Without taking the focus, so that the selection and the keyboard of the phone stay. -->
@@ -240,12 +246,13 @@
 							size="sm"
 							class="ml-auto"
 							title="Ctrl+/"
-							aria-label="Comment or uncomment the selected lines"
+							aria-label={t('Comment or uncomment the selected lines')}
 							onpointerdown={(e) => e.preventDefault()}
 							onmousedown={(e) => e.preventDefault()}
 							onclick={() => editor?.comment()}
 						>
-							<Hash data-icon="inline-start" /> Comment lines
+							<Hash data-icon="inline-start" />
+							{t('Comment lines')}
 						</Button>
 					{/if}
 				</div>
@@ -260,7 +267,7 @@
 				/>
 			</div>
 			{#if problems.length}
-				<ul aria-label="Problems" class="divide-y overflow-hidden rounded-xl border bg-card">
+				<ul aria-label={t('Problems')} class="divide-y overflow-hidden rounded-xl bg-card">
 					{#each problems as p, i (i)}
 						<li>
 							<button
@@ -269,10 +276,10 @@
 								onclick={() => editor?.goToLine(p.line)}
 							>
 								<span class={['shrink-0 text-xs', p.warning ? 'text-warning' : 'text-destructive']}>
-									Line {p.line}
+									{t('Line {n}', { n: p.line })}
 								</span>
 								<span class="min-w-0 wrap-anywhere">
-									{p.message}{#if p.rule}<span class="text-muted-foreground">
+									{said(p.message)}{#if p.rule}<span class="text-muted-foreground">
 											&nbsp;({p.rule})
 										</span>{/if}
 								</span>
@@ -284,12 +291,12 @@
 		</div>
 	{:else if !unread && !instead}
 		<Skeleton class="h-96 rounded-xl" aria-hidden="true" />
-		<p class="sr-only" role="status">Loading</p>
+		<p class="sr-only" role="status">{t('Loading')}</p>
 	{/if}
 </Page>
 
 <LeaveGuard
 	dirty={typed}
-	about="Your changes to {name} will be lost."
+	about={t('Your changes to {name} will be lost.', { name })}
 	onleave={() => ((loaded = false), dropDraft(who, where, name))}
 />

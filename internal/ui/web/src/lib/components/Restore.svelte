@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import { t } from '#lib/i18n/text.js';
 	import { api, message, withVault } from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -33,8 +34,8 @@
 			password = only = '';
 			toast.success(
 				out.whole
-					? 'Everything is back, with the users and the master password'
-					: `Restored: ${out.projects.join(', ')}`
+					? t('Everything is back, with the users and the master password')
+					: t('Restored: {projects}', { projects: out.projects.join(', ') })
 			);
 			done();
 		} catch (e) {
@@ -48,21 +49,25 @@
 <Panel
 	bind:open
 	{error}
-	title="Restore a backup"
-	about="It never replaces a project that is here."
+	title={t('Restore a backup')}
+	about={t('It never replaces a project that is here.')}
 	typed
 	onsubmit={restore}
 >
 	<Field.Group class="gap-6">
-		<FormField id="restore-file" label="The file" help="It ends in .tar.gz.age">
+		<FormField
+			id="restore-file"
+			label={t('The file')}
+			help={t('It ends in {end}', { end: '.tar.gz.age' })}
+		>
 			{#snippet children(p)}
 				<Input {...p} type="file" bind:files accept=".age" required />
 			{/snippet}
 		</FormField>
 		<FormField
 			id="restore-password"
-			label="Its password"
-			help="The one that you gave when you made it, or the master password of that time."
+			label={t('Its password')}
+			help={t('The one that you gave when you made it, or the master password of that time.')}
 		>
 			{#snippet children(p)}
 				<Input
@@ -74,16 +79,28 @@
 				/>
 			{/snippet}
 		</FormField>
-		<FormField id="restore-only" label="Only one project" help="Empty, all of them come back.">
+		<FormField
+			id="restore-only"
+			label={t('Only one project')}
+			help={t('Empty, all of them come back.')}
+		>
 			{#snippet children(p)}
-				<Input {...p} bind:value={only} placeholder="All" autocapitalize="off" autocomplete="off" />
+				<Input
+					{...p}
+					bind:value={only}
+					placeholder={t('All')}
+					autocapitalize="off"
+					autocomplete="off"
+				/>
 			{/snippet}
 		</FormField>
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" /> Bringing it back{:else}Restore{/if}
+			{#if busy}<Spinner data-icon="inline-start" /> {t('Bringing it back')}{:else}{t(
+					'Restore'
+				)}{/if}
 		</Button>
 	{/snippet}
 </Panel>

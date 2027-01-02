@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { api } from '#lib/api.js';
+	import { t } from '#lib/i18n/text.js';
 	import { session } from '#lib/session.svelte.js';
 	import { differ, wrongIn } from '#lib/signin.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -29,14 +30,14 @@
 	async function save() {
 		wrong = {};
 		if (password !== again) {
-			wrong = { again: differ };
+			wrong = { again: t(differ) };
 			return;
 		}
 		busy = true;
 		try {
 			await api('PUT', '/auth/password', { current, password });
 			open = false;
-			toast.success('Your password is another one now');
+			toast.success(t('Your password is another one now'));
 		} catch (e) {
 			wrong = wrongIn(e, ['current', 'password']);
 		} finally {
@@ -47,8 +48,10 @@
 
 <Panel
 	bind:open
-	title="Change your password"
-	about="Your other browsers have to sign in again. The keys of your terminals and programs go on."
+	title={t('Change your password')}
+	about={t(
+		'Your other browsers have to sign in again. The keys of your terminals and programs go on.'
+	)}
 	error={wrong.form ?? ''}
 	typed
 	onsubmit={save}
@@ -56,7 +59,7 @@
 	<Field.Group class="gap-6">
 		<!-- For password managers to know whose password this is. -->
 		<input class="hidden" autocomplete="username" value={session.me?.name} readonly />
-		<FormField id="current" label="Your current password" error={wrong.current}>
+		<FormField id="current" label={t('Your current password')} error={wrong.current}>
 			{#snippet children(p)}
 				<Input
 					{...p}
@@ -72,16 +75,17 @@
 		<PasswordTwice
 			bind:value={password}
 			bind:again
-			label="New password"
+			label={t('New password')}
 			error={wrong.password}
 			different={wrong.again}
 			typed={() => (wrong = {})}
 		/>
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if} Change it
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{t('Change it')}
 		</Button>
 	{/snippet}
 </Panel>

@@ -23,6 +23,7 @@ type Asker struct {
 	Name    string // of a user. Empty is the owner, in the terminal of the server
 	Agent   bool   // an AI agent does it, for that one
 	Address string // of the computer that asked, when it is by the network
+	Known   bool   // they signed in before in that browser
 }
 
 type askerKey struct{}
@@ -31,6 +32,11 @@ type askerKey struct{}
 // terminal, that has the directory of the projects.
 func Asking(ctx context.Context, a Asker) context.Context {
 	return context.WithValue(ctx, askerKey{}, a)
+}
+
+func isKnown(ctx context.Context) bool {
+	a, _ := ctx.Value(askerKey{}).(Asker)
+	return a.Known
 }
 
 // ErrUnrecorded is for a change that is not of the database of the audit, so

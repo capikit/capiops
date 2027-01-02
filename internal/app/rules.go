@@ -30,6 +30,12 @@ var rules = map[string]Rule{
 	"Backup":         {Admin, no},
 	"Restore":        {Admin, no},
 
+	"HTTPS":       {Admin, reads},
+	"SetHTTPS":    {Admin, no},
+	"DeleteHTTPS": {Admin, no},
+	"Company":     {Admin, reads},
+	"SetCompany":  {Admin, no},
+
 	"Projects":      {Anyone, reads}, // only the ones that they can see
 	"CreateProject": {Admin, no},
 	"DeleteProject": {Admin, no},
@@ -91,14 +97,16 @@ var rules = map[string]Rule{
 	"SaveSecret":   {Keeper, no},
 	"DeleteSecret": {Keeper, no},
 
-	"Users":      {Admin, reads},
-	"AddUser":    {Admin, no},
-	"EditUser":   {Admin, no},
-	"Invite":     {Admin, no},
-	"DeleteUser": {Admin, no},
-	"Keys":       {Anyone, reads},
-	"AddKey":     {Anyone, no},
-	"DeleteKey":  {Anyone, no},
+	"Users":       {Admin, reads},
+	"AddUser":     {Admin, no},
+	"EditUser":    {Admin, no},
+	"EditProfile": {Anyone, no}, // your own, or the one of others for an admin
+	"Names":       {Anyone, reads},
+	"Invite":      {Admin, no},
+	"DeleteUser":  {Admin, no},
+	"Keys":        {Anyone, reads},
+	"AddKey":      {Anyone, no},
+	"DeleteKey":   {Anyone, no},
 }
 
 // RuleOf is the one of a method of API. One without a rule stops the program:

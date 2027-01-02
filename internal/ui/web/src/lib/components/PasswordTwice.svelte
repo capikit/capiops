@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/text.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import FormField from './FormField.svelte';
 
@@ -6,7 +7,7 @@
 	let {
 		value = $bindable(''),
 		again = $bindable(''),
-		label = 'Password',
+		label = t('Password'),
 		error = '',
 		different = '',
 		typed
@@ -21,7 +22,7 @@
 	} = $props();
 </script>
 
-<FormField id="new-password" {label} help="With at least 10 characters" {error}>
+<FormField id="new-password" {label} help={t('With at least 10 characters')} {error}>
 	{#snippet children(p)}
 		<Input
 			{...p}
@@ -35,7 +36,7 @@
 		/>
 	{/snippet}
 </FormField>
-<FormField id="new-password-again" label="The same password again" error={different}>
+<FormField id="new-password-again" label={t('The same password again')} error={different}>
 	{#snippet children(p)}
 		<Input
 			{...p}

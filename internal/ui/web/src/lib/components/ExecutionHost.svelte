@@ -3,6 +3,8 @@
 	import { counting, endWord, hasMore, noStart, type End } from '#lib/execution.js';
 	import { colors, took, words } from '#lib/format.js';
 	import type { Began, Event, Run, Status } from '#lib/types.js';
+	import { many, t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import Output from './Output.svelte';
 	import StateDot, { type Tone } from './StateDot.svelte';
@@ -56,14 +58,18 @@
 	const says = $derived.by(() => {
 		if (end === 'failed') {
 			const i = events.findIndex((e) => e.result?.status === 'failed');
-			if (!isCommand && i >= 0) return `failed at step ${i + 1}`;
-			return run.state === 'lost' && !sum ? 'stopped halfway' : 'failed';
+			if (!isCommand && i >= 0) return t('failed at step {n}', { n: i + 1 });
+			return run.state === 'lost' && !sum ? t('stopped halfway') : t('failed');
 		}
 		if (end === 'stopped' && run.steps > 1)
-			return `stopped at step ${Math.min(events.length + 1, run.steps)}`;
+			return t('stopped at step {n}', { n: Math.min(events.length + 1, run.steps) });
 		if (end === 'running' && run.steps > 1)
-			return `step ${Math.min(events.length + 1, run.steps)} of ${run.steps}`;
-		if (end === 'changed' && sum?.changed && !run.check) return `${sum.changed} changed`;
+			return t('step {n} of {all}', {
+				n: Math.min(events.length + 1, run.steps),
+				all: run.steps
+			});
+		if (end === 'changed' && sum?.changed && !run.check)
+			return many(sum.changed, 'changed', 'changed|several');
 		return endWord(end, run.check);
 	});
 	const time = $derived(
@@ -88,7 +94,7 @@
 						end === 'failed' || !firstLine ? 'text-sm' : 'font-mono text-xs'
 					]}
 				>
-					{end === 'failed' ? only.detail : firstLine || 'It wrote nothing'}
+					{end === 'failed' ? said(only.detail ?? '') : firstLine || t('It wrote nothing')}
 				</span>
 			{/if}
 		{:else if run.steps > 1 && (events.length || end === 'running' || end === 'waiting' || end === 'stopped')}
@@ -164,7 +170,7 @@
 													r.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'
 												]}
 											>
-												{r.detail}
+												{said(r.detail)}
 											</span>
 										{/if}
 									</span>
@@ -188,18 +194,18 @@
 							</span>
 						</div>
 					{:else if r.status === 'failed'}
-						<p class="text-sm text-destructive">{r.detail}</p>
+						<p class="text-sm text-destructive">{said(r.detail ?? '')}</p>
 					{/if}
 					<div class={isCommand ? '' : 'pl-[18px]'}>
 						{@render told(e.trace)}
 						{#if r.output?.trim()}
 							<Output text={r.output} failed={r.status === 'failed'} />
 						{:else if isCommand && !e.no_output}
-							<p class="text-sm text-muted-foreground">It ended without writing anything.</p>
+							<p class="text-sm text-muted-foreground">{t('It ended without writing anything.')}</p>
 						{/if}
 					</div>
 				{:else}
-					<p class="text-sm wrap-anywhere text-destructive">{e.error}</p>
+					<p class="text-sm wrap-anywhere text-destructive">{said(e.error ?? '')}</p>
 				{/if}
 			</li>
 		{/each}
@@ -207,7 +213,7 @@
 			<li class="flex items-baseline gap-2.5 text-sm">
 				<StateDot tone="busy" />
 				<span class="min-w-0 flex-1 wrap-anywhere">
-					{isCommand ? 'Running' : at.name}
+					{isCommand ? t('Running') : at.name}
 					{#if !isCommand && at.name !== at.module}
 						<span class="ml-1 text-xs text-muted-foreground">{at.module}</span>
 					{/if}

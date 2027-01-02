@@ -43,9 +43,6 @@ func loginCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if server, err = encrypted(ctx, server); err != nil {
-				return err
-			}
 			l, err := readLogins()
 			if err != nil {
 				return err

@@ -97,6 +97,26 @@ func (c *Client) SetHomeSetting(ctx context.Context, name, value string) error {
 	return c.put(ctx, "/settings/"+url.PathEscape(name), Value{value})
 }
 
+func (c *Client) HTTPS(ctx context.Context) (app.HTTPS, error) {
+	return get[app.HTTPS](ctx, c, "/domain")
+}
+
+func (c *Client) SetHTTPS(ctx context.Context, n app.NewHTTPS) (out app.HTTPS, err error) {
+	return out, c.Do(ctx, http.MethodPut, "/domain", n, &out)
+}
+
+func (c *Client) Company(ctx context.Context) (app.Company, error) {
+	return get[app.Company](ctx, c, "/sign-in")
+}
+
+func (c *Client) SetCompany(ctx context.Context, n app.NewCompany) (out app.Company, err error) {
+	return out, c.Do(ctx, http.MethodPut, "/sign-in", n, &out)
+}
+
+func (c *Client) DeleteHTTPS(ctx context.Context) error {
+	return c.Do(ctx, http.MethodDelete, "/domain", nil, nil)
+}
+
 func (c *Client) Changes(ctx context.Context, x app.AuditAsk) ([]store.Change, error) {
 	return get[[]store.Change](ctx, c, with("/audit", "project", x.Project, "user", x.User, "since", x.Since, "until", x.Until, "limit", many(x.Limit)))
 }
@@ -350,11 +370,19 @@ func (c *Client) Users(ctx context.Context) ([]store.User, error) {
 }
 
 func (c *Client) AddUser(ctx context.Context, u store.User) (app.Invitation, error) {
-	return post[app.Invitation](ctx, c, "/users", User{Name: u.Name, Access: u.Access})
+	return post[app.Invitation](ctx, c, "/users", User{Name: u.Name, FullName: u.FullName, Email: u.Email, Access: u.Access})
 }
 
 func (c *Client) EditUser(ctx context.Context, u store.User) error {
-	return c.put(ctx, "/users/"+url.PathEscape(u.Name), User{Access: u.Access})
+	return c.put(ctx, "/users/"+url.PathEscape(u.Name), UserAccess{u.Access})
+}
+
+func (c *Client) EditProfile(ctx context.Context, name string, p store.Profile) error {
+	return c.put(ctx, "/users/"+url.PathEscape(name)+"/profile", p)
+}
+
+func (c *Client) Names(ctx context.Context) (map[string]string, error) {
+	return get[map[string]string](ctx, c, "/users/names")
 }
 
 func (c *Client) Invite(ctx context.Context, name string) (app.Invitation, error) {

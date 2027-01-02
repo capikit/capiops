@@ -7,10 +7,10 @@ Quando o capiops está [em um servidor](server.md), crie um usuário para cada p
 Este comando deixa a Maria rodar as tarefas do projeto `shop` nos servidores do grupo `web`:
 
 ```bash
-cops user create maria --project shop --role operator --on web
+cops user create maria --full-name "Maria Silva" --email maria@example.com --project shop --role operator --on web
 ```
 
-A resposta traz o endereço do servidor e um código. Mande os dois para ela, de um jeito reservado. Ela abre o endereço no navegador, escolhe **I have a code** (tenho um código) e digita o nome dela, o código e uma senha que ela mesma escolhe. **Você nunca fica sabendo a senha de outra pessoa.** O código vale por 3 dias e uma vez só, e não aparece de novo.
+A resposta traz o endereço do servidor e um código. Mande os dois para ela, de um jeito reservado. Ela abre o endereço no navegador, escolhe **Tenho um código** e digita o nome de usuário dela, o código e uma senha que ela mesma escolhe. **Você nunca fica sabendo a senha de outra pessoa.** O código vale por 3 dias e uma vez só, e não aparece de novo.
 
 Depois de entrar, ela também pode conectar o terminal, com o [`cops login`](server.md#usar-do-seu-computador).
 
@@ -20,7 +20,24 @@ Você não precisa de um usuário novo: quem [cadastrou o servidor](server.md#in
 cops user create joao --role admin --all-projects
 ```
 
-No painel web, tudo isto fica em **Users** (usuários). Os comandos desta página valem para o servidor em uso, que é o que o `cops use` mostra.
+No painel web, tudo isto fica em **Usuários**. Os comandos desta página valem para o servidor em uso, que é o que o `cops use` mostra.
+
+## O nome, o nome de usuário e o e-mail
+
+| | Para que serve | Pode mudar? |
+|---|---|---|
+| **Nome completo** | É como a pessoa aparece nas telas, como em Maria Silva. Sem ele, aparece o nome de usuário | Sim |
+| **Nome de usuário** | Para entrar, e para dizer quem é a pessoa nos comandos e na auditoria. Só letras minúsculas, números e `_`, sem espaços nem acentos, até 40 | Não |
+| **E-mail** | Opcional. Para entrar com ele também, no lugar do nome de usuário. Dois usuários nunca têm o mesmo | Sim |
+
+Cada pessoa muda o próprio nome completo e o e-mail em **Configurações**, em **Editar seus dados**. Um admin de todos os projetos muda os das outras pessoas em **Usuários**, ou no terminal. Um e-mail vazio tira o que estava lá:
+
+```bash
+cops user edit maria --full-name "Maria Souza" --email maria@example.com
+cops user edit maria --email ""
+```
+
+O capiops não manda mensagem para o e-mail, nem confere se ele é mesmo da pessoa. Por isso ninguém entra só com ele: a senha é sempre necessária.
 
 ## O que cada papel pode fazer
 
@@ -62,7 +79,7 @@ cops user edit maria --project shop --tasks restart-nginx,check-disk,clean-logs
 cops user edit maria --project shop --tasks all
 ```
 
-O último comando libera todas as tarefas de novo. Separe os nomes com vírgulas e use Tab para completar. No painel web, escolha as tarefas em **Users**, que também é o único lugar onde dá para escolher uma tarefa com vírgula no nome.
+O último comando libera todas as tarefas de novo. Separe os nomes com vírgulas e use Tab para completar. No painel web, escolha as tarefas em **Usuários**, que também é o único lugar onde dá para escolher uma tarefa com vírgula no nome.
 
 A pessoa continua vendo as outras tarefas, mas não consegue rodar nenhuma delas: nem no terminal, nem no navegador, nem pela API, nem com um agente de IA.
 
@@ -112,6 +129,7 @@ Uma tarefa pode usar o que está no cofre sem que o operator veja.
 | Eu quero | Comando |
 |---|---|
 | Ver quem tem acesso e quando entrou pela última vez | `cops user list` |
+| Mudar o nome completo ou o e-mail | `cops user edit maria --full-name "Maria Souza"` |
 | Mudar onde alguém pode rodar tarefas | `cops user edit maria --project shop --on web,db` |
 | Mudar quais tarefas alguém pode rodar | `cops user edit maria --project shop --tasks check-disk` |
 | Deixar alguém [cuidar do cofre](#cuidar-do-cofre) | `cops user edit maria --project shop --vault` |
@@ -128,7 +146,7 @@ Estes usuários são só do capiops. Para criar um usuário do Linux dentro dos 
 
 ## Senhas
 
-Cada pessoa muda a própria senha em **Settings** (configurações), no painel web, com **Change password** (mudar a senha). Ele pede a senha atual, e os outros navegadores daquela pessoa precisam entrar de novo. As chaves dos terminais e dos programas continuam valendo.
+Cada pessoa muda a própria senha em **Configurações**, no painel web, com **Trocar a senha**. Ele pede a senha atual, e os outros navegadores daquela pessoa precisam entrar de novo. As chaves dos terminais e dos programas continuam valendo.
 
 Uma senha tem pelo menos 10 caracteres. Depois de muitas tentativas erradas, a página pede para esperar um pouco. Isso não impede quem já tinha entrado antes no mesmo navegador.
 
@@ -140,7 +158,7 @@ Mande outro convite:
 cops user invite maria
 ```
 
-A senha que ela tinha para de funcionar na hora, junto com todos os navegadores e chaves dela, e ela escolhe outra com o código novo. Use o mesmo comando se o código se perdeu ou se os 3 dias já passaram.
+A senha que ela tinha para de funcionar na hora, junto com todos os navegadores, chaves e passkeys dela e a segunda etapa, e ela escolhe outra com o código novo. Use o mesmo comando se o código se perdeu ou se os 3 dias já passaram.
 
 Você não pode convidar a si mesmo. Se perdeu a sua senha, outro admin faz isso. [O dono](server.md#se-o-dono-perder-a-senha) pede um código no próprio servidor.
 
@@ -164,7 +182,7 @@ Com `--read-only`, a chave vê tudo o que você vê e não muda nada. Sem essa o
 | Ver as minhas chaves e quando cada uma foi usada pela última vez | `cops key list` |
 | Cancelar uma chave | `cops key delete capiflow` |
 
-Dá para fazer o mesmo em **Settings** (configurações), no painel web. Cada pessoa só vê as próprias chaves, e uma chave nunca pode mais do que o usuário dela.
+Dá para fazer o mesmo em **Configurações**, no painel web. Cada pessoa só vê as próprias chaves, e uma chave nunca pode mais do que o usuário dela.
 
 O programa envia a chave em cada pedido, no cabeçalho `Authorization: Bearer cops_...`. Todas começam com `cops_`, para que uma chave esquecida em um arquivo ou em um log seja fácil de reconhecer.
 

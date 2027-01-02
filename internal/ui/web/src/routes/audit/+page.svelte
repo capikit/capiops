@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { t } from '#lib/i18n/text.js';
 	import { get, message } from '#lib/api.js';
 	import { changeText, readWhich, toAsk, whoDid, writeWhich, type Which } from '#lib/audit.js';
 	import { when } from '#lib/format.js';
@@ -8,14 +9,13 @@
 	import type { Change, Project } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Nothing from '#lib/components/Nothing.svelte';
-	import FormField from '#lib/components/FormField.svelte';
-	import ListBox, { cell, row, small } from '#lib/components/ListBox.svelte';
+	import ListBox, { cell, row, small, title } from '#lib/components/ListBox.svelte';
 	import ListWaiting from '#lib/components/ListWaiting.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Page from '#lib/components/Page.svelte';
+	import ListPage from '#lib/components/ListPage.svelte';
+	import SideList from '#lib/components/SideList.svelte';
 
 	const step = 100;
 	const most = 500; // of the API
@@ -58,108 +58,89 @@
 		limit = step;
 		return goto('/audit' + (to && '?' + to), { replace: true, reset: false });
 	}
-	const clear = () => choose({ project: '', user: '', since: '', until: '' });
+	const clear = () => choose({ user: '', since: '', until: '' });
 </script>
 
-<Page
-	title="Audit"
-	about="Who changed what, when and from where. What ran on the hosts is in the executions of each project."
+{#snippet parted()}
+	<SideList
+		bind:value={() => which.project, (project) => choose({ project })}
+		parts={['', ...named].map((id) => ({ id, label: id || t('All changes'), plain: true }))}
+		label={t('Projects')}
+	/>
+{/snippet}
+
+{#snippet day(name: 'since' | 'until', label: string)}
+	<label
+		class="flex items-center gap-2 text-[14.5px] text-muted-foreground max-md:flex-1 max-md:basis-36 max-md:flex-col max-md:items-start max-md:gap-1"
+	>
+		{label}
+		<Input
+			class="h-10 w-auto text-foreground max-md:w-full"
+			type="date"
+			value={which[name]}
+			onchange={(e) => choose({ [name]: e.currentTarget.value })}
+		/>
+	</label>
+{/snippet}
+
+{#snippet tools()}
+	<Input
+		class="h-10 w-full md:w-44"
+		type="search"
+		value={which.user}
+		aria-label={t('User')}
+		placeholder={t('A user, or owner')}
+		autocapitalize="none"
+		onchange={(e) => choose({ user: e.currentTarget.value.trim() })}
+	/>
+	{@render day('since', t('Since'))}
+	{@render day('until', t('Until'))}
+	{#if which.user || which.since || which.until}
+		<Button variant="ghost" onclick={clear}>{t('Take the filters out')}</Button>
+	{/if}
+{/snippet}
+
+<ListPage
+	title={t('Audit')}
+	heading={which.project || t('Audit')}
+	side={seesAudit() && named.length > 1 ? parted : undefined}
+	tools={seesAudit() ? tools : undefined}
 >
 	{#if !seesAudit()}
-		<Nothing title="Only an admin sees the audit" />
+		<Nothing title={t('Only an admin sees the audit')} />
 	{:else}
 		<LoadFailed text={error} retry={() => again++} class="mb-6" />
-		<div class="mb-6 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap" role="search">
-			<div class="md:w-48">
-				<FormField id="project" label="Project">
-					{#snippet children(p)}
-						<Select.Root
-							type="single"
-							value={which.project}
-							onValueChange={(project) => choose({ project })}
-						>
-							<Select.Trigger {...p} class="w-full">
-								<span class="truncate">{which.project || 'All'}</span>
-							</Select.Trigger>
-							<Select.Content class="max-h-72">
-								<Select.Group>
-									{#each ['', ...named] as x (x)}
-										<Select.Item value={x} class="min-h-10">{x || 'All'}</Select.Item>
-									{/each}
-								</Select.Group>
-							</Select.Content>
-						</Select.Root>
-					{/snippet}
-				</FormField>
-			</div>
-			<div class="md:w-40">
-				<FormField id="user" label="User">
-					{#snippet children(p)}
-						<Input
-							{...p}
-							type="search"
-							value={which.user}
-							placeholder="All, or owner"
-							autocapitalize="none"
-							onchange={(e) => choose({ user: e.currentTarget.value.trim() })}
-						/>
-					{/snippet}
-				</FormField>
-			</div>
-			<div>
-				<FormField id="since" label="Since">
-					{#snippet children(p)}
-						<Input
-							{...p}
-							type="date"
-							value={which.since}
-							onchange={(e) => choose({ since: e.currentTarget.value })}
-						/>
-					{/snippet}
-				</FormField>
-			</div>
-			<div>
-				<FormField id="until" label="Until">
-					{#snippet children(p)}
-						<Input
-							{...p}
-							type="date"
-							value={which.until}
-							onchange={(e) => choose({ until: e.currentTarget.value })}
-						/>
-					{/snippet}
-				</FormField>
-			</div>
-			{#if query}
-				<Button variant="ghost" class="max-md:col-span-2" onclick={clear}>
-					Take the filters out
-				</Button>
-			{/if}
-		</div>
 		{#if changes?.length}
-			<ListBox label="Changes" heads={['What', 'Project', 'Who', 'When']}>
+			<ListBox
+				label={t('Changes')}
+				heads={[
+					t('What'),
+					t('What changed'),
+					...(which.project ? [] : [t('Project')]),
+					t('Who'),
+					t('When')
+				]}
+			>
 				{#each changes as c (c.id)}
 					<Table.Row class={row}>
-						<Table.Cell class="{cell} md:py-2.5">
-							<span class="text-sm font-medium wrap-anywhere">{c.action} {c.target}</span>
-							{#if changeText(c)}
-								<span class="block text-xs wrap-anywhere text-muted-foreground">
-									{changeText(c)}
-								</span>
-							{/if}
+						<Table.Cell class={[cell, title, 'md:w-1/4']}>
+							{t(`${c.action}|audit`)}
+							{c.target}
 						</Table.Cell>
-						<Table.Cell class="{small} wrap-anywhere md:w-40 {c.project ? '' : 'max-md:hidden'}">
-							{#if c.project}<span class="md:hidden">In</span> {c.project}{/if}
+						<Table.Cell class={[small, 'wrap-anywhere', !changeText(c) && 'max-md:hidden']}>
+							{changeText(c)}
 						</Table.Cell>
-						<Table.Cell class="{cell} wrap-anywhere max-md:col-span-1 max-md:text-xs md:w-44">
+						{#if !which.project}
+							<Table.Cell class={[small, 'wrap-anywhere', !c.project && 'max-md:hidden']}>
+								{#if c.project}<span class="md:hidden">{t('In|before the name of a project')}</span>
+									{c.project}{/if}
+							</Table.Cell>
+						{/if}
+						<Table.Cell class={[cell, 'whitespace-nowrap max-md:col-span-1']}>
 							{whoDid(c)}
-							{#if c.address}
-								<span class="text-xs text-muted-foreground max-md:ml-1.5 md:block">
-									{c.address}
-								</span>
-							{/if}
+							{#if c.address}<span class="text-muted-foreground">{c.address}</span>{/if}
 						</Table.Cell>
-						<Table.Cell class="{small} whitespace-nowrap tabular-nums max-md:col-span-1 md:w-36">
+						<Table.Cell class={[small, 'whitespace-nowrap tabular-nums max-md:col-span-1']}>
 							{when(c.at)}
 						</Table.Cell>
 					</Table.Row>
@@ -168,23 +149,23 @@
 			{#if changes.length >= limit}
 				<div class="py-4 text-center">
 					{#if limit < most}
-						<Button variant="outline" onclick={() => (limit = most)}>Show older ones</Button>
+						<Button variant="outline" onclick={() => (limit = most)}>{t('Show older ones')}</Button>
 					{:else}
 						<p class="text-sm text-muted-foreground">
-							These are the last {most}. For older ones, choose the day in Until.
+							{t('These are the last {n}. For older ones, choose the day in Until.', { n: most })}
 						</p>
 					{/if}
 				</div>
 			{/if}
 		{:else if changes}
 			<Nothing
-				title={query ? 'No change like this' : 'Nothing was changed yet'}
+				title={query ? t('No change like this') : t('Nothing was changed yet')}
 				text={query
-					? 'Take the filters out, or choose other days.'
-					: 'Each change of a file, a user, a password or a setting shows up here by itself.'}
+					? t('Take the filters out, or choose other days.')
+					: t('Each change of a file, a user, a password or a setting shows up here by itself.')}
 			/>
 		{:else if !error}
 			<ListWaiting rows={8} />
 		{/if}
 	{/if}
-</Page>
+</ListPage>

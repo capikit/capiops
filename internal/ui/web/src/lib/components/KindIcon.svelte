@@ -18,14 +18,11 @@
 </script>
 
 <script lang="ts">
+	import Tile from './Tile.svelte';
+
 	// The picture of a kind of secret, always beside its name.
 	let { kind }: { kind: string } = $props();
-	const Icon = $derived(icons[kind] ?? FileText);
+	const icon = $derived(icons[kind] ?? FileText);
 </script>
 
-<span
-	class="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-foreground"
-	aria-hidden="true"
->
-	<Icon class="size-4" />
-</span>
+<Tile {icon} />

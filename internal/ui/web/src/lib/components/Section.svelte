@@ -13,7 +13,7 @@
 
 <section aria-labelledby={id}>
 	<div class="mb-2.5 flex items-baseline justify-between gap-4">
-		<h2 {id} class="text-sm font-semibold">{title}</h2>
+		<h2 {id} class="text-base font-semibold">{title}</h2>
 		{#if href && more}
 			<a
 				{href}

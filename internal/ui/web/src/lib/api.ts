@@ -1,5 +1,7 @@
 import { isAdmin, session, signedOut } from './session.svelte';
 import { here } from './here';
+import { t } from './i18n/text';
+import { said } from './i18n/said';
 import type { Began, Event, Run } from './types';
 
 export class ApiError extends Error {
@@ -15,7 +17,8 @@ export class ApiError extends Error {
 	}
 }
 
-export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** What went wrong, for a person. The code compares e.message, that is always in English. */
+export const message = (e: unknown) => said(e instanceof Error ? e.message : String(e));
 
 /** The number of the request, when nothing ran because it waits for somebody. */
 export const waitsAs = (e: unknown) => (e instanceof ApiError ? e.approval : undefined);
@@ -37,7 +40,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 	} catch (e) {
 		if (signal?.aborted) throw e;
 		throw new ApiError(
-			'No answer from the server. Is it on, and are you on its network?',
+			t('No answer from the server. Is it on, and are you on its network?'),
 			'offline'
 		);
 	}
@@ -45,7 +48,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 	if (res.status === 401) signedOut();
 	const { error } = await res.json().catch(() => ({}));
 	throw new ApiError(
-		error?.message ?? `The API answered ${res.status}`,
+		error?.message ?? t('The API answered {status}', { status: res.status }),
 		error?.code ?? '',
 		error?.approval,
 		error?.field
@@ -82,7 +85,7 @@ export async function withVault<T>(what: () => Promise<T>): Promise<T | undefine
 		if (!(e instanceof ApiError) || e.code !== 'vault_locked') throw e;
 		if (!isAdmin('all'))
 			throw new ApiError(
-				'This needs the vault, which is closed. Ask an admin of all projects to open it.',
+				t('This needs the vault, which is closed. Ask an admin of all projects to open it.'),
 				e.code
 			);
 	}

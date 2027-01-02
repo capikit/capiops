@@ -32,5 +32,5 @@ export default defineConfig({
 		})
 	],
 	// While working on the interface: `cops server run` in one terminal, `bun --bun run dev` in another.
-	server: { proxy: { '/api': 'http://127.0.0.1:7070' } }
+	server: { proxy: { '/api': { target: 'https://127.0.0.1:7070', secure: false } } }
 });

@@ -1,8 +1,9 @@
 <script lang="ts">
-	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError, get, message } from '#lib/api.js';
+	import { t } from '#lib/i18n/text.js';
+	import Rich from '#lib/i18n/Rich.svelte';
 	import { ago } from '#lib/format.js';
 	import type { Key } from '#lib/types.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -67,19 +68,19 @@
 	async function remove() {
 		if (!gone) return;
 		await api('DELETE', `/api-keys/${gone.id}`);
-		toast.success(`Deleted ${gone.name}`);
+		toast.success(t('Deleted {name}', { name: gone.name }));
 		await load();
 	}
 </script>
 
-<Section title="Your keys">
-	<div class="overflow-hidden rounded-xl border bg-card">
+<Section title={t('Your keys')}>
+	<div class="overflow-hidden rounded-xl bg-card">
 		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
 			<p class="min-w-0 flex-1 basis-60 text-sm text-pretty text-muted-foreground">
-				For your terminals, your AI agents, and programs that use the API, like capiflow.
+				{t('For your terminals, your AI agents, and programs that use the API, like capiflow.')}
 			</p>
 			<Button variant="outline" onclick={start}>
-				<Plus data-icon="inline-start" /> New key
+				{t('New key')}
 			</Button>
 		</div>
 		{#if error}<div class="px-4 pb-4"><LoadFailed text={error} retry={load} /></div>{/if}
@@ -90,20 +91,27 @@
 						<div class="min-w-0 flex-1">
 							<p class="flex flex-wrap items-center gap-2 text-sm">
 								<span class="font-medium wrap-anywhere">{k.name}</span>
-								{#if k.agent}<Badge variant="outline">AI agent</Badge>{/if}
-								{#if k.read_only}<Badge variant="secondary">read-only</Badge>{/if}
+								{#if k.agent}<Badge variant="outline">{t('AI agent')}</Badge>{/if}
+								{#if k.read_only}<Badge variant="secondary">{t('read-only')}</Badge>{/if}
 							</p>
 							<p class="text-xs wrap-anywhere text-muted-foreground">
-								Starts with <code>{k.prefix}</code>, {k.used
-									? `last used ${ago(k.used)}`
-									: 'not used yet'}
+								{#snippet prefix()}<code>{k.prefix}</code>{/snippet}
+								{#if k.used}
+									<Rich
+										text={'Starts with {prefix}, last used {when}'}
+										vars={{ when: ago(k.used) }}
+										{prefix}
+									/>
+								{:else}
+									<Rich text={'Starts with {prefix}, not used yet'} {prefix} />
+								{/if}
 							</p>
 						</div>
 						<Button
 							variant="ghost"
 							size="icon"
 							class="text-muted-foreground"
-							aria-label="Delete {k.name}"
+							aria-label={t('Delete {name}', { name: k.name })}
 							onclick={() => ((gone = k), (deleting = true))}
 						>
 							<Trash2 />
@@ -117,14 +125,19 @@
 
 <Panel
 	bind:open={creating}
-	title="New key"
-	about="It opens the API as you, from a program or another device."
+	title={t('New key')}
+	about={t('It opens the API as you, from a program or another device.')}
 	error={formError}
 	typed
 	onsubmit={create}
 >
 	<Field.Group class="gap-6">
-		<FormField id="key" label="Name" help="Lowercase letters, numbers and _" error={nameError}>
+		<FormField
+			id="key"
+			label={t('Name')}
+			help={t('Lowercase letters, numbers and _')}
+			error={nameError}
+		>
 			{#snippet children(p)}
 				<Input
 					{...p}
@@ -132,7 +145,7 @@
 					oninput={() => (nameError = '')}
 					placeholder="capiflow"
 					pattern="[a-z_][a-z0-9_]*"
-					title="Lowercase letters, numbers and _"
+					title={t('Lowercase letters, numbers and _')}
 					autocapitalize="off"
 					autocomplete="off"
 					spellcheck={false}
@@ -142,30 +155,38 @@
 		</FormField>
 		<div class="flex flex-col gap-1">
 			<Label class="min-h-11 font-normal md:min-h-0">
-				<Checkbox bind:checked={readOnly} /> Read-only
+				<Checkbox bind:checked={readOnly} />
+				{t('Read-only')}
 			</Label>
 			<p class="text-sm text-muted-foreground">
 				{readOnly
-					? 'It sees everything that you see, and changes nothing.'
-					: 'It does everything that you do. Treat it like a password.'}
+					? t('It sees everything that you see, and changes nothing.')
+					: t('It does everything that you do. Treat it like a password.')}
 			</p>
 		</div>
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (creating = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (creating = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" />{/if} Create
+			{#if busy}<Spinner data-icon="inline-start" />{/if}
+			{t('Create')}
 		</Button>
 	{/snippet}
 </Panel>
 
 <TokenOnce
 	bind:value={given}
-	title="Key {name}"
-	about="It is shown only now. Keep it where the program reads it."
-	copy="Copy the key"
+	title={t('Key {name}', { name })}
+	about={t('It is shown only now. Keep it where the program reads it.')}
+	copy={t('Copy the key')}
 />
 
-<Confirm bind:open={deleting} title="Delete {gone?.name}?" action="Delete" danger run={remove}>
-	What uses this key stops working at once.
+<Confirm
+	bind:open={deleting}
+	title={t('Delete {name}?', { name: gone?.name ?? '' })}
+	action={t('Delete')}
+	danger
+	run={remove}
+>
+	{t('What uses this key stops working at once.')}
 </Confirm>

@@ -87,7 +87,7 @@ func TestRootInstall(t *testing.T) {
 	}
 
 	// A key that the service could not read is not left there.
-	put(tmp+"/systemd-creds", "#!/bin/sh\nfor last; do :; done\ncat > \"$last\"\n")
+	put(tmp+"/systemd-creds", "#!/bin/sh\n[ \"$1\" = decrypt ] && exec cat \"$3\"\nfor last; do :; done\ncat > \"$last\"\n")
 	put(tmp+"/systemd-run", "#!/bin/sh\nexit 1\n")
 	prepare("Preparing")
 	if left, _ := filepath.Glob(key + "*"); len(left) > 0 || read(unit) != text(false) {
@@ -100,6 +100,16 @@ func TestRootInstall(t *testing.T) {
 		t.Errorf("%v %v", info, err)
 	}
 	sealed := read(key)
+	// A command of the service opens the vault too, and the key does not stay behind.
+	put(self, "#!/bin/sh\ncat \"$CREDENTIALS_DIRECTORY/"+vault.Credential+"\"; stat -c %u:%a \"$CREDENTIALS_DIRECTORY\"\n")
+	prepare("Copying")
+	out.Reset()
+	if err := Do(ctx, &out, "config", "list"); err != nil || out.String() != sealed+"990:700\n" {
+		t.Errorf("%q %v", out.String(), err)
+	}
+	if left, _ := filepath.Glob(inMemory + "/capiops-*"); len(left) > 0 {
+		t.Error(left)
+	}
 	prepare()
 	if read(key) != sealed {
 		t.Error("the key of the vault changed: what it closed would not open anymore")

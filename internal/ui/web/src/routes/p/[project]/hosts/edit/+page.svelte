@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { t } from '#lib/i18n/text.js';
 	import { link } from '#lib/here.js';
 	import { isAdmin } from '#lib/session.svelte.js';
 	import FileEditor from '#lib/components/FileEditor.svelte';
@@ -17,7 +18,7 @@
 
 <FileEditor
 	name={file}
-	title={isAdmin() ? 'Edit hosts' : 'Hosts'}
+	title={isAdmin() ? t('Edit hosts') : t('Hosts')}
 	back={link(host ? `/hosts/${encodeURIComponent(host)}` : '/hosts')}
 	template={file === 'hosts.yaml' ? template : ''}
 	{line}

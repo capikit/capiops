@@ -86,19 +86,23 @@ func New(s *store.Home, keyFile string) (*Vault, error) {
 }
 
 // FromEnv is the password that the environment gives, or nothing.
-func FromEnv() (string, error) {
-	password, path := os.Getenv(EnvPassword), os.Getenv(EnvFile)
-	if password != "" || path == "" {
-		return password, nil
+func FromEnv() (string, error) { return SecretFromEnv(EnvPassword) }
+
+// SecretFromEnv is what a variable has or, with _FILE at the end of its name, what
+// is in a file.
+func SecretFromEnv(name string) (string, error) {
+	value, path := os.Getenv(name), os.Getenv(name+"_FILE")
+	if value != "" || path == "" {
+		return value, nil
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", EnvFile, err)
+		return "", fmt.Errorf("%s_FILE: %w", name, err)
 	}
-	if password = strings.TrimRight(string(b), "\r\n"); password == "" {
-		return "", fmt.Errorf("%s: %s is empty", EnvFile, path)
+	if value = strings.TrimRight(string(b), "\r\n"); value == "" {
+		return "", fmt.Errorf("%s_FILE: %s is empty", name, path)
 	}
-	return password, nil
+	return value, nil
 }
 
 // OpenWith opens one with a password, apart from any other that is in use.
@@ -334,4 +338,21 @@ func random(n int) []byte {
 	b := make([]byte, n)
 	_, _ = rand.Read(b) // never fails since Go 1.24
 	return b
+}
+
+// Seal closes a value that is of all projects, as Project.Seal does for one.
+func (v *Vault) Seal(ctx context.Context, value []byte, about string) ([]byte, error) {
+	c, err := v.cipher(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return seal(c, value, "home:"+about), nil
+}
+
+func (v *Vault) Unseal(ctx context.Context, sealed []byte, about string) ([]byte, error) {
+	c, err := v.cipher(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return unseal(c, sealed, "home:"+about)
 }

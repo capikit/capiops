@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Download from '@lucide/svelte/icons/download';
 	import { toast } from 'svelte-sonner';
+	import { t } from '#lib/i18n/text.js';
 	import { ApiError, download, get, message } from '#lib/api.js';
 	import { session } from '#lib/session.svelte.js';
 	import type { Vault } from '#lib/types.js';
@@ -39,7 +40,7 @@
 	async function save() {
 		error = wrong = different = '';
 		if (!master && password !== again) {
-			different = 'The two passwords are different.';
+			different = t('The two passwords are different.');
 			return;
 		}
 		busy = true;
@@ -47,7 +48,7 @@
 			await download('/backup', { password, project });
 			open = false;
 			password = again = '';
-			toast.success('Backup made and checked');
+			toast.success(t('Backup made and checked'));
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'wrong_password') wrong = message(e);
 			else error = message(e);
@@ -57,28 +58,28 @@
 	}
 </script>
 
-<Section title="Backup">
-	<div
-		class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border bg-card p-4"
-	>
+<Section title={t('Backup')}>
+	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl bg-card p-4">
 		<p class="min-w-0 flex-1 basis-60 text-sm text-pretty text-muted-foreground">
 			{project
-				? 'The files, the history and the vault of this project, in one encrypted file.'
-				: 'All projects, with their files, history and vault, and the users, in one encrypted file.'}
-			To bring it back, use Restore a backup in the page of the projects.
+				? t('The files, the history and the vault of this project, in one encrypted file.')
+				: t(
+						'All projects, with their files, history and vault, and the users, in one encrypted file.'
+					)}
+			{t('To bring it back, use Restore a backup in the page of the projects.')}
 		</p>
 		<Button variant="outline" onclick={start}>
-			<Download data-icon="inline-start" /> Download a backup
+			{t('Download a backup')}
 		</Button>
 	</div>
 </Section>
 
 <Panel
 	bind:open
-	title="Download a backup"
+	title={t('Download a backup')}
 	about={master
-		? 'The master password will also open the backup.'
-		: 'Choose a password for this file. Without it, the backup cannot be opened.'}
+		? t('The master password will also open the backup.')
+		: t('Choose a password for this file. Without it, the backup cannot be opened.')}
 	{error}
 	typed={!!password}
 	onsubmit={save}
@@ -86,8 +87,8 @@
 	<Field.Group class="gap-6">
 		<FormField
 			id="backup-password"
-			label={master ? 'Master password' : 'Password'}
-			help={master ? '' : 'With at least 10 characters'}
+			label={master ? t('Master password') : t('Password')}
+			help={master ? '' : t('With at least 10 characters')}
 			error={wrong}
 		>
 			{#snippet children(p)}
@@ -103,7 +104,7 @@
 			{/snippet}
 		</FormField>
 		{#if !master}
-			<FormField id="backup-again" label="Again" error={different}>
+			<FormField id="backup-again" label={t('Again')} error={different}>
 				{#snippet children(p)}
 					<Input
 						{...p}
@@ -118,9 +119,9 @@
 		{/if}
 	</Field.Group>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		<Button type="submit" disabled={busy}>
-			{#if busy}<Spinner data-icon="inline-start" /> Making it{:else}Download{/if}
+			{#if busy}<Spinner data-icon="inline-start" /> {t('Making it')}{:else}{t('Download')}{/if}
 		</Button>
 	{/snippet}
 </Panel>

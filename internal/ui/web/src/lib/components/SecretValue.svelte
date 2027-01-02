@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FileUp from '@lucide/svelte/icons/file-up';
+	import { t } from '#lib/i18n/text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -32,7 +33,7 @@
 	async function choose() {
 		const one = file?.files?.[0];
 		if (!one) return;
-		if (one.size > MOST) error = 'This file is too big for the vault, that takes up to 512 KB.';
+		if (one.size > MOST) error = t('This file is too big for the vault, that takes up to 512 KB.');
 		else ((value = await one.text()), (error = ''));
 		if (file) file.value = ''; // the same one can be chosen again
 	}
@@ -60,7 +61,8 @@
 				class="-ml-2 w-fit! self-start text-foreground"
 				onclick={() => file?.click()}
 			>
-				<FileUp data-icon="inline-start" /> Choose a file
+				<FileUp data-icon="inline-start" />
+				{t('Choose a file')}
 			</Button>
 		{:else}
 			<Input

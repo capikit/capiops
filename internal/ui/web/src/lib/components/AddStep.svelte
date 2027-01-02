@@ -6,6 +6,8 @@
 	import { usable } from '#lib/modules.js';
 	import type { Module, Option } from '#lib/types.js';
 	import { stepText } from '#lib/writing.js';
+	import { t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -38,7 +40,9 @@
 	});
 
 	const shown = $derived(
-		modules.filter((m) => `${m.name} ${m.help}`.toLowerCase().includes(search.trim().toLowerCase()))
+		modules.filter((m) =>
+			`${m.name} ${said(m.help)}`.toLowerCase().includes(search.trim().toLowerCase())
+		)
 	);
 	/** The others only suggest: a mode can also be 0640. */
 	const closed = (o: Option) =>
@@ -55,7 +59,8 @@
 	function add() {
 		if (!chosen) return;
 		const missing = chosen.options?.filter((o) => o.required && !values[o.name]?.trim());
-		if (missing?.length) return (error = `Missing: ${missing.map((o) => o.name).join(', ')}.`);
+		if (missing?.length)
+			return (error = t('Missing: {names}.', { names: missing.map((o) => o.name).join(', ') }));
 		onadd(stepText(chosen.name, values, { name, if: condition }));
 		open = false;
 		chosen = undefined;
@@ -66,13 +71,18 @@
 <Panel
 	{error}
 	bind:open
-	title={chosen ? `New step: ${chosen.name}` : 'What should the step do?'}
-	about={chosen?.help}
+	title={chosen ? t('New step: {module}', { module: chosen.name }) : t('What should the step do?')}
+	about={chosen && said(chosen.help)}
 	onsubmit={add}
 	typed={!!chosen}
 >
 	{#if !chosen}
-		<Input bind:value={search} type="search" placeholder="Search" aria-label="Search modules" />
+		<Input
+			bind:value={search}
+			type="search"
+			placeholder={t('Search')}
+			aria-label={t('Search modules')}
+		/>
 		{#if loading && !modules.length}
 			<Skeleton class="h-72 rounded-xl" aria-hidden="true" />
 		{:else if shown.length}
@@ -87,7 +97,7 @@
 							<ModuleIcon module={m.name} class="size-4 shrink-0 text-muted-foreground" />
 							<span class="min-w-0 flex-1">
 								<span class="block text-sm font-medium">{m.name}</span>
-								<span class="line-clamp-2 text-xs text-muted-foreground">{m.help}</span>
+								<span class="line-clamp-2 text-xs text-muted-foreground">{said(m.help)}</span>
 							</span>
 							<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 						</button>
@@ -95,19 +105,19 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="py-6 text-center text-sm text-muted-foreground">No module like this.</p>
+			<p class="py-6 text-center text-sm text-muted-foreground">{t('No module like this.')}</p>
 		{/if}
 	{:else}
 		<div class="space-y-1.5">
-			<Label for="step-name">Name of the step</Label>
+			<Label for="step-name">{t('Name of the step')}</Label>
 			<Input id="step-name" bind:value={name} autocomplete="off" />
-			<p class="text-xs text-muted-foreground">What you see while it runs.</p>
+			<p class="text-xs text-muted-foreground">{t('What you see while it runs.')}</p>
 		</div>
 		{#each chosen.options ?? [] as o (o.name)}
 			<div class="space-y-1.5">
 				<Label for="opt-{o.name}">
 					{o.name}{#if o.required}<span class="font-normal text-muted-foreground">
-							required
+							{t('required')}
 						</span>{/if}
 				</Label>
 				{#if o.values?.length}
@@ -143,11 +153,11 @@
 						bind:value={() => values[o.name] ?? '', (v) => (values[o.name] = v)}
 					/>
 				{/if}
-				<p class="text-xs text-muted-foreground">{o.help.replace(' Required.', '')}</p>
+				<p class="text-xs text-muted-foreground">{said(o.help.replace(' Required.', ''))}</p>
 			</div>
 		{/each}
 		<div class="space-y-1.5 border-t pt-4">
-			<Label for="step-if">Only if this test succeeds</Label>
+			<Label for="step-if">{t('Only if this test succeeds')}</Label>
 			<Input
 				id="step-if"
 				bind:value={condition}
@@ -161,11 +171,12 @@
 	{#snippet footer()}
 		{#if chosen}
 			<Button variant="outline" onclick={() => (chosen = undefined)}>
-				<ArrowLeft data-icon="inline-start" /> Modules
+				<ArrowLeft data-icon="inline-start" />
+				{t('Modules')}
 			</Button>
-			<Button type="submit">Add to the task</Button>
+			<Button type="submit">{t('Add to the task')}</Button>
 		{:else}
-			<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+			<Button variant="outline" onclick={() => (open = false)}>{t('Cancel')}</Button>
 		{/if}
 	{/snippet}
 </Panel>

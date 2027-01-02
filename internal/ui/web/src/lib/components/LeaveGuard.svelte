@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { t } from '#lib/i18n/text.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 
 	// Asks before a page closes with something typed in it that is not kept.
@@ -26,13 +27,13 @@
 <AlertDialog.Root bind:open={() => leaving !== null, (o) => !o && (leaving = null)}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
+			<AlertDialog.Title>{t('Leave without saving?')}</AlertDialog.Title>
 			<AlertDialog.Description>{about}</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+			<AlertDialog.Cancel>{t('Keep editing')}</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={leave}>
-				Leave without saving
+				{t('Leave without saving')}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

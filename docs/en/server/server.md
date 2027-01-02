@@ -37,13 +37,69 @@ The code is good for one hour, and only once. The browser warns that it does not
 certificate: that is expected, because this server made it. To check it: `sudo cops server status`
 ```
 
-**3. Register the administrator.** Open the address in the browser of your computer, type the code, and choose a name and a password. From then on, you sign in with them. You are the owner of this server, who can do everything. While nobody registered, whoever opens the page can do nothing without the code.
+**3. Register the administrator.** Open the address in the browser of your computer, type the code, and fill in your full name, a username, your e-mail if you want, and a password. From then on, you sign in with the username or the e-mail. You are the owner of this server, who can do everything. While nobody registered, whoever opens the page can do nothing without the code.
 
-The browser warns that it does not know the certificate, because the server made it by itself. Check that its SHA-256 fingerprint is the one that `sudo cops server status` shows on the server, and go on. To not see the warning again, [install the certificate](../interfaces/web.md#the-warning-the-first-time).
+The browser warns that it does not know the certificate, because the server made it by itself. Check that its SHA-256 fingerprint is the one that `sudo cops server status` shows on the server, and go on. To not see the warning again, [give the server a name](#a-name-without-the-warning) or [install the certificate](../interfaces/web.md#the-warning-the-first-time).
 
 If the code does not work anymore, ask for another one with `sudo cops server setup`.
 
 The server is ready. You can do everything from the browser, or connect your terminal too.
+
+### A name without the warning
+
+With a name, like `my-home.duckdns.org`, browsers stop warning, and you can use [passkeys](sign-in.md#passkey). It is free, and the server stays closed to the internet: the name leads to its private address.
+
+**1.** Open [duckdns.org](https://www.duckdns.org), sign in, and choose a name. The token is in the same page.
+
+**2.** In the web interface, open **Settings**, choose **Access to the server**, press **Give it a name**, and type the name and the token. Or do it in the terminal, which asks for the token:
+
+```bash
+cops config edit domain my-home.duckdns.org
+```
+
+In a minute or two the certificate comes, and from then on the server renews it by itself. It is of Let's Encrypt, a public authority: by going on, you accept its terms, and the name goes in the public list of certificates. A name of [desec.io](https://desec.io) is good too.
+
+If the phone or the computer does not find the name, the router is hiding names that lead to private addresses. Allow this one there, in the protection against DNS rebinding.
+
+### Start with everything ready
+
+A file can say how a new server begins. It is good to make the same server again, or to prepare one for a team. Call it `setup.yaml`:
+
+```yaml
+domain: my-home.duckdns.org
+projects:
+  - {name: shop, from: "https://git.example.com/shop.git"}
+  - name: site
+users:
+  - {name: ana, role: admin}
+  - {name: maria, role: operator, projects: [shop], hosts: [web]}
+```
+
+```bash
+sudo ~/.local/bin/cops server install --setup setup.yaml
+```
+
+At the end, it shows one code for each person. The first admin without `projects` is the owner.
+
+| Field | What it does |
+|---|---|
+| `domain` | [The name of the server](#a-name-without-the-warning) |
+| `projects` | The projects. With `from`, they come from a repository of Git |
+| `users` | Who comes in, with the [role](users.md#what-each-role-can-do), and if you want `full_name`, `email`, `projects`, `hosts`, `tasks` and `vault` |
+| `sign_in` | [The login of a company](sign-in.md#the-login-of-a-company) |
+| `restore` | The path of a [backup](../projects/backup.md). It already has the projects and the users, so the only other field that goes with it is `domain` |
+
+**No password or token goes in the file.** The terminal asks for them. To install without questions, put them in these variables, or the path of a file in the same name with `_FILE` at the end:
+
+| Variable | What it is |
+|---|---|
+| `CAPIOPS_DNS_TOKEN` | The token of the DNS service, for `domain` |
+| `CAPIOPS_GIT_TOKEN` | The token for private repositories, for `from` |
+| `CAPIOPS_OIDC_SECRET` | The secret of the client, for `sign_in` |
+| `CAPIOPS_LDAP_PASSWORD` | The password of the account of the directory, for `sign_in` |
+| `CAPIOPS_MASTER_PASSWORD` | The password of the backup, for `restore` |
+
+The file is read only once, while the server is empty. After that, change things as always. The settings go on in `config.yaml`.
 
 ## Use it from your computer
 
@@ -94,6 +150,7 @@ To open the web interface of the server, use the same address in the browser.
 ## What to do next
 
 - **Give access to other people.** Create a [user](users.md) for each one instead of sharing yours, and choose what they can do.
+- **Make signing in easier, or safer**, with a passkey, a code of the phone or the login of your company: [Ways to sign in](sign-in.md).
 - **Run a task every night**, or at any other time, with a [schedule](schedules.md).
 - **Ask another person to look** before something runs in production, with [approvals](approvals.md).
 - **Let an AI agent in**, with a limit that the admin chooses: [With an AI agent](../interfaces/ai.md#with-a-server).
@@ -145,7 +202,7 @@ Only who can use `sudo` in the server gets another one, and never through the ne
 sudo cops server setup
 ```
 
-Then open the address in the browser, choose **I have a code**, and type your name, the code and a new password. The code is good for one hour, and only once. Your browsers have to sign in again, and the keys of your terminals and programs go on.
+Then open the address in the browser, choose **I have a code**, and type your name, the code and a new password. The code is good for one hour, and only once. Your browsers have to sign in again, and your passkeys, your second step and your connection to a company are gone: turn on again the ones that you want. The keys of your terminals and programs go on.
 
 Anybody else who lost the password asks an admin for [another invitation](users.md#who-lost-the-password).
 
@@ -160,7 +217,7 @@ The projects, the history and the users stay as they are. The keys of your termi
 capiops only takes a password in an encrypted connection. It has its own certificate, so without a proxy there is nothing to do. With one in front, like Nginx or Caddy:
 
 - **The address that people open has to be `https://`.**
-- **From the proxy to capiops, it also has to be encrypted**, or the proxy has to be in the same computer. There, `http://127.0.0.1:7070` is fine.
+- **From the proxy to capiops, it is also `https://`**, even in the same computer: `https://127.0.0.1:7070`. Give the proxy the certificate of capiops, which is in `https://IP:7070/ca.crt`, for it to trust the connection.
 
 There is no setting for this. If something is missing, the page says that the address is not safe, and does not show the fields.
 

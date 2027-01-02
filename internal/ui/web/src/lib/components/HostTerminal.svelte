@@ -5,6 +5,7 @@
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import { ApiError, message, withVault } from '#lib/api.js';
 	import { here } from '#lib/here.js';
+	import { t } from '#lib/i18n/text.js';
 	import { session } from '#lib/session.svelte.js';
 	import { howItEnded, type ShellEnd } from '#lib/shell.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -77,7 +78,7 @@
 			ended = howItEnded(end);
 			if (end.code === 'vault_locked') unlock(end);
 		};
-		socket.onclose = () => left || (ended ||= 'The connection with capiops was lost.');
+		socket.onclose = () => left || (ended ||= t('The connection with capiops was lost.'));
 		term.onData((d) => open() && socket.send(text.encode(d)));
 		term.onBinary((d) => open() && socket.send(Uint8Array.from(d, (c) => c.charCodeAt(0))));
 		term.onResize(() => open() && size());
@@ -104,7 +105,7 @@
 		<Dialog.Header class="gap-1 border-b py-3 pr-14 pl-4">
 			<Dialog.Title>{host}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Closing this window ends what runs in it. Ctrl+Shift+V pastes.
+				{t('Closing this window ends what runs in it. Ctrl+Shift+V pastes.')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<!-- Dark also in the light mode: the programs there choose their colors for it. -->
@@ -115,7 +116,8 @@
 			<div class="flex items-center gap-3 border-t py-3 pr-3 pl-4" role="status">
 				<span class="min-w-0 flex-1 text-sm wrap-anywhere text-muted-foreground">{ended}</span>
 				<Button variant="outline" onclick={() => round++}>
-					<RotateCw data-icon="inline-start" /> Open again
+					<RotateCw data-icon="inline-start" />
+					{t('Open again')}
 				</Button>
 			</div>
 		{/if}

@@ -1,11 +1,9 @@
 <script lang="ts">
+	import { guides } from '#lib/guide.svelte.js';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Check from '@lucide/svelte/icons/check';
 	import KeyRound from '@lucide/svelte/icons/key-round';
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import Square from '@lucide/svelte/icons/square';
 	import { api, ApiError, follow, get, message, waitsAs, withVault } from '#lib/api.js';
 	import { endOf, hasMore, inOrder, tally, verdict, type End } from '#lib/execution.js';
 	import { here, link } from '#lib/here.js';
@@ -14,19 +12,20 @@
 	import { unfinished } from '#lib/history.js';
 	import { ask, checks, commands, isAdmin, isOperator, session } from '#lib/session.svelte.js';
 	import type { Began, Event, Run, Task } from '#lib/types.js';
+	import { t } from '#lib/i18n/text.js';
+	import { said } from '#lib/i18n/said.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import ExecutionFacts from '#lib/components/ExecutionFacts.svelte';
 	import ExecutionHost from '#lib/components/ExecutionHost.svelte';
+	import { inWords } from '#lib/light.js';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Mascot from '#lib/components/Mascot.svelte';
+	import Nothing from '#lib/components/Nothing.svelte';
 	import Output from '#lib/components/Output.svelte';
 	import Page from '#lib/components/Page.svelte';
 	import Problem from '#lib/components/Problem.svelte';
-	import StateDot from '#lib/components/StateDot.svelte';
 
 	const id = $derived(Number(page.params.id));
 	/** The one that this check is about, when it came from there. */
@@ -148,7 +147,7 @@
 		const name = flat[0]?.result?.name ?? '';
 		return commands.get(id) ?? (isCommand && !/\*\*\*|…$/.test(name) ? name : '');
 	});
-	const name = $derived(run ? (isCommand && command) || runName(run) : `Execution ${id}`);
+	const name = $derived(run ? (isCommand && command) || runName(run) : t('Execution {id}', { id }));
 	const LONG = 80;
 	const long = $derived(isCommand && (name.length > LONG || name.includes('\n')));
 
@@ -164,13 +163,13 @@
 			let task: Task | undefined;
 			if (!isCommand) {
 				task = (await get<Task[]>(here('/tasks'))).find((t) => t.name === run?.task && !t.error);
-				if (!task) return (error = 'This task does not exist anymore, or has a mistake.');
+				if (!task) return (error = t('This task does not exist anymore, or has a mistake.'));
 			}
 			let about: string | undefined;
 			if (only) {
-				about = `Only on the hosts that did not get to the end of execution #${id}.`;
+				about = t('Only on the hosts that did not get to the end of execution #{id}.', { id });
 				if (Object.keys(task?.vars ?? {}).length)
-					about += ' The variables of that time are not repeated.';
+					about += ' ' + t('The variables of that time are not repeated.');
 			}
 			// A schedule that was missed has what it asks for, like groups, and not hosts.
 			const old = run?.state !== 'missed';
@@ -213,18 +212,18 @@
 <Page
 	title={long ? name.split('\n')[0].slice(0, LONG) + '…' : name}
 	back={link(request ? `/approvals/${request}` : '/executions')}
-	section={request ? `Request ${request}` : undefined}
+	section={request ? t('Request {id}', { id: request }) : undefined}
 	actions={run ? state : undefined}
 	tools={run ? tools : undefined}
 >
 	{#if missing}
-		<div class="flex flex-col items-start gap-4">
-			<Mascot pose="oops" class="w-32" />
-			<p class="max-w-prose text-[15px] text-muted-foreground">
-				There is no execution with this number. The oldest ones leave the history.
-			</p>
-			<Button href={link('/executions')}>See the executions</Button>
-		</div>
+		<Nothing
+			pose="oops"
+			title={t('There is no execution with this number')}
+			text={t('The oldest ones leave the history.')}
+		>
+			<Button variant="outline" href={link('/executions')}>{t('See the executions')}</Button>
+		</Nothing>
 	{:else}
 		<div class="flex flex-col gap-6">
 			<LoadFailed text={failed} retry={() => again++} />
@@ -234,16 +233,18 @@
 				{#if long}<Output text={name} />{/if}
 				{#if run.state === 'missed'}
 					<Alert.Root>
-						<Alert.Title>Nothing ran at {when(run.started)}</Alert.Title>
-						<Alert.Description class="wrap-anywhere">{run.note}</Alert.Description>
+						<Alert.Title>{t('Nothing ran at {when}', { when: when(run.started) })}</Alert.Title>
+						<Alert.Description class="wrap-anywhere">{said(run.note ?? '')}</Alert.Description>
 					</Alert.Root>
 				{:else}
 					{#if run.summary?.unsaved}
 						<Alert.Root>
-							<Alert.Title>Not all that ran is here</Alert.Title>
+							<Alert.Title>{t('Not all that ran is here')}</Alert.Title>
 							<Alert.Description>
-								{many(run.summary.unsaved, 'result')} could not be saved, as with a full disk. How each
-								host ended is right.
+								{t(
+									'{results} could not be saved, as with a full disk. How each host ended is right.',
+									{ results: many(run.summary.unsaved, 'result') }
+								)}
 							</Alert.Description>
 						</Alert.Root>
 					{/if}
@@ -251,31 +252,35 @@
 						<Alert.Root>
 							<KeyRound />
 							<Alert.Title>
-								{kept ? 'The output of the commands is in the vault' : 'The output was not saved'}
+								{kept
+									? t('The output of the commands is in the vault')
+									: t('The output was not saved')}
 							</Alert.Title>
 							<Alert.Description>
 								{#if !kept}
-									The vault was not open at the time. It only showed up where the execution started.
+									{t(
+										'The vault was not open at the time. It only showed up where the execution started.'
+									)}
 								{:else if isAdmin('all')}
 									<Button variant="outline" size="sm" class="mt-2" onclick={unlock}>
-										Open the vault
+										{t('Open the vault')}
 									</Button>
 								{:else}
-									An admin of all projects has to open it.
+									{t('An admin of all projects has to open it.')}
 								{/if}
 							</Alert.Description>
 						</Alert.Root>
 					{/if}
 					<section aria-labelledby="hosts">
 						<div class="mb-2.5 flex min-h-8 flex-wrap items-center gap-2">
-							<h2 id="hosts" class="mr-auto text-sm font-semibold">
+							<h2 id="hosts" class="mr-auto text-base font-semibold">
 								{shown.length < order.length
-									? `${shown.length} of ${many(order.length, 'host')}`
+									? t('{n} of {hosts}', { n: shown.length, hosts: many(order.length, 'host') })
 									: many(order.length, 'host')}
 							</h2>
 							{#if traced}
 								<Button variant="ghost" size="sm" onclick={() => (behind = !behind)}>
-									{behind ? 'Hide the commands' : 'Show the commands'}
+									{behind ? t('Hide the commands') : t('Show the commands')}
 								</Button>
 							{/if}
 							{#if ready && folds.length > 1}
@@ -287,12 +292,12 @@
 										for (const h of shown) opened[h] = to;
 									}}
 								>
-									{anyOpen ? 'Close all' : 'Open all'}
+									{anyOpen ? t('Close all') : t('Open all')}
 								</Button>
 							{/if}
 						</div>
 						{#if ready}
-							<ul class="divide-y overflow-hidden rounded-xl border bg-card">
+							<ul class="divide-y overflow-hidden rounded-xl bg-card">
 								{#each shown as host (host)}
 									<ExecutionHost
 										{run}
@@ -309,7 +314,7 @@
 								{/each}
 							</ul>
 						{:else if !failed}
-							<div class="divide-y rounded-xl border bg-card" aria-hidden="true">
+							<div class="divide-y rounded-xl bg-card" aria-hidden="true">
 								{#each order.slice(0, 12) as h (h)}
 									<div class="flex h-12 items-center gap-6 px-4">
 										<Skeleton class="h-4 w-24 bg-accent" /><Skeleton
@@ -324,7 +329,7 @@
 			{:else if !failed}
 				<Skeleton class="h-36 rounded-xl" />
 				<Skeleton class="h-48 rounded-xl" />
-				<p class="sr-only" role="status">Loading</p>
+				<p class="sr-only" role="status">{t('Loading')}</p>
 			{/if}
 		</div>
 	{/if}
@@ -332,17 +337,19 @@
 
 {#snippet state()}
 	{#if result}
-		<span class="flex items-center gap-3" aria-live="polite">
-			<StateDot tone={result.tone} label={result.text} />
-			{#if run?.check}<Badge variant="secondary">check only, nothing was changed</Badge>{/if}
-		</span>
+		<p class="text-[15px]" aria-live="polite">
+			<span class={inWords[result.tone]}>{result.text}</span>{#if run?.check}<span
+					class="text-muted-foreground"
+				>
+					, {t('check only, nothing was changed')}
+				</span>{/if}
+		</p>
 	{/if}
 {/snippet}
 
 {#snippet repeatAll(main: boolean)}
-	<Button variant={main ? 'default' : 'outline'} onclick={() => repeat()}>
-		{#if main}<RotateCcw data-icon="inline-start" />{/if}
-		{run?.state === 'missed' ? 'Run now' : main ? 'Run again' : 'Run again on all'}
+	<Button variant={main && !guides() ? 'default' : 'outline'} onclick={() => repeat()}>
+		{run?.state === 'missed' ? t('Run now') : main ? t('Run again') : t('Run again on all')}
 	</Button>
 {/snippet}
 
@@ -350,21 +357,19 @@
 	{#if run?.state === 'running'}
 		{#if isAdmin() || (isOperator() && run.by === session.me?.name)}
 			<Button variant="outline" onclick={cancel} disabled={busy}>
-				{#if busy}<Spinner data-icon="inline-start" /> Stopping{:else}<Square
-						data-icon="inline-start"
-					/> Stop{/if}
+				{#if busy}<Spinner data-icon="inline-start" /> {t('Stopping')}{:else}{t('Stop')}{/if}
 			</Button>
 		{/if}
 	{:else if run && request}
-		<Button href={link(`/approvals/${request}`)}>Back to the request</Button>
+		<Button href={link(`/approvals/${request}`)}>{t('Back to the request')}</Button>
 	{:else if run?.check && checks.has(id) && n.changed && !n.failed}
 		<Button onclick={apply} disabled={busy}>
-			<Check data-icon="inline-start" /> Apply on {many(run.hosts.length, 'host')}
+			{t('Apply on {hosts}', { hosts: many(run.hosts.length, 'host') })}
 		</Button>
 		{#if canRepeat}{@render repeatAll(false)}{/if}
 	{:else if left.length && allowed(left)}
 		<Button onclick={() => repeat(left)}>
-			<RotateCcw data-icon="inline-start" /> Run again where it {n.failed ? 'failed' : 'stopped'}
+			{n.failed ? t('Run again where it failed') : t('Run again where it stopped')}
 		</Button>
 		{#if canRepeat}{@render repeatAll(false)}{/if}
 	{:else if canRepeat}
